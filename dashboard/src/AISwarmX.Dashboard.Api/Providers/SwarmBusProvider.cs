@@ -115,9 +115,14 @@ public class SwarmBusProvider
                 }
             }
 
-            var sessions = ReadSessions(connection, now);
-            var projects = ReadProjects(connection, now);
-            var queuedIdeas = ReadQueuedIdeas(connection, now);
+            var notices = new List<string>();
+            var sessions = ReadSessions(connection, now, notices);
+            var projects = ReadProjects(connection, now, notices);
+            var queuedIdeas = ReadQueuedIdeas(connection, now, notices);
+
+            var source = notices.Count > 0
+                ? new SourceHealth("degraded", now, string.Join(" | ", notices))
+                : new SourceHealth("ok", now);
 
             return Task.FromResult(new SwarmBusResponse(
                 GeneratedAtUtc: now,
@@ -125,7 +130,7 @@ public class SwarmBusProvider
                 ActiveLockCount: locks.Count,
                 RecentMessages: messages,
                 ActiveLocks: locks,
-                Source: new SourceHealth("ok", now),
+                Source: source,
                 Sessions: sessions,
                 Projects: projects,
                 QueuedIdeas: queuedIdeas));
@@ -158,133 +163,258 @@ public class SwarmBusProvider
         }
     }
 
-    private static List<SwarmBusSessionInfo> ReadSessions(SqliteConnection connection, DateTimeOffset now)
+    private static List<SwarmBusSessionInfo> ReadSessions(
+        SqliteConnection connection,
+        DateTimeOffset now,
+        List<string> notices)
     {
         if (!SqliteMasterHasTable(connection, "agent_sessions"))
         {
             return [];
         }
 
-        var list = new List<SwarmBusSessionInfo>();
-        using var cmd = connection.CreateCommand();
-        cmd.CommandText = """
-            SELECT workspace_id, agent, session_id, tool, model, state, activity,
-                   issue_number, branch, registered_at_utc, updated_at_utc, activity_expires_utc
-            FROM agent_sessions
-            ORDER BY workspace_id ASC, updated_at_utc DESC, agent ASC
-            """;
-        using var reader = cmd.ExecuteReader();
-        while (reader.Read())
+        try
         {
-            var state = reader.IsDBNull(5) ? "idle" : reader.GetString(5);
-            if (string.IsNullOrWhiteSpace(state))
+            var cols = GetTableColumns(connection, "agent_sessions");
+            if (!cols.Contains("workspace_id") ||
+                !cols.Contains("agent") ||
+                !cols.Contains("state") ||
+                !cols.Contains("registered_at_utc") ||
+                !cols.Contains("updated_at_utc"))
             {
-                state = "idle";
+                notices.Add("agent_sessions schema missing required columns.");
+                return [];
             }
 
-            var activityExpiresUtc = reader.IsDBNull(11)
-                ? (DateTimeOffset?)null
-                : ParseNullableUtc(reader.GetString(11));
+            var hasSessionId = cols.Contains("session_id");
+            var hasTool = cols.Contains("tool");
+            var hasModel = cols.Contains("model");
+            var hasActivity = cols.Contains("activity");
+            var hasIssueNumber = cols.Contains("issue_number");
+            var hasBranch = cols.Contains("branch");
+            var hasActivityExpires = cols.Contains("activity_expires_utc");
 
-            var effectiveState = !state.Equals("idle", StringComparison.OrdinalIgnoreCase) &&
-                                 (!activityExpiresUtc.HasValue || activityExpiresUtc.Value <= now)
-                ? "idle"
-                : state;
+            var list = new List<SwarmBusSessionInfo>();
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = $"""
+                SELECT workspace_id,
+                       agent,
+                       {(hasSessionId ? "session_id" : "NULL")},
+                       {(hasTool ? "tool" : "NULL")},
+                       {(hasModel ? "model" : "NULL")},
+                       state,
+                       {(hasActivity ? "activity" : "NULL")},
+                       {(hasIssueNumber ? "issue_number" : "NULL")},
+                       {(hasBranch ? "branch" : "NULL")},
+                       registered_at_utc,
+                       updated_at_utc,
+                       {(hasActivityExpires ? "activity_expires_utc" : "NULL")}
+                FROM agent_sessions
+                ORDER BY workspace_id ASC, updated_at_utc DESC, agent ASC
+                LIMIT 100
+                """;
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                var state = reader.IsDBNull(5) ? "idle" : reader.GetString(5);
+                if (string.IsNullOrWhiteSpace(state))
+                {
+                    state = "idle";
+                }
 
-            list.Add(new SwarmBusSessionInfo(
-                WorkspaceId: reader.IsDBNull(0) ? string.Empty : reader.GetString(0),
-                Agent: reader.IsDBNull(1) ? string.Empty : reader.GetString(1),
-                SessionId: reader.IsDBNull(2) ? null : reader.GetString(2),
-                Tool: reader.IsDBNull(3) ? null : reader.GetString(3),
-                Model: reader.IsDBNull(4) ? null : reader.GetString(4),
-                State: state,
-                EffectiveState: effectiveState,
-                Activity: reader.IsDBNull(6) ? null : reader.GetString(6),
-                IssueNumber: reader.IsDBNull(7) ? null : reader.GetInt32(7),
-                Branch: reader.IsDBNull(8) ? null : reader.GetString(8),
-                RegisteredAtUtc: ParseUtc(reader.IsDBNull(9) ? string.Empty : reader.GetString(9), now),
-                UpdatedAtUtc: ParseUtc(reader.IsDBNull(10) ? string.Empty : reader.GetString(10), now),
-                ActivityExpiresUtc: activityExpiresUtc));
+                var activityExpiresUtc = reader.IsDBNull(11)
+                    ? (DateTimeOffset?)null
+                    : ParseNullableUtc(reader.GetString(11));
+
+                var effectiveState = !state.Equals("idle", StringComparison.OrdinalIgnoreCase) &&
+                                     (!activityExpiresUtc.HasValue || activityExpiresUtc.Value <= now)
+                    ? "idle"
+                    : state;
+
+                list.Add(new SwarmBusSessionInfo(
+                    WorkspaceId: reader.IsDBNull(0) ? string.Empty : reader.GetString(0),
+                    Agent: reader.IsDBNull(1) ? string.Empty : reader.GetString(1),
+                    SessionId: reader.IsDBNull(2) ? null : reader.GetString(2),
+                    Tool: reader.IsDBNull(3) ? null : reader.GetString(3),
+                    Model: reader.IsDBNull(4) ? null : reader.GetString(4),
+                    State: state,
+                    EffectiveState: effectiveState,
+                    Activity: reader.IsDBNull(6) ? null : reader.GetString(6),
+                    IssueNumber: reader.IsDBNull(7) ? null : reader.GetInt32(7),
+                    Branch: reader.IsDBNull(8) ? null : reader.GetString(8),
+                    RegisteredAtUtc: ParseUtc(reader.IsDBNull(9) ? string.Empty : reader.GetString(9), now),
+                    UpdatedAtUtc: ParseUtc(reader.IsDBNull(10) ? string.Empty : reader.GetString(10), now),
+                    ActivityExpiresUtc: activityExpiresUtc));
+            }
+
+            return list;
         }
-
-        return list;
+        catch (SqliteException ex)
+        {
+            notices.Add($"agent_sessions read degraded: {ex.Message}");
+            return [];
+        }
     }
 
-    private static List<SwarmBusProjectStateInfo> ReadProjects(SqliteConnection connection, DateTimeOffset now)
+    private static List<SwarmBusProjectStateInfo> ReadProjects(
+        SqliteConnection connection,
+        DateTimeOffset now,
+        List<string> notices)
     {
         if (!SqliteMasterHasTable(connection, "project_state"))
         {
             return [];
         }
 
-        var list = new List<SwarmBusProjectStateInfo>();
-        using var cmd = connection.CreateCommand();
-        cmd.CommandText = """
-            SELECT workspace_id, active_goal, current_slice, lead_agent,
-                   lead_lease_expires_utc, decisions_json, updated_at_utc, updated_by
-            FROM project_state
-            ORDER BY workspace_id ASC
-            """;
-        using var reader = cmd.ExecuteReader();
-        while (reader.Read())
+        try
         {
-            var leadAgent = reader.IsDBNull(3) ? null : reader.GetString(3);
-            var leadLeaseExpiresUtc = reader.IsDBNull(4)
-                ? (DateTimeOffset?)null
-                : ParseNullableUtc(reader.GetString(4));
-            var isLeadActive = !string.IsNullOrWhiteSpace(leadAgent) &&
-                               leadLeaseExpiresUtc.HasValue &&
-                               leadLeaseExpiresUtc.Value > now;
-            var decisions = ParseDecisionsJson(reader.IsDBNull(5) ? null : reader.GetString(5));
+            var cols = GetTableColumns(connection, "project_state");
+            if (!cols.Contains("workspace_id") ||
+                !cols.Contains("updated_at_utc") ||
+                !cols.Contains("updated_by"))
+            {
+                notices.Add("project_state schema missing required columns.");
+                return [];
+            }
 
-            list.Add(new SwarmBusProjectStateInfo(
-                WorkspaceId: reader.IsDBNull(0) ? string.Empty : reader.GetString(0),
-                ActiveGoal: reader.IsDBNull(1) ? null : reader.GetString(1),
-                CurrentSlice: reader.IsDBNull(2) ? null : reader.GetString(2),
-                LeadAgent: leadAgent,
-                LeadLeaseExpiresUtc: leadLeaseExpiresUtc,
-                IsLeadActive: isLeadActive,
-                Decisions: decisions,
-                UpdatedAtUtc: ParseUtc(reader.IsDBNull(6) ? string.Empty : reader.GetString(6), now),
-                UpdatedBy: reader.IsDBNull(7) ? string.Empty : reader.GetString(7)));
+            var hasActiveGoal = cols.Contains("active_goal");
+            var hasCurrentSlice = cols.Contains("current_slice");
+            var hasLeadAgent = cols.Contains("lead_agent");
+            var hasLeadLease = cols.Contains("lead_lease_expires_utc");
+            var hasDecisionsJson = cols.Contains("decisions_json");
+
+            var list = new List<SwarmBusProjectStateInfo>();
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = $"""
+                SELECT workspace_id,
+                       {(hasActiveGoal ? "active_goal" : "NULL")},
+                       {(hasCurrentSlice ? "current_slice" : "NULL")},
+                       {(hasLeadAgent ? "lead_agent" : "NULL")},
+                       {(hasLeadLease ? "lead_lease_expires_utc" : "NULL")},
+                       {(hasDecisionsJson ? "decisions_json" : "'[]'")},
+                       updated_at_utc,
+                       updated_by
+                FROM project_state
+                ORDER BY workspace_id ASC
+                LIMIT 100
+                """;
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                var leadAgent = reader.IsDBNull(3) ? null : reader.GetString(3);
+                var leadLeaseExpiresUtc = reader.IsDBNull(4)
+                    ? (DateTimeOffset?)null
+                    : ParseNullableUtc(reader.GetString(4));
+                var isLeadActive = !string.IsNullOrWhiteSpace(leadAgent) &&
+                                   leadLeaseExpiresUtc.HasValue &&
+                                   leadLeaseExpiresUtc.Value > now;
+                var decisions = ParseDecisionsJson(reader.IsDBNull(5) ? null : reader.GetString(5));
+
+                list.Add(new SwarmBusProjectStateInfo(
+                    WorkspaceId: reader.IsDBNull(0) ? string.Empty : reader.GetString(0),
+                    ActiveGoal: reader.IsDBNull(1) ? null : reader.GetString(1),
+                    CurrentSlice: reader.IsDBNull(2) ? null : reader.GetString(2),
+                    LeadAgent: leadAgent,
+                    LeadLeaseExpiresUtc: leadLeaseExpiresUtc,
+                    IsLeadActive: isLeadActive,
+                    Decisions: decisions,
+                    UpdatedAtUtc: ParseUtc(reader.IsDBNull(6) ? string.Empty : reader.GetString(6), now),
+                    UpdatedBy: reader.IsDBNull(7) ? string.Empty : reader.GetString(7)));
+            }
+
+            return list;
         }
-
-        return list;
+        catch (SqliteException ex)
+        {
+            notices.Add($"project_state read degraded: {ex.Message}");
+            return [];
+        }
     }
 
-    private static List<SwarmBusIdeaInfo> ReadQueuedIdeas(SqliteConnection connection, DateTimeOffset now)
+    private static List<SwarmBusIdeaInfo> ReadQueuedIdeas(
+        SqliteConnection connection,
+        DateTimeOffset now,
+        List<string> notices)
     {
         if (!SqliteMasterHasTable(connection, "project_ideas"))
         {
             return [];
         }
 
-        var list = new List<SwarmBusIdeaInfo>();
+        try
+        {
+            var cols = GetTableColumns(connection, "project_ideas");
+            if (!cols.Contains("id") ||
+                !cols.Contains("workspace_id") ||
+                !cols.Contains("title") ||
+                !cols.Contains("priority") ||
+                !cols.Contains("status") ||
+                !cols.Contains("created_by") ||
+                !cols.Contains("created_at_utc") ||
+                !cols.Contains("updated_at_utc"))
+            {
+                notices.Add("project_ideas schema missing required columns.");
+                return [];
+            }
+
+            var hasDetails = cols.Contains("details");
+            var hasIssueNumber = cols.Contains("issue_number");
+
+            var list = new List<SwarmBusIdeaInfo>();
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = $"""
+                SELECT id,
+                       workspace_id,
+                       title,
+                       {(hasDetails ? "details" : "NULL")},
+                       priority,
+                       status,
+                       {(hasIssueNumber ? "issue_number" : "NULL")},
+                       created_by,
+                       created_at_utc,
+                       updated_at_utc
+                FROM project_ideas
+                WHERE status = 'queued'
+                ORDER BY priority ASC, id ASC
+                LIMIT 200
+                """;
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                list.Add(new SwarmBusIdeaInfo(
+                    Id: reader.GetInt64(0),
+                    WorkspaceId: reader.IsDBNull(1) ? string.Empty : reader.GetString(1),
+                    Title: reader.IsDBNull(2) ? string.Empty : reader.GetString(2),
+                    Details: reader.IsDBNull(3) ? null : reader.GetString(3),
+                    Priority: reader.IsDBNull(4) ? 2 : reader.GetInt32(4),
+                    Status: reader.IsDBNull(5) ? "queued" : reader.GetString(5),
+                    IssueNumber: reader.IsDBNull(6) ? null : reader.GetInt32(6),
+                    CreatedBy: reader.IsDBNull(7) ? string.Empty : reader.GetString(7),
+                    CreatedAtUtc: ParseUtc(reader.IsDBNull(8) ? string.Empty : reader.GetString(8), now),
+                    UpdatedAtUtc: ParseUtc(reader.IsDBNull(9) ? string.Empty : reader.GetString(9), now)));
+            }
+
+            return list;
+        }
+        catch (SqliteException ex)
+        {
+            notices.Add($"project_ideas read degraded: {ex.Message}");
+            return [];
+        }
+    }
+
+    private static HashSet<string> GetTableColumns(SqliteConnection connection, string tableName)
+    {
+        var cols = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         using var cmd = connection.CreateCommand();
-        cmd.CommandText = """
-            SELECT id, workspace_id, title, details, priority, status,
-                   issue_number, created_by, created_at_utc, updated_at_utc
-            FROM project_ideas
-            WHERE status = 'queued'
-            ORDER BY priority ASC, id ASC
-            """;
+        cmd.CommandText = $"PRAGMA table_info({tableName})";
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
         {
-            list.Add(new SwarmBusIdeaInfo(
-                Id: reader.GetInt64(0),
-                WorkspaceId: reader.IsDBNull(1) ? string.Empty : reader.GetString(1),
-                Title: reader.IsDBNull(2) ? string.Empty : reader.GetString(2),
-                Details: reader.IsDBNull(3) ? null : reader.GetString(3),
-                Priority: reader.IsDBNull(4) ? 2 : reader.GetInt32(4),
-                Status: reader.IsDBNull(5) ? "queued" : reader.GetString(5),
-                IssueNumber: reader.IsDBNull(6) ? null : reader.GetInt32(6),
-                CreatedBy: reader.IsDBNull(7) ? string.Empty : reader.GetString(7),
-                CreatedAtUtc: ParseUtc(reader.IsDBNull(8) ? string.Empty : reader.GetString(8), now),
-                UpdatedAtUtc: ParseUtc(reader.IsDBNull(9) ? string.Empty : reader.GetString(9), now)));
+            cols.Add(reader.GetString(1));
         }
 
-        return list;
+        return cols;
     }
 
     private static IReadOnlyList<string> ParseDecisionsJson(string? rawJson)

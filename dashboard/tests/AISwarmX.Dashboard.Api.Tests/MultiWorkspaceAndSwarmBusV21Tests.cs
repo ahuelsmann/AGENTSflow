@@ -1,6 +1,8 @@
 using AISwarmX.Dashboard.Api.Configuration;
 using AISwarmX.Dashboard.Api.Contracts;
 using AISwarmX.Dashboard.Api.Providers;
+using AISwarmX.Dashboard.Api.Security;
+using AISwarmX.Dashboard.Api.Services;
 using Xunit;
 
 namespace AISwarmX.Dashboard.Api.Tests;
@@ -486,6 +488,200 @@ public sealed class MultiWorkspaceAndSwarmBusV21Tests
         Assert.Equal("MOBAflow", pod.DisplayName);
         Assert.Equal(3, pod.Seats.Count);
         Assert.Equal(["P2", "P1", "P3"], pod.Seats.Select(s => s.Profile).ToArray());
+    }
+
+    [Fact]
+    public async Task SwarmBusProvider_IsolatesSchemaDriftPerV21TableWithoutWipingMessagesOrLocks()
+    {
+        using var fx = new TempDashboardFixture();
+        var dbPath = Path.Combine(fx.RootPath, "MOBAdev", "swarm-bus-v2.db");
+        var now = DateTimeOffset.UtcNow;
+        var futureIso = now.AddMinutes(20).ToString("O");
+        var createdIso = now.AddMinutes(-1).ToString("O");
+
+        TempDashboardFixture.CreateSqliteDb(dbPath, $"""
+            CREATE TABLE messages (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              workspace_id TEXT NOT NULL DEFAULT 'default',
+              created_at_utc TEXT NOT NULL,
+              sender TEXT NOT NULL,
+              recipient TEXT NOT NULL,
+              topic TEXT NOT NULL,
+              body TEXT NOT NULL,
+              pr_number INTEGER,
+              issue_number INTEGER,
+              priority TEXT NOT NULL DEFAULT 'normal',
+              reply_to_id INTEGER,
+              status TEXT NOT NULL DEFAULT 'unread',
+              acked_by TEXT,
+              acked_at_utc TEXT
+            );
+            CREATE TABLE locks (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              workspace_id TEXT NOT NULL DEFAULT 'default',
+              agent TEXT NOT NULL,
+              path_pattern TEXT NOT NULL,
+              pr_number INTEGER,
+              claimed_at_utc TEXT NOT NULL,
+              expires_at_utc TEXT NOT NULL
+            );
+            -- Missing required 'registered_at_utc' column -> isolated schema drift
+            CREATE TABLE agent_sessions (
+              workspace_id TEXT NOT NULL,
+              agent TEXT NOT NULL,
+              state TEXT NOT NULL DEFAULT 'idle',
+              updated_at_utc TEXT NOT NULL
+            );
+            CREATE TABLE project_state (
+              workspace_id TEXT PRIMARY KEY,
+              active_goal TEXT,
+              updated_at_utc TEXT NOT NULL,
+              updated_by TEXT NOT NULL
+            );
+            INSERT INTO messages (workspace_id, created_at_utc, sender, recipient, topic, body, status)
+            VALUES ('mobaflow', '{createdIso}', 'codex', 'claude-opus', 'handoff', 'Preserved message', 'unread');
+            INSERT INTO locks (workspace_id, agent, path_pattern, pr_number, claimed_at_utc, expires_at_utc)
+            VALUES ('mobaflow', 'codex', 'dashboard/src', 68, '{createdIso}', '{futureIso}');
+            INSERT INTO project_state (workspace_id, active_goal, updated_at_utc, updated_by)
+            VALUES ('mobaflow', 'Goal intact despite partial schema', '{createdIso}', 'codex');
+            """);
+
+        var paths = CreatePaths(fx, dbPath);
+        var provider = new SwarmBusProvider();
+        var result = await provider.GetSwarmBusAsync(paths, CancellationToken.None);
+
+        Assert.Equal("degraded", result.Source.Status);
+        Assert.Contains("agent_sessions", result.Source.Notice, StringComparison.OrdinalIgnoreCase);
+        Assert.Single(result.RecentMessages);
+        Assert.Single(result.ActiveLocks);
+        Assert.Empty(result.Sessions!);
+        var project = Assert.Single(result.Projects!);
+        Assert.Equal("Goal intact despite partial schema", project.ActiveGoal);
+    }
+
+    [Fact]
+    public async Task MultiWorkspaceProvider_PassesSafeGitFlagsUsesRevListCountAndReportsGitFailure()
+    {
+        using var fx = new TempDashboardFixture();
+        var seenGitArgs = new List<IReadOnlyList<string>>();
+        var now = DateTimeOffset.UtcNow;
+        var commitIso = now.AddMinutes(-5).ToString("O");
+
+        var runner = new PipelineAndWorktreeProviderTests.FakeCommandRunner((fileName, args) =>
+        {
+            if (fileName == "git")
+            {
+                seenGitArgs.Add(args);
+            }
+
+            if (args.Contains("worktree"))
+            {
+                return new CommandResult(1, string.Empty, "worktree index corrupt");
+            }
+
+            if (args.Contains("rev-list"))
+            {
+                return new CommandResult(0, "18\n", string.Empty);
+            }
+
+            if (args.Contains("log"))
+            {
+                return new CommandResult(0,
+                    $"4444444444444444444444444444444444444444\t4444444\t{commitIso}\tfeat: accurate rev-list count\n",
+                    string.Empty);
+            }
+
+            return new CommandResult(0, string.Empty, string.Empty);
+        });
+
+        var options = new DashboardOptions
+        {
+            MobaDevRepoPath = fx.MobaDevPath,
+            MobaFlowRepoPath = fx.MobaFlowPath,
+            GitHubRepository = "ahuelsmann/MOBAflow"
+        };
+        var paths = CreatePaths(fx, Path.Combine(fx.RootPath, "missing.db"));
+        var provider = new MultiWorkspaceProvider(runner);
+
+        var summary = await provider.GetMultiWorkspaceAsync(options, paths, swarmBus: null, CancellationToken.None);
+
+        Assert.Equal("degraded", summary.Source.Status);
+        Assert.Contains("worktree index corrupt", summary.Source.Notice, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(18, summary.TotalCommits24h);
+        Assert.Equal(1, summary.ActiveWorkspaces24h);
+        var pod = Assert.Single(summary.Projects);
+        Assert.Equal(18, pod.Commits24hCount);
+        Assert.Contains("worktree index corrupt", pod.StatusNotice, StringComparison.OrdinalIgnoreCase);
+
+        Assert.NotEmpty(seenGitArgs);
+        Assert.All(seenGitArgs, args =>
+        {
+            Assert.True(args.Count >= 6);
+            Assert.Equal("-c", args[0]);
+            Assert.Equal("core.fsmonitor=false", args[1]);
+            Assert.Equal("-c", args[2]);
+            Assert.Equal("core.hooksPath=", args[3]);
+            Assert.Equal("-C", args[4]);
+        });
+    }
+
+    [Fact]
+    public void PathWhitelistGuard_ValidatesAllowedDirectoryPathsAndBlocksTraversalOrOutsideRoots()
+    {
+        using var fx = new TempDashboardFixture();
+        Assert.True(PathWhitelistGuard.IsAllowedDirectoryPath(fx.MobaFlowPath, [fx.RootPath]));
+        Assert.False(PathWhitelistGuard.IsAllowedDirectoryPath(Path.Combine(fx.RootPath, "..", "outside"), [fx.RootPath]));
+        Assert.False(PathWhitelistGuard.IsAllowedDirectoryPath("${SWARM_REPOS_ROOT}/MOBAflow", [fx.RootPath]));
+        Assert.False(PathWhitelistGuard.IsAllowedDirectoryPath(fx.MobaFlowPath, [fx.MobaDevPath]));
+    }
+
+    [Fact]
+    public void SwarmLiveBroadcastService_MultiWorkspaceFingerprintReflectsSeatAndPodStateChanges()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var basePod = new WorkspaceProjectPodInfo(
+            WorkspaceId: "mobaflow",
+            DisplayName: "MOBAflow",
+            GitHubRepository: "ahuelsmann/MOBAflow",
+            RepoAvailable: true,
+            HeadShort: "aaa1111",
+            HeadSubject: "init",
+            HeadCommittedAtUtc: now,
+            ActiveGoal: "Goal A",
+            CurrentSlice: "Slice 1",
+            LeadAgent: "codex",
+            IsLeadActive: true,
+            Decisions: ["D1"],
+            Seats:
+            [
+                new VirtualMasterSeatInfo("codex", "ChatGPT Codex", "P2", "ChatGPT Codex", "GPT-6.2 Sol", "idle", true, null, null, null, 0, now)
+            ],
+            ActiveWorktrees: [],
+            ActiveLockCount: 0,
+            QueuedIdeaCount: 0,
+            QueuedIdeas: [],
+            Commits24hCount: 1);
+
+        var summaryA = new MultiWorkspaceSummary(now, [basePod], [], 1, 1, [], new SourceHealth("ok", now));
+        var summaryB = new MultiWorkspaceSummary(
+            now,
+            [basePod with
+            {
+                Seats =
+                [
+                    basePod.Seats[0] with { EffectiveState = "building", Activity = "Editing X" }
+                ]
+            }],
+            [],
+            1,
+            1,
+            [],
+            new SourceHealth("ok", now));
+
+        var keyA = SwarmLiveBroadcastService.BuildMultiWorkspaceFingerprint(summaryA);
+        var keyB = SwarmLiveBroadcastService.BuildMultiWorkspaceFingerprint(summaryB);
+
+        Assert.NotEqual(keyA, keyB);
     }
 
     private static ResolvedDashboardPaths CreatePaths(TempDashboardFixture fx, string swarmBusDbPath) =>

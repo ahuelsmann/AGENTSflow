@@ -188,31 +188,38 @@ describe('VirtualProjectMastersBoard & RecentShippedTimelineCard', () => {
     expect(sentixPod).toBeInTheDocument();
     expect(aiswarmxPod).toBeInTheDocument();
 
+    // Heading hierarchy: h2 section heading above h3 pod headings
+    expect(screen.getByRole('heading', { level: 2, name: 'Multi-Project Virtual Masters' })).toBeInTheDocument();
+
     // Active Lead Baton on MOBAflow
     expect(within(mobaflowPod).getByText('Lead: claude-opus')).toBeInTheDocument();
     expect(within(mobaflowPod).getByText('MOBAflow active goal')).toBeInTheDocument();
     expect(within(mobaflowPod).getByText('Decision: Keep PR-free fast slices')).toBeInTheDocument();
 
-    // Seats ordered P2 -> P1 -> P3
-    const seatRows = within(aiswarmxPod).getAllByTestId(/^seat-row-/);
+    // Seats ordered P2 -> P1 -> P3 inside semantic list, with honest Idle / Standby — parked labels (no "0 tok")
+    const seatList = within(aiswarmxPod).getByRole('list', { name: 'AISwarmX Virtual Master Seats' });
+    const seatRows = within(seatList).getAllByTestId(/^seat-row-/);
     expect(seatRows.map((el) => el.getAttribute('data-testid'))).toEqual([
       'seat-row-codex',
       'seat-row-claude-opus',
       'seat-row-antigravity-gemini'
     ]);
     expect(within(aiswarmxPod).getByText('Building')).toBeInTheDocument();
+    expect(within(aiswarmxPod).getByText('Idle')).toBeInTheDocument();
+    expect(within(aiswarmxPod).getByText('Standby — parked')).toBeInTheDocument();
+    expect(screen.queryByText(/0 tok/i)).not.toBeInTheDocument();
     expect(within(aiswarmxPod).getByText('Building 3x3 board · #68')).toBeInTheDocument();
     expect(within(aiswarmxPod).getByText('feat/68-slice3-4-live-dashboard')).toBeInTheDocument();
 
     // Queued ideas on SentiX
     expect(within(sentixPod).getByText('P1: Add latency sparkline (#88)')).toBeInTheDocument();
 
-    // Cross-project bridge banner
-    const bridge = screen.getByLabelText('Cross-Project Bridge');
+    // Cross-project bridge banner with landmark region role
+    const bridge = screen.getByRole('region', { name: 'Cross-Project Bridge' });
     expect(within(bridge).getByText('Cross-Project Bridge (1)')).toBeInTheDocument();
   });
 
-  it('renders 24h Shipped Velocity timeline and filters commits by project', async () => {
+  it('renders 24h Shipped Velocity timeline with singular/plural labels, descriptive commit aria-labels, and project filter', async () => {
     const user = userEvent.setup();
     const summary = makeSummary();
 
@@ -224,6 +231,11 @@ describe('VirtualProjectMastersBoard & RecentShippedTimelineCard', () => {
 
     expect(screen.getByRole('heading', { name: '24h Shipped Velocity' })).toBeInTheDocument();
     expect(screen.getByText('3 commits across 3 projects in 24h')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', {
+        name: 'Commit 1111111 in AISwarmX: feat(dashboard): add 3x3 master board (opens in new tab)'
+      })
+    ).toBeInTheDocument();
 
     expect(screen.getByText('feat(dashboard): add 3x3 master board')).toBeInTheDocument();
     expect(screen.getByText('fix(trackplan): preserve curve radius')).toBeInTheDocument();
@@ -238,5 +250,23 @@ describe('VirtualProjectMastersBoard & RecentShippedTimelineCard', () => {
 
     await user.click(within(filterGroup).getByRole('button', { name: 'All' }));
     expect(screen.getByText('feat(dashboard): add 3x3 master board')).toBeInTheDocument();
+  });
+
+  it('uses singular commit and project labels when count is 1', () => {
+    const base = makeSummary();
+    const singleSummary: MultiWorkspaceSummary = {
+      ...base,
+      recentShipped24h: [base.recentShipped24h[0]],
+      totalCommits24h: 1,
+      activeWorkspaces24h: 1
+    };
+
+    render(
+      <FluentProvider theme={mobaDarkTheme}>
+        <RecentShippedTimelineCard multiWorkspace={singleSummary} nowMs={Date.now()} isDark />
+      </FluentProvider>
+    );
+
+    expect(screen.getByText('1 commit across 1 project in 24h')).toBeInTheDocument();
   });
 });

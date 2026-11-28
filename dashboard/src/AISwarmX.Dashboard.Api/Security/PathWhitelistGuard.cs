@@ -78,6 +78,93 @@ public static class PathWhitelistGuard
     }
 
     /// <summary>
+    /// Validates that a repository directory path is non-empty, free of traversal/placeholder tokens,
+    /// not a reparse point (symlink/junction), and confined within <paramref name="allowedRoots"/> when supplied.
+    /// </summary>
+    public static bool IsAllowedDirectoryPath(string? path, IReadOnlyList<string>? allowedRoots = null)
+    {
+        if (string.IsNullOrWhiteSpace(path) || path.Contains('\0', StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var trimmed = path.Trim();
+        if (trimmed.Contains("${", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var segments = trimmed.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Any(s => string.Equals(s, "..", StringComparison.Ordinal)))
+        {
+            return false;
+        }
+
+        string fullPath;
+        try
+        {
+            fullPath = Path.GetFullPath(trimmed).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false;
+        }
+
+        if (!IsAllowedFilePath(fullPath) || !Directory.Exists(fullPath))
+        {
+            return false;
+        }
+
+        try
+        {
+            var attributes = File.GetAttributes(fullPath);
+            if ((attributes & FileAttributes.ReparsePoint) != 0)
+            {
+                return false;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+
+        if (allowedRoots is null || allowedRoots.Count == 0)
+        {
+            return false;
+        }
+
+        var comparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+
+        foreach (var root in allowedRoots)
+        {
+            if (string.IsNullOrWhiteSpace(root))
+            {
+                continue;
+            }
+
+            string fullRoot;
+            try
+            {
+                fullRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                continue;
+            }
+
+            if (string.Equals(fullPath, fullRoot, comparison) ||
+                fullPath.StartsWith(fullRoot + Path.DirectorySeparatorChar, comparison))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Throws an <see cref="UnauthorizedAccessException"/> if the file path is forbidden.
     /// </summary>
     public static void ThrowIfForbidden(string? path)

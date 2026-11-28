@@ -1,6 +1,7 @@
 using System.Globalization;
 using AISwarmX.Dashboard.Api.Configuration;
 using AISwarmX.Dashboard.Api.Contracts;
+using AISwarmX.Dashboard.Api.Security;
 
 namespace AISwarmX.Dashboard.Api.Providers;
 
@@ -52,17 +53,29 @@ public sealed class MultiWorkspaceProvider
 
         var pods = new List<WorkspaceProjectPodInfo>(resolvedWorkspaces.Count);
         var allShipped24h = new List<ShippedCommitInfo>();
+        var totalCommits24h = 0;
         var activeWorkspacesWithCommits = 0;
+        var podNotices = new List<string>();
 
         for (var i = 0; i < resolvedWorkspaces.Count; i++)
         {
             var ws = resolvedWorkspaces[i];
             var git = gitResults[i];
 
-            if (git.Shipped24h.Count > 0)
+            if (git.Commits24hCount > 0)
             {
                 activeWorkspacesWithCommits++;
+                totalCommits24h += git.Commits24hCount;
+            }
+
+            if (git.Shipped24h.Count > 0)
+            {
                 allShipped24h.AddRange(git.Shipped24h);
+            }
+
+            if (!string.IsNullOrWhiteSpace(git.StatusNotice))
+            {
+                podNotices.Add($"{ws.DisplayName}: {git.StatusNotice}");
             }
 
             var wsSessions = sessions
@@ -101,7 +114,9 @@ public sealed class MultiWorkspaceProvider
                 ActiveWorktrees: git.ActiveWorktrees,
                 ActiveLockCount: wsLocks.Count,
                 QueuedIdeaCount: wsIdeas.Count,
-                QueuedIdeas: wsIdeas));
+                QueuedIdeas: wsIdeas,
+                Commits24hCount: git.Commits24hCount,
+                StatusNotice: git.StatusNotice));
         }
 
         var orderedCommits = allShipped24h
@@ -115,15 +130,25 @@ public sealed class MultiWorkspaceProvider
             .ToList();
 
         var availableRepoCount = pods.Count(p => p.RepoAvailable);
-        var source = availableRepoCount > 0 || swarmBus?.Source.Status == "ok"
-            ? new SourceHealth("ok", now)
-            : new SourceHealth("degraded", now, "No local workspace repositories available.");
+        SourceHealth source;
+        if (podNotices.Count > 0)
+        {
+            source = new SourceHealth("degraded", now, string.Join(" · ", podNotices));
+        }
+        else if (availableRepoCount > 0 || swarmBus?.Source.Status == "ok")
+        {
+            source = new SourceHealth("ok", now);
+        }
+        else
+        {
+            source = new SourceHealth("degraded", now, "No local workspace repositories available.");
+        }
 
         return new MultiWorkspaceSummary(
             GeneratedAtUtc: now,
             Projects: pods,
             RecentShipped24h: orderedCommits,
-            TotalCommits24h: orderedCommits.Count,
+            TotalCommits24h: totalCommits24h,
             ActiveWorkspaces24h: activeWorkspacesWithCommits,
             CrossProjectMessages: crossProjectMessages,
             Source: source);
@@ -140,6 +165,7 @@ public sealed class MultiWorkspaceProvider
             {
                 var config = SwarmWorkspaceConfigLoader.LoadFromFile(configPath);
                 var inferredRoot = InferReposRoot(paths);
+                var allowedRoots = BuildAllowedRepoRoots(options, paths, config, inferredRoot);
 
                 var resolved = new List<ResolvedWorkspace>(config.Workspaces.Count);
                 foreach (var ws in config.Workspaces)
@@ -149,10 +175,10 @@ public sealed class MultiWorkspaceProvider
 
                     var displayName = isMobaDev ? "AISwarmX" : ws.DisplayName;
                     var githubRepo = MapGitHubRepository(ws.GitHubRepository);
-                    var repoPath = ResolveWorkspaceRepoPath(ws.Id, ws.RepoPath, inferredRoot, paths);
+                    var (repoPath, pathNotice) = ResolveWorkspaceRepoPath(ws.Id, ws.RepoPath, inferredRoot, paths, allowedRoots);
                     var isDefault = string.Equals(ws.Id, config.DefaultWorkspaceId, StringComparison.OrdinalIgnoreCase);
 
-                    resolved.Add(new ResolvedWorkspace(ws.Id, displayName, repoPath, githubRepo, isDefault));
+                    resolved.Add(new ResolvedWorkspace(ws.Id, displayName, repoPath, githubRepo, isDefault, pathNotice));
                 }
 
                 return resolved
@@ -186,11 +212,79 @@ public sealed class MultiWorkspaceProvider
                         workspaceId.Equals("aiswarmx", StringComparison.OrdinalIgnoreCase);
 
         var displayName = isMobaDev ? "AISwarmX" : repoShortName;
-        var repoPath = !string.IsNullOrWhiteSpace(paths.MobaFlowRepoPath)
+        var candidatePath = !string.IsNullOrWhiteSpace(paths.MobaFlowRepoPath)
             ? paths.MobaFlowRepoPath
             : paths.MobaDevRepoPath;
 
-        return new ResolvedWorkspace(workspaceId, displayName, repoPath, githubRepo, IsDefault: true);
+        var allowedRoots = BuildAllowedRepoRoots(options, paths, config: null, inferredRoot: null);
+        if (string.IsNullOrWhiteSpace(candidatePath))
+        {
+            return new ResolvedWorkspace(workspaceId, displayName, string.Empty, githubRepo, IsDefault: true, PathNotice: null);
+        }
+
+        if (!PathWhitelistGuard.IsAllowedDirectoryPath(candidatePath, allowedRoots))
+        {
+            var exists = Directory.Exists(candidatePath);
+            return new ResolvedWorkspace(
+                workspaceId,
+                displayName,
+                string.Empty,
+                githubRepo,
+                IsDefault: true,
+                PathNotice: exists ? "Workspace repository path failed PathWhitelistGuard check." : null);
+        }
+
+        return new ResolvedWorkspace(workspaceId, displayName, Path.GetFullPath(candidatePath), githubRepo, IsDefault: true, PathNotice: null);
+    }
+
+    private static List<string> BuildAllowedRepoRoots(
+        DashboardOptions options,
+        ResolvedDashboardPaths paths,
+        SwarmConfig? config,
+        string? inferredRoot)
+    {
+        var roots = new List<string>();
+
+        static void AddIfValid(string? candidate, List<string> target)
+        {
+            if (string.IsNullOrWhiteSpace(candidate))
+            {
+                return;
+            }
+
+            try
+            {
+                var full = Path.GetFullPath(candidate);
+                if (Directory.Exists(full))
+                {
+                    target.Add(full);
+                }
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                // Ignore invalid root candidate.
+            }
+        }
+
+        AddIfValid(Environment.GetEnvironmentVariable("SWARM_REPOS_ROOT"), roots);
+        AddIfValid(inferredRoot, roots);
+        AddIfValid(paths.MobaFlowRepoPath, roots);
+        AddIfValid(paths.MobaDevRepoPath, roots);
+        AddIfValid(options.MobaFlowRepoPath, roots);
+        AddIfValid(options.MobaDevRepoPath, roots);
+        AddIfValid(config?.BaseDirectory, roots);
+
+        if (!string.IsNullOrWhiteSpace(paths.MobaFlowRepoPath) && Directory.Exists(paths.MobaFlowRepoPath))
+        {
+            AddIfValid(Directory.GetParent(Path.GetFullPath(paths.MobaFlowRepoPath))?.FullName, roots);
+        }
+
+        if (!string.IsNullOrWhiteSpace(paths.MobaDevRepoPath) && Directory.Exists(paths.MobaDevRepoPath))
+        {
+            AddIfValid(Directory.GetParent(Path.GetFullPath(paths.MobaDevRepoPath))?.FullName, roots);
+        }
+
+        return roots.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     private static string? TryResolveConfigFilePath(DashboardOptions options, ResolvedDashboardPaths paths)
@@ -202,19 +296,21 @@ public sealed class MultiWorkspaceProvider
         if (!string.IsNullOrWhiteSpace(explicitPath))
         {
             var fullExplicit = Path.GetFullPath(explicitPath);
-            return File.Exists(fullExplicit) ? fullExplicit : null;
+            return File.Exists(fullExplicit) && PathWhitelistGuard.IsAllowedFilePath(fullExplicit)
+                ? fullExplicit
+                : null;
         }
 
         if (!string.IsNullOrWhiteSpace(paths.MobaDevRepoPath))
         {
             var localConfig = Path.Combine(paths.MobaDevRepoPath, "swarm.config.json");
-            if (File.Exists(localConfig))
+            if (File.Exists(localConfig) && PathWhitelistGuard.IsAllowedFilePath(localConfig))
             {
                 return localConfig;
             }
 
             var presetConfig = Path.Combine(paths.MobaDevRepoPath, "presets", "mobaflow.swarm.json");
-            if (File.Exists(presetConfig))
+            if (File.Exists(presetConfig) && PathWhitelistGuard.IsAllowedFilePath(presetConfig))
             {
                 return presetConfig;
             }
@@ -283,11 +379,12 @@ public sealed class MultiWorkspaceProvider
         }
     }
 
-    private static string ResolveWorkspaceRepoPath(
+    private static (string RepoPath, string? PathNotice) ResolveWorkspaceRepoPath(
         string workspaceId,
         string configuredRepoPath,
         string? inferredReposRoot,
-        ResolvedDashboardPaths paths)
+        ResolvedDashboardPaths paths,
+        IReadOnlyList<string> allowedRoots)
     {
         var candidate = configuredRepoPath;
         if (candidate.Contains("${SWARM_REPOS_ROOT}", StringComparison.OrdinalIgnoreCase) &&
@@ -296,39 +393,35 @@ public sealed class MultiWorkspaceProvider
             candidate = candidate.Replace("${SWARM_REPOS_ROOT}", inferredReposRoot, StringComparison.OrdinalIgnoreCase);
         }
 
+        var blockedByGuard = false;
         if (!string.IsNullOrWhiteSpace(candidate) &&
-            !SwarmWorkspaceConfigLoader.ContainsUnexpandedPlaceholder(candidate) &&
-            !ContainsParentTraversal(candidate))
+            !SwarmWorkspaceConfigLoader.ContainsUnexpandedPlaceholder(candidate))
         {
-            var fullPath = Path.GetFullPath(candidate);
-            if (Directory.Exists(fullPath))
+            if (PathWhitelistGuard.IsAllowedDirectoryPath(candidate, allowedRoots))
             {
-                return fullPath;
+                return (Path.GetFullPath(candidate), null);
+            }
+
+            if (Directory.Exists(candidate))
+            {
+                blockedByGuard = true;
             }
         }
 
         if ((workspaceId.Equals("mobadev", StringComparison.OrdinalIgnoreCase) ||
              workspaceId.Equals("aiswarmx", StringComparison.OrdinalIgnoreCase)) &&
-            !string.IsNullOrWhiteSpace(paths.MobaDevRepoPath) &&
-            Directory.Exists(paths.MobaDevRepoPath))
+            PathWhitelistGuard.IsAllowedDirectoryPath(paths.MobaDevRepoPath, allowedRoots))
         {
-            return Path.GetFullPath(paths.MobaDevRepoPath);
+            return (Path.GetFullPath(paths.MobaDevRepoPath), null);
         }
 
         if (workspaceId.Equals("mobaflow", StringComparison.OrdinalIgnoreCase) &&
-            !string.IsNullOrWhiteSpace(paths.MobaFlowRepoPath) &&
-            Directory.Exists(paths.MobaFlowRepoPath))
+            PathWhitelistGuard.IsAllowedDirectoryPath(paths.MobaFlowRepoPath, allowedRoots))
         {
-            return Path.GetFullPath(paths.MobaFlowRepoPath);
+            return (Path.GetFullPath(paths.MobaFlowRepoPath), null);
         }
 
-        return string.Empty;
-    }
-
-    private static bool ContainsParentTraversal(string path)
-    {
-        var segments = path.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
-        return segments.Any(s => string.Equals(s, "..", StringComparison.Ordinal));
+        return (string.Empty, blockedByGuard ? "Repository path blocked by PathWhitelistGuard." : null);
     }
 
     private static int GetWorkspaceDisplayOrder(string workspaceId)
@@ -373,16 +466,25 @@ public sealed class MultiWorkspaceProvider
                 HeadSubject: null,
                 HeadCommittedAtUtc: null,
                 ActiveWorktrees: [],
-                Shipped24h: []);
+                Shipped24h: [],
+                Commits24hCount: 0,
+                StatusNotice: ws.PathNotice);
         }
 
         var worktreeTask = ReadActiveWorktreesAsync(ws.RepoPath, cancellationToken);
         var log24hTask = ReadCommitsAsync(ws, since24Hours: true, limit: 12, cancellationToken);
+        var revCountTask = ReadCommitCount24hAsync(ws.RepoPath, cancellationToken);
 
-        await Task.WhenAll(worktreeTask, log24hTask).ConfigureAwait(false);
+        await Task.WhenAll(worktreeTask, log24hTask, revCountTask).ConfigureAwait(false);
 
-        var worktrees = worktreeTask.Result;
-        var commits24h = log24hTask.Result;
+        var (worktrees, worktreeError) = worktreeTask.Result;
+        var (commits24h, logError) = log24hTask.Result;
+        var (revCount, revCountError) = revCountTask.Result;
+
+        var errors = new List<string>();
+        if (!string.IsNullOrWhiteSpace(worktreeError)) errors.Add(worktreeError);
+        if (!string.IsNullOrWhiteSpace(logError)) errors.Add(logError);
+        if (!string.IsNullOrWhiteSpace(revCountError)) errors.Add(revCountError);
 
         string? headShort = null;
         string? headSubject = null;
@@ -394,10 +496,14 @@ public sealed class MultiWorkspaceProvider
             headSubject = commits24h[0].Subject;
             headCommittedAtUtc = commits24h[0].CommittedAtUtc;
         }
-        else
+        else if (string.IsNullOrWhiteSpace(logError))
         {
-            var latest = await ReadCommitsAsync(ws, since24Hours: false, limit: 1, cancellationToken).ConfigureAwait(false);
-            if (latest.Count > 0)
+            var (latest, latestError) = await ReadCommitsAsync(ws, since24Hours: false, limit: 1, cancellationToken).ConfigureAwait(false);
+            if (!string.IsNullOrWhiteSpace(latestError))
+            {
+                errors.Add(latestError);
+            }
+            else if (latest.Count > 0)
             {
                 headShort = latest[0].ShortSha;
                 headSubject = latest[0].Subject;
@@ -405,27 +511,59 @@ public sealed class MultiWorkspaceProvider
             }
         }
 
+        var accurateCount = revCount.HasValue
+            ? Math.Max(revCount.Value, commits24h.Count)
+            : commits24h.Count;
+
         return new WorkspaceGitResult(
             RepoAvailable: true,
             HeadShort: headShort,
             HeadSubject: headSubject,
             HeadCommittedAtUtc: headCommittedAtUtc,
             ActiveWorktrees: worktrees,
-            Shipped24h: commits24h);
+            Shipped24h: commits24h,
+            Commits24hCount: accurateCount,
+            StatusNotice: errors.Count > 0 ? string.Join("; ", errors) : null);
     }
 
-    private async Task<List<WorktreeInfo>> ReadActiveWorktreesAsync(string repoPath, CancellationToken cancellationToken)
+    private Task<CommandResult> RunSafeGitAsync(
+        string repoPath,
+        IReadOnlyList<string> gitSubArgs,
+        CancellationToken cancellationToken)
     {
-        var result = await _commandRunner.RunAsync(
+        var args = new List<string>(6 + gitSubArgs.Count)
+        {
+            "-c",
+            "core.fsmonitor=false",
+            "-c",
+            "core.hooksPath=",
+            "-C",
+            repoPath
+        };
+        args.AddRange(gitSubArgs);
+
+        return _commandRunner.RunAsync(
             "git",
-            ["-C", repoPath, "worktree", "list", "--porcelain"],
+            args,
             workingDirectory: null,
             timeout: GitTimeout,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken);
+    }
 
-        if (!result.Succeeded || string.IsNullOrWhiteSpace(result.StdOut))
+    private async Task<(List<WorktreeInfo> Worktrees, string? Error)> ReadActiveWorktreesAsync(
+        string repoPath,
+        CancellationToken cancellationToken)
+    {
+        var result = await RunSafeGitAsync(repoPath, ["worktree", "list", "--porcelain"], cancellationToken).ConfigureAwait(false);
+
+        if (!result.Succeeded)
         {
-            return [];
+            return ([], FormatGitFailure("git worktree list", result));
+        }
+
+        if (string.IsNullOrWhiteSpace(result.StdOut))
+        {
+            return ([], null);
         }
 
         var normalizedRoot = NormalizeSlashes(repoPath).TrimEnd('/');
@@ -496,10 +634,32 @@ public sealed class MultiWorkspaceProvider
         }
 
         Flush();
-        return list;
+        return (list, null);
     }
 
-    private async Task<List<ShippedCommitInfo>> ReadCommitsAsync(
+    private async Task<(int? Count, string? Error)> ReadCommitCount24hAsync(
+        string repoPath,
+        CancellationToken cancellationToken)
+    {
+        var result = await RunSafeGitAsync(
+            repoPath,
+            ["rev-list", "--count", "--since=24.hours.ago", "HEAD"],
+            cancellationToken).ConfigureAwait(false);
+
+        if (!result.Succeeded)
+        {
+            return (null, FormatGitFailure("git rev-list", result));
+        }
+
+        if (int.TryParse(result.StdOut.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) && parsed >= 0)
+        {
+            return (parsed, null);
+        }
+
+        return (null, null);
+    }
+
+    private async Task<(List<ShippedCommitInfo> Commits, string? Error)> ReadCommitsAsync(
         ResolvedWorkspace ws,
         bool since24Hours,
         int limit,
@@ -507,8 +667,6 @@ public sealed class MultiWorkspaceProvider
     {
         var args = new List<string>
         {
-            "-C",
-            ws.RepoPath,
             "log",
             "-n",
             limit.ToString(CultureInfo.InvariantCulture)
@@ -521,16 +679,16 @@ public sealed class MultiWorkspaceProvider
 
         args.Add("--format=%H%x09%h%x09%cI%x09%s");
 
-        var result = await _commandRunner.RunAsync(
-            "git",
-            args,
-            workingDirectory: null,
-            timeout: GitTimeout,
-            cancellationToken).ConfigureAwait(false);
+        var result = await RunSafeGitAsync(ws.RepoPath, args, cancellationToken).ConfigureAwait(false);
 
-        if (!result.Succeeded || string.IsNullOrWhiteSpace(result.StdOut))
+        if (!result.Succeeded)
         {
-            return [];
+            return ([], FormatGitFailure("git log", result));
+        }
+
+        if (string.IsNullOrWhiteSpace(result.StdOut))
+        {
+            return ([], null);
         }
 
         var commits = new List<ShippedCommitInfo>();
@@ -573,7 +731,23 @@ public sealed class MultiWorkspaceProvider
                 CommitUrl: commitUrl));
         }
 
-        return commits;
+        return (commits, null);
+    }
+
+    private static string FormatGitFailure(string operation, CommandResult result)
+    {
+        if (result.TimedOut)
+        {
+            return $"{operation} timed out";
+        }
+
+        if (result.NotFound)
+        {
+            return $"{operation}: git executable not found";
+        }
+
+        var detail = string.IsNullOrWhiteSpace(result.StdErr) ? $"exit {result.ExitCode}" : result.StdErr.Trim();
+        return $"{operation} failed ({detail})";
     }
 
     private static List<VirtualMasterSeatInfo> BuildSeats(
@@ -731,7 +905,8 @@ public sealed class MultiWorkspaceProvider
         string DisplayName,
         string RepoPath,
         string GitHubRepository,
-        bool IsDefault);
+        bool IsDefault,
+        string? PathNotice = null);
 
     private sealed record WorkspaceGitResult(
         bool RepoAvailable,
@@ -739,5 +914,7 @@ public sealed class MultiWorkspaceProvider
         string? HeadSubject,
         DateTimeOffset? HeadCommittedAtUtc,
         IReadOnlyList<WorktreeInfo> ActiveWorktrees,
-        IReadOnlyList<ShippedCommitInfo> Shipped24h);
+        IReadOnlyList<ShippedCommitInfo> Shipped24h,
+        int Commits24hCount,
+        string? StatusNotice);
 }

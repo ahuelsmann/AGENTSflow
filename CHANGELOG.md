@@ -3,7 +3,16 @@
 All notable changes to **AISwarmX** (formerly **MOBAdev**) and the local **AISwarmX Agent Network Dashboard** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
-Versioning follows [Semantic Versioning](https://semver.org/) within **Gen#3** (`3.0.0+`; earlier MOBAflow AI setups predate this repository as Gen#1 and Gen#2).
+Versioning follows [Semantic Versioning](https://semver.org/) within **Gen#4** (`4.0.0+`; Gen#3 covered `3.0.0–3.18.0`, and earlier MOBAflow AI setups predate this repository as Gen#1 and Gen#2).
+
+## [4.0.0] - 2026-11-28
+
+### Added & Changed
+- **SwarmBus v2.1 (`agent_sessions`, `project_state`, `project_ideas` + `bus_sessions`, `bus_project_sync`, `bus_ideas`):** 3×3 session registry with TTL fallback to `idle`, Omni-Entry `Lead-on-Input` baton & „Roter Faden“ (`activeGoal`, `currentSlice`, bounded 20-entry `decisions_json`), `WIP=1` Quick-Capture idea queue, and workspace-scoped Codex wake resolution.
+- **Omni-Entry Virtual Project Masters & Subscription Discipline (`docs/omni-entry-virtual-masters.md`, `agents/`):** Standing 3-tool pods per project (`Codex` + `Claude Code` + `Antigravity`) synced across all 3 projects (`MOBAflow`, `SentiX`, `AISwarmX`) within existing flat-rate plans (`ChatGPT Plus`, `Claude Pro`, `Google AI Ultra`; `Claude Fable 5.2` strictly prohibited) plus Advisory Cross-Project Bridge (`topic: "cross-project-insight"`).
+- **Multi-Project Live Dashboard & 24h Shipped Velocity (`MultiWorkspaceProvider.cs`, `VirtualProjectMastersBoard.tsx`, `RecentShippedTimelineCard.tsx`, `SwarmBusCard.tsx`):** Simultaneous 3-project Virtual Master Pods on `Live Operations`, PR-free local Git worktree & active lock visibility, accurate `24h Shipped Velocity` commit timeline with project filter pills, and SignalR live push across pod/seat/commit state changes.
+
+---
 
 ## [3.18.0] - 2026-11-28
 

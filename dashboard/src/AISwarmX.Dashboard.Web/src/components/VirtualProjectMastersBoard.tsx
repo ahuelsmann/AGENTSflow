@@ -1,4 +1,4 @@
-import { Badge, Card, Text, makeStyles, tokens } from '@fluentui/react-components';
+import { Badge, Card, Text, Tooltip, makeStyles, tokens } from '@fluentui/react-components';
 import {
   ArrowSwap16Regular,
   Branch16Regular,
@@ -30,6 +30,17 @@ const useStyles = makeStyles({
     flexDirection: 'column',
     gap: '10px'
   },
+  srOnly: {
+    position: 'absolute',
+    width: '1px',
+    height: '1px',
+    padding: 0,
+    margin: '-1px',
+    overflow: 'hidden',
+    clipPath: 'inset(50%)',
+    whiteSpace: 'nowrap',
+    border: 0
+  },
   bridgeBanner: {
     display: 'flex',
     flexWrap: 'wrap',
@@ -46,17 +57,19 @@ const useStyles = makeStyles({
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: '8px',
-    minWidth: 0
+    minWidth: 0,
+    flex: '1 1 320px'
   },
   bridgeText: {
     fontSize: tokens.fontSizeBase200,
     color: tokens.colorNeutralForeground2,
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-    maxWidth: '720px'
+    whiteSpace: 'normal',
+    wordBreak: 'break-word'
   },
   grid: {
+    listStyle: 'none',
+    margin: 0,
+    padding: 0,
     display: 'grid',
     gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
     gap: '12px',
@@ -64,7 +77,12 @@ const useStyles = makeStyles({
       gridTemplateColumns: 'minmax(0, 1fr)'
     }
   },
+  gridItem: {
+    display: 'flex',
+    minWidth: 0
+  },
   podCard: {
+    width: '100%',
     padding: '12px 14px',
     gap: '10px',
     backgroundColor: tokens.colorNeutralBackground1,
@@ -135,11 +153,13 @@ const useStyles = makeStyles({
   decisionText: {
     fontSize: tokens.fontSizeBase100,
     color: tokens.colorNeutralForeground3,
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap'
+    whiteSpace: 'normal',
+    wordBreak: 'break-word'
   },
   seatsList: {
+    listStyle: 'none',
+    margin: 0,
+    padding: 0,
     display: 'flex',
     flexDirection: 'column',
     gap: '6px'
@@ -203,6 +223,13 @@ const useStyles = makeStyles({
     whiteSpace: 'nowrap',
     flexShrink: 0
   },
+  focusTrigger: {
+    borderRadius: tokens.borderRadiusSmall,
+    ':focus-visible': {
+      outline: `2px solid ${tokens.colorStrokeFocus2}`,
+      outlineOffset: '2px'
+    }
+  },
   stripSection: {
     display: 'flex',
     flexWrap: 'wrap',
@@ -210,6 +237,15 @@ const useStyles = makeStyles({
     gap: '5px',
     paddingTop: '6px',
     borderTop: `1px solid ${tokens.colorNeutralStroke2}`
+  },
+  stripList: {
+    listStyle: 'none',
+    margin: 0,
+    padding: 0,
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: '5px'
   },
   stripLabel: {
     display: 'inline-flex',
@@ -219,6 +255,10 @@ const useStyles = makeStyles({
     fontWeight: tokens.fontWeightSemibold,
     color: tokens.colorNeutralForeground3,
     marginRight: '2px'
+  },
+  noticeText: {
+    fontSize: tokens.fontSizeBase100,
+    color: tokens.colorNeutralForeground2
   }
 });
 
@@ -253,7 +293,7 @@ function formatSeatState(effectiveState: string): {
     case 'reviewing':
       return { label: 'Reviewing', tone: 'warn', isActive: true };
     default:
-      return { label: 'Idle · 0 tok', tone: 'neutral', isActive: false };
+      return { label: 'Idle', tone: 'neutral', isActive: false };
   }
 }
 
@@ -283,10 +323,10 @@ function SeatRow({
   }
 
   const activitySummary =
-    activityParts.length > 0 ? activityParts.join(' · ') : 'Standby — 0 tok';
+    activityParts.length > 0 ? activityParts.join(' · ') : 'Standby — parked';
 
   return (
-    <div
+    <li
       className={styles.seatRow}
       style={{ borderLeft: `3px solid ${identity.solid}` }}
       data-testid={`seat-row-${seat.seatId}`}
@@ -296,28 +336,34 @@ function SeatRow({
           <ProfileBadge profile={seat.profile} isDark={isDark} />
           <span className={styles.seatName}>{seat.displayName}</span>
           {seat.isLead && (
-            <Badge
-              appearance="tint"
-              color="success"
-              size="small"
-              icon={<Star16Filled aria-hidden="true" />}
-              title="Holding active Lead Baton"
-            >
-              Lead
-            </Badge>
+            <Tooltip content="Holding active Lead Baton for this workspace" relationship="description">
+              <span tabIndex={0} className={styles.focusTrigger}>
+                <Badge
+                  appearance="tint"
+                  color="success"
+                  size="small"
+                  icon={<Star16Filled aria-hidden="true" />}
+                >
+                  Lead
+                </Badge>
+              </span>
+            </Tooltip>
           )}
           <span className={`${styles.seatModel} mono`}>{seat.model}</span>
         </div>
 
         <div className={styles.seatStateGroup}>
           {seat.activeLockCount > 0 && (
-            <ContextChip
-              size="small"
-              icon={<LockClosed16Regular aria-hidden="true" />}
-              title={`${seat.activeLockCount} active path lock(s)`}
+            <Tooltip
+              content={`${seat.activeLockCount} active path lock${seat.activeLockCount === 1 ? '' : 's'}`}
+              relationship="description"
             >
-              {seat.activeLockCount}
-            </ContextChip>
+              <span tabIndex={0} className={styles.focusTrigger}>
+                <ContextChip size="small" icon={<LockClosed16Regular aria-hidden="true" />}>
+                  {seat.activeLockCount}
+                </ContextChip>
+              </span>
+            </Tooltip>
           )}
           <StatusBadge
             tone={stateInfo.tone}
@@ -330,16 +376,18 @@ function SeatRow({
       </div>
 
       <div className={styles.seatActivityRow}>
-        <span className={styles.seatActivityText} title={activitySummary}>
-          {activitySummary}
-        </span>
+        <Tooltip content={activitySummary} relationship="description">
+          <span tabIndex={0} className={`${styles.seatActivityText} ${styles.focusTrigger}`}>
+            {activitySummary}
+          </span>
+        </Tooltip>
         {seat.lastUpdatedUtc && (
           <span className={`${styles.seatMeta} tabular`}>
             {formatRelativeTimeEn(seat.lastUpdatedUtc, nowMs)}
           </span>
         )}
       </div>
-    </div>
+    </li>
   );
 }
 
@@ -361,6 +409,7 @@ function ProjectPodCard({
   return (
     <Card
       className={styles.podCard}
+      role="article"
       aria-label={`Virtual Project Master ${pod.displayName}`}
     >
       <div className={styles.podHeader}>
@@ -368,13 +417,16 @@ function ProjectPodCard({
           <div className={styles.podTitleGroup}>
             <h3 className={styles.podTitle}>{pod.displayName}</h3>
             {pod.repoAvailable && pod.headShort ? (
-              <ContextChip
-                size="small"
-                mono
-                title={pod.headSubject ?? `HEAD ${pod.headShort}`}
+              <Tooltip
+                content={pod.headSubject ?? `HEAD ${pod.headShort}`}
+                relationship="description"
               >
-                HEAD {pod.headShort}
-              </ContextChip>
+                <span tabIndex={0} className={styles.focusTrigger}>
+                  <ContextChip size="small" mono>
+                    HEAD {pod.headShort}
+                  </ContextChip>
+                </span>
+              </Tooltip>
             ) : (
               <StatusBadge tone="neutral" size="small">
                 Repo offline
@@ -383,13 +435,20 @@ function ProjectPodCard({
           </div>
 
           {pod.isLeadActive && pod.leadAgent && (
-            <StatusBadge
-              tone="ok"
-              size="small"
-              icon={<Star16Filled aria-hidden="true" />}
+            <Tooltip
+              content={`Active Lead Baton held by ${pod.leadAgent}`}
+              relationship="description"
             >
-              Lead: {pod.leadAgent}
-            </StatusBadge>
+              <span tabIndex={0} className={styles.focusTrigger}>
+                <StatusBadge
+                  tone="ok"
+                  size="small"
+                  icon={<Star16Filled aria-hidden="true" />}
+                >
+                  Lead: {pod.leadAgent}
+                </StatusBadge>
+              </span>
+            </Tooltip>
           )}
         </div>
 
@@ -405,6 +464,15 @@ function ProjectPodCard({
             {pod.queuedIdeaCount} idea{pod.queuedIdeaCount === 1 ? '' : 's'}
           </ContextChip>
         </div>
+
+        {pod.statusNotice && (
+          <div className={styles.countersRow}>
+            <StatusBadge tone="warn" size="small">
+              Git degraded
+            </StatusBadge>
+            <Text className={styles.noticeText}>{pod.statusNotice}</Text>
+          </div>
+        )}
       </div>
 
       <div className={styles.roterFadenBox}>
@@ -419,13 +487,13 @@ function ProjectPodCard({
           {pod.currentSlice?.trim() ? `Slice: ${pod.currentSlice}` : 'Awaiting next slice'}
         </Text>
         {latestDecision && (
-          <Text className={styles.decisionText} title={latestDecision}>
+          <Text className={styles.decisionText}>
             Decision: {latestDecision}
           </Text>
         )}
       </div>
 
-      <div className={styles.seatsList} aria-label={`${pod.displayName} Virtual Master Seats`}>
+      <ul role="list" className={styles.seatsList} aria-label={`${pod.displayName} Virtual Master Seats`}>
         {pod.seats.map((seat) => (
           <SeatRow
             key={`${pod.workspaceId}-${seat.seatId}`}
@@ -435,39 +503,55 @@ function ProjectPodCard({
             styles={styles}
           />
         ))}
-      </div>
+      </ul>
 
       {(pod.activeWorktrees.length > 0 || visibleIdeas.length > 0) && (
         <div>
           {pod.activeWorktrees.length > 0 && (
-            <div className={styles.stripSection} aria-label={`${pod.displayName} active worktrees`}>
+            <div className={styles.stripSection}>
               <span className={styles.stripLabel}>
                 <Branch16Regular aria-hidden="true" />
                 <span>Worktrees</span>
               </span>
-              {pod.activeWorktrees.map((wt) => (
-                <ContextChip key={wt.folderName} size="small" mono title={wt.folderName}>
-                  {wt.branch}
-                </ContextChip>
-              ))}
+              <ul role="list" className={styles.stripList} aria-label={`${pod.displayName} active worktrees`}>
+                {pod.activeWorktrees.map((wt) => (
+                  <li key={wt.folderName}>
+                    <Tooltip content={`Worktree path: ${wt.folderName}`} relationship="description">
+                      <span tabIndex={0} className={styles.focusTrigger}>
+                        <ContextChip size="small" mono>
+                          {wt.branch}
+                        </ContextChip>
+                      </span>
+                    </Tooltip>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
 
           {visibleIdeas.length > 0 && (
-            <div className={styles.stripSection} aria-label={`${pod.displayName} queued ideas`}>
+            <div className={styles.stripSection}>
               <span className={styles.stripLabel}>
                 <Lightbulb16Regular aria-hidden="true" />
                 <span>Ideas</span>
               </span>
-              {visibleIdeas.map((idea) => (
-                <ContextChip
-                  key={idea.id}
-                  size="small"
-                  title={idea.details ?? idea.title}
-                >
-                  {`P${idea.priority}: ${idea.title}${idea.issueNumber ? ` (#${idea.issueNumber})` : ''}`}
-                </ContextChip>
-              ))}
+              <ul role="list" className={styles.stripList} aria-label={`${pod.displayName} queued ideas`}>
+                {visibleIdeas.map((idea) => {
+                  const label = `P${idea.priority}: ${idea.title}${idea.issueNumber ? ` (#${idea.issueNumber})` : ''}`;
+                  return (
+                    <li key={idea.id}>
+                      <Tooltip
+                        content={idea.details?.trim() ? idea.details : idea.title}
+                        relationship="description"
+                      >
+                        <span tabIndex={0} className={styles.focusTrigger}>
+                          <ContextChip size="small">{label}</ContextChip>
+                        </span>
+                      </Tooltip>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           )}
         </div>
@@ -494,8 +578,14 @@ export function VirtualProjectMastersBoard({
       className={styles.section}
       aria-label="Multi-Project Virtual Masters Board"
     >
+      <h2 className={styles.srOnly}>Multi-Project Virtual Masters</h2>
+
       {latestCrossProject && (
-        <div className={styles.bridgeBanner} aria-label="Cross-Project Bridge">
+        <div
+          className={styles.bridgeBanner}
+          role="region"
+          aria-label="Cross-Project Bridge"
+        >
           <div className={styles.bridgeGroup}>
             <StatusBadge tone="warn" size="small" icon={<ArrowSwap16Regular aria-hidden="true" />}>
               Cross-Project Bridge ({multiWorkspace.crossProjectMessages.length})
@@ -504,7 +594,7 @@ export function VirtualProjectMastersBoard({
               {latestCrossProject.sender} → {latestCrossProject.recipient}
             </ContextChip>
             <ContextChip size="small">{latestCrossProject.topic}</ContextChip>
-            <Text className={styles.bridgeText} title={latestCrossProject.body}>
+            <Text className={styles.bridgeText}>
               {latestCrossProject.body}
             </Text>
           </div>
@@ -514,17 +604,18 @@ export function VirtualProjectMastersBoard({
         </div>
       )}
 
-      <div className={styles.grid}>
+      <ul role="list" className={styles.grid} aria-label="Workspace Virtual Master Pods">
         {multiWorkspace.projects.map((pod) => (
-          <ProjectPodCard
-            key={pod.workspaceId}
-            pod={pod}
-            nowMs={nowMs}
-            isDark={isDark}
-            styles={styles}
-          />
+          <li key={pod.workspaceId} className={styles.gridItem}>
+            <ProjectPodCard
+              pod={pod}
+              nowMs={nowMs}
+              isDark={isDark}
+              styles={styles}
+            />
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }

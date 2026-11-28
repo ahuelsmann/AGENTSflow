@@ -5,6 +5,7 @@ import {
   Link,
   Text,
   ToggleButton,
+  Tooltip,
   makeStyles,
   tokens
 } from '@fluentui/react-components';
@@ -55,6 +56,9 @@ const useStyles = makeStyles({
     flexWrap: 'wrap'
   },
   list: {
+    listStyle: 'none',
+    margin: 0,
+    padding: 0,
     display: 'flex',
     flexDirection: 'column',
     gap: '6px'
@@ -85,9 +89,8 @@ const useStyles = makeStyles({
   subject: {
     fontSize: tokens.fontSizeBase200,
     color: tokens.colorNeutralForeground1,
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
+    whiteSpace: 'normal',
+    wordBreak: 'break-word',
     minWidth: 0,
     flex: '1 1 auto'
   },
@@ -95,7 +98,8 @@ const useStyles = makeStyles({
     fontSize: tokens.fontSizeBase200,
     color: tokens.colorNeutralForeground2,
     whiteSpace: 'nowrap',
-    flexShrink: 0
+    flexShrink: 0,
+    borderRadius: tokens.borderRadiusSmall
   },
   footerRow: {
     display: 'flex',
@@ -157,6 +161,9 @@ export function RecentShippedTimelineCard({
     : filteredCommits.slice(0, DEFAULT_VISIBLE_LIMIT);
   const hiddenCount = Math.max(0, filteredCommits.length - visibleCommits.length);
 
+  const commitLabel = multiWorkspace.totalCommits24h === 1 ? 'commit' : 'commits';
+  const projectLabel = multiWorkspace.activeWorkspaces24h === 1 ? 'project' : 'projects';
+
   return (
     <section aria-label="24h Shipped Velocity">
       <Card className={styles.card}>
@@ -169,8 +176,8 @@ export function RecentShippedTimelineCard({
               size="small"
             >
               <span className="tabular">
-                {multiWorkspace.totalCommits24h} commits across{' '}
-                {multiWorkspace.activeWorkspaces24h} projects in 24h
+                {multiWorkspace.totalCommits24h} {commitLabel} across{' '}
+                {multiWorkspace.activeWorkspaces24h} {projectLabel} in 24h
               </span>
             </StatusBadge>
           </div>
@@ -207,9 +214,9 @@ export function RecentShippedTimelineCard({
             No commits shipped in the last 24h{activeFilter !== 'all' ? ` for ${activeFilter}` : ''}.
           </Text>
         ) : (
-          <div className={styles.list}>
+          <ul className={styles.list} aria-label="Commits shipped in the last 24 hours">
             {visibleCommits.map((item) => (
-              <div key={`${item.workspaceId}-${item.commitSha}`} className={styles.row}>
+              <li key={`${item.workspaceId}-${item.commitSha}`} className={styles.row}>
                 <div className={styles.rowLeft}>
                   <ContextChip size="small">{item.projectName}</ContextChip>
                   <Link
@@ -217,22 +224,20 @@ export function RecentShippedTimelineCard({
                     target="_blank"
                     rel="noreferrer"
                     className={`${styles.shaLink} mono`}
+                    aria-label={`Commit ${item.shortSha} in ${item.projectName}: ${item.subject} (opens in new tab)`}
                   >
                     {item.shortSha}
                   </Link>
-                  <Text className={styles.subject} title={item.subject}>
-                    {item.subject}
-                  </Text>
+                  <Text className={styles.subject}>{item.subject}</Text>
                 </div>
-                <span
-                  className={`${styles.timestamp} tabular`}
-                  title={formatAbsoluteEn(item.committedAtUtc)}
-                >
-                  {formatRelativeTimeEn(item.committedAtUtc, nowMs)}
-                </span>
-              </div>
+                <Tooltip content={formatAbsoluteEn(item.committedAtUtc)} relationship="description">
+                  <span tabIndex={0} className={`${styles.timestamp} tabular`}>
+                    {formatRelativeTimeEn(item.committedAtUtc, nowMs)}
+                  </span>
+                </Tooltip>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
 
         {filteredCommits.length > DEFAULT_VISIBLE_LIMIT && (

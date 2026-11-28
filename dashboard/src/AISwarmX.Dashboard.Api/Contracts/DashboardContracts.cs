@@ -525,7 +525,9 @@ public sealed record WorkspaceProjectPodInfo(
     IReadOnlyList<WorktreeInfo> ActiveWorktrees,
     int ActiveLockCount,
     int QueuedIdeaCount,
-    IReadOnlyList<SwarmBusIdeaInfo> QueuedIdeas);
+    IReadOnlyList<SwarmBusIdeaInfo> QueuedIdeas,
+    int Commits24hCount = 0,
+    string? StatusNotice = null);
 
 public sealed record ShippedCommitInfo(
     string WorkspaceId,

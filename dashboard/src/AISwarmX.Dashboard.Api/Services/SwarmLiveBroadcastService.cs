@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Options;
 using AISwarmX.Dashboard.Api.Configuration;
@@ -219,9 +221,67 @@ public sealed class SwarmLiveBroadcastService(
             monitorKey,
             snapshot.SwarmBus?.UnreadCount ?? 0,
             snapshot.SwarmBus?.ActiveLockCount ?? 0,
-            snapshot.MultiWorkspace?.TotalCommits24h ?? 0,
-            snapshot.MultiWorkspace?.Projects.Sum(static p => p.ActiveWorktrees.Count) ?? 0,
-            snapshot.MultiWorkspace?.Projects.Sum(static p => p.QueuedIdeaCount) ?? 0);
+            BuildMultiWorkspaceFingerprint(snapshot.MultiWorkspace));
+    }
+
+    internal static string BuildMultiWorkspaceFingerprint(MultiWorkspaceSummary? summary)
+    {
+        if (summary is null)
+        {
+            return string.Empty;
+        }
+
+        var sb = new StringBuilder();
+        sb.Append(summary.TotalCommits24h)
+          .Append('|').Append(summary.ActiveWorkspaces24h)
+          .Append('|').Append(summary.Source.Status)
+          .Append('|').Append(summary.CrossProjectMessages.Count)
+          .Append('|').Append(summary.CrossProjectMessages.FirstOrDefault()?.Id ?? 0);
+
+        foreach (var c in summary.RecentShipped24h)
+        {
+            sb.Append('|').Append(c.WorkspaceId).Append(':').Append(c.CommitSha);
+        }
+
+        foreach (var pod in summary.Projects)
+        {
+            sb.Append("||").Append(pod.WorkspaceId)
+              .Append(':').Append(pod.RepoAvailable ? '1' : '0')
+              .Append(':').Append(pod.HeadShort ?? string.Empty)
+              .Append(':').Append(pod.LeadAgent ?? string.Empty)
+              .Append(':').Append(pod.IsLeadActive ? '1' : '0')
+              .Append(':').Append(pod.ActiveGoal ?? string.Empty)
+              .Append(':').Append(pod.CurrentSlice ?? string.Empty)
+              .Append(':').Append(pod.Decisions.Count)
+              .Append(':').Append(pod.Decisions.LastOrDefault() ?? string.Empty)
+              .Append(':').Append(pod.Commits24hCount)
+              .Append(':').Append(pod.ActiveLockCount)
+              .Append(':').Append(pod.QueuedIdeaCount)
+              .Append(':').Append(pod.StatusNotice ?? string.Empty);
+
+            foreach (var seat in pod.Seats)
+            {
+                sb.Append(';').Append(seat.SeatId)
+                  .Append('=').Append(seat.Model)
+                  .Append('/').Append(seat.EffectiveState)
+                  .Append('/').Append(seat.IsLead ? '1' : '0')
+                  .Append('/').Append(seat.Activity ?? string.Empty)
+                  .Append('/').Append(seat.ActiveLockCount);
+            }
+
+            foreach (var wt in pod.ActiveWorktrees)
+            {
+                sb.Append(';').Append("wt:").Append(wt.Branch).Append('@').Append(wt.HeadShort);
+            }
+
+            foreach (var idea in pod.QueuedIdeas)
+            {
+                sb.Append(';').Append("idea:").Append(idea.Id).Append(':').Append(idea.Priority).Append(':').Append(idea.Title);
+            }
+        }
+
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString()));
+        return Convert.ToHexString(hash);
     }
 
     private async Task<string> PublishSnapshotIfChangedAsync(string previousKey, CancellationToken cancellationToken)

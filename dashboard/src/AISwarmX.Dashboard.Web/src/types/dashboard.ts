@@ -403,6 +403,8 @@ export interface WorkspaceProjectPodInfo {
   activeLockCount: number;
   queuedIdeaCount: number;
   queuedIdeas: SwarmBusIdeaInfo[];
+  commits24hCount?: number;
+  statusNotice?: string | null;
 }
 
 export interface ShippedCommitInfo {
