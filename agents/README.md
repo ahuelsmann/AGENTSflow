@@ -14,6 +14,8 @@ When copying `agents/antigravity/agents/head-of-ai-strategy.md` or `agents/antig
 
 For **`Claude Monitor` (`COO`) Kanban `Ready` intake** (maintainer `Planned` → `Ready` + manual ping in the standing local `Claude Monitor` session), see the kickoff playbook and prompt template in [`docs/claude-ready-intake-task.md`](../docs/claude-ready-intake-task.md).
 
+For the **3×3 Omni-Entry Virtual Project Master Protocol (`SwarmBus v2.1`, Issue #68)** — covering standing `codex` / `claude-opus` / `antigravity-gemini` masters per workspace (`mobaflow`, `sentix`, `mobadev` / `aiswarmx`), `Lead-on-Input` turn lifecycle (`bus_project_sync`, `bus_sessions`, `bus_start_work` / `bus_locks` No-Ghost-Work rule, workspace-scoped `bus_send(..., wake: true)`), `WIP = 1` quick-capture (`bus_ideas`), subscription-aware quota routing (`ChatGPT Plus` · `Claude Pro` · `Google AI Ultra`), and the advisory cross-project bridge (`cross-project-insight`) — see [`docs/omni-entry-virtual-masters.md`](../docs/omni-entry-virtual-masters.md).
+
 ## Antigravity frontmatter rule
 
 Do **not** add a raw `model: <model-id>` field (such as `gemini-pro-orchestrator-neon`) to the YAML frontmatter of `.md` files in `~/.gemini/config/agents/`. The Antigravity loader silently ignores agent files with explicit model IDs in frontmatter. Instead, select the model in the Antigravity UI picker or via CLI flag (`agy --agent <name> --model <model-id>`).

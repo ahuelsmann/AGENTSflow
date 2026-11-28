@@ -1,0 +1,147 @@
+# Omni-Entry Virtual Project Master Protocol (`SwarmBus v2.1`, Issue #68)
+
+This document defines the standing **3×3 Virtual Project Master Matrix**, **Omni-Entry (`Lead-on-Input`) Turn Lifecycle**, **Quick-Capture Idea Queue**, **Subscription-Aware Quota Routing**, and **Advisory Cross-Project Bridge** across **ChatGPT Codex**, **Claude Code**, and **Antigravity**.
+
+---
+
+## 1. 3×3 Virtual Project Master Matrix
+
+Each configured workspace (`mobaflow`, `sentix`, and `mobadev` / `aiswarmx`) maintains **3 standing project master sessions** across the 3 tool and model families:
+
+| Workspace (`workspace_id`) | `codex` (ChatGPT Codex · `P2`) | `claude-opus` (Claude Code · `P1`) | `antigravity-gemini` (Antigravity · `P3`) |
+| :--- | :--- | :--- | :--- |
+| **`mobaflow`** | `GPT-6.2 Sol` (`gpt-6.2-sol`) + `GPT-6.2 Astra` (`gpt-6.2-astra`) | `Claude Opus 5.5` (`claude-opus-5-5`) + `Claude Sonnet 5.5` (`P4`) | `Gemini 4 Carbon` (`gemini-4-carbon-medium`) + `Gemini 4 Hydrogen` (`P4`) |
+| **`sentix`** | `GPT-6.2 Sol` (`gpt-6.2-sol`) + `GPT-6.2 Astra` (`gpt-6.2-astra`) | `Claude Opus 5.5` (`claude-opus-5-5`) + `Claude Sonnet 5.5` (`P4`) | `Gemini 4 Carbon` (`gemini-4-carbon-medium`) + `Gemini 4 Hydrogen` (`P4`) |
+| **`mobadev` / `aiswarmx`** | `GPT-6.2 Sol` (`gpt-6.2-sol`) + `GPT-6.2 Astra` (`gpt-6.2-astra`) | `Claude Opus 5.5` (`claude-opus-5-5`) + `Claude Sonnet 5.5` (`P4`) | `Gemini 4 Carbon` (`gemini-4-carbon-medium`) + `Gemini 4 Hydrogen` (`P4`) |
+
+- **`codex` (`ChatGPT Codex`, `P2`):** Runs `GPT-6.2 Sol` as Technical Director / build & repo precision lead and delegates routine edits, tests, and searches to `GPT-6.2 Astra`.
+- **`claude-opus` (`Claude Code`, `P1`):** Runs `Claude Opus 5.5` as Architecture / Safety / COO lead and delegates routine `P4` slices to `Claude Sonnet 5.5`. `Claude Haiku 4.5` is strictly restricted to read-only `Explore` searches; **`Claude Fable 5.2` is strictly prohibited everywhere**.
+- **`antigravity-gemini` (`Antigravity`, `P3`):** Runs `Gemini 4 Carbon` for strategy, system context, and UI/UX while dispatching fast inner execution turns to `Gemini 4 Hydrogen`. Antigravity additionally hosts the **`AiSwarmX Antigravity Opus`** (`P1`) fresh review pool and **`GPT-OSS 120B`** (`P2`) failover pool.
+
+---
+
+## 2. Omni-Entry (`Lead-on-Input`) Turn Lifecycle (`SwarmBus v2.1`)
+
+The maintainer can type into **any** of the 3 standing tool sessions of a project at any time without worrying which tool spoke last. Every project master follows the 3-step turn lifecycle on `mobai-swarm-bus`:
+
+### Step 1 — On User Input (`<10 ms` Sync & Baton Claim)
+
+Immediately claim the project lead baton and synchronize project state:
+
+```text
+bus_project_sync(
+  action: "claim-turn",
+  workspace_id: "<project>",
+  agent: "<self>",
+  session_id: "<thread-or-conv-id>",
+  tool: "<tool>",
+  model: "<model>",
+  state: "planning",
+  activity: "<short summary>"
+)
+```
+
+- Atomically transfers the workspace lead baton to `<self>` (recording `previousLeadAgent` if another session held an active lease).
+- Synchronizes `activeGoal` and up to the last **20** architectural/product `decisions`.
+- Returns sibling `sessions`, `queuedIdeas`, and `unreadMessages` in one roundtrip (`<10 ms`).
+
+### Step 2 — During Execution (Heartbeat, Path Locks & Sibling Wake)
+
+- **Live Progress Heartbeat:** Emit state transitions via `bus_sessions`:
+  ```text
+  bus_sessions(
+    action: "heartbeat",
+    workspace_id: "<project>",
+    agent: "<self>",
+    state: "building" | "testing" | "reviewing",
+    activity: "<live step>",
+    issue_number: <n>,
+    branch: "<branch>"
+  )
+  ```
+- **No-Ghost-Work Rule (`bus_start_work` / `bus_locks`):** Claim overlap-checked repo-relative path locks via `bus_start_work` or `bus_locks(action: "claim", workspace_id: "<project>", agent: "<self>", paths: [...])` **before** editing files — even on PR-free repositories such as `SentiX` and `AISwarmX`.
+- **Workspace-Scoped Sibling Delegation & Auto-Wake:** Delegate tasks to sibling sessions in the same project via:
+  ```text
+  bus_send(
+    workspace_id: "<project>",
+    from: "<self>",
+    to: "codex" | "claude-opus" | "antigravity-gemini",
+    topic: "<topic>",
+    body: "<concise handoff>",
+    wake: true
+  )
+  ```
+  `SwarmBus v2.1` resolves `agent_sessions` for `(workspace_id, "codex")` and automatically wakes that workspace's registered Codex thread.
+
+### Step 3 — On Turn Completion (Record Decisions, Release Baton & Park Idle)
+
+1. Persist key architectural/product decisions and release the lead baton:
+   ```text
+   bus_project_sync(
+     action: "update",
+     workspace_id: "<project>",
+     agent: "<self>",
+     current_slice: "...",
+     decision: "...",
+     release_lead: true
+   )
+   ```
+2. Park the session at zero tokens:
+   ```text
+   bus_sessions(
+     action: "heartbeat",
+     workspace_id: "<project>",
+     agent: "<self>",
+     state: "idle"
+   )
+   ```
+
+---
+
+## 3. Quick-Capture Idea Queue (`WIP = 1` Protection)
+
+When the maintainer drops a spontaneous idea (for example `"Idee: ..."`) while a slice is already in flight:
+
+1. Immediately persist it without interrupting or context-switching the active build:
+   ```text
+   bus_ideas(
+     action: "add",
+     workspace_id: "<project>",
+     agent: "<self>",
+     title: "...",
+     details: "...",
+     priority: 0..3
+   )
+   ```
+2. Confirm in **1 sentence** and continue the active slice (`WIP = 1` protection).
+3. Review (`bus_ideas(action: "list", workspace_id: "<project>")`) and promote (`bus_ideas(action: "update", id: <id>, workspace_id: "<project>", status: "promoted", issue_number: <n>)`) once active WIP clears.
+
+---
+
+## 4. Subscription-Aware Quota Routing (`0 €` Extra Cost)
+
+All 3 active subscriptions are utilized by strength with zero additional API spend:
+
+| Subscription / Plan | Client & Pool | Primary Routing Focus | Quota-Preservation Strategy |
+| :--- | :--- | :--- | :--- |
+| **`Google AI Ultra`** | Antigravity (`antigravity-gemini`, `AiSwarmX Antigravity Opus`) | High-volume repo/context exploration, WinUI/MAUI UI/UX, `Gemini 4 Hydrogen` subagent builds, and fresh `Opus 5.5` partner-pool reviews | Absorbs bulk exploration and default `Fresh Independent P1 Final Reviews` while shielding Anthropic's 5-hour window; `GPT-OSS 120B` covers `P2` failover |
+| **`ChatGPT Plus`** | ChatGPT Codex (`codex`) | `GPT-6.2 Sol` precision repo/build-graph/TD reviews and Spec Kit consistency | Delegates routine edits, test runs, and repo searches to `GPT-6.2 Astra` to preserve `GPT-6.2 Sol` headroom |
+| **`Claude Pro`** | Claude Code (`claude-opus`) | `Claude Opus 5.5` architecture, concurrency/risk safety invariants, COO intake, and high-stakes reviews | Preserves the 5-hour rolling window by routing routine implementation/triage to `Claude Sonnet 5.5` and read-only `Explore` to `Claude Haiku 4.5` (`Claude Fable 5.2` strictly prohibited) |
+
+---
+
+## 5. Advisory Cross-Project Bridge
+
+Project Masters collaborate across workspace boundaries strictly via advisory Swarm Bus messages:
+
+```text
+bus_send(
+  workspace_id: "<target-project>",
+  from: "<self>",
+  to: "<target-agent-or-all>",
+  topic: "cross-project-insight",
+  body: "<reusable pattern, API contract, or feature request>"
+)
+```
+
+- **Strict Boundary:** A Project Master **never** edits files directly inside a foreign repository; the target workspace's own standing masters claim locks and implement changes inside their own workspace.
