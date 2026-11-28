@@ -317,12 +317,112 @@ export interface SwarmBusLockInfo {
   workspaceId?: string | null;
 }
 
+export interface SwarmBusSessionInfo {
+  workspaceId: string;
+  agent: string;
+  sessionId?: string | null;
+  tool?: string | null;
+  model?: string | null;
+  state: string;
+  effectiveState: string;
+  activity?: string | null;
+  issueNumber?: number | null;
+  branch?: string | null;
+  registeredAtUtc: string;
+  updatedAtUtc: string;
+  activityExpiresUtc?: string | null;
+}
+
+export interface SwarmBusProjectStateInfo {
+  workspaceId: string;
+  activeGoal?: string | null;
+  currentSlice?: string | null;
+  leadAgent?: string | null;
+  leadLeaseExpiresUtc?: string | null;
+  isLeadActive: boolean;
+  decisions: string[];
+  updatedAtUtc: string;
+  updatedBy: string;
+}
+
+export interface SwarmBusIdeaInfo {
+  id: number;
+  workspaceId: string;
+  title: string;
+  details?: string | null;
+  priority: number;
+  status: string;
+  issueNumber?: number | null;
+  createdBy: string;
+  createdAtUtc: string;
+  updatedAtUtc: string;
+}
+
 export interface SwarmBusResponse {
   generatedAtUtc: string;
   unreadCount: number;
   activeLockCount: number;
   recentMessages: SwarmBusMessageInfo[];
   activeLocks: SwarmBusLockInfo[];
+  source: SourceHealth;
+  sessions?: SwarmBusSessionInfo[] | null;
+  projects?: SwarmBusProjectStateInfo[] | null;
+  queuedIdeas?: SwarmBusIdeaInfo[] | null;
+}
+
+export interface VirtualMasterSeatInfo {
+  seatId: string;
+  tool: string;
+  profile: string;
+  displayName: string;
+  model: string;
+  effectiveState: string;
+  isLead: boolean;
+  activity?: string | null;
+  issueNumber?: number | null;
+  branch?: string | null;
+  activeLockCount: number;
+  lastUpdatedUtc?: string | null;
+}
+
+export interface WorkspaceProjectPodInfo {
+  workspaceId: string;
+  displayName: string;
+  githubRepository: string;
+  repoAvailable: boolean;
+  headShort?: string | null;
+  headSubject?: string | null;
+  headCommittedAtUtc?: string | null;
+  activeGoal?: string | null;
+  currentSlice?: string | null;
+  leadAgent?: string | null;
+  isLeadActive: boolean;
+  decisions: string[];
+  seats: VirtualMasterSeatInfo[];
+  activeWorktrees: WorktreeInfo[];
+  activeLockCount: number;
+  queuedIdeaCount: number;
+  queuedIdeas: SwarmBusIdeaInfo[];
+}
+
+export interface ShippedCommitInfo {
+  workspaceId: string;
+  projectName: string;
+  githubRepository: string;
+  commitSha: string;
+  shortSha: string;
+  subject: string;
+  committedAtUtc: string;
+  commitUrl: string;
+}
+
+export interface MultiWorkspaceSummary {
+  generatedAtUtc: string;
+  projects: WorkspaceProjectPodInfo[];
+  recentShipped24h: ShippedCommitInfo[];
+  totalCommits24h: number;
+  activeWorkspaces24h: number;
+  crossProjectMessages: SwarmBusMessageInfo[];
   source: SourceHealth;
 }
 
@@ -338,6 +438,7 @@ export interface DashboardSnapshot {
   hygiene: HygieneResponse;
   changelogVersion?: string | null;
   swarmBus?: SwarmBusResponse | null;
+  multiWorkspace?: MultiWorkspaceSummary | null;
 }
 
 export type ThemePreference = 'system' | 'light' | 'dark';

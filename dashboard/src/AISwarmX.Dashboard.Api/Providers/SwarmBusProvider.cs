@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using AISwarmX.Dashboard.Api.Configuration;
 using AISwarmX.Dashboard.Api.Contracts;
@@ -27,7 +28,10 @@ public class SwarmBusProvider
                 ActiveLockCount: 0,
                 RecentMessages: [],
                 ActiveLocks: [],
-                Source: new SourceHealth("ok", now, "Swarm bus not initialized yet.")));
+                Source: new SourceHealth("ok", now, "Swarm bus not initialized yet."),
+                Sessions: [],
+                Projects: [],
+                QueuedIdeas: []));
         }
 
         try
@@ -111,13 +115,20 @@ public class SwarmBusProvider
                 }
             }
 
+            var sessions = ReadSessions(connection, now);
+            var projects = ReadProjects(connection, now);
+            var queuedIdeas = ReadQueuedIdeas(connection, now);
+
             return Task.FromResult(new SwarmBusResponse(
                 GeneratedAtUtc: now,
                 UnreadCount: unreadCount,
                 ActiveLockCount: locks.Count,
                 RecentMessages: messages,
                 ActiveLocks: locks,
-                Source: new SourceHealth("ok", now)));
+                Source: new SourceHealth("ok", now),
+                Sessions: sessions,
+                Projects: projects,
+                QueuedIdeas: queuedIdeas));
         }
         catch (SqliteException ex) when (SqliteReadOnlyHelper.IsBusyOrLocked(ex))
         {
@@ -127,7 +138,10 @@ public class SwarmBusProvider
                 ActiveLockCount: 0,
                 RecentMessages: [],
                 ActiveLocks: [],
-                Source: new SourceHealth("degraded", now, $"Swarm bus SQLite busy: {ex.Message}")));
+                Source: new SourceHealth("degraded", now, $"Swarm bus SQLite busy: {ex.Message}"),
+                Sessions: [],
+                Projects: [],
+                QueuedIdeas: []));
         }
         catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException)
         {
@@ -137,8 +151,174 @@ public class SwarmBusProvider
                 ActiveLockCount: 0,
                 RecentMessages: [],
                 ActiveLocks: [],
-                Source: new SourceHealth("degraded", now, $"Swarm bus read failed: {ex.Message}")));
+                Source: new SourceHealth("degraded", now, $"Swarm bus read failed: {ex.Message}"),
+                Sessions: [],
+                Projects: [],
+                QueuedIdeas: []));
         }
+    }
+
+    private static List<SwarmBusSessionInfo> ReadSessions(SqliteConnection connection, DateTimeOffset now)
+    {
+        if (!SqliteMasterHasTable(connection, "agent_sessions"))
+        {
+            return [];
+        }
+
+        var list = new List<SwarmBusSessionInfo>();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT workspace_id, agent, session_id, tool, model, state, activity,
+                   issue_number, branch, registered_at_utc, updated_at_utc, activity_expires_utc
+            FROM agent_sessions
+            ORDER BY workspace_id ASC, updated_at_utc DESC, agent ASC
+            """;
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            var state = reader.IsDBNull(5) ? "idle" : reader.GetString(5);
+            if (string.IsNullOrWhiteSpace(state))
+            {
+                state = "idle";
+            }
+
+            var activityExpiresUtc = reader.IsDBNull(11)
+                ? (DateTimeOffset?)null
+                : ParseNullableUtc(reader.GetString(11));
+
+            var effectiveState = !state.Equals("idle", StringComparison.OrdinalIgnoreCase) &&
+                                 (!activityExpiresUtc.HasValue || activityExpiresUtc.Value <= now)
+                ? "idle"
+                : state;
+
+            list.Add(new SwarmBusSessionInfo(
+                WorkspaceId: reader.IsDBNull(0) ? string.Empty : reader.GetString(0),
+                Agent: reader.IsDBNull(1) ? string.Empty : reader.GetString(1),
+                SessionId: reader.IsDBNull(2) ? null : reader.GetString(2),
+                Tool: reader.IsDBNull(3) ? null : reader.GetString(3),
+                Model: reader.IsDBNull(4) ? null : reader.GetString(4),
+                State: state,
+                EffectiveState: effectiveState,
+                Activity: reader.IsDBNull(6) ? null : reader.GetString(6),
+                IssueNumber: reader.IsDBNull(7) ? null : reader.GetInt32(7),
+                Branch: reader.IsDBNull(8) ? null : reader.GetString(8),
+                RegisteredAtUtc: ParseUtc(reader.IsDBNull(9) ? string.Empty : reader.GetString(9), now),
+                UpdatedAtUtc: ParseUtc(reader.IsDBNull(10) ? string.Empty : reader.GetString(10), now),
+                ActivityExpiresUtc: activityExpiresUtc));
+        }
+
+        return list;
+    }
+
+    private static List<SwarmBusProjectStateInfo> ReadProjects(SqliteConnection connection, DateTimeOffset now)
+    {
+        if (!SqliteMasterHasTable(connection, "project_state"))
+        {
+            return [];
+        }
+
+        var list = new List<SwarmBusProjectStateInfo>();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT workspace_id, active_goal, current_slice, lead_agent,
+                   lead_lease_expires_utc, decisions_json, updated_at_utc, updated_by
+            FROM project_state
+            ORDER BY workspace_id ASC
+            """;
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            var leadAgent = reader.IsDBNull(3) ? null : reader.GetString(3);
+            var leadLeaseExpiresUtc = reader.IsDBNull(4)
+                ? (DateTimeOffset?)null
+                : ParseNullableUtc(reader.GetString(4));
+            var isLeadActive = !string.IsNullOrWhiteSpace(leadAgent) &&
+                               leadLeaseExpiresUtc.HasValue &&
+                               leadLeaseExpiresUtc.Value > now;
+            var decisions = ParseDecisionsJson(reader.IsDBNull(5) ? null : reader.GetString(5));
+
+            list.Add(new SwarmBusProjectStateInfo(
+                WorkspaceId: reader.IsDBNull(0) ? string.Empty : reader.GetString(0),
+                ActiveGoal: reader.IsDBNull(1) ? null : reader.GetString(1),
+                CurrentSlice: reader.IsDBNull(2) ? null : reader.GetString(2),
+                LeadAgent: leadAgent,
+                LeadLeaseExpiresUtc: leadLeaseExpiresUtc,
+                IsLeadActive: isLeadActive,
+                Decisions: decisions,
+                UpdatedAtUtc: ParseUtc(reader.IsDBNull(6) ? string.Empty : reader.GetString(6), now),
+                UpdatedBy: reader.IsDBNull(7) ? string.Empty : reader.GetString(7)));
+        }
+
+        return list;
+    }
+
+    private static List<SwarmBusIdeaInfo> ReadQueuedIdeas(SqliteConnection connection, DateTimeOffset now)
+    {
+        if (!SqliteMasterHasTable(connection, "project_ideas"))
+        {
+            return [];
+        }
+
+        var list = new List<SwarmBusIdeaInfo>();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, workspace_id, title, details, priority, status,
+                   issue_number, created_by, created_at_utc, updated_at_utc
+            FROM project_ideas
+            WHERE status = 'queued'
+            ORDER BY priority ASC, id ASC
+            """;
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            list.Add(new SwarmBusIdeaInfo(
+                Id: reader.GetInt64(0),
+                WorkspaceId: reader.IsDBNull(1) ? string.Empty : reader.GetString(1),
+                Title: reader.IsDBNull(2) ? string.Empty : reader.GetString(2),
+                Details: reader.IsDBNull(3) ? null : reader.GetString(3),
+                Priority: reader.IsDBNull(4) ? 2 : reader.GetInt32(4),
+                Status: reader.IsDBNull(5) ? "queued" : reader.GetString(5),
+                IssueNumber: reader.IsDBNull(6) ? null : reader.GetInt32(6),
+                CreatedBy: reader.IsDBNull(7) ? string.Empty : reader.GetString(7),
+                CreatedAtUtc: ParseUtc(reader.IsDBNull(8) ? string.Empty : reader.GetString(8), now),
+                UpdatedAtUtc: ParseUtc(reader.IsDBNull(9) ? string.Empty : reader.GetString(9), now)));
+        }
+
+        return list;
+    }
+
+    private static IReadOnlyList<string> ParseDecisionsJson(string? rawJson)
+    {
+        if (string.IsNullOrWhiteSpace(rawJson))
+        {
+            return [];
+        }
+
+        try
+        {
+            var parsed = JsonSerializer.Deserialize<List<string?>>(rawJson);
+            if (parsed is null || parsed.Count == 0)
+            {
+                return [];
+            }
+
+            return parsed
+                .Where(item => !string.IsNullOrWhiteSpace(item))
+                .Select(item => item!.Trim())
+                .ToList();
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+
+    private static bool SqliteMasterHasTable(SqliteConnection connection, string tableName)
+    {
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND lower(name) = lower(@name) LIMIT 1";
+        cmd.Parameters.AddWithValue("@name", tableName);
+        return cmd.ExecuteScalar() is not null;
     }
 
     private static bool TableHasColumn(SqliteConnection connection, string tableName, string columnName)
@@ -155,6 +335,22 @@ public class SwarmBusProvider
         }
 
         return false;
+    }
+
+    private static DateTimeOffset? ParseNullableUtc(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        return DateTimeOffset.TryParse(
+            raw,
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+            out var parsed)
+            ? parsed
+            : null;
     }
 
     private static DateTimeOffset ParseUtc(string raw, DateTimeOffset fallback)

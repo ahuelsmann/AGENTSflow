@@ -69,6 +69,7 @@ builder.Services.AddSingleton<ConfigDocsProvider>();
 builder.Services.AddSingleton<PipelineProvider>();
 builder.Services.AddSingleton<WorktreeProvider>();
 builder.Services.AddSingleton<SwarmBusProvider>();
+builder.Services.AddSingleton<MultiWorkspaceProvider>();
 builder.Services.AddSingleton<DashboardSnapshotService>();
 builder.Services.AddHostedService<SwarmLiveBroadcastService>();
 

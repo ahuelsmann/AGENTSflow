@@ -445,12 +445,105 @@ public sealed record SwarmBusLockInfo(
     DateTimeOffset ExpiresAtUtc,
     string? WorkspaceId = null);
 
+public sealed record SwarmBusSessionInfo(
+    string WorkspaceId,
+    string Agent,
+    string? SessionId,
+    string? Tool,
+    string? Model,
+    string State,
+    string EffectiveState,
+    string? Activity,
+    int? IssueNumber,
+    string? Branch,
+    DateTimeOffset RegisteredAtUtc,
+    DateTimeOffset UpdatedAtUtc,
+    DateTimeOffset? ActivityExpiresUtc);
+
+public sealed record SwarmBusProjectStateInfo(
+    string WorkspaceId,
+    string? ActiveGoal,
+    string? CurrentSlice,
+    string? LeadAgent,
+    DateTimeOffset? LeadLeaseExpiresUtc,
+    bool IsLeadActive,
+    IReadOnlyList<string> Decisions,
+    DateTimeOffset UpdatedAtUtc,
+    string UpdatedBy);
+
+public sealed record SwarmBusIdeaInfo(
+    long Id,
+    string WorkspaceId,
+    string Title,
+    string? Details,
+    int Priority,
+    string Status,
+    int? IssueNumber,
+    string CreatedBy,
+    DateTimeOffset CreatedAtUtc,
+    DateTimeOffset UpdatedAtUtc);
+
 public sealed record SwarmBusResponse(
     DateTimeOffset GeneratedAtUtc,
     int UnreadCount,
     int ActiveLockCount,
     IReadOnlyList<SwarmBusMessageInfo> RecentMessages,
     IReadOnlyList<SwarmBusLockInfo> ActiveLocks,
+    SourceHealth Source,
+    IReadOnlyList<SwarmBusSessionInfo>? Sessions = null,
+    IReadOnlyList<SwarmBusProjectStateInfo>? Projects = null,
+    IReadOnlyList<SwarmBusIdeaInfo>? QueuedIdeas = null);
+
+public sealed record VirtualMasterSeatInfo(
+    string SeatId,
+    string Tool,
+    string Profile,
+    string DisplayName,
+    string Model,
+    string EffectiveState,
+    bool IsLead,
+    string? Activity,
+    int? IssueNumber,
+    string? Branch,
+    int ActiveLockCount,
+    DateTimeOffset? LastUpdatedUtc);
+
+public sealed record WorkspaceProjectPodInfo(
+    string WorkspaceId,
+    string DisplayName,
+    string GitHubRepository,
+    bool RepoAvailable,
+    string? HeadShort,
+    string? HeadSubject,
+    DateTimeOffset? HeadCommittedAtUtc,
+    string? ActiveGoal,
+    string? CurrentSlice,
+    string? LeadAgent,
+    bool IsLeadActive,
+    IReadOnlyList<string> Decisions,
+    IReadOnlyList<VirtualMasterSeatInfo> Seats,
+    IReadOnlyList<WorktreeInfo> ActiveWorktrees,
+    int ActiveLockCount,
+    int QueuedIdeaCount,
+    IReadOnlyList<SwarmBusIdeaInfo> QueuedIdeas);
+
+public sealed record ShippedCommitInfo(
+    string WorkspaceId,
+    string ProjectName,
+    string GitHubRepository,
+    string CommitSha,
+    string ShortSha,
+    string Subject,
+    DateTimeOffset CommittedAtUtc,
+    string CommitUrl);
+
+public sealed record MultiWorkspaceSummary(
+    DateTimeOffset GeneratedAtUtc,
+    IReadOnlyList<WorkspaceProjectPodInfo> Projects,
+    IReadOnlyList<ShippedCommitInfo> RecentShipped24h,
+    int TotalCommits24h,
+    int ActiveWorkspaces24h,
+    IReadOnlyList<SwarmBusMessageInfo> CrossProjectMessages,
     SourceHealth Source);
 
 public sealed record DashboardSnapshot(
@@ -464,4 +557,5 @@ public sealed record DashboardSnapshot(
     PipelineResponse Pipeline,
     HygieneResponse Hygiene,
     string? ChangelogVersion = null,
-    SwarmBusResponse? SwarmBus = null);
+    SwarmBusResponse? SwarmBus = null,
+    MultiWorkspaceSummary? MultiWorkspace = null);

@@ -204,7 +204,8 @@ public sealed class SignalRHubIntegrationTests
             new ConfigDocsProvider(),
             new PipelineProvider(runner),
             new WorktreeProvider(runner),
-            fakeSwarmBusProvider);
+            fakeSwarmBusProvider,
+            new MultiWorkspaceProvider(runner));
 
         var pushedBroadcasts = new System.Collections.Concurrent.ConcurrentQueue<SwarmBusResponse>();
         var hubContext = new RecordingHubContext(pushedBroadcasts);

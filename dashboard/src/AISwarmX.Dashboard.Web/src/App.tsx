@@ -19,9 +19,11 @@ import { HygieneAndSyncPanel } from './components/HygieneAndSyncPanel';
 import { MainLandingTickerCard } from './components/MainLandingTickerCard';
 import { MonitorCards } from './components/MonitorCards';
 import { PipelineCard } from './components/PipelineCard';
+import { RecentShippedTimelineCard } from './components/RecentShippedTimelineCard';
 import { StatusHeader, type WarningTarget } from './components/StatusHeader';
 import { SwarmActivityPulseBar } from './components/SwarmActivityPulseBar';
 import { SwarmBusCard } from './components/SwarmBusCard';
+import { VirtualProjectMastersBoard } from './components/VirtualProjectMastersBoard';
 import { mobaDarkTheme, mobaLightTheme } from './theme/mobaFluentTheme';
 import type {
   ConfigDocsScope,
@@ -370,16 +372,6 @@ export function App() {
 
           {snapshot && activeTab === 'live' && (
             <>
-              <MonitorCards
-                monitors={snapshot.monitors.monitors}
-                monitorsSummary={snapshot.monitors.summary}
-                nowMs={nowMs}
-                isDark={isDark}
-                governance={snapshot.governance}
-                pullRequests={snapshot.pipeline.pullRequests}
-                onOpenMatrix={() => handleOpenMatrixSync(false)}
-              />
-
               <SwarmActivityPulseBar
                 swarmBus={snapshot.swarmBus}
                 workflowRuns={snapshot.pipeline.workflowRuns}
@@ -392,6 +384,28 @@ export function App() {
                   shouldFocusCommunicationRef.current = true;
                   setActiveTab('communication');
                 }}
+              />
+
+              <VirtualProjectMastersBoard
+                multiWorkspace={snapshot.multiWorkspace}
+                nowMs={nowMs}
+                isDark={isDark}
+              />
+
+              <RecentShippedTimelineCard
+                multiWorkspace={snapshot.multiWorkspace}
+                nowMs={nowMs}
+                isDark={isDark}
+              />
+
+              <MonitorCards
+                monitors={snapshot.monitors.monitors}
+                monitorsSummary={snapshot.monitors.summary}
+                nowMs={nowMs}
+                isDark={isDark}
+                governance={snapshot.governance}
+                pullRequests={snapshot.pipeline.pullRequests}
+                onOpenMatrix={() => handleOpenMatrixSync(false)}
               />
 
               <MainLandingTickerCard pipeline={snapshot.pipeline} nowMs={nowMs} />

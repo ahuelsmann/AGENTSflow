@@ -22,6 +22,7 @@ public sealed partial class DashboardSnapshotService
     private readonly Providers.PipelineProvider _pipelineProvider;
     private readonly Providers.WorktreeProvider _worktreeProvider;
     private readonly Providers.SwarmBusProvider _swarmBusProvider;
+    private readonly Providers.MultiWorkspaceProvider _multiWorkspaceProvider;
 
     private sealed record CachedHealthEntry(
         string WorkspaceKey,
@@ -49,6 +50,7 @@ public sealed partial class DashboardSnapshotService
     private GovernanceResponse? _cachedGovernance;
     private HygieneResponse? _cachedHygiene;
     private SwarmBusResponse? _cachedSwarmBus;
+    private MultiWorkspaceSummary? _cachedMultiWorkspace;
     private string? _cachedChangelogVersion;
     private string? _cachedLocalKey;
     private long _swarmBusCacheEpoch;
@@ -71,7 +73,8 @@ public sealed partial class DashboardSnapshotService
         Providers.ConfigDocsProvider configDocsProvider,
         Providers.PipelineProvider pipelineProvider,
         Providers.WorktreeProvider worktreeProvider,
-        Providers.SwarmBusProvider swarmBusProvider)
+        Providers.SwarmBusProvider swarmBusProvider,
+        Providers.MultiWorkspaceProvider? multiWorkspaceProvider = null)
     {
         _optionsMonitor = optionsMonitor;
         _claudeProvider = claudeProvider;
@@ -82,6 +85,7 @@ public sealed partial class DashboardSnapshotService
         _pipelineProvider = pipelineProvider;
         _worktreeProvider = worktreeProvider;
         _swarmBusProvider = swarmBusProvider;
+        _multiWorkspaceProvider = multiWorkspaceProvider ?? new Providers.MultiWorkspaceProvider(new Providers.ProcessCommandRunner());
     }
 
     public async Task<HealthResponse> GetHealthAsync(CancellationToken cancellationToken)
@@ -211,6 +215,10 @@ public sealed partial class DashboardSnapshotService
         if (snapshot.SwarmBus is not null)
         {
             sources["swarmBus"] = snapshot.SwarmBus.Source;
+        }
+        if (snapshot.MultiWorkspace is not null)
+        {
+            sources["multiWorkspace"] = snapshot.MultiWorkspace.Source;
         }
 
         return new HealthResponse(
@@ -389,6 +397,7 @@ public sealed partial class DashboardSnapshotService
         GovernanceResponse governance;
         HygieneResponse hygiene;
         SwarmBusResponse swarmBus;
+        MultiWorkspaceSummary multiWorkspace;
         string? changelogVersion;
         DateTimeOffset localExpiresAt;
 
@@ -403,12 +412,14 @@ public sealed partial class DashboardSnapshotService
                 _cachedGovernance is not null &&
                 _cachedHygiene is not null &&
                 _cachedSwarmBus is not null &&
+                _cachedMultiWorkspace is not null &&
                 now < _localCacheExpiresAt)
             {
                 monitors = _cachedMonitors;
                 governance = _cachedGovernance;
                 hygiene = _cachedHygiene;
                 swarmBus = _cachedSwarmBus;
+                multiWorkspace = _cachedMultiWorkspace;
                 changelogVersion = _cachedChangelogVersion;
                 localExpiresAt = _localCacheExpiresAt;
             }
@@ -452,12 +463,16 @@ public sealed partial class DashboardSnapshotService
                     StaleLocalBranchCount: staleLocalBranches,
                     StaleRemoteBranchCount: staleRemoteBranches);
                 swarmBus = busTask.Result;
+                multiWorkspace = await _multiWorkspaceProvider
+                    .GetMultiWorkspaceAsync(options, paths, swarmBus, cancellationToken)
+                    .ConfigureAwait(false);
                 changelogVersion = ReadLatestChangelogVersion(paths.MobaDevRepoPath);
 
                 _cachedMonitors = monitors;
                 _cachedGovernance = governance;
                 _cachedHygiene = hygiene;
                 _cachedSwarmBus = swarmBus;
+                _cachedMultiWorkspace = multiWorkspace;
                 _cachedChangelogVersion = changelogVersion;
                 _cachedLocalKey = localCacheKey;
                 _swarmBusCacheEpoch++;
@@ -480,7 +495,8 @@ public sealed partial class DashboardSnapshotService
                 Pipeline: pipeline,
                 Hygiene: hygiene,
                 ChangelogVersion: changelogVersion,
-                SwarmBus: swarmBus);
+                SwarmBus: swarmBus,
+                MultiWorkspace: multiWorkspace);
 
             var currentOptions = _optionsMonitor.CurrentValue;
             var currentPaths = currentOptions.ResolvePaths();
@@ -539,7 +555,7 @@ public sealed partial class DashboardSnapshotService
         $"{options.GitHubRepository?.Trim()}|{options.GitHubProjectOwner?.Trim()}|{options.GitHubProjectNumber}";
 
     private static string BuildLocalCacheKey(ResolvedDashboardPaths paths, DashboardOptions options) =>
-        $"{paths.MobaDevRepoPath}|{paths.MobaFlowRepoPath}|{paths.SwarmBusDbPath}|{options.BusyIdleAfterMinutes}";
+        $"{paths.MobaDevRepoPath}|{paths.MobaFlowRepoPath}|{paths.SwarmBusDbPath}|{options.BusyIdleAfterMinutes}|{options.SwarmConfigPath}|{options.WorkspaceId}";
 
     private static ActiveAgentsSummary ComputeActiveAgentsSummary(IReadOnlyList<MonitorInfo> monitors)
     {

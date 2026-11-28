@@ -214,6 +214,52 @@ export function SwarmBusCard({
           </div>
         </div>
 
+        {swarmBus.sessions && swarmBus.sessions.length > 0 && (
+          <div className={styles.locksStrip} aria-label="Registered Agent Sessions">
+            {swarmBus.sessions.map((session) => (
+              <span
+                key={`${session.workspaceId}-${session.agent}`}
+                className={styles.lockChip}
+              >
+                <strong>{session.agent}</strong>
+                {session.workspaceId && session.workspaceId !== 'default' ? (
+                  <Badge appearance="outline" color="subtle" size="small">
+                    {session.workspaceId}
+                  </Badge>
+                ) : null}
+                <Badge
+                  appearance="tint"
+                  color={session.effectiveState === 'idle' ? 'subtle' : 'success'}
+                  size="small"
+                >
+                  {session.effectiveState}
+                </Badge>
+                {session.model ? <span className="mono">{session.model}</span> : null}
+                {session.activity ? <span>{session.activity}</span> : null}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {swarmBus.queuedIdeas && swarmBus.queuedIdeas.length > 0 && (
+          <div className={styles.locksStrip} aria-label="Queued Project Ideas">
+            {swarmBus.queuedIdeas.map((idea) => (
+              <span key={idea.id} className={styles.lockChip}>
+                <Badge appearance="outline" color="subtle" size="small">
+                  P{idea.priority}
+                </Badge>
+                {idea.workspaceId && idea.workspaceId !== 'default' ? (
+                  <Badge appearance="outline" color="subtle" size="small">
+                    {idea.workspaceId}
+                  </Badge>
+                ) : null}
+                <strong>{idea.title}</strong>
+                {idea.issueNumber ? <span>#{idea.issueNumber}</span> : null}
+              </span>
+            ))}
+          </div>
+        )}
+
         <div className={styles.locksStrip} aria-label="Active Cross-Tool Locks">
           {swarmBus.activeLocks.length === 0 ? (
             <Text className={styles.empty}>No active cross-tool path locks.</Text>

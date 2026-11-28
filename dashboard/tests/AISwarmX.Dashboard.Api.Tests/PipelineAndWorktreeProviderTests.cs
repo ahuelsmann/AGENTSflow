@@ -882,7 +882,8 @@ public sealed class PipelineAndWorktreeProviderTests
             new ConfigDocsProvider(),
             new PipelineProvider(runner),
             provider,
-            new SwarmBusProvider());
+            new SwarmBusProvider(),
+            new MultiWorkspaceProvider(runner));
 
         var snapshot = await snapshotService.GetSnapshotAsync(forceRefresh: true, CancellationToken.None);
         Assert.Equal(1, snapshot.Hygiene.StaleWorktreeCount);
@@ -1116,7 +1117,8 @@ public sealed class PipelineAndWorktreeProviderTests
             new ConfigDocsProvider(),
             new PipelineProvider(runner),
             new WorktreeProvider(runner),
-            new SwarmBusProvider());
+            new SwarmBusProvider(),
+            new MultiWorkspaceProvider(runner));
 
         var firstSnapshot = await snapshotService.GetSnapshotAsync(forceRefresh: false, CancellationToken.None);
         Assert.Equal("ahuelsmann/MOBAflow", firstSnapshot.Pipeline.Repository);

@@ -218,7 +218,10 @@ public sealed class SwarmLiveBroadcastService(
             workflowKey,
             monitorKey,
             snapshot.SwarmBus?.UnreadCount ?? 0,
-            snapshot.SwarmBus?.ActiveLockCount ?? 0);
+            snapshot.SwarmBus?.ActiveLockCount ?? 0,
+            snapshot.MultiWorkspace?.TotalCommits24h ?? 0,
+            snapshot.MultiWorkspace?.Projects.Sum(static p => p.ActiveWorktrees.Count) ?? 0,
+            snapshot.MultiWorkspace?.Projects.Sum(static p => p.QueuedIdeaCount) ?? 0);
     }
 
     private async Task<string> PublishSnapshotIfChangedAsync(string previousKey, CancellationToken cancellationToken)
