@@ -145,3 +145,21 @@ bus_send(
 ```
 
 - **Strict Boundary:** A Project Master **never** edits files directly inside a foreign repository; the target workspace's own standing masters claim locks and implement changes inside their own workspace.
+
+---
+
+## 6. 1-Click Session Launcher (`scripts/Start-ProjectMasters.ps1`)
+
+Opens one titled Windows Terminal tab per project/tool (`MOBAflow · Claude`, `MOBAflow · Codex`, `SentiX · Claude`, `SentiX · Codex`, `AISwarmX · Claude`, `AISwarmX · Codex`), each running `pwsh -NoExit` in the repo root.
+
+```powershell
+pwsh -NoProfile -File scripts/Start-ProjectMasters.ps1 -DryRun                       # preview only
+pwsh -NoProfile -File scripts/Start-ProjectMasters.ps1                               # all 6 tabs, shell only
+pwsh -NoProfile -File scripts/Start-ProjectMasters.ps1 -Project SentiX -Tool Claude  # one tab
+pwsh -NoProfile -File scripts/Start-ProjectMasters.ps1 -AutoLaunchCli                # also run `claude` / `codex`
+```
+
+- Parameters: `-Project All|MOBAflow|SentiX|AISwarmX` (`AISwarmX` = preset workspace `mobadev`), `-Tool Both|Claude|Codex`, `-AutoLaunchCli`, `-DryRun`.
+- **Safe by default:** without `-AutoLaunchCli` only the shell opens; you start the CLI yourself. No secrets are read or passed.
+- Repo paths come from `presets/mobaflow.swarm.json`; `${SWARM_REPOS_ROOT}` is taken from the environment or inferred as the nearest ancestor containing `MOBAdev`. Paths that are unresolved, contain shell metacharacters or `..`, do not exist, or fall outside the repos root are skipped with a warning.
+- Requires `wt.exe` (Windows Terminal); `-DryRun` only warns if it is missing.

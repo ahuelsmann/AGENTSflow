@@ -5,6 +5,16 @@ All notable changes to **AISwarmX** (formerly **MOBAdev**) and the local **AISwa
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning follows [Semantic Versioning](https://semver.org/) within **Gen#4** (`4.0.0+`; Gen#3 covered `3.0.0–3.18.0`, and earlier MOBAflow AI setups predate this repository as Gen#1 and Gen#2).
 
+## [4.0.1] - 2026-11-28
+
+### Security
+- **Dependabot npm alerts resolved (`dashboard/src/AISwarmX.Dashboard.Web`):** upgraded `vitest` `^3.0.5` → `^4.1.12` (pulls patched `@vitest/mocker` and `tinypool`); `npm audit` reports `0` vulnerabilities, all 40 tests and `npm run build` pass. Web package version bumped to `4.0.1`.
+
+### Added
+- **`scripts/Start-ProjectMasters.ps1`:** 1-click 3-project launcher opening titled Windows Terminal tabs (`MOBAflow · Claude/Codex`, `SentiX · Claude/Codex`, `AISwarmX · Claude/Codex`) from `presets/mobaflow.swarm.json` with path validation, `-Project`, `-Tool`, `-AutoLaunchCli` (opt-in) and `-DryRun`; documented in `docs/omni-entry-virtual-masters.md`.
+
+---
+
 ## [4.0.0] - 2026-11-28
 
 ### Added & Changed
