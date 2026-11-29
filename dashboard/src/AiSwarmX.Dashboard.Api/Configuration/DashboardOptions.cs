@@ -17,10 +17,10 @@ public sealed class DashboardOptions
     public string CodexHomePath { get; set; } = string.Empty;
     public string AntigravityHomePath { get; set; } = string.Empty;
     public string GeminiConfigPath { get; set; } = string.Empty;
-    public string GitHubRepository { get; set; } = "ahuelsmann/MOBAflow";
+    public string GitHubRepository { get; set; } = string.Empty;
     public string[] MonitoredRepositories { get; set; } = [];
-    public int GitHubProjectNumber { get; set; } = 1;
-    public string GitHubProjectOwner { get; set; } = "ahuelsmann";
+    public int GitHubProjectNumber { get; set; }
+    public string GitHubProjectOwner { get; set; } = string.Empty;
     public int LocalCacheTtlSeconds { get; set; } = 8;
     public int GitHubCacheTtlSeconds { get; set; } = 45;
     public int BusyIdleAfterMinutes { get; set; } = DefaultBusyIdleAfterMinutes;
@@ -157,22 +157,23 @@ public sealed class DashboardOptions
         IReadOnlySet<string>? explicitOverrideKeys)
     {
         var defaults = new DashboardOptions();
+        var overridesKnown = explicitOverrideKeys is not null;
 
         return new DashboardOptions
         {
-            BindUrl = ChooseStringOverride(BindUrl, fromSwarm.BindUrl, defaults.BindUrl, HasExplicitOverride(explicitOverrideKeys, nameof(BindUrl))),
+            BindUrl = ChooseStringOverride(BindUrl, fromSwarm.BindUrl, defaults.BindUrl, HasExplicitOverride(explicitOverrideKeys, nameof(BindUrl)), overridesKnown),
             MobaDevRepoPath = ChoosePathOverride(MobaDevRepoPath, fromSwarm.MobaDevRepoPath),
             MobaFlowRepoPath = ChoosePathOverride(MobaFlowRepoPath, fromSwarm.MobaFlowRepoPath),
             ClaudeHomePath = ClaudeHomePath,
             CodexHomePath = CodexHomePath,
             AntigravityHomePath = AntigravityHomePath,
             GeminiConfigPath = GeminiConfigPath,
-            GitHubRepository = ChooseStringOverride(GitHubRepository, fromSwarm.GitHubRepository, defaults.GitHubRepository, HasExplicitOverride(explicitOverrideKeys, nameof(GitHubRepository))),
+            GitHubRepository = ChooseStringOverride(GitHubRepository, fromSwarm.GitHubRepository, defaults.GitHubRepository, HasExplicitOverride(explicitOverrideKeys, nameof(GitHubRepository)), overridesKnown),
             MonitoredRepositories = MonitoredRepositories.Length > 0 ? [.. MonitoredRepositories] : [.. fromSwarm.MonitoredRepositories],
-            GitHubProjectNumber = ChooseIntOverride(GitHubProjectNumber, fromSwarm.GitHubProjectNumber, defaults.GitHubProjectNumber, HasExplicitOverride(explicitOverrideKeys, nameof(GitHubProjectNumber))),
-            GitHubProjectOwner = ChooseStringOverride(GitHubProjectOwner, fromSwarm.GitHubProjectOwner, defaults.GitHubProjectOwner, HasExplicitOverride(explicitOverrideKeys, nameof(GitHubProjectOwner))),
-            LocalCacheTtlSeconds = ChooseIntOverride(LocalCacheTtlSeconds, fromSwarm.LocalCacheTtlSeconds, defaults.LocalCacheTtlSeconds, HasExplicitOverride(explicitOverrideKeys, nameof(LocalCacheTtlSeconds))),
-            GitHubCacheTtlSeconds = ChooseIntOverride(GitHubCacheTtlSeconds, fromSwarm.GitHubCacheTtlSeconds, defaults.GitHubCacheTtlSeconds, HasExplicitOverride(explicitOverrideKeys, nameof(GitHubCacheTtlSeconds))),
+            GitHubProjectNumber = ChooseIntOverride(GitHubProjectNumber, fromSwarm.GitHubProjectNumber, defaults.GitHubProjectNumber, HasExplicitOverride(explicitOverrideKeys, nameof(GitHubProjectNumber)), overridesKnown),
+            GitHubProjectOwner = ChooseStringOverride(GitHubProjectOwner, fromSwarm.GitHubProjectOwner, defaults.GitHubProjectOwner, HasExplicitOverride(explicitOverrideKeys, nameof(GitHubProjectOwner)), overridesKnown),
+            LocalCacheTtlSeconds = ChooseIntOverride(LocalCacheTtlSeconds, fromSwarm.LocalCacheTtlSeconds, defaults.LocalCacheTtlSeconds, HasExplicitOverride(explicitOverrideKeys, nameof(LocalCacheTtlSeconds)), overridesKnown),
+            GitHubCacheTtlSeconds = ChooseIntOverride(GitHubCacheTtlSeconds, fromSwarm.GitHubCacheTtlSeconds, defaults.GitHubCacheTtlSeconds, HasExplicitOverride(explicitOverrideKeys, nameof(GitHubCacheTtlSeconds)), overridesKnown),
             BusyIdleAfterMinutes = BusyIdleAfterMinutes,
             StaticWebRootPath = ChoosePathOverride(StaticWebRootPath, fromSwarm.StaticWebRootPath),
             SwarmBusDbPath = ChoosePathOverride(SwarmBusDbPath, fromSwarm.SwarmBusDbPath),
@@ -272,35 +273,51 @@ public sealed class DashboardOptions
         return !string.IsNullOrWhiteSpace(configured) ? configured : fromSwarm;
     }
 
-    private static string ChooseStringOverride(string configured, string fromSwarm, string defaultValue, bool isExplicit)
+    /// <remarks>
+    /// When <paramref name="overridesKnown"/> is <see langword="true"/> (explicit keys were captured via
+    /// <see cref="CaptureExplicitOverrideKeys"/>), non-explicit values only stem from the baseline
+    /// <c>appsettings.json</c> or CLR defaults and therefore always yield to the swarm configuration.
+    /// </remarks>
+    private static string ChooseStringOverride(string configured, string fromSwarm, string defaultValue, bool isExplicit, bool overridesKnown)
     {
         if (isExplicit && !string.IsNullOrWhiteSpace(configured))
         {
             return configured;
         }
 
-        if (!string.IsNullOrWhiteSpace(configured) &&
+        if (!overridesKnown &&
+            !string.IsNullOrWhiteSpace(configured) &&
             !string.Equals(configured, defaultValue, StringComparison.Ordinal))
         {
             return configured;
         }
 
-        return !string.IsNullOrWhiteSpace(fromSwarm) ? fromSwarm : defaultValue;
+        if (!string.IsNullOrWhiteSpace(fromSwarm))
+        {
+            return fromSwarm;
+        }
+
+        return !string.IsNullOrWhiteSpace(configured) ? configured : defaultValue;
     }
 
-    private static int ChooseIntOverride(int configured, int fromSwarm, int defaultValue, bool isExplicit)
+    private static int ChooseIntOverride(int configured, int fromSwarm, int defaultValue, bool isExplicit, bool overridesKnown)
     {
         if (isExplicit && configured > 0)
         {
             return configured;
         }
 
-        if (configured != defaultValue && configured > 0)
+        if (!overridesKnown && configured != defaultValue && configured > 0)
         {
             return configured;
         }
 
-        return fromSwarm > 0 ? fromSwarm : defaultValue;
+        if (fromSwarm > 0)
+        {
+            return fromSwarm;
+        }
+
+        return configured > 0 ? configured : defaultValue;
     }
 
     /// <summary>
@@ -324,7 +341,7 @@ public sealed class DashboardOptions
 
         var mobaFlowPath = !string.IsNullOrWhiteSpace(MobaFlowRepoPath)
             ? Path.GetFullPath(MobaFlowRepoPath)
-            : ResolveDefaultMobaFlowPath(mobaDevPath);
+            : ResolveDefaultWorkspaceRepoPath(mobaDevPath, GitHubRepository);
 
         var claudeHome = ResolveOrDefault(ClaudeHomePath, Path.Combine(userProfile, ".claude"));
         var codexHome = ResolveOrDefault(CodexHomePath, Path.Combine(userProfile, ".codex"));
@@ -397,28 +414,45 @@ public sealed class DashboardOptions
         return string.Empty;
     }
 
-    private static string ResolveDefaultMobaFlowPath(string mobaDevPath)
+    /// <summary>
+    /// Derives the default workspace checkout as a sibling of the MOBAdev root named after the
+    /// repository segment of <paramref name="gitHubRepository"/> (<c>owner/MyRepo</c> -> <c>../MyRepo</c>).
+    /// Returns <see cref="string.Empty"/> (fail-closed, no invented repository name) when either input is unusable.
+    /// </summary>
+    private static string ResolveDefaultWorkspaceRepoPath(string mobaDevPath, string gitHubRepository)
     {
-        if (string.IsNullOrWhiteSpace(mobaDevPath))
+        if (string.IsNullOrWhiteSpace(mobaDevPath) || string.IsNullOrWhiteSpace(gitHubRepository))
+        {
+            return string.Empty;
+        }
+
+        var segments = gitHubRepository.Trim().Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (segments.Length != 2 || !IsSafeRepositoryFolderName(segments[1]))
         {
             return string.Empty;
         }
 
         var parent = Directory.GetParent(mobaDevPath);
-        if (parent is null)
-        {
-            return string.Empty;
-        }
-
-        var sibling = Path.Combine(parent.FullName, "MOBAflow");
-        return Directory.Exists(sibling) ? sibling : sibling;
+        return parent is null ? string.Empty : Path.Combine(parent.FullName, segments[1]);
     }
 
+    private static bool IsSafeRepositoryFolderName(string name)
+    {
+        return name is not ("." or "..") &&
+               name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 &&
+               name.IndexOfAny(['/', '\\', ':']) < 0;
+    }
+
+    /// <summary>
+    /// Resolves the repositories monitored for workflow runs: the explicit <see cref="MonitoredRepositories"/>
+    /// list (multi-workspace snapshots set it per workspace), otherwise only <see cref="GitHubRepository"/>.
+    /// No personal or repository-specific repositories are hardcoded.
+    /// </summary>
     public IReadOnlyList<string> ResolveMonitoredRepositories()
     {
         IEnumerable<string> seeds = MonitoredRepositories.Length > 0
             ? MonitoredRepositories
-            : [GitHubRepository, "ahuelsmann/SentiX", "ahuelsmann/AISwarmX"];
+            : [GitHubRepository];
 
         var result = new List<string>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

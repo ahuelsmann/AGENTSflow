@@ -435,7 +435,7 @@ public sealed partial class SwarmWorkspaceConfigTests
         }.ResolveWithSwarmConfig(new Dictionary<string, string?>());
 
         Assert.Equal(fx.MobaFlowPath, explicitOnly.MobaFlowRepoPath);
-        Assert.Equal("ahuelsmann/MOBAflow", explicitOnly.GitHubRepository);
+        Assert.Equal(string.Empty, explicitOnly.GitHubRepository);
 
         // Auto-discovers swarm.config.json in MobaDevRepoPath
         File.WriteAllText(Path.Combine(fx.MobaDevPath, "swarm.config.json"), presetJson);
@@ -508,6 +508,108 @@ public sealed partial class SwarmWorkspaceConfigTests
 
         Assert.Equal(42, fromSwarm.GitHubProjectNumber);
         Assert.Equal("http://localhost:5199", fromSwarm.BindUrl);
+    }
+
+    [Fact]
+    public void DashboardOptions_Defaults_AreNeutralWithoutPersonalOrRepositorySpecificValues()
+    {
+        var defaults = new DashboardOptions();
+
+        Assert.Equal(string.Empty, defaults.GitHubRepository);
+        Assert.Equal(string.Empty, defaults.GitHubProjectOwner);
+        Assert.Equal(0, defaults.GitHubProjectNumber);
+        Assert.Empty(defaults.MonitoredRepositories);
+        Assert.Empty(defaults.ResolveMonitoredRepositories());
+        Assert.Equal(["owner/my-repo"], new DashboardOptions { GitHubRepository = " owner/my-repo " }.ResolveMonitoredRepositories());
+    }
+
+    [Fact]
+    public void DashboardOptions_ResolvePaths_DerivesWorkspaceSiblingFromGitHubRepositoryOrFailsClosed()
+    {
+        using var fx = new TempDashboardFixture();
+        var parent = Directory.GetParent(fx.MobaDevPath)!.FullName;
+
+        var unconfigured = new DashboardOptions { MobaDevRepoPath = fx.MobaDevPath }.ResolvePaths();
+        Assert.Equal(string.Empty, unconfigured.MobaFlowRepoPath);
+
+        var derived = new DashboardOptions { MobaDevRepoPath = fx.MobaDevPath, GitHubRepository = "owner/MyProject" }.ResolvePaths();
+        Assert.Equal(Path.Combine(parent, "MyProject"), derived.MobaFlowRepoPath);
+
+        foreach (var unsafeRepository in new[] { "owner/..", "owner/.", "no-slash", "a/b/c", "owner/bad:name" })
+        {
+            var rejected = new DashboardOptions { MobaDevRepoPath = fx.MobaDevPath, GitHubRepository = unsafeRepository }.ResolvePaths();
+            Assert.Equal(string.Empty, rejected.MobaFlowRepoPath);
+        }
+    }
+
+    [Fact]
+    public void ShippedDashboardDefaults_ContainNoPersonalOrRepositorySpecificIdentifiers()
+    {
+        var repoRoot = FindWorktreeRoot();
+        var apiRoot = Path.Combine(repoRoot, "dashboard", "src", "AiSwarmX.Dashboard.Api");
+
+        var optionsSource = File.ReadAllText(Path.Combine(apiRoot, "Configuration", "DashboardOptions.cs"));
+        Assert.DoesNotContain("ahuelsmann", optionsSource, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("\"MOBAflow\"", optionsSource, StringComparison.Ordinal);
+        Assert.DoesNotContain("SentiX", optionsSource, StringComparison.OrdinalIgnoreCase);
+
+        var appSettingsPath = Path.Combine(apiRoot, "appsettings.json");
+        Assert.DoesNotContain("ahuelsmann", File.ReadAllText(appSettingsPath), StringComparison.OrdinalIgnoreCase);
+
+        var configuration = new ConfigurationBuilder().AddJsonFile(appSettingsPath, optional: false).Build();
+        var bound = configuration.GetSection(DashboardOptions.SectionName).Get<DashboardOptions>()!;
+        var defaults = new DashboardOptions();
+        Assert.Equal(defaults.GitHubRepository, bound.GitHubRepository);
+        Assert.Equal(defaults.GitHubProjectOwner, bound.GitHubProjectOwner);
+        Assert.Equal(defaults.GitHubProjectNumber, bound.GitHubProjectNumber);
+    }
+
+    [Fact]
+    public void SwarmConfigSchema_DeclaresAbsolutePublicIdWithoutLocalOrReferencePresetIdentifiers()
+    {
+        var repoRoot = FindWorktreeRoot();
+        using var schema = JsonDocument.Parse(File.ReadAllText(Path.Combine(repoRoot, "schemas", "swarm.config.schema.json")));
+
+        var id = schema.RootElement.GetProperty("$id").GetString();
+        Assert.Equal("https://github.com/ahuelsmann/AISwarmX/schemas/swarm.config.schema.json", id);
+        Assert.True(Uri.TryCreate(id, UriKind.Absolute, out var idUri));
+        Assert.Equal(Uri.UriSchemeHttps, idUri!.Scheme);
+        Assert.DoesNotContain("MOBAflow", id, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("MOBAdev", id, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void DashboardOptions_NeutralAppSettingsBaseline_StillAppliesMobaflowPresetSeamlessly()
+    {
+        var repoRoot = FindWorktreeRoot();
+        var appSettingsPath = Path.Combine(repoRoot, "dashboard", "src", "AiSwarmX.Dashboard.Api", "appsettings.json");
+
+        var configuration = new ConfigurationBuilder()
+            .AddJsonFile(appSettingsPath, optional: false)
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Dashboard:MobaDevRepoPath"] = repoRoot
+            })
+            .Build();
+
+        var explicitKeys = DashboardOptions.CaptureExplicitOverrideKeys(configuration);
+        var options = configuration.GetSection(DashboardOptions.SectionName).Get<DashboardOptions>()!
+            .ResolveWithSwarmConfig(new Dictionary<string, string?>(), explicitKeys);
+
+        Assert.Equal("ahuelsmann/MOBAflow", options.GitHubRepository);
+        Assert.Equal("ahuelsmann", options.GitHubProjectOwner);
+        Assert.Equal(1, options.GitHubProjectNumber);
+        Assert.Equal("http://127.0.0.1:5179", options.BindUrl);
+        Assert.Equal(["ahuelsmann/MOBAflow"], options.ResolveMonitoredRepositories());
+
+        var sentixSelected = new DashboardOptions { MobaDevRepoPath = repoRoot, WorkspaceId = "sentix" }
+            .ResolveWithSwarmConfig(new Dictionary<string, string?>
+            {
+                ["MOBADEV_SWARM_CONFIG"] = Path.Combine(repoRoot, "presets", "mobaflow.swarm.json")
+            });
+        Assert.Equal("ahuelsmann/SentiX", sentixSelected.GitHubRepository);
+        Assert.Equal(4, sentixSelected.GitHubProjectNumber);
+        Assert.Equal(["ahuelsmann/SentiX"], sentixSelected.ResolveMonitoredRepositories());
     }
 
     private static void AssertObjectMatchesSchema(JsonElement instanceObj, JsonElement schemaObj)

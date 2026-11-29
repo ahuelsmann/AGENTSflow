@@ -6,6 +6,16 @@ namespace AiSwarmX.Dashboard.Api.Tests;
 
 public sealed class PipelineAndWorktreeProviderTests
 {
+    /// <summary>
+    /// Explicit MOBAflow reference-workspace options; <see cref="DashboardOptions"/> CLR defaults are neutral (#57).
+    /// </summary>
+    private static DashboardOptions CreateReferenceWorkspaceOptions() => new()
+    {
+        GitHubRepository = "ahuelsmann/MOBAflow",
+        GitHubProjectOwner = "ahuelsmann",
+        GitHubProjectNumber = 1
+    };
+
     [Fact]
     public async Task PipelineProvider_ParsesPrsHandlesMissingProjectScopeAndCachesFallbackWhenOffline()
     {
@@ -88,7 +98,7 @@ public sealed class PipelineAndWorktreeProviderTests
         });
 
         var provider = new PipelineProvider(runner);
-        var options = new DashboardOptions();
+        var options = CreateReferenceWorkspaceOptions();
 
         // First call: PRs succeed, project scope missing -> graceful partial notice
         var first = await provider.GetPipelineAsync(options, CancellationToken.None);
@@ -223,7 +233,7 @@ public sealed class PipelineAndWorktreeProviderTests
         });
 
         var provider = new PipelineProvider(runner);
-        var result = await provider.GetPipelineAsync(new DashboardOptions(), CancellationToken.None);
+        var result = await provider.GetPipelineAsync(CreateReferenceWorkspaceOptions(), CancellationToken.None);
 
         Assert.Equal("ok", result.Source.Status);
         Assert.Equal(3, result.PullRequests.Count);
@@ -321,7 +331,7 @@ public sealed class PipelineAndWorktreeProviderTests
         });
 
         var provider = new PipelineProvider(runner);
-        var result = await provider.GetPipelineAsync(new DashboardOptions(), CancellationToken.None);
+        var result = await provider.GetPipelineAsync(CreateReferenceWorkspaceOptions(), CancellationToken.None);
 
         var pr501 = Assert.Single(result.PullRequests, p => p.Number == 501);
         Assert.Equal("In review", pr501.ProjectStatus);
@@ -502,7 +512,7 @@ public sealed class PipelineAndWorktreeProviderTests
         });
 
         var provider = new PipelineProvider(runner);
-        var result = await provider.GetPipelineAsync(new DashboardOptions(), CancellationToken.None);
+        var result = await provider.GetPipelineAsync(CreateReferenceWorkspaceOptions(), CancellationToken.None);
 
         Assert.True(result.ProjectBoardAvailable);
         Assert.Equal("https://github.com/users/ahuelsmann/projects/1", result.ProjectBoardUrl);
@@ -629,7 +639,7 @@ public sealed class PipelineAndWorktreeProviderTests
         });
 
         var provider = new PipelineProvider(runner);
-        var result = await provider.GetPipelineAsync(new DashboardOptions(), CancellationToken.None);
+        var result = await provider.GetPipelineAsync(CreateReferenceWorkspaceOptions(), CancellationToken.None);
 
         Assert.Equal([431, 430, 510], result.ActiveIssues.Select(i => i.Number).ToArray());
 
@@ -1262,7 +1272,8 @@ public sealed class PipelineAndWorktreeProviderTests
         var options = new DashboardOptions
         {
             GitHubRepository = "ahuelsmann/MOBAflow",
-            GitHubProjectNumber = 0
+            GitHubProjectNumber = 0,
+            MonitoredRepositories = ["ahuelsmann/MOBAflow", "ahuelsmann/SentiX", "ahuelsmann/AISwarmX"]
         };
 
         var provider = new PipelineProvider(runner);
@@ -1293,7 +1304,7 @@ public sealed class PipelineAndWorktreeProviderTests
         Assert.False(PipelineProvider.IsValidGitHubRepositorySlug("owner/.."));
 
         var defaultRepos = new DashboardOptions { GitHubRepository = "ahuelsmann/MOBAflow" }.ResolveMonitoredRepositories();
-        Assert.Equal(["ahuelsmann/MOBAflow", "ahuelsmann/SentiX", "ahuelsmann/AISwarmX"], defaultRepos);
+        Assert.Equal(["ahuelsmann/MOBAflow"], defaultRepos);
 
         var dedupedRepos = new DashboardOptions
         {
