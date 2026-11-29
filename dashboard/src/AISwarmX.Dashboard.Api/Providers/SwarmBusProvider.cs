@@ -284,6 +284,11 @@ public class SwarmBusProvider
             var hasLeadAgent = cols.Contains("lead_agent");
             var hasLeadLease = cols.Contains("lead_lease_expires_utc");
             var hasDecisionsJson = cols.Contains("decisions_json");
+            var hasRounds = cols.Contains("lifecycle_phase") &&
+                            cols.Contains("round_number") &&
+                            cols.Contains("sol_round_status") &&
+                            cols.Contains("opus_round_status") &&
+                            cols.Contains("gemini_round_status");
 
             var list = new List<SwarmBusProjectStateInfo>();
             using var cmd = connection.CreateCommand();
@@ -295,7 +300,12 @@ public class SwarmBusProvider
                        {(hasLeadLease ? "lead_lease_expires_utc" : "NULL")},
                        {(hasDecisionsJson ? "decisions_json" : "'[]'")},
                        updated_at_utc,
-                       updated_by
+                       updated_by,
+                       {(hasRounds ? "lifecycle_phase" : "'plan'")},
+                       {(hasRounds ? "round_number" : "1")},
+                       {(hasRounds ? "sol_round_status" : "'pending'")},
+                       {(hasRounds ? "opus_round_status" : "'pending'")},
+                       {(hasRounds ? "gemini_round_status" : "'pending'")}
                 FROM project_state
                 ORDER BY workspace_id ASC
                 LIMIT 100
@@ -321,7 +331,13 @@ public class SwarmBusProvider
                     IsLeadActive: isLeadActive,
                     Decisions: decisions,
                     UpdatedAtUtc: ParseUtc(reader.IsDBNull(6) ? string.Empty : reader.GetString(6), now),
-                    UpdatedBy: reader.IsDBNull(7) ? string.Empty : reader.GetString(7)));
+                    UpdatedBy: reader.IsDBNull(7) ? string.Empty : reader.GetString(7),
+                    RoundState: new TriFamilyRoundInfo(
+                        LifecyclePhase: reader.IsDBNull(8) ? "plan" : reader.GetString(8),
+                        RoundNumber: reader.IsDBNull(9) ? 1 : Convert.ToInt32(reader.GetValue(9), System.Globalization.CultureInfo.InvariantCulture),
+                        SolStatus: reader.IsDBNull(10) ? "pending" : reader.GetString(10),
+                        OpusStatus: reader.IsDBNull(11) ? "pending" : reader.GetString(11),
+                        GeminiStatus: reader.IsDBNull(12) ? "pending" : reader.GetString(12))));
             }
 
             return list;

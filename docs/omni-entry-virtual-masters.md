@@ -190,3 +190,32 @@ Sub-agents are selected only from this **positive allowlist**: `GPT-6.2 Sol`, `G
 ### 7.3 Mandatory Tri-Family Role Principle (`OpenAI` + `Claude` + `Gemini`)
 
 `Class H` and `Class M` issues must involve **all 3 Frontier families** across role-based work: Assessment / Architecture, Implementation, Context / UI / UX, and Independent Review. `Class L` micro-changes may use the single-family fast-path. The dashboard project cards show the family strip (`OpenAI` · `Claude` · `Gemini`, or `Class L · Fast-Path`) computed from the workspace sub-tasks and recent session activity.
+
+### 7.4 Core Council Sub-Agent & Model Selection
+
+The 4 Core Agents decide **collaboratively, per issue and per sub-task**, which specialized sub-agents are spawned and which model from the positive allowlist is assigned: `GPT-6.2 Sol`, `GPT-6.2 Astra`, `Claude Opus 5.5`, `Claude Sonnet 5.5`, `Claude Haiku 4.5` (read-only `Explore`), `Gemini 4 Carbon`, `Gemini 4 Hydrogen`, `GPT-OSS 120B`. **`Claude Fable 5.2` is prohibited.** The decision and its rationale are recorded on the bus (`bus_subtasks` `assigned_family` / `assigned_model` / `role`, plus `bus_project_sync` `decision`).
+
+### 7.5 All Agents Connected via SwarmBus (`Core + Sub-Agents`)
+
+Every Core Agent **and** every spawned Sub-Agent communicates through the SwarmBus (`bus_send`, `bus_subtasks`, `bus_locks`, `bus_project_sync`). Sub-task start, cross-family handoffs, review findings and completion are reported directly to the shared bus, so nothing stays isolated in private subagent context.
+
+### 7.6 Iterative Tri-Family Rounds (`Plan` → `Implement` → `Review · Round N`)
+
+For Class `H` and `M` issues/bugs, all 3 Frontier families (`Sol`, `Opus`, `Gemini`) contribute their perspective in **every phase**. Any finding opens Round `N+1`; the loop ends only when all 3 families report `PASS`. Class `L` micro-changes may use the single-family fast-path.
+
+Agents publish the active round directly on the bus:
+
+```text
+bus_project_sync(action="update", workspace_id="<project>", agent="<agent>",
+                 lifecycle_phase="plan|implement|review|done", round_number=N,
+                 sol_status="pending|active|pass|findings",
+                 opus_status="pending|active|pass|findings",
+                 gemini_status="pending|active|pass|findings")
+# CLI: --cli project-sync --action update --lifecycle-phase review --round-number 2 --sol-status pass --opus-status findings --gemini-status active
+```
+
+Omitted fields keep their stored value (defaults: `plan`, round `1`, all `pending`). The dashboard renders the **Tri-Family Iterative Round Strip** (phase stepper + `Sol` · `Opus` · `Gemini` pills) in every project card.
+
+### 7.7 Level Human Monitor Consoles
+
+Andreas's `AiSwarmX Monitor` sessions (also `AiSmarmX Monitor` / `Monitor`) across Codex, Claude and Antigravity are the human entry layer (`Level Human`). They are independent of the 4 sessionless Core Agents: the dashboard never counts them as Core Council sessions and never flags them as `Extra Session` hygiene warnings.

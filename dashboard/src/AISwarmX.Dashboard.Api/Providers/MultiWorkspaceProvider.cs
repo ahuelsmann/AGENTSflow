@@ -126,7 +126,8 @@ public sealed class MultiWorkspaceProvider
                 Commits24hCount: git.Commits24hCount,
                 StatusNotice: git.StatusNotice,
                 ActiveSubTasks: wsSubTasks,
-                FamilyCoverage: familyCoverage));
+                FamilyCoverage: familyCoverage,
+                RoundState: wsProjectState?.RoundState));
         }
 
         var orderedCommits = allShipped24h

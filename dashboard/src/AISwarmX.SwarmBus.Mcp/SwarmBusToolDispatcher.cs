@@ -401,7 +401,12 @@ internal static class SwarmBusToolDispatcher
                         State: GetString(args, "state"),
                         Activity: GetString(args, "activity"),
                         IssueNumber: GetOptionalInt32(args, "issue_number", "issueNumber", "issue"),
-                        Branch: GetString(args, "branch")),
+                        Branch: GetString(args, "branch"),
+                        LifecyclePhase: GetString(args, "lifecycle_phase", "lifecyclePhase"),
+                        RoundNumber: GetOptionalInt32(args, "round_number", "roundNumber", "round"),
+                        SolStatus: GetString(args, "sol_status", "solStatus"),
+                        OpusStatus: GetString(args, "opus_status", "opusStatus"),
+                        GeminiStatus: GetString(args, "gemini_status", "geminiStatus")),
                     ct).ConfigureAwait(false);
                 return (res, !res.Ok);
             }
@@ -421,7 +426,12 @@ internal static class SwarmBusToolDispatcher
                         CurrentSlice: GetString(args, "current_slice", "currentSlice"),
                         Decision: GetString(args, "decision"),
                         Decisions: decisions,
-                        ReleaseLead: GetBool(args, false, "release_lead", "releaseLead")),
+                        ReleaseLead: GetBool(args, false, "release_lead", "releaseLead"),
+                        LifecyclePhase: GetString(args, "lifecycle_phase", "lifecyclePhase"),
+                        RoundNumber: GetOptionalInt32(args, "round_number", "roundNumber", "round"),
+                        SolStatus: GetString(args, "sol_status", "solStatus"),
+                        OpusStatus: GetString(args, "opus_status", "opusStatus"),
+                        GeminiStatus: GetString(args, "gemini_status", "geminiStatus")),
                     ct).ConfigureAwait(false);
                 return (res, !res.Ok);
             }

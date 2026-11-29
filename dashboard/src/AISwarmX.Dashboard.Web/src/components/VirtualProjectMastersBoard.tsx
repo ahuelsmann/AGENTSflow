@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import {
   Button,
   Card,
@@ -21,6 +21,7 @@ import type {
   MultiWorkspaceSummary,
   ProjectSubTaskInfo,
   TriFamilyCoverageInfo,
+  TriFamilyRoundInfo,
   WorkspaceProjectPodInfo,
   WorkspaceScope
 } from '../types/dashboard';
@@ -335,6 +336,46 @@ const useStyles = makeStyles({
     flexWrap: 'wrap',
     gap: '5px'
   },
+  roundStrip: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '4px'
+  },
+  roundRow: {
+    display: 'flex',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: '5px'
+  },
+  phaseOn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    padding: '1px 8px',
+    borderRadius: tokens.borderRadiusCircular,
+    fontSize: tokens.fontSizeBase100,
+    fontWeight: tokens.fontWeightSemibold,
+    backgroundColor: tokens.colorBrandBackground2,
+    color: tokens.colorBrandForeground2,
+    border: `1px solid ${tokens.colorBrandStroke1}`
+  },
+  phaseDone: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    padding: '1px 8px',
+    borderRadius: tokens.borderRadiusCircular,
+    fontSize: tokens.fontSizeBase100,
+    color: tokens.colorPaletteGreenForeground1,
+    border: `1px solid ${tokens.colorPaletteGreenBorder1}`
+  },
+  phaseOff: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    padding: '1px 8px',
+    borderRadius: tokens.borderRadiusCircular,
+    fontSize: tokens.fontSizeBase100,
+    color: tokens.colorNeutralForeground3,
+    border: `1px dashed ${tokens.colorNeutralStroke2}`
+  },
   familyChipOn: {
     display: 'inline-flex',
     alignItems: 'center',
@@ -510,6 +551,96 @@ function TriFamilyStrip({
   );
 }
 
+const ROUND_PHASES: { key: string; label: string }[] = [
+  { key: 'plan', label: 'Plan' },
+  { key: 'implement', label: 'Implement' },
+  { key: 'review', label: 'Review' }
+];
+
+const ROUND_STATUS_LABELS: Record<string, string> = {
+  pending: 'Pending',
+  active: 'Active',
+  pass: 'PASS',
+  findings: 'Findings'
+};
+
+function roundStatusTone(status: string): 'ok' | 'warn' | 'neutral' | 'danger' {
+  switch (status) {
+    case 'pass':
+      return 'ok';
+    case 'findings':
+      return 'danger';
+    case 'active':
+      return 'warn';
+    default:
+      return 'neutral';
+  }
+}
+
+function TriFamilyRoundStrip({
+  round,
+  styles,
+  workspaceId
+}: {
+  round?: TriFamilyRoundInfo | null;
+  styles: Styles;
+  workspaceId: string;
+}) {
+  const phase = (round?.lifecyclePhase ?? 'plan').trim().toLowerCase();
+  const roundNumber = Math.max(1, round?.roundNumber ?? 1);
+  const activeIndex = phase === 'done' ? ROUND_PHASES.length : Math.max(0, ROUND_PHASES.findIndex((p) => p.key === phase));
+  const families: { key: string; label: string; status: string }[] = [
+    { key: 'sol', label: 'Sol', status: (round?.solStatus ?? 'pending').trim().toLowerCase() },
+    { key: 'opus', label: 'Opus', status: (round?.opusStatus ?? 'pending').trim().toLowerCase() },
+    { key: 'gemini', label: 'Gemini', status: (round?.geminiStatus ?? 'pending').trim().toLowerCase() }
+  ];
+
+  return (
+    <div
+      className={styles.roundStrip}
+      role="group"
+      aria-label="Tri-Family Iterative Round"
+      data-testid={`round-strip-${workspaceId}`}
+      data-phase={phase}
+      data-round={roundNumber}
+    >
+      <div className={styles.roundRow}>
+        {ROUND_PHASES.map((p, index) => {
+          const cls =
+            index < activeIndex ? styles.phaseDone : index === activeIndex ? styles.phaseOn : styles.phaseOff;
+          const label = p.key === 'review' ? `${p.label} · Round ${roundNumber}` : p.label;
+          return (
+            <Fragment key={p.key}>
+              {index > 0 && <span aria-hidden="true">→</span>}
+              <span
+                className={cls}
+                data-testid={`round-phase-${p.key}-${workspaceId}`}
+                data-current={index === activeIndex ? 'true' : 'false'}
+              >
+                {label}
+              </span>
+            </Fragment>
+          );
+        })}
+        {phase === 'done' && (
+          <StatusBadge tone="ok" size="small">
+            Done
+          </StatusBadge>
+        )}
+      </div>
+      <div className={styles.roundRow}>
+        {families.map((f) => (
+          <span key={f.key} data-testid={`round-family-${f.key}-${workspaceId}`} data-status={f.status}>
+            <StatusBadge tone={roundStatusTone(f.status)} size="small">
+              {f.label} · {ROUND_STATUS_LABELS[f.status] ?? f.status}
+            </StatusBadge>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const SUBTASK_STATUS_LABELS: Record<string, string> = {
   in_progress: 'Active',
   reviewing: 'Review',
@@ -646,6 +777,7 @@ function ProjectPodCard({
         </div>
 
         <TriFamilyStrip coverage={pod.familyCoverage} styles={styles} workspaceId={wsKey} />
+        <TriFamilyRoundStrip round={pod.roundState} styles={styles} workspaceId={wsKey} />
 
         {pod.statusNotice && (
           <div className={styles.countersRow}>

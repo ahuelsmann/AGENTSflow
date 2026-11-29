@@ -70,7 +70,7 @@ public sealed partial class CodexMonitorProvider
                 var model = reader.IsDBNull(2) ? null : reader.GetString(2);
                 var updatedAtSeconds = reader.IsDBNull(3) ? 0L : reader.GetInt64(3);
 
-                if (IsForeignProjectNamedThread(name))
+                if (IsForeignProjectNamedThread(name) || HumanMonitorSessions.IsHumanMonitorName(name))
                 {
                     continue;
                 }

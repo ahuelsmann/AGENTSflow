@@ -206,6 +206,11 @@ public sealed partial class AntigravityMonitorProvider
         var lastModifiedRaw = ReadOptionalString(reader, 3);
         var source = ReadOptionalString(reader, 4);
 
+        if (HumanMonitorSessions.IsHumanMonitorName(title))
+        {
+            return;
+        }
+
         var isCliSource = string.Equals(source, "CORTEX_TRAJECTORY_SOURCE_CLI", StringComparison.OrdinalIgnoreCase);
         if (!isCliSource && !string.IsNullOrWhiteSpace(title) && !IsMobaAntigravityTitle(title))
         {

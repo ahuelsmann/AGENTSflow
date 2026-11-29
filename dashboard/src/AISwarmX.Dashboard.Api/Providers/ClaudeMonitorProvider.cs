@@ -70,7 +70,9 @@ public sealed partial class ClaudeMonitorProvider
         var combinedExternalModels = new List<string?>(activeSubagentModels.Count + headless.AllSwarmModels.Count);
         combinedExternalModels.AddRange(activeSubagentModels);
         combinedExternalModels.AddRange(headless.AllSwarmModels);
-        var sessions = FilterMobaSessions(rawSessions, paths);
+        var sessions = FilterMobaSessions(rawSessions, paths)
+            .Where(static s => !HumanMonitorSessions.IsHumanMonitorName(s.Name))
+            .ToList();
 
         if (sessions.Count == 0)
         {

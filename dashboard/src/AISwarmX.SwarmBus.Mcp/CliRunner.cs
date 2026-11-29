@@ -197,6 +197,11 @@ internal static class CliRunner
                 CopyOptionalString(flags, args, "activity", "activity");
                 CopyOptionalString(flags, args, "issue-number", "issue_number", "issue");
                 CopyOptionalString(flags, args, "branch", "branch");
+                CopyOptionalString(flags, args, "lifecycle-phase", "lifecycle_phase");
+                CopyOptionalString(flags, args, "round-number", "round_number", "round");
+                CopyOptionalString(flags, args, "sol-status", "sol_status");
+                CopyOptionalString(flags, args, "opus-status", "opus_status");
+                CopyOptionalString(flags, args, "gemini-status", "gemini_status");
                 return ("bus_project_sync", args);
 
             case "ideas":

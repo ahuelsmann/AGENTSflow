@@ -493,7 +493,19 @@ public sealed record SwarmBusProjectStateInfo(
     bool IsLeadActive,
     IReadOnlyList<string> Decisions,
     DateTimeOffset UpdatedAtUtc,
-    string UpdatedBy);
+    string UpdatedBy,
+    TriFamilyRoundInfo? RoundState = null);
+
+/// <summary>
+/// Iterative Tri-Family lifecycle round: phase (plan/implement/review/done), round number and
+/// per-family (Sol/Opus/Gemini) round status (pending/active/pass/findings).
+/// </summary>
+public sealed record TriFamilyRoundInfo(
+    string LifecyclePhase,
+    int RoundNumber,
+    string SolStatus,
+    string OpusStatus,
+    string GeminiStatus);
 
 public sealed record SwarmBusIdeaInfo(
     long Id,
@@ -574,7 +586,8 @@ public sealed record WorkspaceProjectPodInfo(
     int Commits24hCount = 0,
     string? StatusNotice = null,
     IReadOnlyList<ProjectSubTaskInfo>? ActiveSubTasks = null,
-    TriFamilyCoverageInfo? FamilyCoverage = null);
+    TriFamilyCoverageInfo? FamilyCoverage = null,
+    TriFamilyRoundInfo? RoundState = null);
 
 public sealed record ShippedCommitInfo(
     string WorkspaceId,

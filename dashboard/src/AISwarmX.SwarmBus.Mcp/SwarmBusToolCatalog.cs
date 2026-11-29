@@ -200,7 +200,12 @@ internal static class SwarmBusToolCatalog
                 ["state"] = EnumProp(["idle", "planning", "building", "testing", "reviewing"], null),
                 ["activity"] = StringProp("Optional live activity to touch on claim-turn."),
                 ["issue_number"] = IntProp("Optional associated issue number to touch on claim-turn."),
-                ["branch"] = StringProp("Optional branch name to touch on claim-turn.")
+                ["branch"] = StringProp("Optional branch name to touch on claim-turn."),
+                ["lifecycle_phase"] = EnumProp(["plan", "implement", "review", "done"], null),
+                ["round_number"] = IntProp("Iterative Tri-Family round number (>= 1).", 1),
+                ["sol_status"] = EnumProp(["pending", "active", "pass", "findings"], null),
+                ["opus_status"] = EnumProp(["pending", "active", "pass", "findings"], null),
+                ["gemini_status"] = EnumProp(["pending", "active", "pass", "findings"], null)
             },
             ["action"]),
 

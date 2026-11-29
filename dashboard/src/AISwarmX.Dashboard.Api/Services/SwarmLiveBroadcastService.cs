@@ -259,6 +259,15 @@ public sealed class SwarmLiveBroadcastService(
               .Append(':').Append(pod.QueuedIdeaCount)
               .Append(':').Append(pod.StatusNotice ?? string.Empty);
 
+            if (pod.RoundState is { } round)
+            {
+                sb.Append(";round:").Append(round.LifecyclePhase)
+                  .Append('/').Append(round.RoundNumber)
+                  .Append('/').Append(round.SolStatus)
+                  .Append('/').Append(round.OpusStatus)
+                  .Append('/').Append(round.GeminiStatus);
+            }
+
             foreach (var seat in pod.Seats)
             {
                 sb.Append(';').Append(seat.SeatId)

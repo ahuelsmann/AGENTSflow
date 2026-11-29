@@ -303,6 +303,46 @@ describe('VirtualProjectMastersBoard free-placement grid, sub-tasks and tri-fami
     }
     expect(within(pod).queryByText(/No active sub-tasks/)).not.toBeInTheDocument();
   });
+
+  it('renders the Tri-Family Iterative Round Strip with phase stepper and per-family verdict pills', () => {
+    const base = makeSummary();
+    const summary: MultiWorkspaceSummary = {
+      ...base,
+      projects: base.projects.map((pod) =>
+        pod.workspaceId === 'mobadev'
+          ? {
+              ...pod,
+              roundState: {
+                lifecyclePhase: 'review',
+                roundNumber: 3,
+                solStatus: 'pass',
+                opusStatus: 'findings',
+                geminiStatus: 'active'
+              }
+            }
+          : pod
+      )
+    };
+    renderBoard(summary);
+
+    const strip = screen.getByTestId('round-strip-mobadev');
+    expect(strip).toHaveAttribute('data-phase', 'review');
+    expect(strip).toHaveAttribute('data-round', '3');
+    expect(within(strip).getByText('Plan')).toBeInTheDocument();
+    expect(within(strip).getByText('Implement')).toBeInTheDocument();
+    expect(within(strip).getByText('Review · Round 3')).toBeInTheDocument();
+    expect(screen.getByTestId('round-phase-review-mobadev')).toHaveAttribute('data-current', 'true');
+    expect(screen.getByTestId('round-phase-plan-mobadev')).toHaveAttribute('data-current', 'false');
+    expect(within(strip).getByText('Sol · PASS')).toBeInTheDocument();
+    expect(within(strip).getByText('Opus · Findings')).toBeInTheDocument();
+    expect(within(strip).getByText('Gemini · Active')).toBeInTheDocument();
+
+    // Pods without round state default to Plan · Round 1 with all families pending.
+    const defaultStrip = screen.getByTestId('round-strip-sentix');
+    expect(defaultStrip).toHaveAttribute('data-phase', 'plan');
+    expect(within(defaultStrip).getByText('Sol · Pending')).toBeInTheDocument();
+    expect(within(defaultStrip).getByText('Review · Round 1')).toBeInTheDocument();
+  });
 });
 
 describe('VirtualProjectMastersBoard & RecentShippedTimelineCard', () => {

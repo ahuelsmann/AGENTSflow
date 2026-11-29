@@ -715,6 +715,38 @@ public sealed class MultiWorkspaceAndSwarmBusV21Tests
             SwarmLiveBroadcastService.BuildMultiWorkspaceFingerprint(summaryB));
     }
 
+    [Fact]
+    public void FingerprintReflectsTriFamilyRoundState()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var pod = new WorkspaceProjectPodInfo(
+            "aiswarmx", "AISwarmX", "ahuelsmann/MOBAdev", true, "abc", null, now, null, null, null, false,
+            [], [], [], 0, 0, []);
+        MultiWorkspaceSummary Summary(WorkspaceProjectPodInfo p) =>
+            new(now, [p], [], 0, 0, [], new SourceHealth("ok", now));
+
+        var plan = Summary(pod with { RoundState = new TriFamilyRoundInfo("plan", 1, "pending", "pending", "pending") });
+        var review = Summary(pod with { RoundState = new TriFamilyRoundInfo("review", 1, "pass", "active", "pending") });
+        var round2 = Summary(pod with { RoundState = new TriFamilyRoundInfo("review", 2, "pass", "active", "pending") });
+
+        var keys = new[] { plan, review, round2 }
+            .Select(SwarmLiveBroadcastService.BuildMultiWorkspaceFingerprint)
+            .ToHashSet();
+        Assert.Equal(3, keys.Count);
+    }
+
+    [Theory]
+    [InlineData("AiSwarmX Monitor", true)]
+    [InlineData("AiSmarmX Monitor", true)]
+    [InlineData("  monitor ", true)]
+    [InlineData("AiSwarmX Core Council", false)]
+    [InlineData("GPT-6.2 Sol", false)]
+    [InlineData(null, false)]
+    public void HumanMonitorSessionNamesAreRecognized(string? name, bool expected)
+    {
+        Assert.Equal(expected, HumanMonitorSessions.IsHumanMonitorName(name));
+    }
+
     private static ResolvedDashboardPaths CreatePaths(TempDashboardFixture fx, string swarmBusDbPath) =>
         new(
             fx.MobaDevPath,

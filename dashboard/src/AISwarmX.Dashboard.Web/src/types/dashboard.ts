@@ -372,6 +372,7 @@ export interface SwarmBusProjectStateInfo {
   decisions: string[];
   updatedAtUtc: string;
   updatedBy: string;
+  roundState?: TriFamilyRoundInfo | null;
 }
 
 export interface SwarmBusIdeaInfo {
@@ -400,6 +401,17 @@ export interface ProjectSubTaskInfo {
   ownerAgent?: string | null;
   riskClass: 'H' | 'M' | 'L' | string;
   updatedAtUtc: string;
+}
+
+export type LifecyclePhase = 'plan' | 'implement' | 'review' | 'done' | string;
+export type FamilyRoundStatus = 'pending' | 'active' | 'pass' | 'findings' | string;
+
+export interface TriFamilyRoundInfo {
+  lifecyclePhase: LifecyclePhase;
+  roundNumber: number;
+  solStatus: FamilyRoundStatus;
+  opusStatus: FamilyRoundStatus;
+  geminiStatus: FamilyRoundStatus;
 }
 
 export interface TriFamilyCoverageInfo {
@@ -459,6 +471,7 @@ export interface WorkspaceProjectPodInfo {
   statusNotice?: string | null;
   activeSubTasks?: ProjectSubTaskInfo[] | null;
   familyCoverage?: TriFamilyCoverageInfo | null;
+  roundState?: TriFamilyRoundInfo | null;
 }
 
 export interface ShippedCommitInfo {

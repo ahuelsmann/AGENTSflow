@@ -37,4 +37,9 @@ The standing agents form a **4-Agent Sessionless Core Council** (`GPT-6.2 Sol`, 
 - Issues are decomposed into parallel and sequential sub-tasks with `bus_subtasks` (`list` | `add` | `update` | `clear_done`) using only the positive-allowlist sub-agents: `GPT-6.2 Sol`, `GPT-6.2 Astra`, `Claude Opus 5.5`, `Claude Sonnet 5.5`, `Claude Haiku 4.5` (`Explore`), `Gemini 4 Carbon`, `Gemini 4 Hydrogen`, `GPT-OSS 120B` (`Fable 5.2` is prohibited).
 - Class `H` and `M` issues must cover all 3 Frontier families (`OpenAI` + `Claude` + `Gemini`); Class `L` may use the single-family fast-path.
 
+- **Sub-agent & model selection:** the 4 Core Agents decide collaboratively per issue and per sub-task which specialized sub-agents are spawned and which allowlisted model is assigned (`GPT-6.2 Sol`, `GPT-6.2 Astra`, `Claude Opus 5.5`, `Claude Sonnet 5.5`, `Claude Haiku 4.5` (read-only `Explore`), `Gemini 4 Carbon`, `Gemini 4 Hydrogen`, `GPT-OSS 120B`; `Claude Fable 5.2` prohibited).
+- **Everything on the bus (`Core + Sub-Agents`):** every Core Agent and every spawned Sub-Agent communicates via SwarmBus (`bus_send`, `bus_subtasks`, `bus_locks`, `bus_project_sync`) and reports sub-task start, cross-family handoffs, review findings and completion to the shared bus; nothing stays in private subagent context.
+- **Iterative Tri-Family rounds (`Plan` -> `Implement` -> `Review · Round N`):** for Class `H`/`M` issues and bugs `Sol`, `Opus` and `Gemini` contribute in every phase; iterate Round `N+1` on any finding until all 3 report `PASS` (publish with `bus_project_sync` `lifecycle_phase`, `round_number`, `sol_status`, `opus_status`, `gemini_status`). Class `L` may use the single-family fast-path.
+- **`Level Human` Monitor consoles:** Andreas's `AiSwarmX Monitor` sessions in Codex, Claude and Antigravity are the human entry layer, independent of the 4 sessionless Core Agents.
+
 See [Omni-Entry protocol](../docs/omni-entry-virtual-masters.md) for the full rules.
