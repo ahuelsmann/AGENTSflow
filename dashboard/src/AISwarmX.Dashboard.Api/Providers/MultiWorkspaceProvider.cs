@@ -154,7 +154,7 @@ public sealed class MultiWorkspaceProvider
             Source: source);
     }
 
-    private static IReadOnlyList<ResolvedWorkspace> ResolveWorkspaces(
+    internal static IReadOnlyList<ResolvedWorkspace> ResolveWorkspaces(
         DashboardOptions options,
         ResolvedDashboardPaths paths)
     {
@@ -178,7 +178,7 @@ public sealed class MultiWorkspaceProvider
                     var (repoPath, pathNotice) = ResolveWorkspaceRepoPath(ws.Id, ws.RepoPath, inferredRoot, paths, allowedRoots);
                     var isDefault = string.Equals(ws.Id, config.DefaultWorkspaceId, StringComparison.OrdinalIgnoreCase);
 
-                    resolved.Add(new ResolvedWorkspace(ws.Id, displayName, repoPath, githubRepo, isDefault, pathNotice));
+                    resolved.Add(new ResolvedWorkspace(ws.Id, displayName, repoPath, githubRepo, isDefault, pathNotice, ws.GitHubProjectOwner, ws.GitHubProjectNumber, ws.CodeWipLimit));
                 }
 
                 return resolved
@@ -194,7 +194,7 @@ public sealed class MultiWorkspaceProvider
         return [SynthesizeSingleWorkspace(options, paths)];
     }
 
-    private static ResolvedWorkspace SynthesizeSingleWorkspace(
+    internal static ResolvedWorkspace SynthesizeSingleWorkspace(
         DashboardOptions options,
         ResolvedDashboardPaths paths)
     {
@@ -900,13 +900,16 @@ public sealed class MultiWorkspaceProvider
         string DisplayName,
         string DefaultModel);
 
-    private sealed record ResolvedWorkspace(
+    internal sealed record ResolvedWorkspace(
         string WorkspaceId,
         string DisplayName,
         string RepoPath,
         string GitHubRepository,
         bool IsDefault,
-        string? PathNotice = null);
+        string? PathNotice = null,
+        string? GitHubProjectOwner = null,
+        int GitHubProjectNumber = 0,
+        int CodeWipLimit = 3);
 
     private sealed record WorkspaceGitResult(
         bool RepoAvailable,

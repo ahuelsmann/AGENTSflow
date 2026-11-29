@@ -3,10 +3,12 @@ import { CheckmarkCircle16Regular, Merge16Regular, Open16Regular } from '@fluent
 import { formatRelativeTimeEn } from '../api/dashboardClient';
 import type { PipelineResponse, PullRequestInfo } from '../types/dashboard';
 import { ContextChip } from './shared/ContextChip';
+import type { ProjectScopeInfo } from './shared/projectScope';
 
 interface MainLandingTickerCardProps {
   pipeline: PipelineResponse;
   nowMs: number;
+  scope?: ProjectScopeInfo;
 }
 
 export interface RankedLandingPr {
@@ -217,7 +219,7 @@ const useStyles = makeStyles({
   }
 });
 
-export function MainLandingTickerCard({ pipeline, nowMs }: MainLandingTickerCardProps) {
+export function MainLandingTickerCard({ pipeline, nowMs, scope }: MainLandingTickerCardProps) {
   const styles = useStyles();
   const ranked = rankPullRequestsForMain(pipeline.pullRequests);
   const recentlyLanded = pipeline.recentlyMerged.slice(0, 3);
@@ -229,6 +231,7 @@ export function MainLandingTickerCard({ pipeline, nowMs }: MainLandingTickerCard
           <Merge16Regular aria-hidden="true" />
           <h3 className={styles.title}>Main Landing Queue</h3>
           <ContextChip appearance="tint">Arrival Order</ContextChip>
+          {scope && <ContextChip>{scope.label}</ContextChip>}
         </div>
         <div className={styles.badges}>
           <Badge appearance="tint" color={ranked.length > 0 ? 'warning' : 'success'}>
@@ -247,7 +250,7 @@ export function MainLandingTickerCard({ pipeline, nowMs }: MainLandingTickerCard
       ) : (
         <ol className={styles.list} aria-label="Features approaching main">
           {ranked.map((item) => (
-            <li key={item.pr.number} className={styles.row}>
+            <li key={`${item.pr.workspaceId ?? 'default'}-${item.pr.number}`} className={styles.row}>
               <div className={styles.rowLeft}>
                 <span className={`${styles.rankTag} tabular`}>#{item.rank}</span>
                 <Link
@@ -259,11 +262,20 @@ export function MainLandingTickerCard({ pipeline, nowMs }: MainLandingTickerCard
                   <span>PR #{item.pr.number}</span>
                   <Open16Regular aria-hidden="true" />
                 </Link>
+                {item.pr.projectDisplayName && (
+                  <ContextChip appearance="tint" size="small">
+                    {item.pr.projectDisplayName}
+                  </ContextChip>
+                )}
                 <span className={styles.rowTitle} title={item.pr.title}>
                   {item.pr.title}
                 </span>
                 {item.pr.linkedIssues.map((issue) => (
-                  <Badge key={issue.number} appearance="outline" color="subtle">
+                  <Badge
+                    key={`${item.pr.workspaceId ?? 'default'}-${issue.number}`}
+                    appearance="outline"
+                    color="subtle"
+                  >
                     #{issue.number}
                   </Badge>
                 ))}
@@ -287,13 +299,18 @@ export function MainLandingTickerCard({ pipeline, nowMs }: MainLandingTickerCard
           </span>
           {recentlyLanded.map((merged) => (
             <Link
-              key={merged.number}
+              key={`${merged.workspaceId ?? 'default'}-${merged.number}`}
               href={merged.url}
               target="_blank"
               rel="noreferrer"
               className={styles.landedChip}
               title={merged.title}
             >
+              {merged.projectDisplayName && (
+                <ContextChip appearance="tint" size="small">
+                  {merged.projectDisplayName}
+                </ContextChip>
+              )}
               <strong>PR #{merged.number}</strong>
               <span className={styles.landedChipTitle}>{merged.title}</span>
               <span className="tabular">

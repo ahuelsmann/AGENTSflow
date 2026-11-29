@@ -1,4 +1,4 @@
-import { Badge, Card, Text, Tooltip, makeStyles, tokens } from '@fluentui/react-components';
+import { Badge, Button, Card, Text, Tooltip, makeStyles, tokens } from '@fluentui/react-components';
 import {
   ArrowSwap16Regular,
   Branch16Regular,
@@ -12,16 +12,20 @@ import { getIdentityStyles, type IdentityKey } from '../theme/mobaFluentTheme';
 import type {
   MultiWorkspaceSummary,
   VirtualMasterSeatInfo,
-  WorkspaceProjectPodInfo
+  WorkspaceProjectPodInfo,
+  WorkspaceScope
 } from '../types/dashboard';
 import { ProfileBadge } from './RoleAndModelIcons';
 import { ContextChip } from './shared/ContextChip';
+import { normalizeWorkspaceScope } from './shared/projectScope';
 import { StatusBadge } from './shared/StatusBadge';
 
 interface VirtualProjectMastersBoardProps {
   multiWorkspace?: MultiWorkspaceSummary | null;
   nowMs: number;
   isDark: boolean;
+  selectedWorkspace?: WorkspaceScope;
+  onSelectWorkspace?: (workspace: WorkspaceScope) => void;
 }
 
 const useStyles = makeStyles({
@@ -80,6 +84,14 @@ const useStyles = makeStyles({
   gridItem: {
     display: 'flex',
     minWidth: 0
+  },
+  podCardSelected: {
+    border: `2px solid ${tokens.colorNeutralForeground1}`,
+    boxShadow: tokens.shadow8
+  },
+  podFocusRow: {
+    display: 'flex',
+    justifyContent: 'flex-end'
   },
   podCard: {
     width: '100%',
@@ -395,12 +407,16 @@ function ProjectPodCard({
   pod,
   nowMs,
   isDark,
-  styles
+  styles,
+  isSelected,
+  onFocusProject
 }: {
   pod: WorkspaceProjectPodInfo;
   nowMs: number;
   isDark: boolean;
   styles: ReturnType<typeof useStyles>;
+  isSelected: boolean;
+  onFocusProject?: () => void;
 }) {
   const latestDecision =
     pod.decisions.length > 0 ? pod.decisions[pod.decisions.length - 1] : null;
@@ -408,10 +424,28 @@ function ProjectPodCard({
 
   return (
     <Card
-      className={styles.podCard}
+      className={isSelected ? `${styles.podCard} ${styles.podCardSelected}` : styles.podCard}
       role="article"
       aria-label={`Virtual Project Master ${pod.displayName}`}
+      data-selected={isSelected ? 'true' : undefined}
     >
+      {onFocusProject && (
+        <div className={styles.podFocusRow}>
+          <Button
+            size="small"
+            appearance={isSelected ? 'primary' : 'subtle'}
+            aria-pressed={isSelected}
+            aria-label={
+              isSelected
+                ? `Focused on ${pod.displayName} — show all projects`
+                : `Focus project ${pod.displayName}`
+            }
+            onClick={onFocusProject}
+          >
+            {isSelected ? 'Focused' : 'Focus project'}
+          </Button>
+        </div>
+      )}
       <div className={styles.podHeader}>
         <div className={styles.podTitleRow}>
           <div className={styles.podTitleGroup}>
@@ -563,7 +597,9 @@ function ProjectPodCard({
 export function VirtualProjectMastersBoard({
   multiWorkspace,
   nowMs,
-  isDark
+  isDark,
+  selectedWorkspace,
+  onSelectWorkspace
 }: VirtualProjectMastersBoardProps) {
   const styles = useStyles();
 
@@ -612,6 +648,21 @@ export function VirtualProjectMastersBoard({
               nowMs={nowMs}
               isDark={isDark}
               styles={styles}
+              isSelected={
+                !!selectedWorkspace &&
+                selectedWorkspace !== 'all' &&
+                normalizeWorkspaceScope(pod.workspaceId) === selectedWorkspace
+              }
+              onFocusProject={
+                onSelectWorkspace
+                  ? () => {
+                      const id = normalizeWorkspaceScope(pod.workspaceId);
+                      if (id) {
+                        onSelectWorkspace(selectedWorkspace === id ? 'all' : id);
+                      }
+                    }
+                  : undefined
+              }
             />
           </li>
         ))}

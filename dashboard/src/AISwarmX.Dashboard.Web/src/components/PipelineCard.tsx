@@ -47,6 +47,7 @@ import type {
 import { AgentRoundTable } from './AgentRoundTable';
 import { GlossaryTooltip } from './GlossaryTooltip';
 import { ContextChip } from './shared/ContextChip';
+import type { ProjectScopeInfo } from './shared/projectScope';
 import { StatusBadge } from './shared/StatusBadge';
 
 const useStyles = makeStyles({
@@ -160,6 +161,12 @@ const useStyles = makeStyles({
     maxWidth: '100%',
     whiteSpace: 'normal',
     wordBreak: 'break-word'
+  },
+  boardLinks: {
+    display: 'inline-flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: '12px'
   },
   emptyState: {
     display: 'flex',
@@ -300,6 +307,7 @@ interface PipelineCardProps {
   monitors?: readonly MonitorInfo[];
   nowMs: number;
   isDark: boolean;
+  scope?: ProjectScopeInfo;
 }
 
 type PipelineViewMode = 'open' | 'issues';
@@ -316,7 +324,7 @@ interface KanbanColumnGroup {
   items: ActiveIssueInfo[];
 }
 
-export function PipelineCard({ pipeline, monitors, nowMs, isDark }: PipelineCardProps) {
+export function PipelineCard({ pipeline, monitors, nowMs, isDark, scope }: PipelineCardProps) {
   const styles = useStyles();
   const [viewMode, setViewMode] = useState<PipelineViewMode>('issues');
   const [stageFilter, setStageFilter] = useState<KanbanStageFilter>('all');
@@ -367,6 +375,11 @@ export function PipelineCard({ pipeline, monitors, nowMs, isDark }: PipelineCard
     ] satisfies KanbanColumnGroup[]
   ).filter((g) => g.items.length > 0 && (stageFilter === 'all' || g.key === stageFilter));
 
+  const noOpenPrsText =
+    scope && scope.id !== 'all'
+      ? `No open PRs in ${scope.label}`
+      : 'No open PRs across monitored projects';
+  const projectBoards = (pipeline.projectBoards ?? []).filter((b) => b.available && isSafeHttpUrl(b.url));
   const activePrList = pipeline.pullRequests;
   const hasPullRequests = activePrList.length > 0;
   const effectiveViewMode: PipelineViewMode = hasPullRequests ? viewMode : 'issues';
@@ -377,7 +390,11 @@ export function PipelineCard({ pipeline, monitors, nowMs, isDark }: PipelineCard
         <div className={styles.titleGroup}>
           <BranchRequest20Regular aria-hidden="true" />
           <h2 className={styles.title}>Task &amp; CI Pipeline</h2>
-          <ContextChip mono>Repository: {pipeline.repository}</ContextChip>
+          {scope?.id === 'all' ? (
+            <ContextChip>Scope: {scope.label}</ContextChip>
+          ) : (
+            <ContextChip mono>Repository: {pipeline.repository}</ContextChip>
+          )}
         </div>
 
         {hasPullRequests ? (
@@ -442,7 +459,7 @@ export function PipelineCard({ pipeline, monitors, nowMs, isDark }: PipelineCard
       {pipeline.source.status !== 'unavailable' && effectiveViewMode === 'open' && activePrList.length === 0 && (
         <div className={styles.emptyState}>
           <CheckmarkCircle16Regular style={{ width: 22, height: 22 }} aria-hidden="true" />
-          <Text weight="semibold">No open PRs in MOBAflow</Text>
+          <Text weight="semibold">{noOpenPrsText}</Text>
           <Text size={200}>All changes are currently integrated on main.</Text>
         </div>
       )}
@@ -451,7 +468,7 @@ export function PipelineCard({ pipeline, monitors, nowMs, isDark }: PipelineCard
         <div className={styles.prList}>
           {activePrList.map((pr) => (
             <PullRequestRow
-              key={`${pr.state}-${pr.number}`}
+              key={`${pr.workspaceId ?? 'default'}-${pr.state}-${pr.number}`}
               pr={pr}
               monitors={monitors}
               nowMs={nowMs}
@@ -519,7 +536,29 @@ export function PipelineCard({ pipeline, monitors, nowMs, isDark }: PipelineCard
               </button>
             </div>
 
-            {pipeline.projectBoardUrl && (
+            {projectBoards.length > 0 ? (
+              <div className={styles.boardLinks}>
+                {projectBoards.map((board) => (
+                  <Link
+                    key={board.workspaceId}
+                    href={board.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 4,
+                      fontSize: tokens.fontSizeBase200,
+                      fontWeight: tokens.fontWeightSemibold
+                    }}
+                  >
+                    {projectBoards.length === 1 ? 'Project Board' : `${board.displayName} Kanban`}{' '}
+                    <Open16Regular style={{ width: 12, height: 12 }} aria-hidden="true" />
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              pipeline.projectBoardUrl && (
               <Link
                 href={pipeline.projectBoardUrl}
                 target="_blank"
@@ -535,6 +574,7 @@ export function PipelineCard({ pipeline, monitors, nowMs, isDark }: PipelineCard
                 Open GitHub Kanban{' '}
                 <Open16Regular style={{ width: 12, height: 12 }} aria-hidden="true" />
               </Link>
+              )
             )}
           </div>
 
@@ -629,7 +669,7 @@ export function PipelineCard({ pipeline, monitors, nowMs, isDark }: PipelineCard
                   <div className={styles.prList}>
                     {visibleGroupItems.map((item) => (
                       <KanbanItemRow
-                        key={`${item.itemKind ?? 'Issue'}-${item.number}`}
+                        key={`${item.workspaceId ?? 'default'}-${item.itemKind ?? 'Issue'}-${item.number}`}
                         issue={item}
                         monitors={monitors}
                         nowMs={nowMs}
@@ -753,6 +793,12 @@ function PullRequestRow({
             <CheckBadge label="CI" status={pr.ciStatus} />
             <CheckBadge label="Sonar" status={pr.sonarStatus} />
           </>
+        )}
+
+        {pr.projectDisplayName && (
+          <ContextChip appearance="tint" title={`Project: ${pr.projectDisplayName}`}>
+            {pr.projectDisplayName}
+          </ContextChip>
         )}
 
         {pr.projectStatus && <ContextChip appearance="tint">Kanban: {pr.projectStatus}</ContextChip>}
@@ -1230,6 +1276,15 @@ function KanbanItemRow({
           >
             {isPr ? 'PR' : 'Issue'}
           </Badge>
+          {issue.projectDisplayName && (
+            <ContextChip
+              appearance="tint"
+              size="small"
+              title={`Project: ${issue.projectDisplayName}`}
+            >
+              {issue.projectDisplayName}
+            </ContextChip>
+          )}
           <Link
             href={issue.url}
             target="_blank"
@@ -1602,10 +1657,10 @@ function WorkflowRunsStrip({
         {visibleRuns.map((run, index) => {
           const shortRepo = run.repository.split('/').pop() ?? run.repository;
           return (
-            <div key={`${run.repository}-${run.databaseId || `idx-${index}`}`} className={styles.workflowRunRow}>
+            <div key={`${run.workspaceId ?? 'default'}-${run.repository}-${run.databaseId || `idx-${index}`}`} className={styles.workflowRunRow}>
               <div className={styles.workflowRunLeft}>
                 <ContextChip appearance="tint" title={run.repository}>
-                  {shortRepo}
+                  {run.projectDisplayName ?? shortRepo}
                 </ContextChip>
                 <WorkflowRunStatusIndicator
                   status={run.status}

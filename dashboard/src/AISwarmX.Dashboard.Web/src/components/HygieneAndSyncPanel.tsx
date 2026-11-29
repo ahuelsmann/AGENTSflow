@@ -21,6 +21,8 @@ import {
 } from '@fluentui/react-icons';
 import type { GovernanceResponse, HygieneResponse } from '../types/dashboard';
 import { GlossaryTooltip } from './GlossaryTooltip';
+import { ContextChip } from './shared/ContextChip';
+import type { ProjectScopeInfo } from './shared/projectScope';
 
 const useStyles = makeStyles({
   stack: {
@@ -124,6 +126,7 @@ interface HygieneAndSyncPanelProps {
   governance: GovernanceResponse;
   hygiene: HygieneResponse;
   onOpenMatrixSync: (onlyDrift: boolean) => void;
+  scope?: ProjectScopeInfo;
 }
 
 const MAX_COLLAPSED_STALE_WORKTREES = 3;
@@ -145,9 +148,17 @@ function sortSessions<T extends { tool: string }>(sessions: readonly T[]): T[] {
 export function HygieneAndSyncPanel({
   governance,
   hygiene,
-  onOpenMatrixSync
+  onOpenMatrixSync,
+  scope
 }: HygieneAndSyncPanelProps) {
   const styles = useStyles();
+  const scopeText = scope?.label ?? 'MOBAflow';
+  const worktreesLabel = `Git Worktrees ${scopeText}`;
+  const branchesLabel = scope ? `Branch Hygiene ${scope.label}` : 'Branch Hygiene MOBAflow and AISwarmX';
+  const onlyMainCopy =
+    scope && scope.id !== 'all'
+      ? `Only main branches present in ${scope.label}.`
+      : 'Only main branches present across MOBAflow, SentiX, and AISwarmX.';
   const [showAllStale, setShowAllStale] = useState(false);
   const [showAllBranches, setShowAllBranches] = useState(false);
   const [copiedPruneCmd, setCopiedPruneCmd] = useState(false);
@@ -309,18 +320,18 @@ export function HygieneAndSyncPanel({
         </div>
       </Card>
 
-      {/* Git Worktrees (MOBAflow) */}
+      {/* Git Worktrees (scoped) */}
       <Card
         id="section-worktrees"
         tabIndex={-1}
         className={styles.card}
         appearance="filled"
-        aria-label="Git Worktrees MOBAflow"
+        aria-label={worktreesLabel}
       >
         <div className={styles.header}>
           <div className={styles.titleGroup}>
             <Folder16Regular aria-hidden="true" />
-            <h2 className={styles.title}>Git Worktrees (MOBAflow)</h2>
+            <h2 className={styles.title}>Git Worktrees · {scopeText}</h2>
             <GlossaryTooltip term="Worktree" iconOnly />
           </div>
 
@@ -343,7 +354,7 @@ export function HygieneAndSyncPanel({
 
         <div className={styles.list}>
           {visibleWorktrees.map((wt) => (
-            <div key={`${wt.folderName}-${wt.branch}`} className={styles.row}>
+            <div key={`${wt.workspaceId ?? 'default'}-${wt.folderName}-${wt.branch}`} className={styles.row}>
               <div className={styles.rowMain}>
                 <Text
                   weight="semibold"
@@ -351,6 +362,11 @@ export function HygieneAndSyncPanel({
                   className={`${styles.rowTitle} mono`}
                   title={wt.branch}
                 >
+                  {wt.projectDisplayName && (
+                    <ContextChip appearance="tint" size="small">
+                      {wt.projectDisplayName}
+                    </ContextChip>
+                  )}{' '}
                   {wt.branch}
                 </Text>
                 <span className={`${styles.rowSub} mono`} title={wt.folderName}>
@@ -417,18 +433,18 @@ export function HygieneAndSyncPanel({
         )}
       </Card>
 
-      {/* Branch Hygiene (MOBAflow & AISwarmX) */}
+      {/* Branch Hygiene (scoped) */}
       <Card
         id="section-branches"
         tabIndex={-1}
         className={styles.card}
         appearance="filled"
-        aria-label="Branch Hygiene MOBAflow and AISwarmX"
+        aria-label={branchesLabel}
       >
         <div className={styles.header}>
           <div className={styles.titleGroup}>
             <BranchFork16Regular aria-hidden="true" />
-            <h2 className={styles.title}>Branch Hygiene (Local &amp; Remote)</h2>
+            <h2 className={styles.title}>Branch Hygiene · {scope?.label ?? 'All Projects'}</h2>
             <GlossaryTooltip term="Branch Hygiene" iconOnly />
           </div>
 
@@ -460,13 +476,13 @@ export function HygieneAndSyncPanel({
 
         {visibleBranches.length === 0 ? (
           <Text size={200} style={{ color: tokens.colorNeutralForeground2 }}>
-            Only main branches present across MOBAflow and AISwarmX.
+            {onlyMainCopy}
           </Text>
         ) : (
           <div className={styles.list}>
             {visibleBranches.map((branch) => (
               <div
-                key={`${branch.repository}-${branch.scope}-${branch.name}`}
+                key={`${branch.workspaceId ?? 'default'}-${branch.repository}-${branch.scope}-${branch.name}`}
                 className={styles.row}
               >
                 <div className={styles.rowMain}>
@@ -476,6 +492,11 @@ export function HygieneAndSyncPanel({
                     className={`${styles.rowTitle} mono`}
                     title={branch.name}
                   >
+                    {branch.projectDisplayName && (
+                      <ContextChip appearance="tint" size="small">
+                        {branch.projectDisplayName}
+                      </ContextChip>
+                    )}{' '}
                     {branch.name}
                   </Text>
                   <span className={styles.rowSub}>

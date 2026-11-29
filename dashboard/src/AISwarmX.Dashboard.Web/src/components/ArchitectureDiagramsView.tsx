@@ -224,7 +224,7 @@ export function ArchitectureDiagramsView({
       title: 'Repositories & GitHub Project Source of Truth',
       badge: `${openPrCount} Open PRs · ${activeIssues.length} Active Issues`,
       tone: snapshot.warningCount > 0 ? 'warn' : 'ok',
-      body: 'All decisions, locks, checks, and evidence converge back into MOBAflow, AISwarmX, and the GitHub Kanban board so no work exists only in private chat history.'
+      body: 'All decisions, locks, checks, and evidence converge back into the three project repositories (MOBAflow, SentiX, AISwarmX) and their private GitHub Project Kanban boards (#1 · #4 · #5) so no work exists only in private chat history.'
     }
   };
 
@@ -410,6 +410,68 @@ export function ArchitectureDiagramsView({
             </Button>
           </div>
         </div>
+      </Card>
+
+      {/* Gen#4 Multi-Project Architecture */}
+      <Card className={styles.card} appearance="filled" aria-label="Gen#4 Multi-Project Architecture">
+        <div className={styles.cardHeader}>
+          <h2 className={styles.sectionTitle}>Gen#4 Multi-Project Architecture</h2>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <ContextChip appearance="tint">SwarmBus v2.1</ContextChip>
+            <ContextChip appearance="tint">3 Virtual Project Master Pods</ContextChip>
+          </div>
+        </div>
+        <ul
+          aria-label="Virtual Project Master Pods and shared coordination layer"
+          style={{
+            margin: 0,
+            padding: 0,
+            listStyle: 'none',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+            gap: 10
+          }}
+        >
+          {[
+            {
+              name: 'MOBAflow #1',
+              body: 'Virtual Project Master Pod with its own worktrees and private GitHub Project Kanban #1 (Code WIP 3).'
+            },
+            {
+              name: 'SentiX #4',
+              body: 'Virtual Project Master Pod with its own worktrees and private GitHub Project Kanban #4 (Code WIP 3).'
+            },
+            {
+              name: 'AISwarmX #5',
+              body: 'Virtual Project Master Pod for rules, SwarmBus and this cockpit, with private GitHub Project Kanban #5 (Code WIP 2).'
+            },
+            {
+              name: 'SwarmBus v2.1',
+              body: 'Shared SQLite bus with agent_sessions, project_state and project_ideas per workspace, plus the Cross-Project Bridge for advisory insights between pods.'
+            },
+            {
+              name: 'Multi-repo sources of truth',
+              body: 'Worktrees, branches, PRs and Kanban items are read per repository and merged in the All Projects view; every item keeps its project badge.'
+            }
+          ].map((node) => (
+            <li
+              key={node.name}
+              style={{
+                padding: '10px 12px',
+                borderRadius: tokens.borderRadiusMedium,
+                border: `1px solid ${tokens.colorNeutralStroke2}`,
+                backgroundColor: tokens.colorNeutralBackground2
+              }}
+            >
+              <Text weight="semibold" size={300} block>
+                {node.name}
+              </Text>
+              <Text size={200} style={{ color: tokens.colorNeutralForeground2 }}>
+                {node.body}
+              </Text>
+            </li>
+          ))}
+        </ul>
       </Card>
 
       {/* Diagram 1: Live Agent & Sub-Agent Topology */}
@@ -904,7 +966,7 @@ export function ArchitectureDiagramsView({
                 fontSize="12"
                 fontWeight="600"
               >
-                Live Source of Truth: MOBAflow ({snapshot.hygiene.worktrees.length} Worktrees) · AISwarmX (Rules &amp; Dashboard) · GitHub Project Kanban
+                Live Source of Truth: MOBAflow #1 · SentiX #4 · AISwarmX #5 ({snapshot.hygiene.worktrees.length} Worktrees) · GitHub Project Kanban
               </text>
             </g>
           </svg>

@@ -30,7 +30,7 @@ const GLOSSARY_ENTRIES: Record<string, string> = {
   Triad:
     'Decision & Steering Triad: Cross-model council (P2 CPM/TD, P1 COO, P3 AI Strategy & UI/UX) that cuts tasks into slices, assigns risk classes (H/M/L), selects participating agents and AI models, and grants Design Go.',
   WIP:
-    'MOBAflow WIP limit: at most 3 open code slices (Class H/M) at once. Documentation slices (Class L) do not count toward the code WIP limit.',
+    'Code WIP limits per project (Class H/M slices open at once): MOBAflow: 3, SentiX: 3, AISwarmX: 2. Documentation slices (Class L) do not count toward the code WIP limit.',
   'Board Drift':
     'Issue is still listed in an active Kanban column (In progress / In review) even though it is already closed on GitHub or has no active PR, writer, or recent activity.',
   'Round Table':

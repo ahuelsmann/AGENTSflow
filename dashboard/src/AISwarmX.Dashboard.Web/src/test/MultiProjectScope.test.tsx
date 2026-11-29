@@ -1,0 +1,434 @@
+import { FluentProvider } from '@fluentui/react-components';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../App';
+import { fetchSnapshot } from '../api/dashboardClient';
+import { GlossaryTooltip } from '../components/GlossaryTooltip';
+import { HygieneAndSyncPanel } from '../components/HygieneAndSyncPanel';
+import { MainLandingTickerCard } from '../components/MainLandingTickerCard';
+import { PipelineCard } from '../components/PipelineCard';
+import { StatusHeader } from '../components/StatusHeader';
+import { VirtualProjectMastersBoard } from '../components/VirtualProjectMastersBoard';
+import { mobaLightTheme } from '../theme/mobaFluentTheme';
+import type {
+  ActiveIssueInfo,
+  GovernanceResponse,
+  HygieneResponse,
+  MultiWorkspaceSummary,
+  PipelineResponse,
+  PullRequestInfo,
+  WorkspaceProjectPodInfo,
+  WorkspaceScope
+} from '../types/dashboard';
+
+const nowIso = new Date().toISOString();
+const nowMs = Date.parse(nowIso);
+const okSource = { status: 'ok', updatedAtUtc: nowIso, fromCache: false };
+
+function issue(workspaceId: string, projectDisplayName: string, number: number, title: string): ActiveIssueInfo {
+  return {
+    number,
+    itemKind: 'Issue',
+    title,
+    url: `https://github.com/ahuelsmann/${projectDisplayName}/issues/${number}`,
+    gitHubState: 'OPEN',
+    kanbanStatus: 'In progress',
+    lockedAreas: [],
+    updatedAtUtc: nowIso,
+    linkedPullRequests: [],
+    linkedIssues: [],
+    participants: [],
+    workspaceId,
+    projectDisplayName
+  };
+}
+
+function pr(workspaceId: string, projectDisplayName: string, number: number): PullRequestInfo {
+  return {
+    number,
+    title: `PR in ${projectDisplayName}`,
+    url: `https://github.com/ahuelsmann/${projectDisplayName}/pull/${number}`,
+    branch: `feat/${workspaceId}`,
+    state: 'OPEN',
+    stateLabel: 'Ready',
+    isDraft: false,
+    autoMergeEnabled: false,
+    mergeState: 'CLEAN',
+    ciStatus: 'pass',
+    sonarStatus: 'pass',
+    riskClass: 'L',
+    lockedAreas: [],
+    updatedAtUtc: nowIso,
+    participants: [],
+    linkedIssues: [],
+    workspaceId,
+    projectDisplayName
+  };
+}
+
+function pipeline(overrides?: Partial<PipelineResponse>): PipelineResponse {
+  return {
+    generatedAtUtc: nowIso,
+    repository: 'all',
+    pullRequests: [],
+    recentlyMerged: [],
+    activeIssues: [],
+    projectBoardAvailable: true,
+    source: okSource,
+    ...overrides
+  };
+}
+
+function renderThemed(ui: React.ReactElement) {
+  return render(<FluentProvider theme={mobaLightTheme}>{ui}</FluentProvider>);
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  window.localStorage.clear();
+});
+
+describe('Project scope selector (StatusHeader)', () => {
+  function renderHeader(selected: WorkspaceScope, onChange = vi.fn()) {
+    renderThemed(
+      <StatusHeader
+        overallStatus="healthy"
+        warningCount={0}
+        warningBreakdown={{ rulesDrift: 0, staleWorktrees: 0, staleBranches: 0, extraSessions: 0, quotaPauses: 0 }}
+        onJumpToWarning={() => {}}
+        nowMs={nowMs}
+        refreshing={false}
+        onRefresh={() => {}}
+        themePreference="light"
+        onThemeChange={() => {}}
+        activeTab="live"
+        onTabChange={() => {}}
+        driftBadgeCount={0}
+        isDark={false}
+        selectedWorkspace={selected}
+        onWorkspaceChange={onChange}
+      />
+    );
+    return onChange;
+  }
+
+  it('renders an accessible All Projects | MOBAflow | SentiX | AISwarmX group and reports selection', async () => {
+    const user = userEvent.setup();
+    const onChange = renderHeader('all');
+
+    const group = screen.getByRole('group', { name: 'Project scope' });
+    const labels = within(group)
+      .getAllByRole('button')
+      .map((b) => b.textContent);
+    expect(labels).toEqual(['All Projects', 'MOBAflow', 'SentiX', 'AISwarmX']);
+    expect(within(group).getByRole('button', { name: 'All Projects' })).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(within(group).getByRole('button', { name: 'AISwarmX' }));
+    expect(onChange).toHaveBeenCalledWith('mobadev');
+    await user.click(within(group).getByRole('button', { name: 'SentiX' }));
+    expect(onChange).toHaveBeenCalledWith('sentix');
+  });
+
+  it('marks the active project as pressed', () => {
+    renderHeader('sentix');
+    const group = screen.getByRole('group', { name: 'Project scope' });
+    expect(within(group).getByRole('button', { name: 'SentiX' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(group).getByRole('button', { name: 'All Projects' })).toHaveAttribute('aria-pressed', 'false');
+  });
+});
+
+describe('App workspace scope wiring', () => {
+  it('requests /api/snapshot?workspace=all by default and persists scope changes', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn().mockRejectedValue(new Error('offline'));
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<App />);
+    await screen.findByRole('alert');
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/snapshot?workspace=all');
+
+    await user.click(within(screen.getByRole('group', { name: 'Project scope' })).getByRole('button', { name: 'SentiX' }));
+
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some((c) => c[0] === '/api/snapshot?refresh=true&workspace=sentix')).toBe(true)
+    );
+    expect(window.localStorage.getItem('aiswarmx-workspace')).toBe('sentix');
+  });
+
+  it('restores the stored workspace on startup', async () => {
+    window.localStorage.setItem('aiswarmx-workspace', 'mobadev');
+    const fetchMock = vi.fn().mockRejectedValue(new Error('offline'));
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<App />);
+    await screen.findByRole('alert');
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/snapshot?workspace=mobadev');
+    expect(
+      within(screen.getByRole('group', { name: 'Project scope' })).getByRole('button', { name: 'AISwarmX' })
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('fetchSnapshot omits the workspace parameter when none is given (legacy default)', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await fetchSnapshot(false);
+    await fetchSnapshot(true, undefined, 'all');
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/snapshot');
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/snapshot?refresh=true&workspace=all');
+  });
+});
+
+describe('PipelineCard multi-project presentation', () => {
+  const multi = pipeline({
+    pullRequests: [pr('mobaflow', 'MOBAflow', 1), pr('mobadev', 'AISwarmX', 1)],
+    activeIssues: [
+      issue('mobaflow', 'MOBAflow', 1, 'Flow issue one'),
+      issue('mobadev', 'AISwarmX', 1, 'Swarm issue one')
+    ],
+    projectBoards: [
+      { workspaceId: 'mobaflow', displayName: 'MOBAflow', url: 'https://github.com/users/ahuelsmann/projects/1', available: true },
+      { workspaceId: 'sentix', displayName: 'SentiX', url: 'https://github.com/users/ahuelsmann/projects/4', available: true },
+      { workspaceId: 'mobadev', displayName: 'AISwarmX', url: 'https://github.com/users/ahuelsmann/projects/5', available: true }
+    ]
+  });
+
+  it('shows project badges and keeps same-numbered issues from different projects distinct', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    renderThemed(
+      <PipelineCard pipeline={multi} nowMs={nowMs} isDark={false} scope={{ id: 'all', label: 'All Projects' }} />
+    );
+
+    expect(screen.getByText('Flow issue one')).toBeInTheDocument();
+    expect(screen.getByText('Swarm issue one')).toBeInTheDocument();
+    const flowRow = screen.getByText('Flow issue one').closest('div[class]')!.parentElement!.parentElement!;
+    expect(within(flowRow).getByText('MOBAflow')).toBeInTheDocument();
+    expect(screen.getAllByText('AISwarmX').length).toBeGreaterThan(0);
+    expect(errorSpy.mock.calls.filter((c) => String(c[0]).includes('same key'))).toHaveLength(0);
+  });
+
+  it('renders per-project Kanban header links', () => {
+    renderThemed(
+      <PipelineCard pipeline={multi} nowMs={nowMs} isDark={false} scope={{ id: 'all', label: 'All Projects' }} />
+    );
+
+    expect(screen.getByRole('link', { name: /MOBAflow Kanban/ })).toHaveAttribute(
+      'href',
+      'https://github.com/users/ahuelsmann/projects/1'
+    );
+    expect(screen.getByRole('link', { name: /SentiX Kanban/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /AISwarmX Kanban/ })).toBeInTheDocument();
+  });
+
+  it('shows a single Project Board link for a one-project scope', () => {
+    renderThemed(
+      <PipelineCard
+        pipeline={pipeline({
+          repository: 'ahuelsmann/SentiX',
+          projectBoards: [
+            { workspaceId: 'sentix', displayName: 'SentiX', url: 'https://github.com/users/ahuelsmann/projects/4', available: true }
+          ]
+        })}
+        nowMs={nowMs}
+        isDark={false}
+        scope={{ id: 'sentix', label: 'SentiX' }}
+      />
+    );
+    expect(screen.getByRole('link', { name: /Project Board/ })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Kanban/ })).not.toBeInTheDocument();
+  });
+
+  it('lists scoped pull requests in the Open PRs view without MOBAflow-only copy', async () => {
+    const user = userEvent.setup();
+    const empty = pipeline({ pullRequests: [pr('sentix', 'SentiX', 7)] });
+    const { rerender } = renderThemed(
+      <PipelineCard pipeline={empty} nowMs={nowMs} isDark={false} scope={{ id: 'sentix', label: 'SentiX' }} />
+    );
+    await user.click(screen.getByRole('button', { name: /Open PRs/ }));
+    expect(screen.getByText('PR in SentiX')).toBeInTheDocument();
+
+    rerender(
+      <FluentProvider theme={mobaLightTheme}>
+        <PipelineCard pipeline={pipeline()} nowMs={nowMs} isDark={false} scope={{ id: 'sentix', label: 'SentiX' }} />
+      </FluentProvider>
+    );
+    // No PRs -> view falls back to issues; the PR empty state only renders in the PR view.
+    expect(screen.queryByText('No open PRs in MOBAflow')).not.toBeInTheDocument();
+  });
+});
+
+describe('MainLandingTickerCard multi-project presentation', () => {
+  it('renders a project badge per queue item and merged landing item', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    renderThemed(
+      <MainLandingTickerCard
+        nowMs={nowMs}
+        scope={{ id: 'all', label: 'All Projects' }}
+        pipeline={pipeline({
+          pullRequests: [pr('mobaflow', 'MOBAflow', 5), pr('sentix', 'SentiX', 5)],
+          recentlyMerged: [
+            { ...pr('mobadev', 'AISwarmX', 5), state: 'MERGED', mergedAtUtc: nowIso },
+            { ...pr('mobaflow', 'MOBAflow', 5), state: 'MERGED', mergedAtUtc: nowIso }
+          ]
+        })}
+      />
+    );
+
+    const queue = screen.getByRole('list', { name: 'Features approaching main' });
+    expect(within(queue).getByText('MOBAflow')).toBeInTheDocument();
+    expect(within(queue).getByText('SentiX')).toBeInTheDocument();
+    const landed = screen.getByLabelText('Just landed on main');
+    expect(within(landed).getByText('AISwarmX')).toBeInTheDocument();
+    expect(errorSpy.mock.calls.filter((c) => String(c[0]).includes('same key'))).toHaveLength(0);
+  });
+});
+
+describe('HygieneAndSyncPanel multi-project presentation', () => {
+  const governance = {
+    generatedAtUtc: nowIso,
+    profiles: [],
+    roles: [],
+    riskClasses: [],
+    agents: [],
+    skills: [],
+    syncedCount: 0,
+    driftCount: 0,
+    missingCount: 0,
+    source: okSource
+  } as unknown as GovernanceResponse;
+
+  function hygiene(overrides?: Partial<HygieneResponse>): HygieneResponse {
+    return {
+      generatedAtUtc: nowIso,
+      sessions: [],
+      worktrees: [
+        { folderName: 'artifacts/worktrees/a', branch: 'feat/a', headShort: 'aaaa', isMain: false, status: 'active', workspaceId: 'mobaflow', projectDisplayName: 'MOBAflow' },
+        { folderName: 'artifacts/worktrees/a', branch: 'feat/a', headShort: 'bbbb', isMain: false, status: 'active', workspaceId: 'sentix', projectDisplayName: 'SentiX' }
+      ],
+      staleWorktreeCount: 0,
+      source: okSource,
+      branches: [
+        { repository: 'AISwarmX', name: 'feat/old', scope: 'local', status: 'stale', upstreamGone: true, workspaceId: 'mobadev', projectDisplayName: 'AISwarmX' }
+      ],
+      staleLocalBranchCount: 1,
+      staleRemoteBranchCount: 0,
+      ...overrides
+    };
+  }
+
+  it('shows All Projects headings and per-row project badges', () => {
+    renderThemed(
+      <HygieneAndSyncPanel
+        governance={governance}
+        hygiene={hygiene()}
+        onOpenMatrixSync={() => {}}
+        scope={{ id: 'all', label: 'All Projects' }}
+      />
+    );
+
+    expect(screen.getByRole('heading', { name: 'Git Worktrees · All Projects' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Branch Hygiene · All Projects' })).toBeInTheDocument();
+    const worktrees = screen.getByLabelText('Git Worktrees All Projects');
+    expect(within(worktrees).getByText('MOBAflow')).toBeInTheDocument();
+    expect(within(worktrees).getByText('SentiX')).toBeInTheDocument();
+    const branches = screen.getByLabelText('Branch Hygiene All Projects');
+    expect(within(branches).getByText('AISwarmX')).toBeInTheDocument();
+  });
+
+  it('uses the scope label for single-project headings and empty-branch copy', () => {
+    const { rerender } = renderThemed(
+      <HygieneAndSyncPanel
+        governance={governance}
+        hygiene={hygiene({ branches: [], staleLocalBranchCount: 0 })}
+        onOpenMatrixSync={() => {}}
+        scope={{ id: 'sentix', label: 'SentiX' }}
+      />
+    );
+    expect(screen.getByRole('heading', { name: 'Git Worktrees · SentiX' })).toBeInTheDocument();
+    expect(screen.getByText('Only main branches present in SentiX.')).toBeInTheDocument();
+
+    rerender(
+      <FluentProvider theme={mobaLightTheme}>
+        <HygieneAndSyncPanel
+          governance={governance}
+          hygiene={hygiene({ branches: [], staleLocalBranchCount: 0 })}
+          onOpenMatrixSync={() => {}}
+          scope={{ id: 'all', label: 'All Projects' }}
+        />
+      </FluentProvider>
+    );
+    expect(
+      screen.getByText('Only main branches present across MOBAflow, SentiX, and AISwarmX.')
+    ).toBeInTheDocument();
+  });
+});
+
+describe('Pod focus and glossary copy', () => {
+  const pod = (workspaceId: string, displayName: string): WorkspaceProjectPodInfo => ({
+    workspaceId,
+    displayName,
+    githubRepository: `ahuelsmann/${displayName}`,
+    repoAvailable: true,
+    headShort: 'abc1234',
+    headSubject: 'subject',
+    headCommittedAtUtc: nowIso,
+    activeGoal: null,
+    currentSlice: null,
+    leadAgent: null,
+    isLeadActive: false,
+    decisions: [],
+    seats: [],
+    activeWorktrees: [],
+    activeLockCount: 0,
+    queuedIdeaCount: 0,
+    queuedIdeas: []
+  });
+  const summary: MultiWorkspaceSummary = {
+    generatedAtUtc: nowIso,
+    projects: [pod('mobaflow', 'MOBAflow'), pod('sentix', 'SentiX'), pod('mobadev', 'AISwarmX')],
+    recentShipped24h: [],
+    totalCommits24h: 0,
+    activeWorkspaces24h: 0,
+    crossProjectMessages: [],
+    source: okSource
+  };
+
+  it('highlights the focused pod, keeps all pods visible and toggles back to all', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    renderThemed(
+      <VirtualProjectMastersBoard
+        multiWorkspace={summary}
+        nowMs={nowMs}
+        isDark={false}
+        selectedWorkspace="sentix"
+        onSelectWorkspace={onSelect}
+      />
+    );
+
+    expect(screen.getAllByRole('article')).toHaveLength(3);
+    expect(screen.getByRole('article', { name: 'Virtual Project Master SentiX' })).toHaveAttribute('data-selected', 'true');
+    expect(screen.getByRole('article', { name: 'Virtual Project Master MOBAflow' })).not.toHaveAttribute('data-selected');
+
+    await user.click(screen.getByRole('button', { name: 'Focused on SentiX — show all projects' }));
+    expect(onSelect).toHaveBeenCalledWith('all');
+    await user.click(screen.getByRole('button', { name: 'Focus project AISwarmX' }));
+    expect(onSelect).toHaveBeenCalledWith('mobadev');
+  });
+
+  it('documents per-project WIP limits in the glossary', () => {
+    renderThemed(
+      <GlossaryTooltip term="WIP">
+        <span>WIP</span>
+      </GlossaryTooltip>
+    );
+    const label = screen.getByText('WIP').parentElement!.getAttribute('aria-label')!;
+    expect(label).toContain('MOBAflow: 3');
+    expect(label).toContain('SentiX: 3');
+    expect(label).toContain('AISwarmX: 2');
+  });
+});

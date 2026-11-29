@@ -193,6 +193,8 @@ export interface ActiveIssueInfo {
   linkedIssues?: LinkedIssueInfo[];
   participants: TaskParticipantInfo[];
   boardDriftReason?: string | null;
+  workspaceId?: string | null;
+  projectDisplayName?: string | null;
 }
 
 export interface PullRequestInfo {
@@ -215,6 +217,8 @@ export interface PullRequestInfo {
   participants: TaskParticipantInfo[];
   linkedIssues: LinkedIssueInfo[];
   mergeBlockReasons?: string[];
+  workspaceId?: string | null;
+  projectDisplayName?: string | null;
 }
 
 export interface WorkflowRunInfo {
@@ -228,7 +232,27 @@ export interface WorkflowRunInfo {
   url: string;
   createdAtUtc: string;
   updatedAtUtc: string;
+  workspaceId?: string | null;
+  projectDisplayName?: string | null;
 }
+
+export interface WorkspaceBoardLink {
+  workspaceId: string;
+  displayName: string;
+  url: string;
+  available: boolean;
+}
+
+export interface WorkspaceOptionInfo {
+  id: string;
+  displayName: string;
+  repository: string;
+  projectBoardUrl?: string | null;
+  codeWipLimit: number;
+}
+
+/** Project scope selected in the global header: all projects or one workspace id. */
+export type WorkspaceScope = 'all' | 'mobaflow' | 'sentix' | 'mobadev';
 
 export interface PipelineResponse {
   generatedAtUtc: string;
@@ -242,6 +266,7 @@ export interface PipelineResponse {
   projectBoardNotice?: string | null;
   projectBoardUrl?: string | null;
   source: SourceHealth;
+  projectBoards?: WorkspaceBoardLink[] | null;
 }
 
 export interface ToolSessionHygiene {
@@ -261,6 +286,8 @@ export interface WorktreeInfo {
   status: 'main' | 'active' | 'stale' | string;
   linkedPrNumber?: number | null;
   isDirty?: boolean;
+  workspaceId?: string | null;
+  projectDisplayName?: string | null;
 }
 
 export interface BranchHygieneInfo {
@@ -270,6 +297,8 @@ export interface BranchHygieneInfo {
   status: 'active' | 'stale' | string;
   upstreamGone: boolean;
   linkedPrNumber?: number | null;
+  workspaceId?: string | null;
+  projectDisplayName?: string | null;
 }
 
 export interface HygieneResponse {
@@ -441,6 +470,8 @@ export interface DashboardSnapshot {
   changelogVersion?: string | null;
   swarmBus?: SwarmBusResponse | null;
   multiWorkspace?: MultiWorkspaceSummary | null;
+  selectedWorkspaceId?: string;
+  availableWorkspaces?: WorkspaceOptionInfo[] | null;
 }
 
 export type ThemePreference = 'system' | 'light' | 'dark';

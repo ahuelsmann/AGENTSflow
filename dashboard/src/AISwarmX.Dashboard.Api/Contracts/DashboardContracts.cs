@@ -338,7 +338,9 @@ public sealed record ActiveIssueInfo(
     IReadOnlyList<LinkedPullRequestRef> LinkedPullRequests,
     IReadOnlyList<LinkedIssueInfo> LinkedIssues,
     IReadOnlyList<TaskParticipantInfo> Participants,
-    string? BoardDriftReason);
+    string? BoardDriftReason,
+    string? WorkspaceId = null,
+    string? ProjectDisplayName = null);
 
 public sealed record PullRequestInfo(
     int Number,
@@ -359,7 +361,9 @@ public sealed record PullRequestInfo(
     string? ProjectStatus,
     IReadOnlyList<TaskParticipantInfo> Participants,
     IReadOnlyList<LinkedIssueInfo> LinkedIssues,
-    IReadOnlyList<string> MergeBlockReasons);
+    IReadOnlyList<string> MergeBlockReasons,
+    string? WorkspaceId = null,
+    string? ProjectDisplayName = null);
 
 public sealed record WorkflowRunInfo(
     long DatabaseId,
@@ -371,7 +375,22 @@ public sealed record WorkflowRunInfo(
     string? Conclusion,
     string Url,
     DateTimeOffset CreatedAtUtc,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc,
+    string? WorkspaceId = null,
+    string? ProjectDisplayName = null);
+
+public sealed record WorkspaceBoardLink(
+    string WorkspaceId,
+    string DisplayName,
+    string Url,
+    bool Available);
+
+public sealed record WorkspaceOptionInfo(
+    string Id,
+    string DisplayName,
+    string Repository,
+    string? ProjectBoardUrl,
+    int CodeWipLimit);
 
 public sealed record PipelineResponse(
     DateTimeOffset GeneratedAtUtc,
@@ -384,7 +403,8 @@ public sealed record PipelineResponse(
     string? ProjectBoardUrl,
     SourceHealth Source,
     IReadOnlyList<WorkflowRunInfo>? WorkflowRuns = null,
-    SourceHealth? WorkflowRunsSource = null);
+    SourceHealth? WorkflowRunsSource = null,
+    IReadOnlyList<WorkspaceBoardLink>? ProjectBoards = null);
 
 public sealed record ToolSessionHygiene(
     string Tool,
@@ -401,7 +421,9 @@ public sealed record WorktreeInfo(
     bool IsMain,
     string Status,
     int? LinkedPrNumber,
-    bool IsDirty = false);
+    bool IsDirty = false,
+    string? WorkspaceId = null,
+    string? ProjectDisplayName = null);
 
 public sealed record BranchHygieneInfo(
     string Repository,
@@ -409,7 +431,9 @@ public sealed record BranchHygieneInfo(
     string Scope,
     string Status,
     bool UpstreamGone,
-    int? LinkedPrNumber);
+    int? LinkedPrNumber,
+    string? WorkspaceId = null,
+    string? ProjectDisplayName = null);
 
 public sealed record HygieneResponse(
     DateTimeOffset GeneratedAtUtc,
@@ -560,4 +584,6 @@ public sealed record DashboardSnapshot(
     HygieneResponse Hygiene,
     string? ChangelogVersion = null,
     SwarmBusResponse? SwarmBus = null,
-    MultiWorkspaceSummary? MultiWorkspace = null);
+    MultiWorkspaceSummary? MultiWorkspace = null,
+    string SelectedWorkspaceId = "mobaflow",
+    IReadOnlyList<WorkspaceOptionInfo>? AvailableWorkspaces = null);

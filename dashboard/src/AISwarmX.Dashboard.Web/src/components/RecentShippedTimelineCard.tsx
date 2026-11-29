@@ -11,14 +11,17 @@ import {
 } from '@fluentui/react-components';
 import { History16Regular } from '@fluentui/react-icons';
 import { formatAbsoluteEn, formatRelativeTimeEn } from '../api/dashboardClient';
-import type { MultiWorkspaceSummary } from '../types/dashboard';
+import type { MultiWorkspaceSummary, WorkspaceScope } from '../types/dashboard';
 import { ContextChip } from './shared/ContextChip';
+import { normalizeWorkspaceScope } from './shared/projectScope';
 import { StatusBadge } from './shared/StatusBadge';
 
 interface RecentShippedTimelineCardProps {
   multiWorkspace?: MultiWorkspaceSummary | null;
   nowMs: number;
   isDark?: boolean;
+  selectedWorkspace?: WorkspaceScope;
+  onSelectWorkspace?: (workspace: WorkspaceScope) => void;
 }
 
 const DEFAULT_VISIBLE_LIMIT = 8;
@@ -114,47 +117,58 @@ const useStyles = makeStyles({
 
 export function RecentShippedTimelineCard({
   multiWorkspace,
-  nowMs
+  nowMs,
+  selectedWorkspace,
+  onSelectWorkspace
 }: RecentShippedTimelineCardProps) {
   const styles = useStyles();
-  const [selectedProject, setSelectedProject] = useState<string>('all');
+  const [localScope, setLocalScope] = useState<WorkspaceScope>('all');
+  const scopeValue = selectedWorkspace ?? localScope;
+  const setScope = (next: WorkspaceScope) => {
+    if (onSelectWorkspace) {
+      onSelectWorkspace(next);
+    } else {
+      setLocalScope(next);
+    }
+  };
   const [showAll, setShowAll] = useState(false);
 
-  const projectNames = useMemo(() => {
+  const projectOptions = useMemo(() => {
     if (!multiWorkspace) {
       return [];
     }
 
     const seen = new Set<string>();
-    const names: string[] = [];
-    for (const p of multiWorkspace.projects) {
-      if (!seen.has(p.displayName)) {
-        seen.add(p.displayName);
-        names.push(p.displayName);
+    const options: { id: WorkspaceScope; name: string }[] = [];
+    const add = (workspaceId: string, name: string) => {
+      const id = normalizeWorkspaceScope(workspaceId);
+      if (id && id !== 'all' && !seen.has(id)) {
+        seen.add(id);
+        options.push({ id, name });
       }
+    };
+    for (const p of multiWorkspace.projects) {
+      add(p.workspaceId, p.displayName);
     }
     for (const c of multiWorkspace.recentShipped24h) {
-      if (!seen.has(c.projectName)) {
-        seen.add(c.projectName);
-        names.push(c.projectName);
-      }
+      add(c.workspaceId, c.projectName);
     }
-    return names;
+    return options;
   }, [multiWorkspace]);
 
   if (!multiWorkspace) {
     return null;
   }
 
-  const activeFilter =
-    selectedProject !== 'all' && !projectNames.includes(selectedProject)
-      ? 'all'
-      : selectedProject;
+  const activeFilter: WorkspaceScope =
+    scopeValue !== 'all' && !projectOptions.some((o) => o.id === scopeValue) ? 'all' : scopeValue;
 
   const filteredCommits =
     activeFilter === 'all'
       ? multiWorkspace.recentShipped24h
-      : multiWorkspace.recentShipped24h.filter((c) => c.projectName === activeFilter);
+      : multiWorkspace.recentShipped24h.filter(
+          (c) => normalizeWorkspaceScope(c.workspaceId) === activeFilter
+        );
 
   const visibleCommits = showAll
     ? filteredCommits
@@ -191,19 +205,19 @@ export function RecentShippedTimelineCard({
               size="small"
               appearance={activeFilter === 'all' ? 'primary' : 'subtle'}
               checked={activeFilter === 'all'}
-              onClick={() => setSelectedProject('all')}
+              onClick={() => setScope('all')}
             >
               All
             </ToggleButton>
-            {projectNames.map((name) => (
+            {projectOptions.map((option) => (
               <ToggleButton
-                key={name}
+                key={option.id}
                 size="small"
-                appearance={activeFilter === name ? 'primary' : 'subtle'}
-                checked={activeFilter === name}
-                onClick={() => setSelectedProject(name)}
+                appearance={activeFilter === option.id ? 'primary' : 'subtle'}
+                checked={activeFilter === option.id}
+                onClick={() => setScope(option.id)}
               >
-                {name}
+                {option.name}
               </ToggleButton>
             ))}
           </div>

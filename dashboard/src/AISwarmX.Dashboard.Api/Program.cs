@@ -133,8 +133,17 @@ var api = app.MapGroup("/api");
 api.MapGet("/health", async (DashboardSnapshotService service, CancellationToken ct) =>
     Results.Ok(await service.GetHealthAsync(ct)));
 
-api.MapGet("/snapshot", async (DashboardSnapshotService service, bool? refresh, CancellationToken ct) =>
-    Results.Ok(await service.GetSnapshotAsync(refresh ?? false, ct)));
+api.MapGet("/snapshot", async (DashboardSnapshotService service, bool? refresh, string? workspace, CancellationToken ct) =>
+{
+    try
+    {
+        return Results.Ok(await service.GetSnapshotAsync(refresh ?? false, workspace, ct));
+    }
+    catch (ArgumentException ex) when (ex.ParamName == nameof(workspace))
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
 
 api.MapGet("/monitors", async (DashboardSnapshotService service, bool? refresh, CancellationToken ct) =>
     Results.Ok(await service.GetMonitorsAsync(refresh ?? false, ct)));
@@ -192,11 +201,29 @@ api.MapGet("/docs/content", async (
     }
 });
 
-api.MapGet("/pipeline", async (DashboardSnapshotService service, bool? refresh, CancellationToken ct) =>
-    Results.Ok(await service.GetPipelineAsync(refresh ?? false, ct)));
+api.MapGet("/pipeline", async (DashboardSnapshotService service, bool? refresh, string? workspace, CancellationToken ct) =>
+{
+    try
+    {
+        return Results.Ok(await service.GetPipelineAsync(refresh ?? false, workspace, ct));
+    }
+    catch (ArgumentException ex) when (ex.ParamName == nameof(workspace))
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
 
-api.MapGet("/hygiene", async (DashboardSnapshotService service, bool? refresh, CancellationToken ct) =>
-    Results.Ok(await service.GetHygieneAsync(refresh ?? false, ct)));
+api.MapGet("/hygiene", async (DashboardSnapshotService service, bool? refresh, string? workspace, CancellationToken ct) =>
+{
+    try
+    {
+        return Results.Ok(await service.GetHygieneAsync(refresh ?? false, workspace, ct));
+    }
+    catch (ArgumentException ex) when (ex.ParamName == nameof(workspace))
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
 
 api.MapGet("/bus", async (DashboardSnapshotService service, bool? refresh, HttpResponse response, CancellationToken ct) =>
 {

@@ -5,6 +5,17 @@ All notable changes to **AISwarmX** (formerly **MOBAdev**) and the local **AISwa
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning follows [Semantic Versioning](https://semver.org/) within **Gen#4** (`4.0.0+`; Gen#3 covered `3.0.0–3.18.0`, and earlier MOBAflow AI setups predate this repository as Gen#1 and Gen#2).
 
+## [4.1.0] - 2026-11-29
+
+### Added & Changed
+- **Holistic multi-project presentation (`AISwarmX.Dashboard.Web`):** a global `Project scope` selector (`All Projects` · `MOBAflow` · `SentiX` · `AISwarmX`, persisted in `localStorage` as `aiswarmx-workspace`, default `All Projects`) now drives `PipelineCard`, `MainLandingTickerCard`, `HygieneAndSyncPanel` and the snapshot request. Project badges appear on issue, PR, landing-queue, merged and CI workflow rows; React keys are composite (`workspaceId-number`) so `#1` in two projects never collide; Kanban header links render per project (`MOBAflow Kanban`, `SentiX Kanban`, `AISwarmX Kanban`) or as a single `Project Board` link. `VirtualProjectMastersBoard` gains a `Focus project` ring and the 24h shipped-velocity pills stay synchronized with the selected scope.
+- **Dynamic copy replaces hardcoded MOBAflow text:** `Git Worktrees · <scope>`, `Branch Hygiene · <scope>`, `Only main branches present across MOBAflow, SentiX, and AISwarmX.`, `No open PRs across monitored projects`; `GovernanceMatrixView` uses `Workspace Invariants` / `Domain & Repo Scope`; the WIP glossary lists `MOBAflow: 3`, `SentiX: 3`, `AISwarmX: 2`; `ArchitectureDiagramsView` documents the Gen#4 multi-project architecture (3 Virtual Project Master Pods, SwarmBus v2.1, multi-repo sources of truth).
+- **Backend `workspace` query (`AISwarmX.Dashboard.Api`):** `/api/snapshot`, `/api/pipeline` and `/api/hygiene` accept an optional `workspace` (`all`, `mobaflow`, `sentix`, `mobadev`; `aiswarmx` is an alias for `mobadev`). Unknown values return `400`; omitting it keeps the previous single-project behavior. `all` fans out across workspaces and merges pull requests, recently merged (top 10), active issues, workflow runs (top 20), project boards, worktrees and stale branches (paths guarded by `PathWhitelistGuard`). Items carry `workspaceId` / `projectDisplayName`; `ahuelsmann/MOBAdev` is mapped to `ahuelsmann/AISwarmX` at runtime without changing `presets/mobaflow.swarm.json`. Results are cached per workspace key.
+- **Contracts:** new `WorkspaceOptionInfo`, `WorkspaceBoardLink`, `DashboardSnapshot.SelectedWorkspaceId` / `AvailableWorkspaces`, `PipelineResponse.ProjectBoards`, and optional `WorkspaceId` / `ProjectDisplayName` on pull request, issue, workflow run, worktree and branch records (defaulted, source-compatible).
+- Web package version bumped to `4.1.0`; new API and Vitest suites cover the scope selector, composite keys, badges and the `workspace` endpoints.
+
+---
+
 ## [4.0.1] - 2026-11-28
 
 ### Security

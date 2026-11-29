@@ -25,10 +25,11 @@ import {
   WifiOff20Regular
 } from '@fluentui/react-icons';
 import { formatAbsoluteEn, formatRelativeTimeEn } from '../api/dashboardClient';
-import type { DashboardTab, ThemePreference, WarningBreakdown } from '../types/dashboard';
+import type { DashboardTab, ThemePreference, WarningBreakdown, WorkspaceScope } from '../types/dashboard';
 import { ColorLegendPopover } from './ColorLegendPopover';
 import { GlossaryTooltip } from './GlossaryTooltip';
 import { ContextChip } from './shared/ContextChip';
+import { PROJECT_SCOPE_OPTIONS } from './shared/projectScope';
 
 const useStyles = makeStyles({
   header: {
@@ -81,6 +82,12 @@ const useStyles = makeStyles({
     backgroundColor: tokens.colorNeutralBackground3,
     border: `1px solid ${tokens.colorNeutralStroke2}`
   },
+  scopeRow: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: '10px'
+  },
   tabRow: {
     display: 'flex',
     alignItems: 'center',
@@ -125,6 +132,8 @@ interface StatusHeaderProps {
   communicationUnreadCount?: number;
   hygieneWarningCount?: number;
   isDark: boolean;
+  selectedWorkspace?: WorkspaceScope;
+  onWorkspaceChange?: (workspace: WorkspaceScope) => void;
 }
 
 export function StatusHeader({
@@ -145,7 +154,9 @@ export function StatusHeader({
   driftBadgeCount,
   communicationUnreadCount = 0,
   hygieneWarningCount = 0,
-  isDark
+  isDark,
+  selectedWorkspace = 'all',
+  onWorkspaceChange
 }: StatusHeaderProps) {
   const styles = useStyles();
   const [popoverOpen, setPopoverOpen] = useState(false);
@@ -385,6 +396,27 @@ export function StatusHeader({
             </div>
           </div>
         </div>
+
+        {onWorkspaceChange && (
+          <div className={styles.scopeRow}>
+            <Text size={200} style={{ color: tokens.colorNeutralForeground2 }}>
+              Project scope
+            </Text>
+            <div className={styles.themeGroup} role="group" aria-label="Project scope">
+              {PROJECT_SCOPE_OPTIONS.map((option) => (
+                <ToggleButton
+                  key={option.id}
+                  size="small"
+                  appearance={selectedWorkspace === option.id ? 'primary' : 'subtle'}
+                  checked={selectedWorkspace === option.id}
+                  onClick={() => onWorkspaceChange(option.id)}
+                >
+                  {option.label}
+                </ToggleButton>
+              ))}
+            </div>
+          </div>
+        )}
 
         <nav className={styles.tabRow} aria-label="Dashboard views">
           <TabList

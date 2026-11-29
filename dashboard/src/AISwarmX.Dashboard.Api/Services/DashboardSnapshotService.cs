@@ -141,6 +141,7 @@ public sealed partial class DashboardSnapshotService
         {
             _pipelineCacheExpiresAt = DateTimeOffset.MinValue;
             _localCacheExpiresAt = DateTimeOffset.MinValue;
+            ClearWorkspaceCaches();
             var existing = Volatile.Read(ref _cachedHealthEntry);
             if (existing is not null)
             {

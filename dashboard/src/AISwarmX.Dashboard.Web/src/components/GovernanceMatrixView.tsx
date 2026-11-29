@@ -308,7 +308,7 @@ export function GovernanceMatrixView({
             <BranchRequest16Regular aria-hidden="true" />
             <h2 className={styles.title}>Git &amp; Delivery Strategy</h2>
             <Badge appearance="tint" color="subtle" shape="rounded">
-              MOBAflow Invariants
+              Workspace Invariants
             </Badge>
           </div>
 
@@ -631,7 +631,7 @@ export function GovernanceMatrixView({
                 <TableHeader>
                   <TableRow>
                     <TableHeaderCell>Class</TableHeaderCell>
-                    <TableHeaderCell>MOBAflow Areas</TableHeaderCell>
+                    <TableHeaderCell>Domain &amp; Repo Scope</TableHeaderCell>
                     <TableHeaderCell>Team &amp; Review Rule</TableHeaderCell>
                   </TableRow>
                 </TableHeader>

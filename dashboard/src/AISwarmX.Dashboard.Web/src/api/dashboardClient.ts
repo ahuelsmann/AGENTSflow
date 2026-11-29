@@ -8,9 +8,18 @@ import type {
 
 export async function fetchSnapshot(
   forceRefresh = false,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  workspace?: string | null
 ): Promise<DashboardSnapshot> {
-  const endpoint = forceRefresh ? '/api/snapshot?refresh=true' : '/api/snapshot';
+  const params = new URLSearchParams();
+  if (forceRefresh) {
+    params.set('refresh', 'true');
+  }
+  if (workspace) {
+    params.set('workspace', workspace);
+  }
+  const query = params.toString();
+  const endpoint = query ? `/api/snapshot?${query}` : '/api/snapshot';
   const response = await fetch(endpoint, {
     method: 'GET',
     headers: {

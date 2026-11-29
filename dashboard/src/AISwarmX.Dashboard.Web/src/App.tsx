@@ -24,13 +24,20 @@ import { StatusHeader, type WarningTarget } from './components/StatusHeader';
 import { SwarmActivityPulseBar } from './components/SwarmActivityPulseBar';
 import { SwarmBusCard } from './components/SwarmBusCard';
 import { VirtualProjectMastersBoard } from './components/VirtualProjectMastersBoard';
+import {
+  WORKSPACE_STORAGE_KEY,
+  normalizeWorkspaceScope,
+  scopeLabel,
+  type ProjectScopeInfo
+} from './components/shared/projectScope';
 import { mobaDarkTheme, mobaLightTheme } from './theme/mobaFluentTheme';
 import type {
   ConfigDocsScope,
   DashboardSnapshot,
   DashboardTab,
   ThemePreference,
-  WarningBreakdown
+  WarningBreakdown,
+  WorkspaceScope
 } from './types/dashboard';
 
 const POLL_INTERVAL_MS = 15_000;
@@ -91,6 +98,14 @@ function readInitialThemePreference(): ThemePreference {
   return 'system';
 }
 
+function readInitialWorkspace(): WorkspaceScope {
+  try {
+    return normalizeWorkspaceScope(window.localStorage.getItem(WORKSPACE_STORAGE_KEY)) ?? 'all';
+  } catch {
+    return 'all';
+  }
+}
+
 function resolveTheme(pref: ThemePreference): 'light' | 'dark' {
   if (pref === 'light' || pref === 'dark') {
     return pref;
@@ -119,6 +134,8 @@ export function App() {
   const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>(() =>
     resolveTheme(readInitialThemePreference())
   );
+  const [selectedWorkspace, setSelectedWorkspace] = useState<WorkspaceScope>(readInitialWorkspace);
+  const selectedWorkspaceRef = useRef<WorkspaceScope>(selectedWorkspace);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [liveConnectionState, setLiveConnectionState] = useState<LiveConnectionState>('polling');
   const shouldFocusCommunicationRef = useRef(false);
@@ -159,8 +176,31 @@ export function App() {
 
   const mergeIfFresher = (
     prev: DashboardSnapshot | null,
-    incoming: DashboardSnapshot
+    incomingRaw: DashboardSnapshot
   ): DashboardSnapshot => {
+    let incoming = incomingRaw;
+    // Live hub pushes carry the default (single-project) scope; keep the scoped pipeline/hygiene views.
+    if (
+      prev?.selectedWorkspaceId &&
+      (incoming.selectedWorkspaceId ?? 'mobaflow') !== prev.selectedWorkspaceId
+    ) {
+      incoming = {
+        ...incoming,
+        pipeline: prev.pipeline,
+        hygiene: {
+          ...incoming.hygiene,
+          worktrees: prev.hygiene.worktrees,
+          staleWorktreeCount: prev.hygiene.staleWorktreeCount,
+          branches: prev.hygiene.branches,
+          staleLocalBranchCount: prev.hygiene.staleLocalBranchCount,
+          staleRemoteBranchCount: prev.hygiene.staleRemoteBranchCount,
+          source: prev.hygiene.source
+        },
+        selectedWorkspaceId: prev.selectedWorkspaceId,
+        availableWorkspaces: prev.availableWorkspaces
+      };
+    }
+
     const prevBusMs = prev?.swarmBus ? Date.parse(prev.swarmBus.generatedAtUtc) : Number.NaN;
     const incomingBusMs = incoming.swarmBus ? Date.parse(incoming.swarmBus.generatedAtUtc) : Number.NaN;
     if (
@@ -202,7 +242,11 @@ export function App() {
   const loadSnapshot = useCallback(async (forceRefresh = false, signal?: AbortSignal) => {
     setRefreshing(true);
     try {
-      const data = await fetchSnapshot(forceRefresh, signal);
+      const requested = selectedWorkspaceRef.current;
+      const data = await fetchSnapshot(forceRefresh, signal, requested);
+      if (selectedWorkspaceRef.current !== requested) {
+        return;
+      }
       setSnapshot((prev) => mergeIfFresher(prev, data));
       setApiError(null);
       setNowMs(Date.now());
@@ -220,6 +264,23 @@ export function App() {
       }
     }
   }, []);
+
+  const handleWorkspaceChange = useCallback(
+    (next: WorkspaceScope) => {
+      if (next === selectedWorkspaceRef.current) {
+        return;
+      }
+      selectedWorkspaceRef.current = next;
+      setSelectedWorkspace(next);
+      try {
+        window.localStorage.setItem(WORKSPACE_STORAGE_KEY, next);
+      } catch {
+        // Ignore storage errors.
+      }
+      void loadSnapshot(true);
+    },
+    [loadSnapshot]
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -328,6 +389,12 @@ export function App() {
     warningBreakdown.staleBranches +
     warningBreakdown.extraSessions;
   const isDark = resolvedTheme === 'dark';
+  const snapshotScopeId = snapshot?.selectedWorkspaceId
+    ? normalizeWorkspaceScope(snapshot.selectedWorkspaceId) ?? 'all'
+    : null;
+  const scope: ProjectScopeInfo | undefined = snapshotScopeId
+    ? { id: snapshotScopeId, label: scopeLabel(snapshotScopeId) }
+    : undefined;
 
   return (
     <FluentProvider theme={isDark ? mobaDarkTheme : mobaLightTheme}>
@@ -351,6 +418,8 @@ export function App() {
           communicationUnreadCount={snapshot?.swarmBus?.unreadCount ?? 0}
           hygieneWarningCount={hygieneWarningCount}
           isDark={isDark}
+          selectedWorkspace={selectedWorkspace}
+          onWorkspaceChange={handleWorkspaceChange}
         />
 
         <main className={styles.mainContent}>
@@ -390,12 +459,16 @@ export function App() {
                 multiWorkspace={snapshot.multiWorkspace}
                 nowMs={nowMs}
                 isDark={isDark}
+                selectedWorkspace={selectedWorkspace}
+                onSelectWorkspace={handleWorkspaceChange}
               />
 
               <RecentShippedTimelineCard
                 multiWorkspace={snapshot.multiWorkspace}
                 nowMs={nowMs}
                 isDark={isDark}
+                selectedWorkspace={selectedWorkspace}
+                onSelectWorkspace={handleWorkspaceChange}
               />
 
               <MonitorCards
@@ -408,13 +481,14 @@ export function App() {
                 onOpenMatrix={() => handleOpenMatrixSync(false)}
               />
 
-              <MainLandingTickerCard pipeline={snapshot.pipeline} nowMs={nowMs} />
+              <MainLandingTickerCard pipeline={snapshot.pipeline} nowMs={nowMs} scope={scope} />
 
               <PipelineCard
                 pipeline={snapshot.pipeline}
                 monitors={snapshot.monitors.monitors}
                 nowMs={nowMs}
                 isDark={isDark}
+                scope={scope}
               />
 
               <div className={styles.liveFooter}>
@@ -446,6 +520,7 @@ export function App() {
             <HygieneAndSyncPanel
               governance={snapshot.governance}
               hygiene={snapshot.hygiene}
+              scope={scope}
               onOpenMatrixSync={handleOpenMatrixSync}
             />
           )}
