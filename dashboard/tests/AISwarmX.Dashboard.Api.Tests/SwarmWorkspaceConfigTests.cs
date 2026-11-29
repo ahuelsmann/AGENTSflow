@@ -26,6 +26,7 @@ public sealed partial class SwarmWorkspaceConfigTests
         Assert.Equal(3, config.Workspaces.Count);
         var sentiX = config.GetWorkspace("sentix");
         Assert.Equal("ahuelsmann/SentiX", sentiX.GitHubRepository);
+        Assert.Equal(4, sentiX.GitHubProjectNumber);
 
         var mobaFlow = config.GetWorkspace();
         Assert.Equal("mobaflow", mobaFlow.Id);
@@ -43,7 +44,7 @@ public sealed partial class SwarmWorkspaceConfigTests
         Assert.Equal("mobadev", mobaDev.Id);
         Assert.Equal("ahuelsmann/MOBAdev", mobaDev.GitHubRepository);
         Assert.Equal("ahuelsmann", mobaDev.GitHubProjectOwner);
-        Assert.Equal(1, mobaDev.GitHubProjectNumber);
+        Assert.Equal(5, mobaDev.GitHubProjectNumber);
         Assert.Equal(2, mobaDev.CodeWipLimit);
         Assert.Equal(["docs/", "schemas/", "presets/", "CHANGELOG.md"], mobaDev.LowRiskDocPrefixes);
 
@@ -172,7 +173,7 @@ public sealed partial class SwarmWorkspaceConfigTests
         Assert.Equal("http://127.0.0.1:5179", mobaDevOptions.BindUrl);
         Assert.Equal("ahuelsmann/MOBAdev", mobaDevOptions.GitHubRepository);
         Assert.Equal("ahuelsmann", mobaDevOptions.GitHubProjectOwner);
-        Assert.Equal(1, mobaDevOptions.GitHubProjectNumber);
+        Assert.Equal(5, mobaDevOptions.GitHubProjectNumber);
         Assert.Equal(repoRoot, mobaDevOptions.MobaDevRepoPath);
         Assert.Equal(mobaDev.RepoPath, mobaDevOptions.MobaFlowRepoPath);
         Assert.Equal(config.Bus.DbPath, mobaDevOptions.SwarmBusDbPath);

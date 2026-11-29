@@ -28,7 +28,7 @@
       "repoPath": "${SWARM_REPOS_ROOT}/MOBAdev",
       "githubRepository": "ahuelsmann/MOBAdev",
       "githubProjectOwner": "ahuelsmann",
-      "githubProjectNumber": 1,
+      "githubProjectNumber": 5,
       "codeWipLimit": 2,
       "lowRiskDocPrefixes": [
         "docs/",
@@ -47,7 +47,7 @@
       "repoPath": "${SWARM_REPOS_ROOT}/SentiX",
       "githubRepository": "ahuelsmann/SentiX",
       "githubProjectOwner": "ahuelsmann",
-      "githubProjectNumber": 1,
+      "githubProjectNumber": 4,
       "codeWipLimit": 3,
       "lowRiskDocPrefixes": [
         "docs/",
