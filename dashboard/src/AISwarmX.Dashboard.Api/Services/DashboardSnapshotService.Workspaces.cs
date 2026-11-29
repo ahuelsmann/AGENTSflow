@@ -67,6 +67,22 @@ public sealed partial class DashboardSnapshotService
         return match.WorkspaceId;
     }
 
+    /// <summary>
+    /// Configured workspace ids (for startup diagnostics). Never throws; returns an empty list on resolution failure.
+    /// </summary>
+    public IReadOnlyList<string> GetConfiguredWorkspaceIds()
+    {
+        try
+        {
+            var options = _optionsMonitor.CurrentValue;
+            return ResolveWorkspaceTargets(options, options.ResolvePaths()).Select(w => w.WorkspaceId).ToList();
+        }
+        catch (Exception)
+        {
+            return [];
+        }
+    }
+
     public async Task<DashboardSnapshot> GetSnapshotAsync(
         bool forceRefresh,
         string? workspace,

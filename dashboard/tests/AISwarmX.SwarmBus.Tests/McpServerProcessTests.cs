@@ -230,7 +230,7 @@ public sealed class McpServerProcessTests
             Assert.Equal(0, process.ExitCode);
 
             var stderr = await stderrTask;
-            Assert.Equal(string.Empty, stderr.Trim());
+            AssertOnlyStartupBanner(stderr, v2DbPath);
         }
         finally
         {
@@ -380,7 +380,7 @@ public sealed class McpServerProcessTests
             Assert.Equal(string.Empty, trailing.Trim());
 
             var stderr = await stderrTask;
-            Assert.Equal(string.Empty, stderr.Trim());
+            AssertOnlyStartupBanner(stderr, v2DbPath);
         }
         finally
         {
@@ -435,7 +435,7 @@ public sealed class McpServerProcessTests
             Assert.Equal(0, process.ExitCode);
 
             var stderr = await stderrTask;
-            Assert.Equal(string.Empty, stderr.Trim());
+            AssertOnlyStartupBanner(stderr, v2DbPath);
 
             var verifyStore = new AISwarmX.SwarmBus.Core.Store.SwarmBusStore(v2DbPath);
             var inbox = verifyStore.GetInbox("claude-opus", unreadOnly: true, limit: 10);
@@ -492,6 +492,50 @@ public sealed class McpServerProcessTests
 
             var stderr = await stderrTask;
             Assert.Contains("tools/call error", stderr);
+        }
+        finally
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+            }
+        }
+    }
+
+    private static void AssertOnlyStartupBanner(string stderr, string expectedDbPath)
+    {
+        var lines = stderr.Replace("\r\n", "\n").Trim().Split('\n');
+        Assert.Equal(4, lines.Length);
+        Assert.Equal("[AISwarmX.SwarmBus] v2.2 ready (mode: mcp-stdio)", lines[0]);
+        Assert.Equal($"  DB     : {expectedDbPath}", lines[1]);
+        Assert.StartsWith("  State  : ", lines[2]);
+        Assert.Contains("projects |", lines[2]);
+        Assert.Equal(
+            "  Tools  : 13 MCP tools registered (incl. bus_subtasks, bus_project_sync, bus_sessions, bus_ideas)",
+            lines[3]);
+    }
+
+    [Fact]
+    public async Task StdioStartupWritesBannerToStderrAndKeepsStdoutPureJsonRpc()
+    {
+        using var fx = new TempBusFixture();
+        var v2DbPath = Path.Combine(fx.RootPath, "swarm-bus-v2.db");
+
+        using var process = StartMcpProcess(v2DbPath);
+        var stderrTask = process.StandardError.ReadToEndAsync();
+        try
+        {
+            await SendJsonRpcAsync(process.StandardInput, new { jsonrpc = "2.0", id = 1, method = "tools/list" });
+            using var doc = await ReadJsonRpcResponseAsync(process.StandardOutput);
+            Assert.Equal("2.0", doc.RootElement.GetProperty("jsonrpc").GetString());
+
+            process.StandardInput.Close();
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Equal(0, process.ExitCode);
+            Assert.Equal(string.Empty, (await process.StandardOutput.ReadToEndAsync()).Trim());
+            var stderr = await stderrTask;
+            AssertOnlyStartupBanner(stderr, v2DbPath);
+            Assert.Contains("  State  : 0 projects | 0 active sub-tasks | 0 active locks | 0 unread messages", stderr);
         }
         finally
         {

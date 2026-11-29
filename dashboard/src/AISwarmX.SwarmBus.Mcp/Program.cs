@@ -30,6 +30,10 @@ internal static class Program
                 });
 
             var cliIndex = Array.FindIndex(args, static a => string.Equals(a, "--cli", StringComparison.Ordinal));
+
+            // stderr only: stdout must stay pure JSON-RPC in MCP stdio mode.
+            await Console.Error.WriteAsync(BuildStartupBanner(store, cliIndex >= 0 ? "cli" : "mcp-stdio")).ConfigureAwait(false);
+
             if (cliIndex >= 0)
             {
                 var cliArgs = args[(cliIndex + 1)..];
@@ -43,5 +47,16 @@ internal static class Program
             await Console.Error.WriteLineAsync($"[aiswarmx-swarm-bus-mcp] Fatal startup error: {ex}").ConfigureAwait(false);
             return 1;
         }
+    }
+
+    internal static string BuildStartupBanner(SwarmBusStore store, string mode)
+    {
+        var summary = store.GetStartupSummary();
+        var toolCount = SwarmBusToolCatalog.BuildToolDefinitions().Count;
+        return string.Join('\n',
+            $"[AISwarmX.SwarmBus] v2.2 ready (mode: {mode})",
+            $"  DB     : {summary.DbPath}",
+            $"  State  : {summary.Projects} projects | {summary.ActiveSubTasks} active sub-tasks | {summary.ActiveLocks} active locks | {summary.UnreadMessages} unread messages",
+            $"  Tools  : {toolCount} MCP tools registered (incl. bus_subtasks, bus_project_sync, bus_sessions, bus_ideas)") + "\n";
     }
 }

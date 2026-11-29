@@ -243,6 +243,13 @@ api.MapGet("/bus", async (DashboardSnapshotService service, bool? refresh, HttpR
 
 app.MapHub<SwarmDashboardHub>("/hubs/swarm").RequireCors("LocalSignalROnly");
 
+var startupWorkspaceIds = string.Join(
+    ", ",
+    app.Services.GetRequiredService<DashboardSnapshotService>().GetConfiguredWorkspaceIds());
+var startupSummary =
+    $"[AISwarmX.Dashboard] Ready at {effectiveOptions.BindUrl} | SwarmBus DB: {resolvedPaths.SwarmBusDbPath} | Workspaces: {startupWorkspaceIds}";
+app.Logger.LogInformation("{StartupSummary}", startupSummary);
+
 app.Run();
 
 public partial class Program;
