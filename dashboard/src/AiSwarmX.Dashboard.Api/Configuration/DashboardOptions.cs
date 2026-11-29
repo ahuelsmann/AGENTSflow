@@ -174,7 +174,7 @@ public sealed class DashboardOptions
         {
             BindUrl = ChooseStringOverride(BindUrl, fromSwarm.BindUrl, defaults.BindUrl, HasExplicitOverride(explicitOverrideKeys, nameof(BindUrl)), overridesKnown),
             MobaDevRepoPath = ChoosePathOverride(MobaDevRepoPath, fromSwarm.MobaDevRepoPath),
-            MobaFlowRepoPath = ChoosePathOverride(MobaFlowRepoPath, fromSwarm.MobaFlowRepoPath),
+            MobaFlowRepoPath = ChooseWorkspacePathOverride(MobaFlowRepoPath, fromSwarm.MobaFlowRepoPath, HasExplicitOverride(explicitOverrideKeys, nameof(MobaFlowRepoPath)), overridesKnown),
             ClaudeHomePath = ClaudeHomePath,
             CodexHomePath = CodexHomePath,
             AntigravityHomePath = AntigravityHomePath,
@@ -282,6 +282,22 @@ public sealed class DashboardOptions
     private static string ChoosePathOverride(string configured, string fromSwarm)
     {
         return !string.IsNullOrWhiteSpace(configured) ? configured : fromSwarm;
+    }
+
+    /// <remarks>
+    /// The workspace checkout path is paired with <see cref="GitHubRepository"/>. When <paramref name="overridesKnown"/>
+    /// is <see langword="true"/>, a non-explicit value (baseline <c>appsettings.json</c> or CLR default) always yields to
+    /// the swarm configuration, even when the swarm value is empty, so a stale baseline checkout path is never paired
+    /// with the swarm workspace's repository; <see cref="ResolvePaths"/> then derives the checkout from that repository.
+    /// </remarks>
+    private static string ChooseWorkspacePathOverride(string configured, string fromSwarm, bool isExplicit, bool overridesKnown)
+    {
+        if (isExplicit && !string.IsNullOrWhiteSpace(configured))
+        {
+            return configured;
+        }
+
+        return overridesKnown ? fromSwarm : ChoosePathOverride(configured, fromSwarm);
     }
 
     /// <remarks>
@@ -450,7 +466,9 @@ public sealed class DashboardOptions
     /// <summary>
     /// Fail-closed check for a single <c>owner</c> or <c>repo</c> segment used as a filesystem folder name.
     /// Rejects empty or whitespace-padded segments, dots-only segments (<c>.</c>, <c>..</c>, <c>...</c>),
-    /// trailing dots (silently stripped by Win32), invalid file name characters and Windows reserved device
+    /// trailing dots (silently stripped by Win32), any character outside the GitHub-safe ASCII set
+    /// <c>[A-Za-z0-9._-]</c> (this also rejects Unicode look-alikes such as <c>COM¹</c> or <c>LPT².log</c>,
+    /// which Win32 treats as reserved device names, and non-ASCII spoofing) and Windows reserved device
     /// names (<c>CON</c>, <c>PRN</c>, <c>AUX</c>, <c>NUL</c>, <c>COM1</c>-<c>COM9</c>, <c>LPT1</c>-<c>LPT9</c>),
     /// both bare and followed by an extension such as <c>NUL.txt</c>.
     /// </summary>
@@ -463,13 +481,20 @@ public sealed class DashboardOptions
             return false;
         }
 
-        if (segment.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
-            segment.IndexOfAny(['/', '\\', ':']) >= 0)
+        foreach (var ch in segment)
         {
-            return false;
+            if (!IsGitHubSafeSegmentChar(ch))
+            {
+                return false;
+            }
         }
 
         return !IsWindowsReservedDeviceName(segment);
+    }
+
+    private static bool IsGitHubSafeSegmentChar(char ch)
+    {
+        return char.IsAsciiLetterOrDigit(ch) || ch is '.' or '_' or '-';
     }
 
     private static bool IsWindowsReservedDeviceName(string segment)

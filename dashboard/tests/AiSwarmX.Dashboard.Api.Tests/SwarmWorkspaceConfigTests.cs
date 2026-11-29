@@ -563,6 +563,10 @@ public sealed partial class SwarmWorkspaceConfigTests
     [InlineData("owner/com9.log")]
     [InlineData("owner/LPT1")]
     [InlineData("owner/lpt9")]
+    [InlineData("owner/COM¹")]
+    [InlineData("owner/LPT².log")]
+    [InlineData("owner/MyРepo")]
+    [InlineData("owner/My Repo")]
     [InlineData("NUL/MyRepo")]
     public void DashboardOptions_ResolvePaths_RejectsMalformedOrReservedRepositorySegments(string unsafeRepository)
     {
@@ -625,6 +629,20 @@ public sealed partial class SwarmWorkspaceConfigTests
 
         Assert.Equal("ahuelsmann/MOBAflow", autoDiscovered.GitHubRepository);
         Assert.Equal(1, autoDiscovered.GitHubProjectNumber);
+
+        // The stale baseline checkout path must not be paired with the preset's repository: it yields to the
+        // preset's (here unresolved, hence empty) workspace path so ResolvePaths derives it from the preset repository.
+        Assert.NotEqual(fx.MobaFlowPath, autoDiscovered.MobaFlowRepoPath);
+        Assert.Equal(string.Empty, autoDiscovered.MobaFlowRepoPath);
+
+        var reposRoot = Path.Combine(fx.RootPath, "repos");
+        var withReposRoot = baselineOnly.GetSection(DashboardOptions.SectionName).Get<DashboardOptions>()!
+            .ResolveWithSwarmConfig(new Dictionary<string, string?> { ["SWARM_REPOS_ROOT"] = reposRoot }, baselineKeys);
+
+        Assert.Equal("ahuelsmann/MOBAflow", withReposRoot.GitHubRepository);
+        Assert.Equal(
+            Path.GetFullPath(Path.Combine(reposRoot, "MOBAflow")),
+            Path.GetFullPath(withReposRoot.MobaFlowRepoPath));
 
         // An explicit higher-precedence override of a core workspace key still suppresses the fallback preset.
         var explicitOverride = new ConfigurationBuilder()
