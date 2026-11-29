@@ -32,7 +32,7 @@ function createTempDbPath() {
 test('MOBAi Swarm Bus handles full MCP JSON-RPC stdio round-trip', async () => {
   const { dir, dbPath } = createTempDbPath();
   const child = spawn(process.execPath, ['--no-warnings', BUS_SCRIPT], {
-    env: { ...process.env, MOBADEV_SWARM_BUS_DB: dbPath },
+    env: { ...process.env, AGENTSFLOW_SWARM_BUS_DB: dbPath },
     stdio: ['pipe', 'pipe', 'pipe']
   });
 
@@ -148,7 +148,7 @@ test('Claude Swarm Bus hook emits nothing when empty and injects unread messages
   const { dir, dbPath } = createTempDbPath();
   try {
     const emptyRes = spawnSync(process.execPath, ['--no-warnings', HOOK_SCRIPT], {
-      env: { ...process.env, MOBADEV_SWARM_BUS_DB: dbPath },
+      env: { ...process.env, AGENTSFLOW_SWARM_BUS_DB: dbPath },
       input: JSON.stringify({ hook_event_name: 'UserPromptSubmit' }),
       encoding: 'utf8'
     });
@@ -194,7 +194,7 @@ test('Claude Swarm Bus hook emits nothing when empty and injects unread messages
     db.close();
 
     const populatedRes = spawnSync(process.execPath, ['--no-warnings', HOOK_SCRIPT], {
-      env: { ...process.env, MOBADEV_SWARM_BUS_DB: dbPath },
+      env: { ...process.env, AGENTSFLOW_SWARM_BUS_DB: dbPath },
       input: JSON.stringify({ hook_event_name: 'UserPromptSubmit' }),
       encoding: 'utf8'
     });
@@ -212,7 +212,7 @@ test('Claude Swarm Bus hook emits nothing when empty and injects unread messages
 test('Swarm Bus auto-acks headless recipients, supersedes stale watchdog PR alerts, and aggregates inbox for all', async () => {
   const { dir, dbPath } = createTempDbPath();
   const child = spawn(process.execPath, ['--no-warnings', BUS_SCRIPT], {
-    env: { ...process.env, MOBADEV_SWARM_BUS_DB: dbPath },
+    env: { ...process.env, AGENTSFLOW_SWARM_BUS_DB: dbPath },
     stdio: ['pipe', 'pipe', 'pipe']
   });
 
@@ -660,7 +660,7 @@ test('Additive schema migration upgrades legacy swarm-bus.db without losing exis
 
     // Run CLI command against legacy DB to trigger openBusDb additive migration
     const cliStatus = spawnSync(process.execPath, ['--no-warnings', BUS_SCRIPT, '--cli', 'status'], {
-      env: { ...process.env, MOBADEV_SWARM_BUS_DB: dbPath },
+      env: { ...process.env, AGENTSFLOW_SWARM_BUS_DB: dbPath },
       encoding: 'utf8'
     });
     assert.equal(cliStatus.status, 0);
@@ -676,7 +676,7 @@ test('Additive schema migration upgrades legacy swarm-bus.db without losing exis
       '--no-warnings', BUS_SCRIPT, '--cli', 'review-claim',
       '--agent', 'codex', '--pr', '55', '--head-sha', 'abcdef1234567890abcdef1234567890abcdef12', '--role', 'final'
     ], {
-      env: { ...process.env, MOBADEV_SWARM_BUS_DB: dbPath },
+      env: { ...process.env, AGENTSFLOW_SWARM_BUS_DB: dbPath },
       encoding: 'utf8'
     });
     assert.equal(cliClaim.status, 0);
@@ -686,7 +686,7 @@ test('Additive schema migration upgrades legacy swarm-bus.db without losing exis
       '--no-warnings', BUS_SCRIPT, '--cli', 'queue',
       '--action', 'upsert', '--issue-number', '382', '--title', 'RF-18', '--priority', '2', '--risk-class', 'M'
     ], {
-      env: { ...process.env, MOBADEV_SWARM_BUS_DB: dbPath },
+      env: { ...process.env, AGENTSFLOW_SWARM_BUS_DB: dbPath },
       encoding: 'utf8'
     });
     assert.equal(cliUpsert.status, 0);
@@ -732,7 +732,7 @@ test('Concurrent startup, atomic state deduplication, and queue WIP claim race s
     `).run();
     legacyDb.close();
 
-    const workerEnv = { ...process.env, MOBADEV_SWARM_BUS_DB: dbPath };
+    const workerEnv = { ...process.env, AGENTSFLOW_SWARM_BUS_DB: dbPath };
 
     // 1. 6 concurrent CLI workers open and upgrade legacy DB simultaneously with zero duplicate column errors
     const startupResults = await Promise.all(
@@ -795,13 +795,13 @@ test('Invoke-SwarmWatchdog preserves queue on failed GraphQL, paginates Project 
   fs.mkdirSync(localAppDir, { recursive: true });
   fs.mkdirSync(binDir, { recursive: true });
 
-  // Mock node.cmd in PATH to log invoked args + MOBADEV_CODEX_THREAD_ID and forward to real node.exe
+  // Mock node.cmd in PATH to log invoked args + AGENTSFLOW_CODEX_THREAD_ID and forward to real node.exe
   const nodeWrapper = path.join(dir, 'node-wrapper.mjs');
   fs.writeFileSync(nodeWrapper, `
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 const args = process.argv.slice(2);
-fs.appendFileSync(${JSON.stringify(logFile)}, JSON.stringify({ args, threadEnv: process.env.MOBADEV_CODEX_THREAD_ID ?? null }) + '\\n');
+fs.appendFileSync(${JSON.stringify(logFile)}, JSON.stringify({ args, threadEnv: process.env.AGENTSFLOW_CODEX_THREAD_ID ?? null }) + '\\n');
 const res = spawnSync(${JSON.stringify(process.execPath)}, args, { stdio: 'inherit', env: process.env });
 process.exit(res.status ?? 1);
 `, 'utf8');
@@ -890,7 +890,7 @@ console.log('[]');
   const port = server.address().port;
 
   try {
-    const busEnv = { ...process.env, MOBADEV_SWARM_BUS_DB: dbPath };
+    const busEnv = { ...process.env, AGENTSFLOW_SWARM_BUS_DB: dbPath };
     await runProcessAsync(process.execPath, ['--no-warnings', BUS_SCRIPT, '--cli', 'queue', '--action', 'upsert', '--issue-number', '799', '--title', 'Existing Claimed', '--priority', '1', '--risk-class', 'M'], busEnv);
     await runProcessAsync(process.execPath, ['--no-warnings', BUS_SCRIPT, '--cli', 'queue', '--action', 'next', '--agent', 'codex'], busEnv);
     await runProcessAsync(process.execPath, ['--no-warnings', BUS_SCRIPT, '--cli', 'queue', '--action', 'sync-meta', '--meta-key', 'code_wip', '--meta-value', '2'], busEnv);
@@ -898,7 +898,7 @@ console.log('[]');
     const baseWdEnv = {
       ...process.env,
       LOCALAPPDATA: localAppDir,
-      MOBADEV_SWARM_BUS_DB: dbPath,
+      AGENTSFLOW_SWARM_BUS_DB: dbPath,
       PATH: `${binDir}${path.delimiter}${process.env.PATH}`
     };
 
@@ -963,7 +963,7 @@ fs.appendFileSync(${JSON.stringify(wakeLogPath)}, JSON.stringify({ argv: process
   const { db } = openBusDb(dbPath);
   try {
     // 1. Overlapping concurrent wake-enabled sends across two processes -> strictly 1 wake dispatch
-    const workerEnv = { ...process.env, MOBADEV_SWARM_BUS_DB: dbPath, MOBADEV_CODEX_EXE: mockCodexMjs };
+    const workerEnv = { ...process.env, AGENTSFLOW_SWARM_BUS_DB: dbPath, AGENTSFLOW_CODEX_EXE: mockCodexMjs };
     const p1 = runProcessAsync(process.execPath, [
       '--no-warnings', BUS_SCRIPT, '--cli', 'send',
       '--from', 'watchdog', '--to', 'codex', '--topic', 'HeadIdleWake',
@@ -1136,11 +1136,11 @@ console.log('[]');
   fs.writeFileSync(path.join(binDir, 'gh.cmd'), `@echo off\r\n"${process.execPath}" "${mockGhScript}" %*\r\n`, 'utf8');
 
   try {
-    const busEnv = { ...process.env, MOBADEV_SWARM_BUS_DB: dbPath };
+    const busEnv = { ...process.env, AGENTSFLOW_SWARM_BUS_DB: dbPath };
     const wdEnv = {
       ...process.env,
       LOCALAPPDATA: localAppDir,
-      MOBADEV_SWARM_BUS_DB: dbPath,
+      AGENTSFLOW_SWARM_BUS_DB: dbPath,
       PATH: `${binDir}${path.delimiter}${process.env.PATH}`
     };
 
@@ -1273,11 +1273,11 @@ console.log('[]');
   fs.writeFileSync(path.join(binDir, 'gh.cmd'), `@echo off\r\n"${process.execPath}" "${mockGhScript}" %*\r\n`, 'utf8');
 
   try {
-    const busEnv = { ...process.env, MOBADEV_SWARM_BUS_DB: dbPath };
+    const busEnv = { ...process.env, AGENTSFLOW_SWARM_BUS_DB: dbPath };
     const wdEnv = {
       ...process.env,
       LOCALAPPDATA: localAppDir,
-      MOBADEV_SWARM_BUS_DB: dbPath,
+      AGENTSFLOW_SWARM_BUS_DB: dbPath,
       PATH: `${binDir}${path.delimiter}${process.env.PATH}`
     };
 
@@ -1312,7 +1312,7 @@ console.log('[]');
 
 test('bus_send with reply_to auto-acks matching unread parent and leaves unrelated third-party messages unread', async () => {
   const { dir, dbPath } = createTempDbPath();
-  const env = { ...process.env, MOBADEV_SWARM_BUS_DB: dbPath };
+  const env = { ...process.env, AGENTSFLOW_SWARM_BUS_DB: dbPath };
 
   try {
     const req1 = JSON.parse((await runProcessAsync(process.execPath, [

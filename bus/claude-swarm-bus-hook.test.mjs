@@ -10,7 +10,7 @@ import { DatabaseSync } from 'node:sqlite';
 const HOOK_SCRIPT = path.resolve(import.meta.dirname, 'claude-swarm-bus-hook.mjs');
 
 function setupTempEnv() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aiswarmx-hook-test-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentsflow-hook-test-'));
   const dbPath = path.join(dir, 'swarm-bus.db');
   const statePath = path.join(dir, 'claude-hook-state.db');
   const db = new DatabaseSync(dbPath);
@@ -46,8 +46,8 @@ function runHook(dbPath, statePath, payload, envOverride = {}) {
   return spawnSync(process.execPath, ['--no-warnings', HOOK_SCRIPT], {
     env: {
       ...process.env,
-      MOBADEV_SWARM_BUS_DB: dbPath,
-      MOBADEV_CLAUDE_HOOK_STATE_FILE: statePath,
+      AGENTSFLOW_SWARM_BUS_DB: dbPath,
+      AGENTSFLOW_CLAUDE_HOOK_STATE_FILE: statePath,
       ...envOverride
     },
     input: payload === null ? '' : JSON.stringify(payload),
@@ -60,8 +60,8 @@ function runHookAsync(dbPath, statePath, payload) {
     const child = spawn(process.execPath, ['--no-warnings', HOOK_SCRIPT], {
       env: {
         ...process.env,
-        MOBADEV_SWARM_BUS_DB: dbPath,
-        MOBADEV_CLAUDE_HOOK_STATE_FILE: statePath
+        AGENTSFLOW_SWARM_BUS_DB: dbPath,
+        AGENTSFLOW_CLAUDE_HOOK_STATE_FILE: statePath
       },
       stdio: ['pipe', 'pipe', 'pipe']
     });
@@ -200,7 +200,7 @@ test('Competing cold-start and same-session hooks preserve all watermarks and at
   }
 });
 
-test('Per-session isolation, Stop loop guard, and MOBADEV_SWARM_BUS_HOOK_DB override work cleanly', async () => {
+test('Per-session isolation, Stop loop guard, and AGENTSFLOW_SWARM_BUS_HOOK_DB override work cleanly', async () => {
   const { dir, dbPath, statePath, db } = setupTempEnv();
   try {
     const nowIso = new Date().toISOString();
@@ -226,10 +226,10 @@ test('Per-session isolation, Stop loop guard, and MOBADEV_SWARM_BUS_HOOK_DB over
     const activeGuard = runHook(dbPath, statePath, { hook_event_name: 'Stop', session_id: 'sess-A', stop_hook_active: true });
     assert.equal(activeGuard.stdout, '');
 
-    // MOBADEV_SWARM_BUS_HOOK_DB overrides MOBADEV_SWARM_BUS_DB cleanly
+    // AGENTSFLOW_SWARM_BUS_HOOK_DB overrides AGENTSFLOW_SWARM_BUS_DB cleanly
     const bogusDb = path.join(dir, 'unused.db');
     const viaHookDb = runHook(bogusDb, statePath, { hook_event_name: 'PostToolUse', session_id: 'sess-hook-override' }, {
-      MOBADEV_SWARM_BUS_HOOK_DB: dbPath
+      AGENTSFLOW_SWARM_BUS_HOOK_DB: dbPath
     });
     assert.equal(viaHookDb.status, 0);
     assert.match(JSON.parse(viaHookDb.stdout.trim()).hookSpecificOutput.additionalContext, /follow-up/);
@@ -240,7 +240,7 @@ test('Per-session isolation, Stop loop guard, and MOBADEV_SWARM_BUS_HOOK_DB over
 });
 
 test('N-world v2 database filters unread messages and locks by cwd workspace_id including generic git repos', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aiswarmx-hook-nworld-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentsflow-hook-nworld-'));
   const dbPath = path.join(dir, 'swarm-bus-v2.db');
   const statePath = path.join(dir, 'claude-hook-state.db');
   const customRepoDir = path.join(dir, 'NewWorldRepo');
@@ -283,39 +283,118 @@ test('N-world v2 database filters unread messages and locks by cwd workspace_id 
       VALUES (?, ?, 'codex', 'claude-opus', ?, ?, 'unread')
     `);
     insertMsg.run('mobaflow', nowIso, 'mobaflow-topic', 'MOBAflow note');
-    insertMsg.run('sentix', nowIso, 'sentix-topic', 'SentiX note');
+    insertMsg.run('moneyflow', nowIso, 'moneyflow-topic', 'MONEYflow note');
     insertMsg.run('newworldrepo', nowIso, 'nworld-topic', 'NewWorld note');
     insertMsg.run('default', nowIso, 'shared-topic', 'Shared default note');
 
     db.prepare(`
       INSERT INTO locks (workspace_id, agent, path_pattern, pr_number, claimed_at_utc, expires_at_utc)
-      VALUES ('sentix', 'codex', 'src/dotnet/SentiX.Risk', 10, ?, ?)
+      VALUES ('moneyflow', 'codex', 'src/dotnet/MONEYflow.Risk', 10, ?, ?)
     `).run(nowIso, futureIso);
 
-    // MOBAflow session only sees mobaflow + default (NOT sentix or newworldrepo, and NO sentix lock).
+    // MOBAflow session only sees mobaflow + default (NOT moneyflow or newworldrepo, and NO moneyflow lock).
     const mfOut = runHook(dbPath, statePath, {
       hook_event_name: 'SessionStart',
       session_id: 'mf-sess',
       cwd: 'C:\\Repo\\ahuelsmann\\MOBAflow'
-    }, { MOBADEV_SWARM_BUS_V2_DB: dbPath });
+    }, { AGENTSFLOW_SWARM_BUS_V2_DB: dbPath });
     assert.equal(mfOut.status, 0);
     const mfCtx = JSON.parse(mfOut.stdout.trim()).hookSpecificOutput.additionalContext;
     assert.match(mfCtx, /mobaflow-topic/);
     assert.match(mfCtx, /shared-topic/);
-    assert.doesNotMatch(mfCtx, /sentix-topic/);
+    assert.doesNotMatch(mfCtx, /moneyflow-topic/);
     assert.doesNotMatch(mfCtx, /nworld-topic/);
-    assert.doesNotMatch(mfCtx, /SentiX\.Risk/);
+    assert.doesNotMatch(mfCtx, /MONEYflow\.Risk/);
 
     // Arbitrary Nth git repo infers leaf folder ('newworldrepo') automatically.
     const nwOut = runHook(dbPath, statePath, {
       hook_event_name: 'UserPromptSubmit',
       session_id: 'nw-sess',
       cwd: customRepoDir
-    }, { MOBADEV_SWARM_BUS_V2_DB: dbPath });
+    }, { AGENTSFLOW_SWARM_BUS_V2_DB: dbPath });
     assert.equal(nwOut.status, 0);
     const nwCtx = JSON.parse(nwOut.stdout.trim()).hookSpecificOutput.additionalContext;
     assert.match(nwCtx, /nworld-topic/);
     assert.doesNotMatch(nwCtx, /mobaflow-topic/);
+  } finally {
+    db.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Deprecated MOBADEV_* variables and pre-rename workspace ids (mobadev/aiswarmx/sentix) keep resolving', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentsflow-hook-legacy-'));
+  const dbPath = path.join(dir, 'swarm-bus-v2.db');
+  const statePath = path.join(dir, 'legacy-hook-state.db');
+  const db = new DatabaseSync(dbPath);
+  try {
+    db.exec(`
+      CREATE TABLE messages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        workspace_id TEXT NOT NULL DEFAULT 'default',
+        created_at_utc TEXT NOT NULL,
+        sender TEXT NOT NULL,
+        recipient TEXT NOT NULL,
+        topic TEXT NOT NULL,
+        body TEXT NOT NULL,
+        pr_number INTEGER,
+        issue_number INTEGER,
+        priority TEXT NOT NULL DEFAULT 'normal',
+        reply_to_id INTEGER,
+        status TEXT NOT NULL DEFAULT 'unread',
+        acked_by TEXT,
+        acked_at_utc TEXT
+      );
+      CREATE TABLE locks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        workspace_id TEXT NOT NULL DEFAULT 'default',
+        agent TEXT NOT NULL,
+        path_pattern TEXT NOT NULL,
+        pr_number INTEGER,
+        claimed_at_utc TEXT NOT NULL,
+        expires_at_utc TEXT NOT NULL
+      );
+    `);
+    const nowIso = new Date().toISOString();
+    const insertMsg = db.prepare(`
+      INSERT INTO messages (workspace_id, created_at_utc, sender, recipient, topic, body, status)
+      VALUES (?, ?, 'codex', 'claude-opus', ?, ?, 'unread')
+    `);
+    insertMsg.run('mobadev', nowIso, 'legacy-mobadev-topic', 'Legacy MOBAdev row');
+    insertMsg.run('aiswarmx', nowIso, 'legacy-aiswarmx-topic', 'Legacy AiSwarmX row');
+    insertMsg.run('agentsflow', nowIso, 'agentsflow-topic', 'Current AGENTSflow row');
+    insertMsg.run('sentix', nowIso, 'legacy-sentix-topic', 'Legacy SentiX row');
+
+    // Only deprecated variable names are set; the current names are blanked.
+    const legacyEnv = {
+      AGENTSFLOW_SWARM_BUS_DB: '',
+      AGENTSFLOW_CLAUDE_HOOK_STATE_FILE: '',
+      MOBADEV_SWARM_BUS_HOOK_DB: dbPath,
+      MOBADEV_CLAUDE_HOOK_STATE_FILE: statePath
+    };
+
+    const agentsOut = runHook(dbPath, statePath, {
+      hook_event_name: 'SessionStart',
+      session_id: 'agentsflow-legacy-sess',
+      cwd: 'C:\\Repo\\ahuelsmann\\AGENTSflow'
+    }, legacyEnv);
+    assert.equal(agentsOut.status, 0);
+    const agentsCtx = JSON.parse(agentsOut.stdout.trim()).hookSpecificOutput.additionalContext;
+    assert.match(agentsCtx, /agentsflow-topic/);
+    assert.match(agentsCtx, /legacy-mobadev-topic/);
+    assert.match(agentsCtx, /legacy-aiswarmx-topic/);
+    assert.doesNotMatch(agentsCtx, /legacy-sentix-topic/);
+    assert.ok(fs.existsSync(statePath), 'deprecated MOBADEV_CLAUDE_HOOK_STATE_FILE is honored');
+
+    const moneyOut = runHook(dbPath, statePath, {
+      hook_event_name: 'SessionStart',
+      session_id: 'moneyflow-legacy-sess',
+      cwd: 'C:\\Repo\\ahuelsmann\\MONEYflow'
+    }, legacyEnv);
+    assert.equal(moneyOut.status, 0);
+    const moneyCtx = JSON.parse(moneyOut.stdout.trim()).hookSpecificOutput.additionalContext;
+    assert.match(moneyCtx, /legacy-sentix-topic/);
+    assert.doesNotMatch(moneyCtx, /agentsflow-topic/);
   } finally {
     db.close();
     fs.rmSync(dir, { recursive: true, force: true });

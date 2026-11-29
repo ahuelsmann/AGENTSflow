@@ -23,10 +23,10 @@
       }
     },
     {
-      "id": "mobadev",
-      "displayName": "MOBAdev",
-      "repoPath": "${SWARM_REPOS_ROOT}/MOBAdev",
-      "githubRepository": "ahuelsmann/MOBAdev",
+      "id": "agentsflow",
+      "displayName": "AGENTSflow",
+      "repoPath": "${SWARM_REPOS_ROOT}/AGENTSflow",
+      "githubRepository": "ahuelsmann/AGENTSflow",
       "githubProjectOwner": "ahuelsmann",
       "githubProjectNumber": 5,
       "codeWipLimit": 2,
@@ -42,10 +42,10 @@
       }
     },
     {
-      "id": "sentix",
-      "displayName": "SentiX",
-      "repoPath": "${SWARM_REPOS_ROOT}/SentiX",
-      "githubRepository": "ahuelsmann/SentiX",
+      "id": "moneyflow",
+      "displayName": "MONEYflow",
+      "repoPath": "${SWARM_REPOS_ROOT}/MONEYflow",
+      "githubRepository": "ahuelsmann/MONEYflow",
       "githubProjectOwner": "ahuelsmann",
       "githubProjectNumber": 4,
       "codeWipLimit": 3,
@@ -123,57 +123,57 @@
   "standingAgents": [
     {
       "id": "claude-opus",
-      "displayName": "AiSwarmX Claude Opus",
+      "displayName": "AGENTSflow Claude Opus",
       "family": "claude",
       "profile": "P1",
       "role": "COO & Primary Intake Owner",
       "wakeAdapter": {
         "kind": "claude-ephemeral",
-        "executableOrEnv": "${MOBADEV_CLAUDE_EXE}"
+        "executableOrEnv": "${AGENTSFLOW_CLAUDE_EXE}"
       }
     },
     {
       "id": "codex",
-      "displayName": "AiSwarmX ChatGPT Codex",
+      "displayName": "AGENTSflow ChatGPT Codex",
       "family": "openai",
       "profile": "P2",
       "role": "Technical Director & CPM",
       "wakeAdapter": {
         "kind": "codex-queue",
-        "threadIdOrEnv": "${MOBADEV_CODEX_THREAD_ID}",
-        "executableOrEnv": "${MOBADEV_CODEX_EXE}"
+        "threadIdOrEnv": "${AGENTSFLOW_CODEX_THREAD_ID}",
+        "executableOrEnv": "${AGENTSFLOW_CODEX_EXE}"
       }
     },
     {
       "id": "antigravity-gemini",
-      "displayName": "AiSwarmX Antigravity Gemini",
+      "displayName": "AGENTSflow Antigravity Gemini",
       "family": "gemini",
       "profile": "P3",
       "role": "Head of AI Strategy & UI/UX",
       "wakeAdapter": {
         "kind": "antigravity-http",
-        "endpointOrEnv": "${MOBADEV_ANTIGRAVITY_ENDPOINT}"
+        "endpointOrEnv": "${AGENTSFLOW_ANTIGRAVITY_ENDPOINT}"
       }
     },
     {
       "id": "antigravity-opus",
-      "displayName": "AiSwarmX Antigravity Opus",
+      "displayName": "AGENTSflow Antigravity Opus",
       "family": "claude",
       "profile": "P1",
       "role": "Acting COO & Fresh Independent P1 Reviewer",
       "wakeAdapter": {
         "kind": "antigravity-http",
-        "endpointOrEnv": "${MOBADEV_ANTIGRAVITY_ENDPOINT}"
+        "endpointOrEnv": "${AGENTSFLOW_ANTIGRAVITY_ENDPOINT}"
       }
     }
   ],
   "bus": {
-    "dbPath": "${LOCALAPPDATA}/MOBAdev/swarm-bus-v2.db",
+    "dbPath": "${LOCALAPPDATA}/AGENTSflow/swarm-bus-v2.db",
     "lockTtlMinutes": 30
   },
   "dashboard": {
     "bindUrl": "http://127.0.0.1:5179",
-    "staticWebRootPath": "dashboard/src/AiSwarmX.Dashboard.Web/dist",
+    "staticWebRootPath": "dashboard/src/AGENTSflow.Dashboard.Web/dist",
     "localCacheTtlSeconds": 8,
     "githubCacheTtlSeconds": 45
   }

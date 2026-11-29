@@ -1,16 +1,16 @@
-# AiSwarmX
+# AGENTSflow
 
-AiSwarmX is the versioned setup for the AI-assisted development of [MOBAflow](https://github.com/ahuelsmann/MOBAflow), `SentiX` and `AiSwarmX` itself (and future projects). It documents how AI agents are configured and how they collaborate across Codex, Claude Code, and Antigravity. The external GitHub repository is `ahuelsmann/AISwarmX`.
+AGENTSflow is the versioned setup for the AI-assisted development of [MOBAflow](https://github.com/ahuelsmann/MOBAflow), `MONEYflow` and `AGENTSflow` itself (and future projects). It documents how AI agents are configured and how they collaborate across Codex, Claude Code, and Antigravity. The external GitHub repository is `ahuelsmann/AGENTSflow`.
 
-**Architecture in one paragraph:** optional `Level Human` monitors feed **4 Sessionless Core Agents** (`GPT-6.2 Sol`, `Claude Opus 5.5`, `Claude Opus 5.5 (Fallback)`, `Gemini 4 Carbon`) that spawn **Dynamic Sub-Agents** from an 8-model allowlist. All agents communicate via `SwarmBus v2.2`. Class `H`/`M` work runs iterative Tri-Family rounds (`Plan` -> `Implement` -> `Review · Round N`) until `Sol`, `Opus` and `Gemini` all report `PASS`, then merges directly to `main`. Planning uses 3 private Kanban boards (`MOBAflow` #1, `SentiX` #4, `AiSwarmX` #5), executed locally within flat-rate subscriptions (ChatGPT Plus, Claude Pro, Google AI Ultra; `0 €` extra API spend).
+**Architecture in one paragraph:** optional `Level Human` monitors feed **4 Sessionless Core Agents** (`GPT-6.2 Sol`, `Claude Opus 5.5`, `Claude Opus 5.5 (Fallback)`, `Gemini 4 Carbon`) that spawn **Dynamic Sub-Agents** from an 8-model allowlist. All agents communicate via `SwarmBus v2.2`. Class `H`/`M` work runs iterative Tri-Family rounds (`Plan` -> `Implement` -> `Review · Round N`) until `Sol`, `Opus` and `Gemini` all report `PASS`, then merges directly to `main`. Planning uses 3 private Kanban boards (`MOBAflow` #1, `MONEYflow` #4, `AGENTSflow` #5), executed locally within flat-rate subscriptions (ChatGPT Plus, Claude Pro, Google AI Ultra; `0 €` extra API spend).
 
 ## Quickstart for Any Repository
 
-AiSwarmX is not tied to `MOBAflow`. Any team can point it at its own repositories in a few minutes.
+AGENTSflow is not tied to `MOBAflow`. Any team can point it at its own repositories in a few minutes.
 
 **Prerequisites:** Windows with PowerShell 7, .NET 10 SDK, Node.js LTS, the `gh` CLI (authenticated), and at least one of Claude Code, ChatGPT Codex CLI, or Google Antigravity.
 
-1. **Clone AiSwarmX** next to your project checkouts, for example `D:\src\AiSwarmX` with your project in `D:\src\MyProject`.
+1. **Clone AGENTSflow** next to your project checkouts, for example `D:\src\AGENTSflow` with your project in `D:\src\MyProject`.
 2. **Create your local config** from the generic starter preset (the root `swarm.config.json` is git-ignored, so personal values never get committed):
 
    ```powershell
@@ -28,15 +28,17 @@ AiSwarmX is not tied to `MOBAflow`. Any team can point it at its own repositorie
    | Variable | Purpose |
    | --- | --- |
    | `SWARM_REPOS_ROOT` | Parent folder of your checkouts; expands `${SWARM_REPOS_ROOT}/MyProject` in `repoPath` |
-   | `MOBADEV_SWARM_CONFIG` | Optional explicit config path; without it the dashboard uses `swarm.config.json` in the AiSwarmX root |
-   | `MOBADEV_SWARM_WORKSPACE` | Optional workspace `id` to show instead of `defaultWorkspaceId` |
-   | `MOBADEV_CLAUDE_EXE`, `MOBADEV_CODEX_EXE`, `MOBADEV_CODEX_THREAD_ID`, `MOBADEV_ANTIGRAVITY_ENDPOINT` | Optional wake-adapter targets referenced by `standingAgents` |
+   | `AGENTSFLOW_SWARM_CONFIG` | Optional explicit config path; without it the dashboard uses `swarm.config.json` in the AGENTSflow root |
+   | `AGENTSFLOW_SWARM_WORKSPACE` | Optional workspace `id` to show instead of `defaultWorkspaceId` |
+   | `AGENTSFLOW_CLAUDE_EXE`, `AGENTSFLOW_CODEX_EXE`, `AGENTSFLOW_CODEX_THREAD_ID`, `AGENTSFLOW_ANTIGRAVITY_ENDPOINT` | Optional wake-adapter targets referenced by `standingAgents` |
+
+   > **Migrating from AiSwarmX / MOBAdev:** the deprecated `MOBADEV_*` variables are still read as a fallback whenever the matching `AGENTSFLOW_*` variable is unset, and an existing `%LOCALAPPDATA%\MOBAdev` data folder (Swarm Bus databases, hook state) keeps being used until the same file exists under `%LOCALAPPDATA%\AGENTSflow`. Legacy workspace ids (`mobadev`, `aiswarmx` -> `agentsflow`; `sentix` -> `moneyflow`), the old `AiSwarmX-Dashboard-AutoStart` / `MOBAdev-Dashboard-AutoStart` scheduled tasks, and not-yet-renamed local checkout folders are migrated or resolved automatically. Rename the variables and move the data folder at your convenience; re-run `scripts/Publish-SwarmBusMcp.ps1` and update your MCP client config to the new `AGENTSflow.SwarmBus.Mcp.exe` path.
 
 5. **Start the dashboard** (loopback only, `http://127.0.0.1:5179`) in the **same** shell where you set the variables, in the foreground:
 
    ```powershell
    $env:SWARM_REPOS_ROOT = 'D:\src'
-   $env:MOBADEV_SWARM_CONFIG = 'D:\src\AiSwarmX\swarm.config.json'
+   $env:AGENTSFLOW_SWARM_CONFIG = 'D:\src\AGENTSflow\swarm.config.json'
    .\dashboard\Start-Dashboard.ps1
    ```
 
@@ -55,14 +57,14 @@ Project-specific build and validation rules live with the product code. `Claude 
 
 ## Delivery workflow
 
-Read the [AiSwarmX agent workflow manifesto](manifest.md) for the active principles and use the [small-batch delivery guide](docs/delivery-workflow.md) for the hierarchy, risk classes (`H`/`M`/`L`), Tri-Family rounds and direct-to-`main` gates. The [Omni-Entry protocol](docs/omni-entry-virtual-masters.md) describes the `SwarmBus v2.2` lifecycle.
+Read the [AGENTSflow agent workflow manifesto](manifest.md) for the active principles and use the [small-batch delivery guide](docs/delivery-workflow.md) for the hierarchy, risk classes (`H`/`M`/`L`), Tri-Family rounds and direct-to-`main` gates. The [Omni-Entry protocol](docs/omni-entry-virtual-masters.md) describes the `SwarmBus v2.2` lifecycle.
 
 - [Versioned agent and rule backups](agents/README.md) for Antigravity and Claude Code
 - [Allowed AI models](docs/allowed-models.md) — binding allowlist of permitted models across Codex, Claude Code, and Antigravity
 - [Hygiene & zero-token automation](docs/hygiene-and-automation.md) — lossless worktree/branch pruning (`Invoke-RepoHygiene.ps1`) and zero-token Kanban/PR watchdog (`Invoke-SwarmWatchdog.ps1`)
 - [AI strategy and orchestration pilots](docs/ai-strategy-and-pilots.md) (Head of AI Strategy, `Gemini 4 Carbon`, quota failover and parked cloud pilot)
-- [AiSwarmX dashboard design concept](dashboard/DESIGN.md) (read-only local ASP.NET Core + React cockpit in Microsoft Fluent Design 2 — launch detached via `.\dashboard\Start-Dashboard.ps1 -Background` or enable Windows logon autostart via `.\dashboard\Start-Dashboard.ps1 -RegisterAutoStart`)
-- [Changelog](CHANGELOG.md) — versioned history of `AiSwarmX` and its dashboard
+- [AGENTSflow dashboard design concept](dashboard/DESIGN.md) (read-only local ASP.NET Core + React cockpit in Microsoft Fluent Design 2 — launch detached via `.\dashboard\Start-Dashboard.ps1 -Background` or enable Windows logon autostart via `.\dashboard\Start-Dashboard.ps1 -RegisterAutoStart`)
+- [Changelog](CHANGELOG.md) — versioned history of `AGENTSflow` and its dashboard
 
 ## Status
 

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/ahuelsmann/AISwarmX/schemas/swarm.config.schema.json",
-  "title": "AiSwarmX Swarm Workspace Configuration",
+  "$id": "https://github.com/ahuelsmann/AGENTSflow/schemas/swarm.config.schema.json",
+  "title": "AGENTSflow Swarm Workspace Configuration",
   "description": "Multi-project workspace, capability profile, standing agent, Swarm Bus, and dashboard configuration contract.",
   "type": "object",
   "additionalProperties": false,

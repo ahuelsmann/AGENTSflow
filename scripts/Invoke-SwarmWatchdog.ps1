@@ -30,7 +30,7 @@ $ScriptPath = $MyInvocation.MyCommand.Path
 $RepoDevRoot = Split-Path -Parent (Split-Path -Parent $ScriptPath)
 $HygieneScriptPath = Join-Path $PSScriptRoot "Invoke-RepoHygiene.ps1"
 $LocalAppRoot = if ([string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) { Join-Path $env:USERPROFILE "AppData\Local" } else { $env:LOCALAPPDATA }
-$StateDir = Join-Path $LocalAppRoot "MOBAdev"
+$StateDir = Join-Path $LocalAppRoot "AGENTSflow"
 $StatePath = Join-Path $StateDir "watchdog-state.json"
 $AlertLogPath = Join-Path $StateDir "watchdog-alerts.log"
 $effectiveSyncQueue = [bool]($SyncQueue -or $DispatchEvents)
@@ -54,7 +54,7 @@ if ($RegisterScheduledTask) {
     $action = New-ScheduledTaskAction -Execute "pwsh.exe" -Argument $argList -WorkingDirectory $RepoDevRoot
     $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes $IntervalMinutes)
     $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
-    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -Description "Zero-token MOBAflow/MOBAdev hygiene, Kanban health, and event dispatcher" -Force | Out-Null
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -Description "Zero-token MOBAflow/AGENTSflow hygiene, Kanban health, and event dispatcher" -Force | Out-Null
     Write-Host "Registered Windows Scheduled Task '$TaskName' (every $IntervalMinutes minutes, -AutoHealBoard -DispatchEvents -SyncQueue)."
     return
 }
@@ -407,9 +407,14 @@ $rf30OpenInProgress = @($boardItems | Where-Object { $_.Kind -eq "Issue" -and $_
 $busScript = Join-Path $RepoDevRoot "bus\mobai-swarm-bus.mjs"
 $nodeCmd = Get-Command node -ErrorAction SilentlyContinue
 $codexExe = Join-Path $env:USERPROFILE ".codex\.sandbox-bin\codex.exe"
-$mcpPublishedExe = Join-Path $env:LOCALAPPDATA "MOBAdev\bin\AiSwarmX.SwarmBus.Mcp\AiSwarmX.SwarmBus.Mcp.exe"
-$mcpBuildExe = Join-Path $RepoDevRoot "dashboard\src\AiSwarmX.SwarmBus.Mcp\bin\Release\net10.0\AiSwarmX.SwarmBus.Mcp.exe"
-$useDotNetBus = [string]::IsNullOrWhiteSpace($env:MOBADEV_SWARM_BUS_DB) -and (
+$mcpPublishedExe = Join-Path $env:LOCALAPPDATA "AGENTSflow\bin\AGENTSflow.SwarmBus.Mcp\AGENTSflow.SwarmBus.Mcp.exe"
+# Pre-#69 published binary, used until Publish-SwarmBusMcp.ps1 has been re-run.
+$legacyMcpPublishedExe = Join-Path $env:LOCALAPPDATA "MOBAdev\bin\AiSwarmX.SwarmBus.Mcp\AiSwarmX.SwarmBus.Mcp.exe"
+if (-not (Test-Path -LiteralPath $mcpPublishedExe) -and (Test-Path -LiteralPath $legacyMcpPublishedExe)) {
+    $mcpPublishedExe = $legacyMcpPublishedExe
+}
+$mcpBuildExe = Join-Path $RepoDevRoot "dashboard\src\AGENTSflow.SwarmBus.Mcp\bin\Release\net10.0\AGENTSflow.SwarmBus.Mcp.exe"
+$useDotNetBus = [string]::IsNullOrWhiteSpace($env:AGENTSFLOW_SWARM_BUS_DB) -and [string]::IsNullOrWhiteSpace($env:MOBADEV_SWARM_BUS_DB) -and (
     (Test-Path -LiteralPath $mcpPublishedExe) -or (Test-Path -LiteralPath $mcpBuildExe)
 )
 $activeMcpExe = if (Test-Path -LiteralPath $mcpPublishedExe) { $mcpPublishedExe } else { $mcpBuildExe }
@@ -811,19 +816,19 @@ if ($DispatchEvents) {
                         $sendArgs += @("--codex-thread-id", $CodexThreadId)
                     }
                 }
-                $prevCodexThreadEnv = $env:MOBADEV_CODEX_THREAD_ID
+                $prevCodexThreadEnv = $env:AGENTSFLOW_CODEX_THREAD_ID
                 if (-not [string]::IsNullOrWhiteSpace($CodexThreadId)) {
-                    $env:MOBADEV_CODEX_THREAD_ID = $CodexThreadId
+                    $env:AGENTSFLOW_CODEX_THREAD_ID = $CodexThreadId
                 }
                 try {
                     Invoke-SwarmBusCli -CliArgs $sendArgs | Out-Null
                 }
                 finally {
                     if ($null -eq $prevCodexThreadEnv) {
-                        Remove-Item Env:MOBADEV_CODEX_THREAD_ID -ErrorAction SilentlyContinue
+                        Remove-Item Env:AGENTSFLOW_CODEX_THREAD_ID -ErrorAction SilentlyContinue
                     }
                     else {
-                        $env:MOBADEV_CODEX_THREAD_ID = $prevCodexThreadEnv
+                        $env:AGENTSFLOW_CODEX_THREAD_ID = $prevCodexThreadEnv
                     }
                 }
                 if ($LASTEXITCODE -eq 0) {
@@ -877,7 +882,7 @@ elseif ($fastPathCandidates.Count -gt 0) {
     "Prüfe die grünen PR-Kandidaten ($prNums) auf Disjoint main-Sync Fast-Path / Ready-Promotion und Auto-Merge."
 }
 elseif ($readyIntakeAvailable) {
-    "Prüfe die Ready-Spalte im MOBAflow GitHub Kanban Board und starte freie disjunkte Spuren gemäß AGENTS.md, master-coordination.instructions.md und AiSwarmX/manifest.md (N-Welten-Parallelbetrieb)."
+    "Prüfe die Ready-Spalte im MOBAflow GitHub Kanban Board und starte freie disjunkte Spuren gemäß AGENTS.md, master-coordination.instructions.md und AGENTSflow/manifest.md (N-Welten-Parallelbetrieb)."
 }
 else {
     "Keine Aktion erforderlich — Code WIP ausgelastet oder keine offenen Ready-Issues."

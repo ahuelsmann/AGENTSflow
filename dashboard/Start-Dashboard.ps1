@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Startet das lokale, strikt lesende AiSwarmX Agent Network Dashboard (127.0.0.1).
+    Startet das lokale, strikt lesende AGENTSflow Agent Network Dashboard (127.0.0.1).
 .DESCRIPTION
     Startet die ASP.NET Core Minimal API (.NET 10) und liefert das React-Frontend lokal unter
     http://127.0.0.1:<Port> aus. Im -DevMode wird zusätzlich der Vite Dev-Server auf Port 5173 gestartet.
@@ -20,12 +20,15 @@ $ErrorActionPreference = 'Stop'
 
 $DashboardRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ScriptPath = $MyInvocation.MyCommand.Path
-$AutoStartTaskName = 'AiSwarmX-Dashboard-AutoStart'
-$LegacyAutoStartTaskName = 'MOBAdev-Dashboard-AutoStart'
-$ApiDir = Join-Path $DashboardRoot 'src\AiSwarmX.Dashboard.Api'
-$ApiProject = Join-Path $ApiDir 'AiSwarmX.Dashboard.Api.csproj'
-$ApiExe = Join-Path $ApiDir 'bin\Release\net10.0\AiSwarmX.Dashboard.Api.exe'
-$WebRoot = Join-Path $DashboardRoot 'src\AiSwarmX.Dashboard.Web'
+$AutoStartTaskName = 'AGENTSflow-Dashboard-AutoStart'
+# Legacy task names from earlier product names (AiSwarmX, MOBAdev), migrated to $AutoStartTaskName.
+$LegacyAutoStartTaskNames = @('AiSwarmX-Dashboard-AutoStart', 'MOBAdev-Dashboard-AutoStart')
+# Legacy API process/folder names from earlier product names, stopped only when verified on the target port.
+$LegacyApiNames = @('AiSwarmX.Dashboard.Api', 'MobaDev.Dashboard.Api')
+$ApiDir = Join-Path $DashboardRoot 'src\AGENTSflow.Dashboard.Api'
+$ApiProject = Join-Path $ApiDir 'AGENTSflow.Dashboard.Api.csproj'
+$ApiExe = Join-Path $ApiDir 'bin\Release\net10.0\AGENTSflow.Dashboard.Api.exe'
+$WebRoot = Join-Path $DashboardRoot 'src\AGENTSflow.Dashboard.Web'
 $WebDistIndex = Join-Path $WebRoot 'dist\index.html'
 $BindUrl = "http://127.0.0.1:$Port"
 
@@ -57,7 +60,7 @@ function Ensure-DashboardBuilt {
     }
 
     if (-not (Test-Path $ApiExe)) {
-        Write-Host 'Baue AiSwarmX Dashboard API (Release)...' -ForegroundColor Cyan
+        Write-Host 'Baue AGENTSflow Dashboard API (Release)...' -ForegroundColor Cyan
         dotnet build $ApiProject --configuration Release --nologo
         if ($LASTEXITCODE -ne 0) { throw 'dotnet build fehlgeschlagen.' }
     }
@@ -109,13 +112,16 @@ function Register-DashboardAutoStartTask {
         -Action $action `
         -Trigger $trigger `
         -Settings $settings `
-        -Description 'Starts the read-only local AiSwarmX Agent Network Dashboard (127.0.0.1:5179) detached at logon.' `
+        -Description 'Starts the read-only local AGENTSflow Agent Network Dashboard (127.0.0.1:5179) detached at logon.' `
         -Force `
         -ErrorAction Stop | Out-Null
 
+    $legacyTaskName = $null
     try {
-        if (Remove-VerifiedScheduledTask -TaskName $LegacyAutoStartTaskName) {
-            Write-Host "Migrated legacy task '$LegacyAutoStartTaskName' to '$AutoStartTaskName'." -ForegroundColor Yellow
+        foreach ($legacyTaskName in $LegacyAutoStartTaskNames) {
+            if (Remove-VerifiedScheduledTask -TaskName $legacyTaskName) {
+                Write-Host "Migrated legacy task '$legacyTaskName' to '$AutoStartTaskName'." -ForegroundColor Yellow
+            }
         }
     }
     catch {
@@ -126,7 +132,7 @@ function Register-DashboardAutoStartTask {
             }
             catch {
                 throw [System.AggregateException]::new(
-                    "Failed to remove legacy task '$LegacyAutoStartTaskName' ($($removeEx.Message)) AND failed to roll back '$AutoStartTaskName' ($($_.Exception.Message)).",
+                    "Failed to remove legacy task '$legacyTaskName' ($($removeEx.Message)) AND failed to roll back '$AutoStartTaskName' ($($_.Exception.Message)).",
                     @($removeEx, $_.Exception))
             }
         }
@@ -139,8 +145,8 @@ function Migrate-LegacyAutoStartIfPresent {
         return
     }
 
-    $legacyTask = Find-ScheduledTask -TaskName $LegacyAutoStartTaskName
-    if ($null -eq $legacyTask) {
+    $presentLegacyTaskNames = @($LegacyAutoStartTaskNames | Where-Object { $null -ne (Find-ScheduledTask -TaskName $_) })
+    if ($presentLegacyTaskNames.Count -eq 0) {
         return
     }
 
@@ -148,9 +154,13 @@ function Migrate-LegacyAutoStartIfPresent {
     if ($null -eq $newTask) {
         Ensure-DashboardBuilt
         Register-DashboardAutoStartTask
+        return
     }
-    elseif (Remove-VerifiedScheduledTask -TaskName $LegacyAutoStartTaskName) {
-        Write-Host "Removed duplicate legacy task '$LegacyAutoStartTaskName'." -ForegroundColor Yellow
+
+    foreach ($legacyTaskName in $presentLegacyTaskNames) {
+        if (Remove-VerifiedScheduledTask -TaskName $legacyTaskName) {
+            Write-Host "Removed duplicate legacy task '$legacyTaskName'." -ForegroundColor Yellow
+        }
     }
 }
 
@@ -162,7 +172,7 @@ if ($RegisterAutoStart) {
 }
 
 if ($UnregisterAutoStart) {
-    foreach ($taskName in @($AutoStartTaskName, $LegacyAutoStartTaskName)) {
+    foreach ($taskName in @(@($AutoStartTaskName) + $LegacyAutoStartTaskNames)) {
         if (Remove-VerifiedScheduledTask -TaskName $taskName) {
             Write-Host "Unregistered Windows Scheduled Task '$taskName'." -ForegroundColor Yellow
         }
@@ -200,9 +210,17 @@ function Start-BrowserWhenReady {
 $env:Dashboard__BindUrl = $BindUrl
 
 function Stop-LegacyDashboardForTarget {
-    $legacyApiRoot = [System.IO.Path]::GetFullPath((Join-Path $DashboardRoot 'src\MobaDev.Dashboard.Api'))
+    foreach ($legacyApiName in $LegacyApiNames) {
+        Stop-LegacyDashboardProcess -LegacyApiName $legacyApiName
+    }
+}
+
+function Stop-LegacyDashboardProcess {
+    param([string]$LegacyApiName)
+
+    $legacyApiRoot = [System.IO.Path]::GetFullPath((Join-Path $DashboardRoot "src\$LegacyApiName"))
     $legacyApiDirPrefix = $legacyApiRoot.TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
-    $legacyProcs = @(Get-Process -Name 'MobaDev.Dashboard.Api' -ErrorAction SilentlyContinue)
+    $legacyProcs = @(Get-Process -Name $LegacyApiName -ErrorAction SilentlyContinue)
     if ($legacyProcs.Count -eq 0) {
         return
     }
@@ -234,7 +252,7 @@ function Stop-LegacyDashboardForTarget {
         }
 
         Stop-Process -Id $proc.Id -Force -ErrorAction Stop
-        Write-Host "Stopped verified legacy MobaDev.Dashboard.Api (PID=$($proc.Id)) on port $Port." -ForegroundColor Yellow
+        Write-Host "Stopped verified legacy $LegacyApiName (PID=$($proc.Id)) on port $Port." -ForegroundColor Yellow
     }
 }
 
@@ -244,7 +262,7 @@ if ($Background) {
 
     $healthUrl = "$BindUrl/api/health"
     if (Test-DashboardHealth -ProbeUrl $healthUrl) {
-        Write-Host "AiSwarmX Dashboard already running at $BindUrl" -ForegroundColor Green
+        Write-Host "AGENTSflow Dashboard already running at $BindUrl" -ForegroundColor Green
         if ($OpenBrowser) {
             Start-Process $BindUrl
         }
@@ -293,10 +311,10 @@ if ($Background) {
     }
 
     if (-not $healthy) {
-        throw "AiSwarmX Dashboard did not become healthy at $healthUrl within 15s (via $launchedVia)."
+        throw "AGENTSflow Dashboard did not become healthy at $healthUrl within 15s (via $launchedVia)."
     }
 
-    Write-Host "AiSwarmX Dashboard started detached ($launchedVia) at $BindUrl" -ForegroundColor Green
+    Write-Host "AGENTSflow Dashboard started detached ($launchedVia) at $BindUrl" -ForegroundColor Green
     if ($OpenBrowser) {
         Start-Process $BindUrl
     }
@@ -305,7 +323,7 @@ if ($Background) {
 
 if ($DevMode) {
     Write-Host ''
-    Write-Host '=== AiSwarmX Agent Network Dashboard (Dev-Modus · Nur Lesen) ===' -ForegroundColor Cyan
+    Write-Host '=== AGENTSflow Agent Network Dashboard (Dev-Modus · Nur Lesen) ===' -ForegroundColor Cyan
     Write-Host "API:      $BindUrl"
     Write-Host 'Frontend: http://127.0.0.1:5173 (Proxy -> API)'
     Write-Host ''
@@ -351,7 +369,7 @@ if ($RebuildFrontend -or -not (Test-Path $WebDistIndex)) {
 }
 
 Write-Host ''
-Write-Host '=== AiSwarmX Agent Network Dashboard (Nur Lesen · Loopback) ===' -ForegroundColor Green
+Write-Host '=== AGENTSflow Agent Network Dashboard (Nur Lesen · Loopback) ===' -ForegroundColor Green
 Write-Host "URL: $BindUrl"
 Write-Host 'Warte auf Kestrel-Start; Browser öffnet automatisch sobald bereit.' -ForegroundColor DarkGray
 Write-Host 'Zum Beenden Strg+C drücken.'

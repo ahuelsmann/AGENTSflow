@@ -1,6 +1,6 @@
-# Contributing to AiSwarmX
+# Contributing to AGENTSflow
 
-Thanks for your interest in improving AiSwarmX. This guide explains how outside contributions fit into the swarm's delivery workflow.
+Thanks for your interest in improving AGENTSflow. This guide explains how outside contributions fit into the swarm's delivery workflow.
 
 ## Before you start
 
@@ -10,7 +10,7 @@ Thanks for your interest in improving AiSwarmX. This guide explains how outside 
 
 ## How changes land
 
-AiSwarmX maintainers land verified slices directly on `main` after independent cross-family review; there are no mandatory pull-request ceremonies for the core swarm. External contributors work like this:
+AGENTSflow maintainers land verified slices directly on `main` after independent cross-family review; there are no mandatory pull-request ceremonies for the core swarm. External contributors work like this:
 
 1. Fork the repository and create a topic branch from current `main`.
 2. Keep the slice small and focused: one behavior change, with tests.
@@ -31,9 +31,9 @@ AiSwarmX maintainers land verified slices directly on `main` after independent c
 Run these from the repository root before asking for review:
 
 ```powershell
-dotnet test dashboard/AiSwarmX.Dashboard.slnx -c Debug
-npm --prefix dashboard/src/AiSwarmX.Dashboard.Web ci
-npm --prefix dashboard/src/AiSwarmX.Dashboard.Web test -- --run
+dotnet test dashboard/AGENTSflow.Dashboard.slnx -c Debug
+npm --prefix dashboard/src/AGENTSflow.Dashboard.Web ci
+npm --prefix dashboard/src/AGENTSflow.Dashboard.Web test -- --run
 git diff --check
 ```
 

@@ -1,13 +1,13 @@
-# AiSwarmX agent workflow manifesto
+# AGENTSflow agent workflow manifesto
 
-**Status:** Active manifesto across **Claude Code**, **ChatGPT Codex** and **Antigravity** for every project governed by `AiSwarmX` (`MOBAflow`, `SentiX`, `AiSwarmX`, and future workspaces).
-**Decision history:** small batches on `main` (2026-11-16), slice teams (2026-11-17), multi-model agent network ([MOBAflow Issue #482](https://github.com/ahuelsmann/MOBAflow/issues/482)), PR-free direct-to-`main` merges, then the sessionless Core Council and iterative Tri-Family rounds (`AiSwarmX v4.2.0`, see [CHANGELOG.md](CHANGELOG.md)).
+**Status:** Active manifesto across **Claude Code**, **ChatGPT Codex** and **Antigravity** for every project governed by `AGENTSflow` (`MOBAflow`, `MONEYflow`, `AGENTSflow`, and future workspaces).
+**Decision history:** small batches on `main` (2026-11-16), slice teams (2026-11-17), multi-model agent network ([MOBAflow Issue #482](https://github.com/ahuelsmann/MOBAflow/issues/482)), PR-free direct-to-`main` merges, then the sessionless Core Council and iterative Tri-Family rounds (`AGENTSflow v4.2.0`, see [CHANGELOG.md](CHANGELOG.md)).
 
-The product-specific rule set for MOBAflow lives in its [master coordination instructions](https://github.com/ahuelsmann/MOBAflow/blob/main/.github/instructions/master-coordination.instructions.md). The external GitHub repository `ahuelsmann/AISwarmX` versions only the sanitized AI configuration (agents, rules, skills, docs, dashboard, SwarmBus). Related documents: [delivery workflow](docs/delivery-workflow.md), [Omni-Entry protocol](docs/omni-entry-virtual-masters.md), [allowed models](docs/allowed-models.md), [versioned agents](agents/README.md).
+The product-specific rule set for MOBAflow lives in its [master coordination instructions](https://github.com/ahuelsmann/MOBAflow/blob/main/.github/instructions/master-coordination.instructions.md). The external GitHub repository `ahuelsmann/AGENTSflow` versions only the sanitized AI configuration (agents, rules, skills, docs, dashboard, SwarmBus). Related documents: [delivery workflow](docs/delivery-workflow.md), [Omni-Entry protocol](docs/omni-entry-virtual-masters.md), [allowed models](docs/allowed-models.md), [versioned agents](agents/README.md).
 
 ## 1. System Hierarchy (Level Human -> 4 Core Agents -> Sub-Agents)
 
-- **Level Human:** Optional `AiSwarmX Monitor` entry sessions in Codex, Claude Code and Antigravity. They are the human input layer only; they are not AI agents, never appear as agent cards and never trigger session-hygiene warnings.
+- **Level Human:** Optional `AGENTSflow Monitor` entry sessions in Codex, Claude Code and Antigravity. They are the human input layer only; they are not AI agents, never appear as agent cards and never trigger session-hygiene warnings.
 - **4 Sessionless Core Agents (no standing GUI/CLI tool sessions required):**
 
   | Core Agent | Tool / invocation | Profile | Role |
@@ -34,7 +34,7 @@ The product-specific rule set for MOBAflow lives in its [master coordination ins
 
 ## 3. SwarmBus v2.2 Connectivity
 
-- Core **and** Sub-Agents all communicate via `SwarmBus` (`mobai-swarm-bus` MCP, `%LOCALAPPDATA%\MOBAdev\swarm-bus-v2.db`, `workspace_id` isolation, read-only dashboard on `http://127.0.0.1:5179`): `bus_send`, `bus_inbox`, `bus_ack`, `bus_subtasks`, `bus_locks`, `bus_start_work`, `bus_project_sync`, `bus_sessions`, `bus_ideas`, `bus_queue`, `bus_review_claim`. Nothing stays in private subagent context.
+- Core **and** Sub-Agents all communicate via `SwarmBus` (`mobai-swarm-bus` MCP, `%LOCALAPPDATA%\AGENTSflow\swarm-bus-v2.db`, `workspace_id` isolation, read-only dashboard on `http://127.0.0.1:5179`): `bus_send`, `bus_inbox`, `bus_ack`, `bus_subtasks`, `bus_locks`, `bus_start_work`, `bus_project_sync`, `bus_sessions`, `bus_ideas`, `bus_queue`, `bus_review_claim`. Nothing stays in private subagent context.
 - **Turn lifecycle (`Lead-on-Input`):** `bus_project_sync(action="claim-turn")` on input, `bus_sessions` heartbeats while working, `bus_project_sync(action="update", release_lead=true)` plus an `idle` heartbeat on completion.
 - **Decomposition:** every `H`/`M` issue is split with `bus_subtasks` into `parallel`/`sequential` sub-tasks (`pending` -> `in_progress` -> `reviewing` -> `done`).
 - **Quick capture:** spontaneous ideas go to `bus_ideas` without interrupting the active slice.
@@ -48,8 +48,8 @@ The product-specific rule set for MOBAflow lives in its [master coordination ins
 
 ## 5. N-Project Scopes & Private Kanban
 
-- Work is scoped per `workspace_id` (`mobaflow`, `sentix`, `aiswarmx`, and future repositories). Disjoint slices run in parallel across all projects and quota pools.
-- **3 private GitHub Kanban boards:** `MOBAflow` (#1), `SentiX` (#4), `AiSwarmX` (#5). Status flow `Planned` -> `Ready` -> `In progress` -> `In review` -> `Done`; keep `Ready` to the top 2–3 slices. Moving an issue to `Ready` is the maintainer's start trigger.
+- Work is scoped per `workspace_id` (`mobaflow`, `moneyflow`, `agentsflow`, and future repositories). Disjoint slices run in parallel across all projects and quota pools.
+- **3 private GitHub Kanban boards:** `MOBAflow` (#1), `MONEYflow` (#4), `AGENTSflow` (#5). Status flow `Planned` -> `Ready` -> `In progress` -> `In review` -> `Done`; keep `Ready` to the top 2–3 slices. Moving an issue to `Ready` is the maintainer's start trigger.
 - **Local execution only** on the notebook. The cloud pilot (`MOBAflow #337`) is parked and not part of the active workflow.
 - Keep Code WIP at most 3 per repository; epics stay separate from single-slice issues; `needs-specification` issues start with analysis and a recommendation.
 

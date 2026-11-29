@@ -29,14 +29,38 @@ const QUEUE_LEASE_MS = 4 * 60 * 60 * 1000;
 const CODE_WIP_CLAIM_LIMIT = 2;
 const WAKE_ATTEMPT_TTL_MS = 120 * 1000;
 
-function resolveDbPath() {
-  if (process.env.MOBADEV_SWARM_BUS_DB && process.env.MOBADEV_SWARM_BUS_DB.trim()) {
-    return path.resolve(process.env.MOBADEV_SWARM_BUS_DB.trim());
+/**
+ * Reads an AGENTSFLOW_* variable, falling back to its deprecated MOBADEV_* counterpart (AGENTSflow #69).
+ * Returns the trimmed value or '' when neither is set.
+ */
+function readAgentsFlowEnv(name) {
+  for (const candidate of [name, name.replace(/^AGENTSFLOW_/, 'MOBADEV_')]) {
+    const value = process.env[candidate];
+    if (value && value.trim()) return value.trim();
   }
-  const localApp = process.env.LOCALAPPDATA && process.env.LOCALAPPDATA.trim()
+  return '';
+}
+
+function resolveLocalAppRoot() {
+  return process.env.LOCALAPPDATA && process.env.LOCALAPPDATA.trim()
     ? process.env.LOCALAPPDATA.trim()
     : path.join(os.homedir(), 'AppData', 'Local');
-  return path.join(localApp, 'MOBAdev', 'swarm-bus.db');
+}
+
+/** %LOCALAPPDATA%\AGENTSflow\<file>, unless only the deprecated %LOCALAPPDATA%\MOBAdev\<file> exists. */
+function resolveAppDataFile(fileName) {
+  const root = resolveLocalAppRoot();
+  const current = path.join(root, 'AGENTSflow', fileName);
+  const legacy = path.join(root, 'MOBAdev', fileName);
+  return fs.existsSync(current) || !fs.existsSync(legacy) ? current : legacy;
+}
+
+function resolveDbPath() {
+  const explicit = readAgentsFlowEnv('AGENTSFLOW_SWARM_BUS_DB');
+  if (explicit) {
+    return path.resolve(explicit);
+  }
+  return resolveAppDataFile('swarm-bus.db');
 }
 
 function ensureTableColumns(db, tableName, columnDefs) {
@@ -202,11 +226,11 @@ function pathsOverlap(aRaw, bRaw) {
 }
 
 function tryWakeCodex(messageText, threadIdOverride = null) {
-  const codexExe = process.env.MOBADEV_CODEX_EXE?.trim()
+  const codexExe = readAgentsFlowEnv('AGENTSFLOW_CODEX_EXE')
     || path.join(os.homedir(), '.codex', '.sandbox-bin', 'codex.exe');
 
   const overrideTrimmed = threadIdOverride ? String(threadIdOverride).trim() : '';
-  const envThread = process.env.MOBADEV_CODEX_THREAD_ID?.trim() ?? '';
+  const envThread = readAgentsFlowEnv('AGENTSFLOW_CODEX_THREAD_ID');
   const threadId = overrideTrimmed || envThread || DEFAULT_CODEX_THREAD_ID;
 
   if (!fs.existsSync(codexExe)) {
@@ -1268,7 +1292,7 @@ const TOOL_DEFINITIONS = [
         to: { type: 'string', description: 'Recipient identifier (claude-opus, codex, antigravity-gemini, antigravity-opus, or all).' },
         topic: { type: 'string', description: 'Short topic tag, e.g. design-go, review-pass, sonar-finding, lock-handoff.' },
         body: { type: 'string', description: 'Concise message body with exact SHA/files/decision.' },
-        pr: { type: 'integer', description: 'Optional MOBAflow/MOBAdev PR number.' },
+        pr: { type: 'integer', description: 'Optional MOBAflow/AGENTSflow PR number.' },
         issue: { type: 'integer', description: 'Optional GitHub issue number.' },
         priority: { type: 'string', enum: ['low', 'normal', 'high', 'urgent'], default: 'normal' },
         reply_to: { type: 'integer', description: 'Optional parent bus message id.' },
@@ -1342,7 +1366,7 @@ const TOOL_DEFINITIONS = [
       properties: {
         action: { type: 'string', enum: ['claim', 'complete', 'release', 'list'], default: 'claim', description: 'Lifecycle operation to perform.' },
         agent: { type: 'string', description: 'Reviewing agent identifier (required for claim; optional for complete/release).' },
-        pr_number: { type: 'integer', description: 'MOBAflow/MOBAdev PR number.' },
+        pr_number: { type: 'integer', description: 'MOBAflow/AGENTSflow PR number.' },
         head_sha: { type: 'string', description: 'Exact 40-char hex PR head commit SHA (normalized to lowercase).' },
         role: { type: 'string', enum: ['companion', 'final', 'p3-verification'], description: 'Review role slot.' },
         ttl_minutes: { type: 'integer', default: 60, description: 'Lease duration in minutes for claim (default 60).' }

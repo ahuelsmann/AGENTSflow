@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Lossless Git worktree and local branch hygiene for MOBAflow and MOBAdev (zero LLM tokens).
+    Lossless Git worktree and local branch hygiene for MOBAflow and AGENTSflow (zero LLM tokens).
 .DESCRIPTION
     Safely removes only clean, provably merged/redundant worktrees and local branches.
     Dirty worktrees, unmerged work, standing 'claude/review-from-start', 'main', and branches
@@ -9,7 +9,7 @@
 [CmdletBinding()]
 param(
     [string]$MobaFlowPath = "C:\Repo\ahuelsmann\MOBAflow",
-    [string]$MobaDevPath = "C:\Repo\ahuelsmann\MOBAdev",
+    [string]$AgentsFlowPath = (Split-Path -Parent $PSScriptRoot),
     [switch]$DryRun,
     [switch]$Json
 )
@@ -137,7 +137,7 @@ $githubOnline = Test-GitHubReachable
 $syncNotes = [System.Collections.Generic.List[string]]::new()
 
 if (-not $DryRun) {
-    foreach ($repo in @($MobaFlowPath, $MobaDevPath)) {
+    foreach ($repo in @($MobaFlowPath, $AgentsFlowPath)) {
         if (Test-Path $repo) {
             if ($githubOnline) {
                 $null = Invoke-GitSafe -RepoPath $repo -GitArgs @("fetch", "-4", "origin", "--prune")
@@ -163,7 +163,7 @@ else {
 }
 
 $devTruth = if ($githubOnline) {
-    Get-RepoPrTruth -RepoSlug "ahuelsmann/MOBAdev"
+    Get-RepoPrTruth -RepoSlug "ahuelsmann/AGENTSflow"
 }
 else {
     [pscustomobject]@{
@@ -282,7 +282,7 @@ if (Test-Path $MobaFlowPath) {
     }
 }
 
-# 2. Lossless Local Branch Prune (MOBAflow & MOBAdev)
+# 2. Lossless Local Branch Prune (MOBAflow & AGENTSflow)
 function Prune-LocalBranches {
     param(
         [string]$RepoPath,
@@ -369,7 +369,7 @@ function Prune-LocalBranches {
 }
 
 $flowBranchResult = Prune-LocalBranches -RepoPath $MobaFlowPath -RepoLabel "MOBAflow" -PrTruth $flowTruth -AllowPrNumberTagPattern $true
-$devBranchResult = Prune-LocalBranches -RepoPath $MobaDevPath -RepoLabel "MOBAdev" -PrTruth $devTruth -AllowPrNumberTagPattern $false
+$devBranchResult = Prune-LocalBranches -RepoPath $AgentsFlowPath -RepoLabel "AGENTSflow" -PrTruth $devTruth -AllowPrNumberTagPattern $false
 
 $allDeletedBranches = @($flowBranchResult.Deleted) + @($devBranchResult.Deleted)
 $allKeptBranches = @($flowBranchResult.Kept) + @($devBranchResult.Kept)

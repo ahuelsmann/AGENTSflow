@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
  * Claude Code Hook (`SessionStart` / `UserPromptSubmit` / `PreToolUse` / `PostToolUse` / `Stop`)
- * for AiSwarmX Swarm Bus.
+ * for AGENTSflow Swarm Bus.
  *
- * Strictly read-only on the Swarm Bus SQLite DB (`MOBADEV_SWARM_BUS_HOOK_DB` /
- * `MOBADEV_SWARM_BUS_DB` or `%LOCALAPPDATA%\MOBAdev\swarm-bus.db`):
+ * Strictly read-only on the Swarm Bus SQLite DB (`AGENTSFLOW_SWARM_BUS_HOOK_DB` /
+ * `AGENTSFLOW_SWARM_BUS_V2_DB` / `AGENTSFLOW_SWARM_BUS_DB` (deprecated `MOBADEV_*` names still honored) or
+ * `%LOCALAPPDATA%\AGENTSflow\swarm-bus-v2.db` with fallback to an existing `%LOCALAPPDATA%\MOBAdev` data folder):
  * - `SessionStart` / `UserPromptSubmit`: injects unread messages + active foreign locks (0 bytes when empty).
  * - `PreToolUse` / `PostToolUse`: drains newly arrived unread messages (`id > last_surfaced_id`, ASC order
  *   so bursts > limit never skip messages) with 0 bytes otherwise.
@@ -21,35 +22,53 @@ import { DatabaseSync } from 'node:sqlite';
 const HOOK_EVENTS = new Set(['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop']);
 const PAGE_LIMIT = 8;
 
-function resolveLocalAppDir() {
-  const localApp = process.env.LOCALAPPDATA && process.env.LOCALAPPDATA.trim()
+/**
+ * Reads an AGENTSFLOW_* variable, falling back to its deprecated MOBADEV_* counterpart (AGENTSflow #69).
+ * Returns the trimmed value or '' when neither is set.
+ */
+function readAgentsFlowEnv(name) {
+  for (const candidate of [name, name.replace(/^AGENTSFLOW_/, 'MOBADEV_')]) {
+    const value = process.env[candidate];
+    if (value && value.trim()) return value.trim();
+  }
+  return '';
+}
+
+function resolveLocalAppRoot() {
+  return process.env.LOCALAPPDATA && process.env.LOCALAPPDATA.trim()
     ? process.env.LOCALAPPDATA.trim()
     : path.join(os.homedir(), 'AppData', 'Local');
-  return path.join(localApp, 'MOBAdev');
+}
+
+/** %LOCALAPPDATA%\AGENTSflow\<file>, unless only the deprecated %LOCALAPPDATA%\MOBAdev\<file> exists. */
+function resolveAppDataFile(fileName) {
+  const root = resolveLocalAppRoot();
+  const current = path.join(root, 'AGENTSflow', fileName);
+  const legacy = path.join(root, 'MOBAdev', fileName);
+  return fs.existsSync(current) || !fs.existsSync(legacy) ? current : legacy;
 }
 
 function resolveDbPath() {
-  for (const envName of ['MOBADEV_SWARM_BUS_HOOK_DB', 'MOBADEV_SWARM_BUS_V2_DB', 'MOBADEV_SWARM_BUS_DB']) {
-    const candidate = process.env[envName];
-    if (candidate && candidate.trim()) {
-      return path.resolve(candidate.trim());
+  for (const envName of ['AGENTSFLOW_SWARM_BUS_HOOK_DB', 'AGENTSFLOW_SWARM_BUS_V2_DB', 'AGENTSFLOW_SWARM_BUS_DB']) {
+    const candidate = readAgentsFlowEnv(envName);
+    if (candidate) {
+      return path.resolve(candidate);
     }
   }
-  const localApp = resolveLocalAppDir();
-  const v2Path = path.join(localApp, 'swarm-bus-v2.db');
+  const v2Path = resolveAppDataFile('swarm-bus-v2.db');
   if (fs.existsSync(v2Path)) {
     return v2Path;
   }
-  return path.join(localApp, 'swarm-bus.db');
+  return resolveAppDataFile('swarm-bus.db');
 }
 
 function resolveStateDbPath() {
-  const envState = process.env.MOBADEV_CLAUDE_HOOK_STATE_FILE;
-  if (envState && envState.trim()) {
-    const resolved = path.resolve(envState.trim());
+  const envState = readAgentsFlowEnv('AGENTSFLOW_CLAUDE_HOOK_STATE_FILE');
+  if (envState) {
+    const resolved = path.resolve(envState);
     return resolved.endsWith('.db') ? resolved : `${resolved}.db`;
   }
-  return path.join(resolveLocalAppDir(), 'claude-hook-state.db');
+  return resolveAppDataFile('claude-hook-state.db');
 }
 
 function readHookInput() {
@@ -83,21 +102,24 @@ function readHookInput() {
   }
 }
 
+// Canonical workspace ids first, then the deprecated pre-#69 aliases still present in existing bus rows.
+const AGENTSFLOW_ALIASES = ['agentsflow', 'aiswarmx', 'mobadev'];
+const MONEYFLOW_ALIASES = ['moneyflow', 'sentix'];
+
 function inferWorkspaceAliases(cwd, envWorkspaceId) {
   const explicit = typeof envWorkspaceId === 'string' ? envWorkspaceId.trim().toLowerCase() : '';
   if (explicit) {
     if (explicit === '*') return null;
-    if (explicit === 'mobadev' || explicit === 'aiswarmx') {
-      return ['aiswarmx', 'mobadev', 'default', '*'];
-    }
+    if (AGENTSFLOW_ALIASES.includes(explicit)) return [...AGENTSFLOW_ALIASES, 'default', '*'];
+    if (MONEYFLOW_ALIASES.includes(explicit)) return [...MONEYFLOW_ALIASES, 'default', '*'];
     return [explicit, 'default', '*'];
   }
 
   const normalized = String(cwd ?? '').replace(/\\/g, '/').toLowerCase();
   const segments = normalized.split('/').filter(Boolean);
   if (segments.includes('mobaflow')) return ['mobaflow', 'default', '*'];
-  if (segments.includes('mobadev') || segments.includes('aiswarmx')) return ['aiswarmx', 'mobadev', 'default', '*'];
-  if (segments.includes('sentix')) return ['sentix', 'default', '*'];
+  if (AGENTSFLOW_ALIASES.some((alias) => segments.includes(alias))) return [...AGENTSFLOW_ALIASES, 'default', '*'];
+  if (MONEYFLOW_ALIASES.some((alias) => segments.includes(alias))) return [...MONEYFLOW_ALIASES, 'default', '*'];
 
   // N-World generic fallback: any arbitrary git checkout infers its repository leaf folder as workspace_id.
   if (cwd && fs.existsSync(path.join(cwd, '.git'))) {
@@ -297,7 +319,7 @@ function main() {
     return;
   }
 
-  const workspaceAliases = inferWorkspaceAliases(cwd, process.env.MOBADEV_WORKSPACE_ID);
+  const workspaceAliases = inferWorkspaceAliases(cwd, readAgentsFlowEnv('AGENTSFLOW_WORKSPACE_ID'));
   const workspaceScopeKey = workspaceAliases ? workspaceAliases.join(',') : '*';
   const sessionHash = crypto.createHash('sha256').update(`${dbPath}::${workspaceScopeKey}::${sessionId}`).digest('hex').slice(0, 24);
   const stateDbPath = resolveStateDbPath();
@@ -323,7 +345,7 @@ function main() {
       saveWatermarkAtomicMonotonic(stateDbPath, sessionHash, maxBatchId, maxBatchId);
 
       const reasonLines = [
-        `[AiSwarmX Swarm Bus — Live Drain] ${batch.length} unread message(s)${hasMore ? ' (more pending)' : ''} require review:`,
+        `[AGENTSflow Swarm Bus — Live Drain] ${batch.length} unread message(s)${hasMore ? ' (more pending)' : ''} require review:`,
         ...formatMessageLines(batch),
         'Review and acknowledge via MCP `mobai-swarm-bus` (`bus_ack`, `bus_send`) before ending your turn.'
       ];
@@ -344,7 +366,7 @@ function main() {
       saveWatermarkAtomicMonotonic(stateDbPath, sessionHash, maxBatchId, 0);
 
       const lines = [
-        '[AiSwarmX Swarm Bus — Live Mid-Turn Message Drain]',
+        '[AGENTSflow Swarm Bus — Live Mid-Turn Message Drain]',
         `New unread messages for Claude (${batch.length}${hasMore ? '+' : ''}):`,
         ...formatMessageLines(batch),
         'Tip: use MCP `mobai-swarm-bus` (`bus_ack`, `bus_send`, `bus_locks`) to coordinate.'
@@ -373,7 +395,7 @@ function main() {
       saveWatermarkAtomicMonotonic(stateDbPath, sessionHash, maxId, 0);
     }
 
-    const lines = ['[AiSwarmX Swarm Bus — Live Cross-Tool Context]'];
+    const lines = ['[AGENTSflow Swarm Bus — Live Cross-Tool Context]'];
     if (unreadMessages.length > 0) {
       lines.push(`Unread messages for Claude (${unreadMessages.length}${hasMore ? '+' : ''}):`);
       lines.push(...formatMessageLines(unreadMessages));

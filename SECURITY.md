@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Only the latest commit on `main` receives security fixes. AiSwarmX has no long-term support branches.
+Only the latest commit on `main` receives security fixes. AGENTSflow has no long-term support branches.
 
 ## Reporting a vulnerability
 
@@ -22,14 +22,14 @@ You can expect an acknowledgement within 7 days. Once a fix is verified it lands
 
 ## Scope and design assumptions
 
-AiSwarmX is a local, single-user developer tool. Reports are especially welcome for:
+AGENTSflow is a local, single-user developer tool. Reports are especially welcome for:
 
 - the dashboard or wake adapters binding to, or accepting traffic from, anything other than loopback (`127.0.0.1`, `localhost`, `[::1]`),
 - path traversal, reparse-point or symlink escapes out of configured repository roots and worktrees,
 - secrets, tokens, or personal data leaking into logs, the SwarmBus database, presets, or API responses,
 - lock or review-claim bypasses that let an agent edit outside its claimed scope.
 
-Out of scope: issues that require an attacker who already has full control of the local user account, and vulnerabilities in the third-party AI tools that AiSwarmX orchestrates (report those to their vendors).
+Out of scope: issues that require an attacker who already has full control of the local user account, and vulnerabilities in the third-party AI tools that AGENTSflow orchestrates (report those to their vendors).
 
 ## Handling secrets
 

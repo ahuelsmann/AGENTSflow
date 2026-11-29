@@ -1,9 +1,18 @@
 # Changelog
 
-All notable changes to **AiSwarmX** (formerly **MOBAdev**) and the local **AiSwarmX Agent Network Dashboard** are documented in this file.
+All notable changes to **AGENTSflow** (formerly **AiSwarmX** and **MOBAdev**) and the local **AGENTSflow Agent Network Dashboard** are documented in this file. Entries before `[Unreleased]` keep the product names that were current at the time.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onward (Gen#3 covered `3.0.0–3.18.0`, and earlier MOBAflow AI setups predate this repository as Gen#1 and Gen#2).
+
+## [Unreleased]
+
+### Changed
+- **Rename AiSwarmX -> AGENTSflow (#69):** the product family is now **MOBAflow · AGENTSflow · MONEYflow**. Solution, projects, assemblies and namespaces are `AGENTSflow.Dashboard.*` / `AGENTSflow.SwarmBus.*` (`dashboard/AGENTSflow.Dashboard.slnx`), the MCP server reports `agentsflow-swarm-bus-mcp`, the React package is `agentsflow-dashboard-web`, and UI, docs, agents, `schemas/swarm.config.schema.json` (`$id` `https://github.com/ahuelsmann/AGENTSflow/...`) and presets use the new names. `presets/mobaflow.swarm.json` now declares the workspaces `agentsflow` (`ahuelsmann/AGENTSflow`, `AGENTSflow Kanban` #5) and `moneyflow` (`ahuelsmann/MONEYflow`, `MONEYflow Kanban` #4); Kanban status lookups accept `<Product> Kanban` board titles.
+- **Environment & data:** variables are `AGENTSFLOW_*` (`AGENTSFLOW_SWARM_CONFIG`, `AGENTSFLOW_SWARM_WORKSPACE`, `AGENTSFLOW_SWARM_BUS_DB`, `AGENTSFLOW_SWARM_BUS_V2_DB`, `AGENTSFLOW_CODEX_*`, `AGENTSFLOW_CLAUDE_*`, ...) and per-user data lives in `%LOCALAPPDATA%\AGENTSflow`; the scheduled task is `AGENTSflow-Dashboard-AutoStart`.
+
+### Deprecated
+- `MOBADEV_*` variables remain a fallback when the matching `AGENTSFLOW_*` variable is unset (including `${AGENTSFLOW_*}` placeholders in swarm configs); an existing `%LOCALAPPDATA%\MOBAdev` file (Swarm Bus databases, hook state, published MCP binary) keeps being used until it exists under `%LOCALAPPDATA%\AGENTSflow`, and the live legacy `swarm-bus.db` stays write-protected in both folders. Legacy workspace ids (`mobadev`, `aiswarmx` -> `agentsflow`; `sentix` -> `moneyflow`), GitHub slugs (`ahuelsmann/MOBAdev`, `ahuelsmann/AISwarmX`, `ahuelsmann/SentiX`), checkout folders, `AiSwarmX ...` session names, browser storage keys/cookies (`aiswarmx-*`, `mobadev-*`) and the `AiSwarmX-` / `MOBAdev-Dashboard-AutoStart` tasks are still recognized and migrated.
 
 ## [4.2.0] - 2026-11-29
 

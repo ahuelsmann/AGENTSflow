@@ -4,7 +4,7 @@
 .DESCRIPTION
     Invokes `claude.exe --print --no-session-persistence` against a bounded working directory with strict allowed-models
     and permission boundaries (`Review` = read-only plan mode; `ScopedFix` = worktree-only edits when Desktop is idle or -Force).
-    Logs every invocation to %LOCALAPPDATA%\MOBAdev\claude-workers.log.
+    Logs every invocation to %LOCALAPPDATA%\AGENTSflow\claude-workers.log.
 #>
 [CmdletBinding()]
 param(
@@ -35,7 +35,7 @@ if ([string]::IsNullOrWhiteSpace($Prompt)) {
 }
 
 if ($Model -eq "claude-haiku-4-5") {
-    throw "Model 'claude-haiku-4-5' is restricted to read-only Explore triage per MOBAdev/docs/allowed-models.md and is not permitted for Review or ScopedFix."
+    throw "Model 'claude-haiku-4-5' is restricted to read-only Explore triage per AGENTSflow/docs/allowed-models.md and is not permitted for Review or ScopedFix."
 }
 
 if (-not (Test-Path -LiteralPath $WorkingDirectory -PathType Container)) {
@@ -54,10 +54,10 @@ if ($Mode -eq "ScopedFix") {
         $monResp = Invoke-RestMethod -Uri "http://127.0.0.1:5179/api/monitors" -TimeoutSec 3 -ErrorAction Stop
         $claudeDesktop = @($monResp.monitors) | Where-Object { $_.id -eq "claude-monitor" } | Select-Object -First 1
         if ($null -eq $claudeDesktop) {
-            $claudeDesktop = @($monResp.monitors) | Where-Object { $_.displayName -in @("AiSwarmX Claude Opus", "MOBAi Claude Opus") } | Select-Object -First 1
+            $claudeDesktop = @($monResp.monitors) | Where-Object { $_.displayName -in @("AGENTSflow Claude Opus", "AiSwarmX Claude Opus", "MOBAi Claude Opus") } | Select-Object -First 1
         }
         if ($null -ne $claudeDesktop -and $claudeDesktop.state -eq "busy" -and -not $Force) {
-            $sessionLabel = if ($claudeDesktop.displayName) { $claudeDesktop.displayName } else { "AiSwarmX Claude Opus" }
+            $sessionLabel = if ($claudeDesktop.displayName) { $claudeDesktop.displayName } else { "AGENTSflow Claude Opus" }
             throw "$sessionLabel Desktop session is currently 'busy'. Re-run with -Force only if working in a strictly disjoint worktree."
         }
     }
@@ -109,7 +109,7 @@ else {
 }
 
 $localAppRoot = if ([string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) { Join-Path $env:USERPROFILE "AppData\Local" } else { $env:LOCALAPPDATA }
-$logDir = Join-Path $localAppRoot "MOBAdev"
+$logDir = Join-Path $localAppRoot "AGENTSflow"
 $logPath = Join-Path $logDir "claude-workers.log"
 if (-not (Test-Path -LiteralPath $logDir)) {
     New-Item -ItemType Directory -Force -Path $logDir | Out-Null

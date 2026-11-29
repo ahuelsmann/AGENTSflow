@@ -1,10 +1,10 @@
-# Small-batch delivery with AiSwarmX
+# Small-batch delivery with AGENTSflow
 
-This workflow applies to every project governed by `AiSwarmX` (`MOBAflow`, `SentiX`, `AiSwarmX`, future workspaces) across **Claude Code**, **ChatGPT Codex** and **Antigravity**. See the [manifest](../manifest.md) for the compact rules, the [Omni-Entry protocol](omni-entry-virtual-masters.md) for the bus lifecycle, and the [MOBAflow master coordination guide](https://github.com/ahuelsmann/MOBAflow/blob/main/.github/instructions/master-coordination.instructions.md) for product-specific gates and exceptions.
+This workflow applies to every project governed by `AGENTSflow` (`MOBAflow`, `MONEYflow`, `AGENTSflow`, future workspaces) across **Claude Code**, **ChatGPT Codex** and **Antigravity**. See the [manifest](../manifest.md) for the compact rules, the [Omni-Entry protocol](omni-entry-virtual-masters.md) for the bus lifecycle, and the [MOBAflow master coordination guide](https://github.com/ahuelsmann/MOBAflow/blob/main/.github/instructions/master-coordination.instructions.md) for product-specific gates and exceptions.
 
 ## 1. System Hierarchy (Level Human -> 4 Core Agents -> Sub-Agents)
 
-- **Level Human:** optional `AiSwarmX Monitor` sessions are the maintainer's entry layer; they are not agents.
+- **Level Human:** optional `AGENTSflow Monitor` sessions are the maintainer's entry layer; they are not agents.
 - **4 Sessionless Core Agents:** `GPT-6.2 Sol` (`P2`, `codex exec`), `Claude Opus 5.5` (`P1`, `claude -p`), `Claude Opus 5.5 (Fallback)` (`P1`, Antigravity Reserve), `Gemini 4 Carbon` (`P3`, Antigravity). No standing GUI/CLI sessions are required. They steer slice cutting, risk classes and the design Go; the COO (`Claude Opus 5.5`) is the sole intake and merge owner and the CPM/TD role (`GPT-6.2 Sol`) can veto a slice or lock.
 - **Dynamic Sub-Agents:** writers, reviewers and specialists (`Head of UI/UX`, `Head of MOBAnews`, `Security`, `DevOps`) are spawned per issue and sub-task and removed with their worktree afterwards. The Head of AI Strategy role (`Gemini 4 Carbon`) guards [manifest.md](../manifest.md) and the agent backups ([ai-strategy-and-pilots.md](ai-strategy-and-pilots.md)).
 
@@ -36,8 +36,8 @@ Only the 8 models in [allowed-models.md](allowed-models.md) may be used: `GPT-6.
 
 ## 5. N-Project Scopes & Private Kanban
 
-- Each project is isolated by `workspace_id` (`mobaflow`, `sentix`, `aiswarmx`, ...). Distribute disjoint slices in parallel across all projects and quota pools.
-- **3 private GitHub Kanban boards (`MOBAflow` #1, `SentiX` #4, `AiSwarmX` #5) — mandatory board hygiene:** Issue lifecycle: `Planned` -> `Ready` -> `In progress` -> `In review` -> `Done`. Keep `Ready` to the top 2–3 slices; moving an issue to `Ready` is the maintainer's start trigger. The Core Council / COO must enforce live board accuracy at every phase transition: (1) check `Code WIP <= 3`, active locks and specification readiness before moving to `In progress` (and set `Writer` / `Locked areas`), (2) immediately move paused or unworked issues back to `Ready` or `Planned` so `In progress` never exceeds WIP, (3) move code-complete slices awaiting maintainer/hardware sign-off to `In review` with an evidence comment, and (4) verify `Done` when closing the issue.
+- Each project is isolated by `workspace_id` (`mobaflow`, `moneyflow`, `agentsflow`, ...). Distribute disjoint slices in parallel across all projects and quota pools.
+- **3 private GitHub Kanban boards (`MOBAflow` #1, `MONEYflow` #4, `AGENTSflow` #5) — mandatory board hygiene:** Issue lifecycle: `Planned` -> `Ready` -> `In progress` -> `In review` -> `Done`. Keep `Ready` to the top 2–3 slices; moving an issue to `Ready` is the maintainer's start trigger. The Core Council / COO must enforce live board accuracy at every phase transition: (1) check `Code WIP <= 3`, active locks and specification readiness before moving to `In progress` (and set `Writer` / `Locked areas`), (2) immediately move paused or unworked issues back to `Ready` or `Planned` so `In progress` never exceeds WIP, (3) move code-complete slices awaiting maintainer/hardware sign-off to `In review` with an evidence comment, and (4) verify `Done` when closing the issue.
 - Local notebook execution only; the cloud pilot (`MOBAflow #337`) is parked.
 - Keep epics separate from single-slice issues; `needs-specification` issues start with analysis and a recommendation for the maintainer.
 - A slice addresses one concern, has one risk class, one branch writer and one task branch in its own worktree (about 25 files / 400 changed lines at most). At most three code slices are open and two local builders run at once per repository; documentation-only slices lock their edited files and do not count toward the code limit.

@@ -1,10 +1,10 @@
 # AI Strategy and Orchestration Pilots
 
-The **Head of AI Strategy** (`P3`, `Gemini 4 Carbon` in Antigravity) continuously evaluates and refines the multi-model agent network across **Antigravity**, **Claude Code** and **ChatGPT Codex** under the maxim **"Quality, Quality, Quality"**. The role guards [manifest.md](../manifest.md) and keeps sanitized setup backups versioned in `ahuelsmann/AISwarmX`.
+The **Head of AI Strategy** (`P3`, `Gemini 4 Carbon` in Antigravity) continuously evaluates and refines the multi-model agent network across **Antigravity**, **Claude Code** and **ChatGPT Codex** under the maxim **"Quality, Quality, Quality"**. The role guards [manifest.md](../manifest.md) and keeps sanitized setup backups versioned in `ahuelsmann/AGENTSflow`.
 
 ## 1. System Hierarchy (Level Human -> 4 Core Agents -> Sub-Agents)
 
-- **Level Human:** optional `AiSwarmX Monitor` sessions in Codex, Claude Code and Antigravity (human input layer only).
+- **Level Human:** optional `AGENTSflow Monitor` sessions in Codex, Claude Code and Antigravity (human input layer only).
 - **4 Sessionless Core Agents** (no standing GUI/CLI sessions; invoked on demand): `GPT-6.2 Sol` (`P2`, `codex exec`), `Claude Opus 5.5` (`P1`, `claude -p`), `Claude Opus 5.5 (Fallback)` (`P1`, Antigravity Reserve), `Gemini 4 Carbon` (`P3`).
 - **Dynamic Sub-Agents:** spawned per issue and sub-task from the [8-model allowlist](allowed-models.md), archived or removed with their worktree on completion (`--no-session-persistence`, `codex archive`, ephemeral `agy --agent`).
 - The Head of AI Strategy applies the scorecard in section 2 whenever a new model, reasoning tier or orchestration mode is considered.
@@ -31,7 +31,7 @@ Strategy work, pilots and evaluations are recorded on the bus (`bus_project_sync
 
 ## 5. N-Project Scopes & Private Kanban
 
-- **Intake:** the maintainer moves an issue from `Planned` to `Ready` on the project's private Kanban board (`MOBAflow` #1, `SentiX` #4, `AiSwarmX` #5) and addresses the Core Agents from any tool. `Claude Opus 5.5` (`COO`) is the single intake owner, checks Code WIP (`< 3`) and locks, moves the issue to `In progress` and drives `In review` -> `Done`. Single ownership avoids intake races across tools.
+- **Intake:** the maintainer moves an issue from `Planned` to `Ready` on the project's private Kanban board (`MOBAflow` #1, `MONEYflow` #4, `AGENTSflow` #5) and addresses the Core Agents from any tool. `Claude Opus 5.5` (`COO`) is the single intake owner, checks Code WIP (`< 3`) and locks, moves the issue to `In progress` and drives `In review` -> `Done`. Single ownership avoids intake races across tools.
 - **Local pull-polling only:** workstations stay loopback-only (`127.0.0.1`, no inbound ports or tunnels), GitHub state checks are pull-based filtered GraphQL, and the dashboard stays read-only. The zero-token watchdog is described in [hygiene-and-automation.md](hygiene-and-automation.md).
 - **Parked cloud pilot (`MOBAflow #337`):** cloud-hosted agent teams (Codex Cloud, Claude Web / GitHub Actions, Gemini cloud runners) are **parked**, not active. Local notebook execution is the only operating mode; physical Z21/ESP32/WinUI device acceptance stays local under maintainer authorization anyway.
 - **Rejected for Kanban intake:** Claude Desktop `GitHub-Ereignis` triggers (Project v2 board moves emit `projects_v2_item`, not repository `issues` events; unfiltered triggers burn quota; cloud sandboxes lack local `gh` scopes, worktrees and CLI channels). A Windows Task Scheduler pre-check that starts a Core Agent only when `Ready > 0` remains an optional future upgrade. Codex `automation.toml` stays a read-only observer, and Antigravity cron sidecars are limited to strategy/hygiene checks; neither creates competing intake triggers.

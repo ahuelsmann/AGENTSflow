@@ -1,4 +1,4 @@
-# Allowed AI Models (`AiSwarmX`)
+# Allowed AI Models (`AGENTSflow`)
 
 **Status:** Binding allowlist across **ChatGPT Codex**, **Claude Code**, and **Antigravity** (the 4 Sessionless Core Agents and all spawned Dynamic Sub-Agents, as well as new projects adopting this governance). Budget: existing flat-rate subscriptions only (**ChatGPT Plus**, **Claude Pro**, **Google AI Ultra**), `0 €` extra API spend.
 

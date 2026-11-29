@@ -75,7 +75,7 @@
       "role": "COO & Primary Intake Owner",
       "wakeAdapter": {
         "kind": "claude-ephemeral",
-        "executableOrEnv": "${MOBADEV_CLAUDE_EXE}"
+        "executableOrEnv": "${AGENTSFLOW_CLAUDE_EXE}"
       }
     },
     {
@@ -86,8 +86,8 @@
       "role": "Technical Director",
       "wakeAdapter": {
         "kind": "codex-queue",
-        "threadIdOrEnv": "${MOBADEV_CODEX_THREAD_ID}",
-        "executableOrEnv": "${MOBADEV_CODEX_EXE}"
+        "threadIdOrEnv": "${AGENTSFLOW_CODEX_THREAD_ID}",
+        "executableOrEnv": "${AGENTSFLOW_CODEX_EXE}"
       }
     },
     {
@@ -98,17 +98,17 @@
       "role": "Product & UI/UX Reviewer",
       "wakeAdapter": {
         "kind": "antigravity-http",
-        "endpointOrEnv": "${MOBADEV_ANTIGRAVITY_ENDPOINT}"
+        "endpointOrEnv": "${AGENTSFLOW_ANTIGRAVITY_ENDPOINT}"
       }
     }
   ],
   "bus": {
-    "dbPath": "${LOCALAPPDATA}/MOBAdev/swarm-bus-v2.db",
+    "dbPath": "${LOCALAPPDATA}/AGENTSflow/swarm-bus-v2.db",
     "lockTtlMinutes": 30
   },
   "dashboard": {
     "bindUrl": "http://127.0.0.1:5179",
-    "staticWebRootPath": "dashboard/src/AiSwarmX.Dashboard.Web/dist",
+    "staticWebRootPath": "dashboard/src/AGENTSflow.Dashboard.Web/dist",
     "localCacheTtlSeconds": 8,
     "githubCacheTtlSeconds": 45
   }

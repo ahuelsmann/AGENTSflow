@@ -2,15 +2,15 @@
 .SYNOPSIS
     1-Click 3-Project session launcher: opens Windows Terminal tabs for the Project Masters.
 .DESCRIPTION
-    Resolves repo roots from presets/mobaflow.swarm.json (workspace ids mobaflow, sentix, mobadev),
+    Resolves repo roots from presets/mobaflow.swarm.json (workspace ids mobaflow, moneyflow, agentsflow),
     validates them, and opens one titled Windows Terminal tab per project/tool, e.g.
-    "MOBAflow · Claude", "MOBAflow · Codex", "SentiX · Claude", ... "AiSwarmX · Codex".
+    "MOBAflow · Claude", "MOBAflow · Codex", "MONEYflow · Claude", ... "AGENTSflow · Codex".
     Each tab starts `pwsh -NoExit` in the repo root. By default the CLI is NOT started
     (safe: you type `claude` / `codex` yourself). With -AutoLaunchCli the tab runs `claude` or `codex`.
     The repos root comes from $env:SWARM_REPOS_ROOT, else the nearest ancestor of this repo that
-    contains a MOBAdev directory. No secrets are read, stored, or passed.
+    contains a AGENTSflow directory. No secrets are read, stored, or passed.
 .PARAMETER Project
-    All (default), MOBAflow, SentiX or AiSwarmX (AiSwarmX = preset workspace "mobadev").
+    All (default), MOBAflow, MONEYflow or AGENTSflow.
 .PARAMETER Tool
     Both (default), Claude or Codex.
 .PARAMETER AutoLaunchCli
@@ -20,11 +20,11 @@
 .EXAMPLE
     pwsh -NoProfile -File scripts/Start-ProjectMasters.ps1 -DryRun
 .EXAMPLE
-    pwsh -NoProfile -File scripts/Start-ProjectMasters.ps1 -Project SentiX -Tool Claude -AutoLaunchCli
+    pwsh -NoProfile -File scripts/Start-ProjectMasters.ps1 -Project MONEYflow -Tool Claude -AutoLaunchCli
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('All', 'MOBAflow', 'SentiX', 'AiSwarmX')][string]$Project = 'All',
+    [ValidateSet('All', 'MOBAflow', 'MONEYflow', 'AGENTSflow')][string]$Project = 'All',
     [ValidateSet('Both', 'Claude', 'Codex')][string]$Tool = 'Both',
     [switch]$AutoLaunchCli,
     [switch]$DryRun
@@ -39,7 +39,7 @@ if (-not (Test-Path -LiteralPath $PresetPath -PathType Leaf)) { throw "Preset no
 $preset = Get-Content -LiteralPath $PresetPath -Raw | ConvertFrom-Json
 
 # Display name -> preset workspace id
-$projectMap = [ordered]@{ MOBAflow = 'mobaflow'; SentiX = 'sentix'; AiSwarmX = 'mobadev' }
+$projectMap = [ordered]@{ MOBAflow = 'mobaflow'; MONEYflow = 'moneyflow'; AGENTSflow = 'agentsflow' }
 
 function Resolve-ReposRoot {
     if ($env:SWARM_REPOS_ROOT -and (Test-Path -LiteralPath $env:SWARM_REPOS_ROOT -PathType Container)) {
@@ -47,7 +47,10 @@ function Resolve-ReposRoot {
     }
     $dir = Get-Item -LiteralPath $ThisRepoRoot
     while ($dir) {
-        if (Test-Path -LiteralPath (Join-Path $dir.FullName 'MOBAdev') -PathType Container) { return $dir.FullName }
+        # AGENTSflow, or a not-yet-renamed pre-#69 checkout folder (MOBAdev / AiSwarmX).
+        foreach ($folder in @('AGENTSflow', 'MOBAdev', 'AiSwarmX')) {
+            if (Test-Path -LiteralPath (Join-Path $dir.FullName $folder) -PathType Container) { return $dir.FullName }
+        }
         $dir = $dir.Parent
     }
     return $null
@@ -58,7 +61,16 @@ function Resolve-SafeRepoPath([string]$RepoPath, [string]$ReposRoot) {
     $p = $RepoPath.Replace('${SWARM_REPOS_ROOT}', $ReposRoot)
     if ($p -match '\$\{|%|[";&|`<>]' -or $p -match '(^|[\/])\.\.([\/]|$)') { return $null }
     if (-not [System.IO.Path]::IsPathRooted($p)) { return $null }
-    if (-not (Test-Path -LiteralPath $p -PathType Container)) { return $null }
+    if (-not (Test-Path -LiteralPath $p -PathType Container)) {
+        # Fall back to a not-yet-renamed pre-#69 checkout folder (AGENTSflow -> MOBAdev/AiSwarmX, MONEYflow -> SentiX).
+        $legacyFolders = @{ 'AGENTSflow' = @('MOBAdev', 'AiSwarmX'); 'MONEYflow' = @('SentiX') }
+        $leaf = Split-Path -Leaf $p
+        $legacy = if ($legacyFolders.ContainsKey($leaf)) {
+            @($legacyFolders[$leaf] | ForEach-Object { Join-Path (Split-Path -Parent $p) $_ } | Where-Object { Test-Path -LiteralPath $_ -PathType Container })
+        } else { @() }
+        if ($legacy.Count -eq 0) { return $null }
+        $p = $legacy[0]
+    }
     $full = (Resolve-Path -LiteralPath $p).ProviderPath.TrimEnd('\', '/')
     $rootFull = $ReposRoot.TrimEnd('\', '/')
     if (-not $full.StartsWith($rootFull + [System.IO.Path]::DirectorySeparatorChar, [System.StringComparison]::OrdinalIgnoreCase)) { return $null }

@@ -1,6 +1,6 @@
-# AiSwarmX setup inventory
+# AGENTSflow setup inventory
 
-Versioned setup for AI-assisted development across `MOBAflow`, `SentiX` and `AiSwarmX`. The source table records ownership and placement as first inventoried on 2026-11-05 (historical role names such as COO, Technical Director or Quality Manager now map to the 4 Sessionless Core Agents and Dynamic Sub-Agents described in the [manifest](../manifest.md)). Live activation is verified separately for each agent.
+Versioned setup for AI-assisted development across `MOBAflow`, `MONEYflow` and `AGENTSflow`. The source table records ownership and placement as first inventoried on 2026-11-05 (historical role names such as COO, Technical Director or Quality Manager now map to the 4 Sessionless Core Agents and Dynamic Sub-Agents described in the [manifest](../manifest.md)). Live activation is verified separately for each agent.
 
 | Source | What is verified | Proposed placement |
 | --- | --- | --- |
@@ -44,5 +44,5 @@ Use the setup repository for durable role definitions, reusable skills, and tool
 - Updated [`docs/delivery-workflow.md`](delivery-workflow.md) to reflect the 2026-11-17 multi-model agent network (`MOBAflow` PR #479 and PR #483): `P1`–`P4` capability profiles, `H`/`M`/`L` risk classes, cross-family companion review from the start, and independent final review (since superseded by iterative Tri-Family rounds and direct-to-`main` merges).
 - Added sanitized native agent and rule backups under [`agents/antigravity/`](../agents/antigravity/) (`head-of-ai-strategy.md`, `head-of-ui-ux.md`, `head-of-mobanews.md`, `mobaflow-agent-network.md`) and [`agents/claude/`](../agents/claude/) (`p1-safety-architect.md`, `p1-companion-reviewer.md`, `p1-final-reviewer.md`, `p4-fast-slice-builder.md`) with installation guidance in [`agents/README.md`](../agents/README.md).
 - Recorded the `Head of AI Strategy` role and evaluation scorecard in [`docs/ai-strategy-and-pilots.md`](ai-strategy-and-pilots.md).
-- Markdown consolidation (`AiSwarmX` naming, `SwarmBus v2.2`, Core Agents, Tri-Family rounds, direct-to-`main`): rewrote the manifest, delivery workflow, Omni-Entry protocol and Antigravity network rule with the same 6 numbered sections; removed the obsolete `Claude Monitor` Ready-intake playbook (`docs/claude-ready-intake-task.md`) and the original handoff proposal.
+- Markdown consolidation (`AGENTSflow` naming, `SwarmBus v2.2`, Core Agents, Tri-Family rounds, direct-to-`main`): rewrote the manifest, delivery workflow, Omni-Entry protocol and Antigravity network rule with the same 6 numbered sections; removed the obsolete `Claude Monitor` Ready-intake playbook (`docs/claude-ready-intake-task.md`) and the original handoff proposal.
 

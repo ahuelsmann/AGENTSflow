@@ -8,7 +8,7 @@ This document defines how work enters the system from any tool and how the **4 S
 
 ### 1.1 Level Human
 
-Andreas's optional `AiSwarmX Monitor` sessions (also `AiSmarmX Monitor` / `Monitor`) in Codex, Claude Code and Antigravity are the human input layer. They are not Core Agents: the dashboard never shows them as agent cards, never counts them as Core sessions and never flags them as `Extra Session` hygiene warnings.
+Andreas's optional `AGENTSflow Monitor` sessions (also `AiSmarmX Monitor` / `Monitor`) in Codex, Claude Code and Antigravity are the human input layer. They are not Core Agents: the dashboard never shows them as agent cards, never counts them as Core sessions and never flags them as `Extra Session` hygiene warnings.
 
 ### 1.2 4 Sessionless Core Agents
 
@@ -21,7 +21,7 @@ The Core Agents run **on demand** (`codex exec`, `claude -p --model opus`, Antig
 | `antigravity-opus-head` | `Claude Opus 5.5 (Fallback)` | `P1` | Antigravity | Fallback COO · Quota Reserve |
 | `antigravity-monitor` | `Gemini 4 Carbon` | `P3` | Antigravity | System Context, UI/UX & Orchestration |
 
-The dashboard reports a seat as `idle` (`Ready · On-Demand`, `Standby · Fallback` for the Antigravity Opus fallback) whenever the tool's home directory exists and no quota pause is active, and `offline` only when that directory is missing. Legacy session names (`AiSwarmX Claude Opus`, `Claude Head`, ...) are still recognized by the dashboard.
+The dashboard reports a seat as `idle` (`Ready · On-Demand`, `Standby · Fallback` for the Antigravity Opus fallback) whenever the tool's home directory exists and no quota pause is active, and `offline` only when that directory is missing. Legacy session names (`AGENTSflow Claude Opus`, `Claude Head`, ...) are still recognized by the dashboard.
 
 ### 1.3 Dynamic Sub-Agents
 
@@ -135,26 +135,26 @@ All work stays inside the existing flat-rate subscriptions with **`0 €` extra 
 
 ## 5. N-Project Scopes & Private Kanban
 
-Every configured workspace (`mobaflow`, `sentix`, `aiswarmx`, and future repositories; legacy alias `mobadev` maps to `aiswarmx`) is isolated by `workspace_id` in `swarm.config.json` and the bus database. The same Core Agents serve all of them; there are no per-project standing sessions.
+Every configured workspace (`mobaflow`, `moneyflow`, `agentsflow`, and future repositories; legacy aliases `mobadev` / `aiswarmx` map to `agentsflow` and `sentix` maps to `moneyflow`) is isolated by `workspace_id` in `swarm.config.json` and the bus database. The same Core Agents serve all of them; there are no per-project standing sessions.
 
-Planning uses **3 private GitHub Kanban boards**: `MOBAflow` #1, `SentiX` #4, `AiSwarmX` #5. Execution is local on the notebook; the cloud pilot (`MOBAflow #337`) is parked.
+Planning uses **3 private GitHub Kanban boards**: `MOBAflow` #1, `MONEYflow` #4, `AGENTSflow` #5. Execution is local on the notebook; the cloud pilot (`MOBAflow #337`) is parked.
 
 Optional launcher for Level Human monitors (`scripts/Start-ProjectMasters.ps1`) opens one titled Windows Terminal tab per project and tool (`pwsh -NoExit` in the repo root):
 
 ```powershell
 pwsh -NoProfile -File scripts/Start-ProjectMasters.ps1 -DryRun                       # preview only
 pwsh -NoProfile -File scripts/Start-ProjectMasters.ps1                               # all tabs, shell only
-pwsh -NoProfile -File scripts/Start-ProjectMasters.ps1 -Project SentiX -Tool Claude  # one tab
+pwsh -NoProfile -File scripts/Start-ProjectMasters.ps1 -Project MONEYflow -Tool Claude  # one tab
 pwsh -NoProfile -File scripts/Start-ProjectMasters.ps1 -AutoLaunchCli                # also run `claude` / `codex`
 ```
 
-Parameters: `-Project All|MOBAflow|SentiX|AiSwarmX` (`AiSwarmX` = preset workspace `mobadev`), `-Tool Both|Claude|Codex`, `-AutoLaunchCli`, `-DryRun`. Safe by default: without `-AutoLaunchCli` only the shell opens and no secrets are read or passed. Repo paths come from `presets/mobaflow.swarm.json`; `${SWARM_REPOS_ROOT}` is taken from the environment or inferred as the nearest ancestor containing `MOBAdev`. Paths that are unresolved, contain shell metacharacters or `..`, do not exist, or fall outside the repos root are skipped with a warning. Requires `wt.exe`.
+Parameters: `-Project All|MOBAflow|MONEYflow|AGENTSflow`, `-Tool Both|Claude|Codex`, `-AutoLaunchCli`, `-DryRun`. Safe by default: without `-AutoLaunchCli` only the shell opens and no secrets are read or passed. Repo paths come from `presets/mobaflow.swarm.json`; `${SWARM_REPOS_ROOT}` is taken from the environment or inferred as the nearest ancestor containing `AGENTSflow`. Paths that are unresolved, contain shell metacharacters or `..`, do not exist, or fall outside the repos root are skipped with a warning. Requires `wt.exe`.
 
 ---
 
 ## 6. Safety, Locks & Direct-to-Main Gates
 
-- **No-Ghost-Work rule:** claim overlap-checked repo-relative path locks via `bus_start_work` or `bus_locks(action: "claim", workspace_id: "<project>", agent: "<self>", paths: [...])` **before** editing — also in PR-free repositories (`SentiX`, `AiSwarmX`).
+- **No-Ghost-Work rule:** claim overlap-checked repo-relative path locks via `bus_start_work` or `bus_locks(action: "claim", workspace_id: "<project>", agent: "<self>", paths: [...])` **before** editing — also in PR-free repositories (`MONEYflow`, `AGENTSflow`).
 - **Direct-to-`main`:** verified slices merge directly into `main` after the gates and unanimous `PASS` (or the `Class L` fast-path). No mandatory GitHub PRs and no separate bot GitHub accounts; GitHub Issues stay the durable audit mailbox.
 - **Dashboard** (`http://127.0.0.1:5179`) is strictly read-only; all web dashboards use Microsoft Fluent Design 2.
 - Full gate list: [manifest section 6](../manifest.md#6-safety-locks--direct-to-main-gates) and the [delivery workflow](delivery-workflow.md).

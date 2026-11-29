@@ -4,7 +4,7 @@ This folder stores sanitized, versioned backups of custom agents and rules acros
 
 ## Target installation paths
 
-| Tool | Source in `AiSwarmX` | Target directory on machine |
+| Tool | Source in `AGENTSflow` | Target directory on machine |
 | --- | --- | --- |
 | Antigravity custom agents | `agents/antigravity/agents/*.md` | `~/.gemini/config/agents/` |
 | Antigravity global rules | `agents/antigravity/rules/*.md` | `~/.gemini/config/rules/` |
@@ -14,7 +14,7 @@ When copying `agents/antigravity/agents/head-of-ai-strategy.md` or `agents/antig
 
 Kanban `Ready` intake: the maintainer moves an issue from `Planned` to `Ready` on the project board and addresses the Core Agents from any tool (`Level Human` monitor or plain Omni-Entry); `Claude Opus 5.5` (`COO`) claims the turn via `SwarmBus`. See the [delivery workflow](../docs/delivery-workflow.md).
 
-For the **Omni-Entry Protocol (`SwarmBus v2.2`)** — covering the 4 Sessionless Core Agents and Dynamic Sub-Agents across all workspaces (`mobaflow`, `sentix`, `aiswarmx`), the `Lead-on-Input` turn lifecycle (`bus_project_sync`, `bus_sessions`, `bus_start_work` / `bus_locks` No-Ghost-Work rule, workspace-scoped `bus_send(..., wake: true)`), `WIP = 1` quick-capture (`bus_ideas`), subscription-aware quota routing (`ChatGPT Plus` · `Claude Pro` · `Google AI Ultra`), and the advisory cross-project bridge (`cross-project-insight`) — see [`docs/omni-entry-virtual-masters.md`](../docs/omni-entry-virtual-masters.md).
+For the **Omni-Entry Protocol (`SwarmBus v2.2`)** — covering the 4 Sessionless Core Agents and Dynamic Sub-Agents across all workspaces (`mobaflow`, `moneyflow`, `agentsflow`), the `Lead-on-Input` turn lifecycle (`bus_project_sync`, `bus_sessions`, `bus_start_work` / `bus_locks` No-Ghost-Work rule, workspace-scoped `bus_send(..., wake: true)`), `WIP = 1` quick-capture (`bus_ideas`), subscription-aware quota routing (`ChatGPT Plus` · `Claude Pro` · `Google AI Ultra`), and the advisory cross-project bridge (`cross-project-insight`) — see [`docs/omni-entry-virtual-masters.md`](../docs/omni-entry-virtual-masters.md).
 
 ## Antigravity frontmatter rule
 
@@ -30,7 +30,7 @@ Run on Windows PowerShell:
 
 Expected output lists `head-of-ai-strategy`, `head-of-mobanews`, and `head-of-ui-ux`.
 
-## Hierarchy, sub-tasks and Tri-Family governance (`AiSwarmX v4.2.0`, `SwarmBus v2.2`)
+## Hierarchy, sub-tasks and Tri-Family governance (`AGENTSflow v4.2.0`, `SwarmBus v2.2`)
 
 The system has **4 Sessionless Core Agents** (`GPT-6.2 Sol`, `Claude Opus 5.5` [Claude Code], `Claude Opus 5.5 (Fallback)` [Antigravity Reserve], `Gemini 4 Carbon`). They are invoked on demand, so no standing GUI/CLI tool sessions are required and Omni-Entry from any tool lands in them through `SwarmBus`.
 
@@ -40,6 +40,6 @@ The system has **4 Sessionless Core Agents** (`GPT-6.2 Sol`, `Claude Opus 5.5` [
 - **Dynamic Sub-Agents & model selection:** the 4 Core Agents decide collaboratively per issue and per sub-task which specialized sub-agents are spawned and which allowlisted model is assigned (`GPT-6.2 Sol`, `GPT-6.2 Astra`, `Claude Opus 5.5`, `Claude Sonnet 5.5`, `Claude Haiku 4.5` (read-only `Explore`), `Gemini 4 Carbon`, `Gemini 4 Hydrogen`, `GPT-OSS 120B`; `Claude Fable 5.2` prohibited).
 - **Everything on the bus (`Core + Sub-Agents`):** every Core Agent and every spawned Sub-Agent communicates via SwarmBus (`bus_send`, `bus_subtasks`, `bus_locks`, `bus_project_sync`) and reports sub-task start, cross-family handoffs, review findings and completion to the shared bus; nothing stays in private subagent context.
 - **Iterative Tri-Family rounds (`Plan` -> `Implement` -> `Review · Round N`):** for Class `H`/`M` issues and bugs `Sol`, `Opus` and `Gemini` contribute in every phase; iterate Round `N+1` on any finding until all 3 report `PASS` (publish with `bus_project_sync` `lifecycle_phase`, `round_number`, `sol_status`, `opus_status`, `gemini_status`). Class `L` may use the single-family fast-path.
-- **`Level Human` monitors:** optional `AiSwarmX Monitor` sessions in Codex, Claude Code and Antigravity are the human input layer only, independent of the 4 Core Agents and excluded from agent cards and session-hygiene warnings.
+- **`Level Human` monitors:** optional `AGENTSflow Monitor` sessions in Codex, Claude Code and Antigravity are the human input layer only, independent of the 4 Core Agents and excluded from agent cards and session-hygiene warnings.
 
 See [Omni-Entry protocol](../docs/omni-entry-virtual-masters.md) for the full rules.
