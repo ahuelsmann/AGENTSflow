@@ -11,6 +11,8 @@ Use this runbook to recreate the development environment, agent roles, and worki
 
 ## 2. Recreate roles and their effective configuration
 
+Target state: the 4 Sessionless Core Agents (`GPT-6.2 Sol` via `codex exec`, `Claude Opus 5.5` via `claude -p`, `Claude Opus 5.5 (Fallback)` and `Gemini 4 Carbon` in Antigravity) plus optional `Level Human` `AiSwarmX Monitor` sessions; no standing GUI/CLI sessions are required. Register the `mobai-swarm-bus` MCP server (`AiSwarmX.SwarmBus.Mcp`, `SwarmBus v2.2`) in all three tools and start the read-only dashboard (`dashboard/Start-Dashboard.ps1 -Background`). The role names below (COO, Technical Director, ...) are responsibilities carried by those Core Agents and by Dynamic Sub-Agents spawned per task.
+
 Start with the COO and Technical Director. Recreate the Executive Assistant and any delegated coordination role used for the handover. Continue with the named delivery, review, quality, security, UI/UX, and communications roles needed for the next assignment. Use the [setup inventory](setup-inventory.md) to distinguish verified definitions from references that still need confirmation.
 
 | Tool | What to establish | What to verify in the running role |

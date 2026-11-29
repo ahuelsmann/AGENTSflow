@@ -1,12 +1,12 @@
-# Hygiene & Zero-Token Automation (`MOBAflow` / `MOBAdev`)
+# Hygiene & Zero-Token Automation (`AiSwarmX`)
 
-Operational automation scripts live in `scripts/` inside `MOBAdev` and consume **zero LLM tokens** during routine checks, repository cleanup, and Kanban self-healing.
+Operational automation scripts live in `scripts/` inside the `AiSwarmX` repository (local checkout folder `MOBAdev`) and consume **zero LLM tokens** during routine checks, repository cleanup, and Kanban self-healing.
 
 ---
 
 ## 1. Lossless Git Worktree & Branch Hygiene (`scripts/Invoke-RepoHygiene.ps1`)
 
-Safely removes only **clean, provably merged/redundant** Git worktrees and local branches across `MOBAflow` (`C:\Repo\ahuelsmann\MOBAflow`) and `MOBAdev` (`C:\Repo\ahuelsmann\MOBAdev`).
+Safely removes only **clean, provably merged/redundant** Git worktrees and local branches across `MOBAflow` (`C:\Repo\ahuelsmann\MOBAflow`) and `AiSwarmX` (`C:\Repo\ahuelsmann\MOBAdev`).
 
 ### Safety Guarantees
 - **Hard Dirty Guard:** Runs `git -C <worktree> status --porcelain` on every non-`main` worktree. Worktrees with any uncommitted edits or untracked files (such as prototype sandboxes) are recorded under `PreservedDirty` and are **never** removed.
@@ -46,7 +46,7 @@ Checks live readiness and board synchronization via `gh` CLI and the read-only l
   - `FastPathOrReviewCandidates`: Lists open PRs whose CI/Sonar checks are all green (`BEHIND` or `Draft`) ready for `Disjoint main-Sync Fast-Path` promotion/auto-merge.
   - `FailedChecksPrs`: Lists any open PR with failing CI or SonarCloud checks and its target owner.
   - `ReadyIntakeAvailable` / `ReadyColumnOverloaded`: Flags whether Code WIP (`< 3`) has capacity and warns when `Ready` exceeds the target `2–3` issues.
-- **Exact Kickoff Guidance:** Prints the recommended Root Head owner (honoring `MOBAi Claude Opus` quota pause failover) and ready-to-paste kickoff prompt.
+- **Exact Kickoff Guidance:** Prints the recommended Root Head owner (honoring `Claude Opus 5.5` quota-pause failover to `Claude Opus 5.5 (Fallback)`) and ready-to-paste kickoff prompt.
 
 ### Usage
 
@@ -90,7 +90,7 @@ pwsh -NoProfile -File C:\Repo\ahuelsmann\MOBAdev\dashboard\Start-Dashboard.ps1 -
 
 Invokes `claude.exe --print --no-session-persistence` for bounded, one-shot `P1`/`P4` reviews (`-Mode Review`, read-only `--permission-mode plan`) or isolated worktree fixes (`-Mode ScopedFix`, `--permission-mode acceptEdits`, refusing `MOBAflow` root and guarding against concurrent `busy` Desktop COO runs unless `-Force` is passed).
 
-- **No session forks:** Uses `--no-session-persistence` rather than `--resume` against the running Claude Desktop session so `MOBAi Claude Opus` stays intact as the single standing session.
+- **No session forks:** Uses `--no-session-persistence` rather than `--resume` against the running Claude Desktop session so any open Level Human `AiSwarmX Monitor` session stays intact.
 - **Audit trail:** Appends every run (UTC timestamp, `TargetLabel`, `Mode`, `Model`, exit code, duration, output preview) to `%LOCALAPPDATA%\MOBAdev\claude-workers.log`.
 
 ```powershell
@@ -103,7 +103,7 @@ pwsh -NoProfile -File C:\Repo\ahuelsmann\MOBAdev\scripts\Invoke-ClaudeEphemeralW
 
 ---
 
-## 5. Cross-Tool `MOBAi Swarm Bus` (`bus/mobai-swarm-bus.mjs`)
+## 5. Legacy Cross-Tool Swarm Bus (`bus/mobai-swarm-bus.mjs`, superseded by `SwarmBus v2.2`)
 
 Local WAL-mode SQLite MCP stdio server (`%LOCALAPPDATA%\MOBAdev\swarm-bus.db`) plus zero-token `--cli` interface connecting **Claude Code / Desktop**, **ChatGPT Codex**, **Antigravity**, and `Invoke-SwarmWatchdog.ps1`:
 

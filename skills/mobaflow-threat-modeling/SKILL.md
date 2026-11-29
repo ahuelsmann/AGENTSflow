@@ -5,7 +5,7 @@ description: Model security risks of scoped MOBAflow changes to authentication, 
 
 # MOBAflow threat modeling
 
-Use the assigned issue, design, or exact PR comparison as the boundary. Follow the workspace secrets protocol. Trace affected inputs and commands from source to destination. Identify assets, trust boundaries, authentication and authorization checks, and possible consequences. Include MOBApi, MOBAsmart, local runtime, and device gateways only where the change touches them.
+Use the assigned issue, design, or exact head/base comparison as the boundary. Follow the workspace secrets protocol. Trace affected inputs and commands from source to destination. Identify assets, trust boundaries, authentication and authorization checks, and possible consequences. Include MOBApi, MOBAsmart, local runtime, and device gateways only where the change touches them.
 
 For each material scenario, give preconditions, the reachable path, impact, existing controls, and evidence. Distinguish a scanner match from demonstrated application reachability. Label assumptions and unknowns. Describe potential physical consequences separately when railway commands are involved.
 

@@ -1,7 +1,7 @@
 # AiSwarmX — Autonomous Dev Engine Dashboard — Architektur- & UI/UX-Konzept
 
-**Status:** Umgesetzt (v3.9.6 / Gen#3 — historische PR-Gate-Referenzen in diesem Abschnitt stammen vom Stand v3.9.6 vor dem PR-free Master-Merge-Cutover; **`Claude Fable 5.2`-Verbot (8 erlaubte Modelle inkl. `GPT-6.2 Astra` & Read-Only `Haiku 4.5`)**, **Antigravity Multi-Model Quota-Failover + Quota-Pause-Erkennung** (`Gemini` + `Opus 5.5` + `Sonnet 5.5` + `GPT-OSS 120B`), **Variant A Card-Body Sub-Agent Counters**, **Dirty-Preserved Worktree-Schutz + Zero-Token Hygiene/Watchdog**, interaktiver **`Architecture`**-Tab mit 3 Live-SVG-Diagrammen, Live-KPI-Leiste, orthogonales 2-Achsen-WCAG-AA-Farbsystem, `Round Table v2`, `Open Issues` → `Open PRs` & `Ready` → `In progress` → `In review`, Branch-Hygiene-Monitor, einheitliche Tool-Reihenfolge `ChatGPT/GPT → Claude/Opus → Antigravity/Gemini` & plain-English Glossar)  
-**Verantwortlich:** `Antigravity Monitor` (`Head of AI Strategy`, `P3`) gemeinsam mit `Head of UI/UX` (`P3`)  
+**Status:** Umgesetzt (aktuell v4.2.x, `SwarmBus v2.2`). Maßgeblich ist der Abschnitt **10. Aktuelle Architektur**; die Abschnitte 1–9 dokumentieren die schrittweise Entstehung (Baseline v3.x) und enthalten historische Referenzen (z. B. PR-Gates vor dem PR-freien Direct-to-`main`-Cutover, stehende Monitor-Sessions). Dauerhaft gültig: **`Claude Fable 5.2`-Verbot (8 erlaubte Modelle)**, Antigravity-Quota-Failover, Zero-Token-Hygiene/Watchdog, `Architecture`-Tab, 2-Achsen-WCAG-AA-Farbsystem und **Microsoft Fluent Design 2**.\r
+**Verantwortlich:** `Gemini 4 Carbon` (`Head of AI Strategy`, `P3`) gemeinsam mit `Head of UI/UX` (`P3`)\r
 **Ziel-Repository:** `ahuelsmann/AISwarmX` (`PUBLIC`, unter `dashboard/`)\
 **Stack:** ASP.NET Core Minimal API (`.NET 10`) + React (`TypeScript` + `Vite`)
 
@@ -13,7 +13,7 @@ Das **AiSwarmX — Autonomous Dev Engine Dashboard** macht das Multi-Model-Agent
 
 ### Vier verbindliche Leitprinzipien
 1. **Zero-Duplication (keine zweite Wahrheitsquelle):** Das Dashboard pflegt keine eigene Datenbank für Regeln, Aufgaben oder Status. Es aggregiert ausschließlich **live** aus den Originalquellen (`AiSwarmX`, `MOBAflow`, lokale Tool-Metadaten, GitHub). Dadurch entstehen keine Konflikte zwischen `AiSwarmX` und `MOBAflow`.
-2. **Strikt Read-Only („Mission Control“, keine Fernsteuerung):** Keine Schreib-, Merge-, Start- oder Prompt-Aktionen im Dashboard. Operative Steuerung, Locks und Auto-Merge verbleiben vollständig beim `Claude Monitor` (`COO`, `P1`) und im **Decision & Steering Triad**.
+2. **Strikt Read-Only („Mission Control“, keine Fernsteuerung):** Keine Schreib-, Merge-, Start- oder Prompt-Aktionen im Dashboard. Operative Steuerung, Locks und Auto-Merge verbleiben vollständig beim `Claude Opus 5.5` (`COO`, `P1`) und den übrigen Core Agents.
 3. **Lokal-Only (`127.0.0.1`):** Kestrel bindet ausschließlich an Loopback (`http://127.0.0.1:5179`). Kein LAN-Binding, kein Cloud-Hosting, kein offener Netzwerk-Port.
 4. **Harte Datenquellen-Whitelist (Privacy & Secrets-Schutz):** Credential-Dateien, Tokens und rohe Chat-Inhalte werden niemals eingelesen oder an das Frontend ausgeliefert.
 
@@ -48,7 +48,7 @@ AiSwarmX/
 
 ---
 
-> **Hinweis (Gen#3 Baseline):** Die Abschnitte 1–7 dokumentieren die ursprüngliche v1-Planung (Stand Slice 1); maßgeblich für das aktuelle UI/UX-Verhalten (Plain English, 3 Tabs inkl. `Configuration`, `ChatGPT/GPT → Claude/Opus → Antigravity/Gemini` sowie das 2-Achsen-Farbsystem) sind die Evolution-Abschnitte 8–10 sowie der [CHANGELOG](../CHANGELOG.md).
+> **Hinweis (Baseline):** Die Abschnitte 1–7 dokumentieren die ursprüngliche v1-Planung (Stand Slice 1) mit drei stehenden Monitor-Sessions; maßgeblich für das aktuelle Verhalten sind die Evolution-Abschnitte 8–9, der Abschnitt 10 (4 sessionlose Core Agents, `Level Human`, Projekt-Raster) sowie der [CHANGELOG](../CHANGELOG.md).
 
 ## 3. Datenquellen-Whitelist & Sicherheitsgrenzen
 
@@ -57,7 +57,7 @@ AiSwarmX/
 | Bereich | Konkrete Quelle (nur lesend) | Extrahierte Metadaten |
 | --- | --- | --- |
 | **Claude Monitor** | `~/.claude/sessions/*.json` + nur die letzten ~20 Zeilen der aktiven `.jsonl` | Name, Status (`busy`/`idle`), Modell-ID, Zeitstempel; für Kontingent-Pause ausschließlich Regex-Match auf Limit-Reset-Zeit (keine Chat-Texte!) |
-| **Codex Monitor** | `~/.codex/state_5.sqlite` (`threads WHERE archived = 0`), `~/.codex/automations/*/automation.toml` | Aktive Thread-Anzahl, Monitor-Name, Modell (`gpt-6.1-sol`), letztes Update, Automation-Status (`ACTIVE`) |
+| **Codex Monitor** | `~/.codex/state_5.sqlite` (`threads WHERE archived = 0`), `~/.codex/automations/*/automation.toml` | Aktive Thread-Anzahl, Monitor-Name, Modell (`gpt-6.2-sol`), letztes Update, Automation-Status (`ACTIVE`) |
 | **Antigravity Monitor** | `~/.gemini/antigravity/conversation_summaries.db` | Aktive Sessions, Titel, Status (`RUNNING`/`IDLE`), letzter Zeitstempel |
 | **Governance & Regeln** | `AiSwarmX` (`manifest.md`, `agents/`, `skills/`), `MOBAflow` (`AGENTS.md`, `master-coordination.instructions.md`, `docs/AI-DEVELOPMENT.md`) | Rollen, Profile (`P1`–`P4`), Modell-Zuordnung, Risikoklassen (`H`/`M`/`L`), Skills |
 | **Sync / Drift-Check** | SHA-256-Vergleich (normalisierte Zeilenenden) zwischen `~/.gemini/config/{agents,rules}/`, `~/.claude/agents/` und `AiSwarmX/agents/` | `Synchron`, `Abweichung / Drift` (Dateiname + kurze Diff-Kategorie) oder `Quelle fehlt` |
@@ -171,8 +171,8 @@ Die Umsetzung läuft parallel zum `MOBAflow`-Refactoring in 3 kleinen, unabhäng
 
 ---
 
-## 9. Gen#3 Evolution (v3.4.0 – v3.5.6) — Polish, Merge Gates, Rules Diff, Kanban & Configuration Tab (Slice 6+)
-- **Titel-Update (`AiSwarmX — Autonomous Dev Engine Gen3.5`) & Header-Warning-Breakdown:** Interaktives Fluent-`Popover` auf dem `Warnings`-Badge schlüsselt Regel-Drift, veraltete Worktrees, Extra-Sessions und Kontingent-Pausen nach Quelle auf und bietet 1-Klick-Sprunglinks.
+## 9. Evolution (v3.4.0 – v3.5.6) — Polish, Merge Gates, Rules Diff, Kanban & Configuration Tab (Slice 6+)
+- **Titel-Update (`AiSwarmX`) & Header-Warning-Breakdown:** Interaktives Fluent-`Popover` auf dem `Warnings`-Badge schlüsselt Regel-Drift, veraltete Worktrees, Extra-Sessions und Kontingent-Pausen nach Quelle auf und bietet 1-Klick-Sprunglinks.
 - **Kompaktere Monitor-Karten & strikt einzeilige Triad-Leiste:** Einheitliche Baseline über alle 3 Monitor-Karten (`Active · Hourly` aus RRULEs im Inline-Chip); `Escalation: Human` in der Triad-Kopfzeile und präzises `Code WIP: N / 3 (+Docs)` passend zur MOBAflow-WIP-Regel (`Class L` ausgeschlossen).
 - **Korrigierte Writer-Erkennung (`PrParticipantExtractor`):** Explizite `- Writer:`-Slice-Header überschreiben Template-Texte (`P1-P4`), sodass z. B. `P4 slice builder (Claude)` korrekt als `P4` / `Claude Fable 5.2` erscheint.
 - **PR Merge-Gate-Fortschritt & Plain-English `UNSTABLE`:** Jede PR zeigt `Gates X/Y` (`Writer`, optional `Companion`, `CI & Sonar`, `P1 Final`, `Cross-Family`, `Auto-Merge`) sowie verständliche `Checks Pending` / `Checks Failing`-Badges.
@@ -199,7 +199,16 @@ Die Umsetzung läuft parallel zum `MOBAflow`-Refactoring in 3 kleinen, unabhäng
 
 1. **Live Active Agents & Sub-Agents Strip (`ActiveAgentsStrip.tsx`):** Zeigt über den Monitor-Karten in `Live Operations` auf einen Blick an, wie viele stehende Monitore online/beschäftigt sind und wie viele **ephemere Laufzeit-Sub-Agenten** aktuell in den Tools laufen (aufgeschlüsselt nach `Codex → Claude → Antigravity`, strikt ohne Chat-Text-Lesen über `PathWhitelistGuard` / mtime / Laufstatus ermittelt).
 2. **Interaktiver `Architecture`-Tab (`ArchitectureDiagramsView.tsx`):** Visualisiert die Gesamtzusammenhänge als WCAG-AA-konforme Light/Dark-SVG-Diagramme mit Klick-/Fokus-Details:
-   - **Swarm Topology:** Maintainer → Decision & Steering Triad → Standing Monitors → Ephemeral Sub-Agents → Repositories & GitHub Kanban (mit Live-Zählern).
+   - **Swarm Topology:** Maintainer → Decision & Steering Triad → Level Human → 4 Core Agents → Dynamic Sub-Agents → Repositories & GitHub Kanban (mit Live-Zählern).
    - **Task Lifecycle & Merge Gates:** `Planned → Ready (Maintainer Trigger) → In progress → In review → Done` mit Live-Zählern und Gate-Regeln.
    - **Color & Read-Only Boundary:** 2-Achsen-Farbgrammatik neben den vier Sicherheitsgarantien (`127.0.0.1`, `GET`-Only, `PathWhitelistGuard`, Zero-Duplication).
 
+---
+
+## 10. Aktuelle Architektur (v4.2.x, `SwarmBus v2.2`)
+
+- **Hierarchie:** `Level Human` (optionale `AiSwarmX Monitor`-Sessions in Codex, Claude Code und Antigravity; reine Eingabeschicht, **keine** Agent-Karten und **keine** Session-Hygiene-Warnungen) → **4 sessionlose Core Agents** (`GPT-6.2 Sol`, `Claude Opus 5.5`, `Claude Opus 5.5 (Fallback)`, `Gemini 4 Carbon`; keine stehenden GUI/CLI-Sessions nötig) → **Dynamic Sub-Agents** aus der 8-Modelle-Allowlist. Die früheren Karten `Claude Monitor` / `Codex Monitor` / `Antigravity Monitor` aus den Abschnitten 1–9 entsprechen den Core-Agent-Plätzen (`claude-monitor`, `codex-monitor`, `antigravity-monitor`, `antigravity-opus-head`); der Zustand `Ready · On-Demand` bzw. `Standby · Fallback` ersetzt „offline“, solange das Tool-Home-Verzeichnis existiert.
+- **Projekt-Raster (N Projekte):** Eine Karte je `workspace_id` (`mobaflow`, `sentix`, `aiswarmx`, …) mit Familien-Leiste (`OpenAI` · `Claude` · `Gemini` bzw. `Class L · Fast-Path`), Sub-Task-Zählern (`bus_subtasks`) und dem **Tri-Family Iterative Round Strip** (Phasen-Stepper `Plan` → `Implement` → `Review · Round N` plus `Sol` · `Opus` · `Gemini`-Pills). Projekte werden über den Workspace-Selektor gefiltert; Kanban-Quellen sind die 3 privaten Boards (`MOBAflow` #1, `SentiX` #4, `AiSwarmX` #5).
+- **Alle Agents über SwarmBus:** Core und Sub-Agents melden über `bus_send`, `bus_subtasks`, `bus_locks`, `bus_project_sync` und `bus_ideas`; das Dashboard liest den Bus ausschließlich lesend (`GET`).
+- **Design System:** **Microsoft Fluent Design 2** einheitlich für alle Web-Dashboards (`MOBAflow` / `MOBAdemo`, `SentiX Shadow Dashboard`, `AiSwarmX`): `@fluentui/react-components` + `@fluentui/react-icons`, `#0078D4`-Brand-Ramp, Light/Dark-Tokens, `Segoe UI Variable`, 2-Achsen-Farbsystem (Identität vs. Status).
+- **Betrieb:** Lokale Notebook-Ausführung innerhalb der Flatrate-Abos (`ChatGPT Plus`, `Claude Pro`, `Google AI Ultra`, `0 €` API-Mehrkosten); der Cloud-Pilot (`MOBAflow #337`) ist geparkt. Verifizierte Slices werden direkt nach `main` gemergt (PR-frei).

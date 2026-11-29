@@ -1,5 +1,7 @@
 # Role configuration evidence
 
+> **Historical snapshot (2026-11-05).** This register predates the current hierarchy (Level Human -> 4 Sessionless Core Agents -> Dynamic Sub-Agents, `SwarmBus v2.2`, PR-free direct-to-`main` merges). Role names, models (for example `Fable 5.1`, which is now prohibited) and routes below describe the old standing-session setup and are kept only as evidence. See [manifest.md](../manifest.md) for the active rules.
+
 Observed on 2026-11-05. This register separates the intended role, the evidence that a role exists, and the configuration actually loaded by its runtime. A chat title and a queue entry do not prove an effective model, reasoning effort, tool permissions, or skill activation.
 
 The maintainer directly confirmed on 2026-11-05 that Claude is COO and has overall project leadership. The COO owns work sequencing, assignments, Ready, and merges after the applicable gates. Product goals, priorities, material UX decisions, and practical acceptance remain with the maintainer. The actual handover of open work and the tool configuration for review and integration need their own evidence.
