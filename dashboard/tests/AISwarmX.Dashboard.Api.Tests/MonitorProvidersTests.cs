@@ -113,8 +113,10 @@ public sealed class MonitorProvidersTests
 
         var provider = new AntigravityMonitorProvider();
         var missingResult = await provider.GetMonitorAsync(paths, CancellationToken.None);
-        Assert.Equal("offline", missingResult.State);
-        Assert.Equal("unavailable", missingResult.Source.Status);
+        Assert.Equal("idle", missingResult.State);
+        Assert.Equal("ok", missingResult.Source.Status);
+        Assert.Equal("Sessionless on-demand ready.", missingResult.Source.Notice);
+        Assert.Equal("Gemini 4 Carbon", missingResult.DisplayName);
 
         var dbPath = Path.Combine(fx.AntigravityHomePath, "conversation_summaries.db");
         var recentIso = DateTimeOffset.UtcNow.AddMinutes(-2).ToString("O");
@@ -249,10 +251,10 @@ public sealed class MonitorProvidersTests
         var claude = await new ClaudeMonitorProvider().GetMonitorAsync(paths, CancellationToken.None);
         var antigravityHeads = await new AntigravityMonitorProvider().GetMonitorsAsync(paths, CancellationToken.None);
 
-        Assert.Equal("AiSwarmX ChatGPT Codex", gpt.DisplayName);
-        Assert.Equal("AiSwarmX Claude Opus", claude.DisplayName);
+        Assert.Equal("GPT-6.2 Sol", gpt.DisplayName);
+        Assert.Equal("Claude Opus 5.5", claude.DisplayName);
         Assert.Equal(2, antigravityHeads.Count);
-        Assert.Equal("AiSwarmX Antigravity Gemini", antigravityHeads[0].DisplayName);
+        Assert.Equal("Gemini 4 Carbon", antigravityHeads[0].DisplayName);
         Assert.Equal("Gemini 4 Argon", antigravityHeads[0].Model);
         Assert.Equal("busy", antigravityHeads[0].State);
         Assert.Equal(1, antigravityHeads[0].ActiveSessionCount);
@@ -261,7 +263,7 @@ public sealed class MonitorProvidersTests
         Assert.Equal(1, antigravityHeads[0].ActiveSubAgentsByModel!["Gemini 4 Hydrogen"]);
         Assert.Null(antigravityHeads[0].Source.Notice);
 
-        Assert.Equal("AiSwarmX Antigravity Opus", antigravityHeads[1].DisplayName);
+        Assert.Equal("Claude Opus 5.5 (Fallback)", antigravityHeads[1].DisplayName);
         Assert.Equal("Claude Opus 5.5", antigravityHeads[1].Model);
         Assert.Equal("standby", antigravityHeads[1].State);
         Assert.Equal(1, antigravityHeads[1].ActiveSessionCount);
@@ -388,24 +390,24 @@ public sealed class MonitorProvidersTests
         var claude = await new ClaudeMonitorProvider().GetMonitorAsync(paths, CancellationToken.None);
         var antigravityHeads = await new AntigravityMonitorProvider().GetMonitorsAsync(paths, CancellationToken.None);
 
-        Assert.Equal("AiSwarmX ChatGPT Codex", codex.DisplayName);
+        Assert.Equal("GPT-6.2 Sol", codex.DisplayName);
         Assert.Equal(1, codex.ActiveSessionCount);
         Assert.Equal(0, codex.ActiveSubAgentCount);
         Assert.Null(codex.Source.Notice);
 
-        Assert.Equal("AiSwarmX Claude Opus", claude.DisplayName);
+        Assert.Equal("Claude Opus 5.5", claude.DisplayName);
         Assert.Equal(1, claude.ActiveSessionCount);
         Assert.Equal(0, claude.ActiveSubAgentCount);
         Assert.Null(claude.Source.Notice);
 
         Assert.Equal(2, antigravityHeads.Count);
-        Assert.Equal("AiSwarmX Antigravity Gemini", antigravityHeads[0].DisplayName);
+        Assert.Equal("Gemini 4 Carbon", antigravityHeads[0].DisplayName);
         Assert.Equal("Gemini 4 Carbon", antigravityHeads[0].Model);
         Assert.Equal(1, antigravityHeads[0].ActiveSessionCount);
         Assert.Equal(0, antigravityHeads[0].ActiveSubAgentCount);
         Assert.Null(antigravityHeads[0].Source.Notice);
 
-        Assert.Equal("AiSwarmX Antigravity Opus", antigravityHeads[1].DisplayName);
+        Assert.Equal("Claude Opus 5.5 (Fallback)", antigravityHeads[1].DisplayName);
         Assert.Equal(1, antigravityHeads[1].ActiveSessionCount);
         Assert.Equal(0, antigravityHeads[1].ActiveSubAgentCount);
         Assert.Null(antigravityHeads[1].Source.Notice);
@@ -454,14 +456,14 @@ public sealed class MonitorProvidersTests
         var heads = await new AntigravityMonitorProvider().GetMonitorsAsync(paths, CancellationToken.None);
 
         Assert.Equal(2, heads.Count);
-        Assert.Equal("AiSwarmX Antigravity Gemini", heads[0].DisplayName);
+        Assert.Equal("Gemini 4 Carbon", heads[0].DisplayName);
         Assert.Equal("Gemini 4 Carbon", heads[0].Model);
         Assert.Equal(2, heads[0].ActiveSubAgentCount);
         Assert.NotNull(heads[0].ActiveSubAgentsByModel);
         Assert.Equal(1, heads[0].ActiveSubAgentsByModel!["Claude Opus 5.5"]);
         Assert.Equal(1, heads[0].ActiveSubAgentsByModel!["GPT-OSS 120B"]);
 
-        Assert.Equal("AiSwarmX Antigravity Opus", heads[1].DisplayName);
+        Assert.Equal("Claude Opus 5.5 (Fallback)", heads[1].DisplayName);
         Assert.Equal(0, heads[1].ActiveSubAgentCount);
     }
 
@@ -866,22 +868,22 @@ public sealed class MonitorProvidersTests
         await File.WriteAllTextAsync(Path.Combine(opusLogs, "transcript.jsonl"), "{\"model\":\"claude-opus-5-5-medium\"}\n{\"model\":\"gemini-4-neon-high\"}\n");
 
         var codex = await new CodexMonitorProvider().GetMonitorAsync(paths, CancellationToken.None);
-        Assert.Equal("AiSwarmX ChatGPT Codex", codex.DisplayName);
+        Assert.Equal("GPT-6.2 Sol", codex.DisplayName);
         Assert.Equal("gpt-6.2-sol", codex.Model);
         Assert.Equal("standby", codex.State);
         Assert.Equal(3, codex.ActiveSessionCount);
 
         var claude = await new ClaudeMonitorProvider().GetMonitorAsync(paths, CancellationToken.None);
-        Assert.Equal("AiSwarmX Claude Opus", claude.DisplayName);
+        Assert.Equal("Claude Opus 5.5", claude.DisplayName);
         Assert.Equal("standby", claude.State);
         Assert.Equal(2, claude.ActiveSessionCount);
 
         var agHeads = await new AntigravityMonitorProvider().GetMonitorsAsync(paths, CancellationToken.None);
         Assert.Equal(2, agHeads.Count);
-        Assert.Equal("AiSwarmX Antigravity Gemini", agHeads[0].DisplayName);
+        Assert.Equal("Gemini 4 Carbon", agHeads[0].DisplayName);
         Assert.Equal("Gemini 4 Carbon", agHeads[0].Model);
         Assert.Equal("idle", agHeads[0].State);
-        Assert.Equal("AiSwarmX Antigravity Opus", agHeads[1].DisplayName);
+        Assert.Equal("Claude Opus 5.5 (Fallback)", agHeads[1].DisplayName);
         Assert.Equal("Claude Opus 5.5", agHeads[1].Model);
         Assert.Equal("standby", agHeads[1].State);
     }
@@ -946,8 +948,55 @@ public sealed class MonitorProvidersTests
 
         // Transcript older than SubAgentActiveWindow (> 2 min) is ignored
         var staleMonitor = await new ClaudeMonitorProvider(new FixedTimeProvider(now.AddMinutes(3))).GetMonitorAsync(paths, CancellationToken.None);
-        Assert.Equal("offline", staleMonitor.State);
+        Assert.Equal("idle", staleMonitor.State);
+        Assert.Equal("Sessionless on-demand ready.", staleMonitor.Source.Notice);
         Assert.Equal(0, staleMonitor.ActiveSessionCount);
+    }
+
+    [Fact]
+    public async Task CoreCouncil_MissingHomeDirectoriesAreOffline_ButInstalledWithoutSessionsIsIdleReady()
+    {
+        using var fx = new TempDashboardFixture();
+        var missingRoot = Path.Combine(fx.MobaDevPath, "does-not-exist");
+        var missingPaths = new ResolvedDashboardPaths(
+            fx.MobaDevPath, fx.MobaFlowPath,
+            Path.Combine(missingRoot, ".claude"), Path.Combine(missingRoot, ".codex"),
+            Path.Combine(missingRoot, ".antigravity"), fx.GeminiConfigPath, string.Empty);
+
+        var claudeMissing = await new ClaudeMonitorProvider().GetMonitorAsync(missingPaths, CancellationToken.None);
+        Assert.Equal("offline", claudeMissing.State);
+        Assert.Equal("unavailable", claudeMissing.Source.Status);
+        Assert.Equal("Claude home directory not found.", claudeMissing.Source.Notice);
+
+        var codexMissing = await new CodexMonitorProvider().GetMonitorAsync(missingPaths, CancellationToken.None);
+        Assert.Equal("offline", codexMissing.State);
+        Assert.Equal("Codex home directory not found.", codexMissing.Source.Notice);
+
+        var agMissing = await new AntigravityMonitorProvider().GetMonitorsAsync(missingPaths, CancellationToken.None);
+        Assert.All(agMissing, m => Assert.Equal("offline", m.State));
+
+        Directory.CreateDirectory(Path.Combine(fx.ClaudeHomePath, "sessions"));
+        var paths = new ResolvedDashboardPaths(
+            fx.MobaDevPath, fx.MobaFlowPath, fx.ClaudeHomePath, fx.CodexHomePath,
+            fx.AntigravityHomePath, fx.GeminiConfigPath, string.Empty);
+
+        var claude = await new ClaudeMonitorProvider().GetMonitorAsync(paths, CancellationToken.None);
+        Assert.Equal("idle", claude.State);
+        Assert.Equal("claude-opus-5-5", claude.Model);
+        Assert.Equal("ok", claude.Source.Status);
+        Assert.Equal("Sessionless on-demand ready.", claude.Source.Notice);
+        Assert.Equal("Chief Operating Officer & Synthesis", claude.Role);
+
+        var codex = await new CodexMonitorProvider().GetMonitorAsync(paths, CancellationToken.None);
+        Assert.Equal("idle", codex.State);
+        Assert.Equal("gpt-6.2-sol", codex.Model);
+        Assert.Equal("Sessionless on-demand ready.", codex.Source.Notice);
+        Assert.Equal("Technical Director & Architecture", codex.Role);
+
+        var ag = await new AntigravityMonitorProvider().GetMonitorsAsync(paths, CancellationToken.None);
+        Assert.All(ag, m => Assert.Equal("idle", m.State));
+        Assert.Equal("Gemini 4 Carbon", ag[0].Model);
+        Assert.Equal("Claude Opus 5.5", ag[1].Model);
     }
 
     [Fact]

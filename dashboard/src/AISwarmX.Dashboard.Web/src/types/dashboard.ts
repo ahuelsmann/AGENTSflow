@@ -387,6 +387,28 @@ export interface SwarmBusIdeaInfo {
   updatedAtUtc: string;
 }
 
+export interface ProjectSubTaskInfo {
+  id: number;
+  workspaceId: string;
+  issueNumber?: number | null;
+  title: string;
+  executionMode: 'parallel' | 'sequential' | string;
+  status: 'pending' | 'in_progress' | 'reviewing' | 'done' | string;
+  assignedFamily: 'openai' | 'claude' | 'gemini' | string;
+  assignedModel?: string | null;
+  role?: string | null;
+  ownerAgent?: string | null;
+  riskClass: 'H' | 'M' | 'L' | string;
+  updatedAtUtc: string;
+}
+
+export interface TriFamilyCoverageInfo {
+  openAi: boolean;
+  claude: boolean;
+  gemini: boolean;
+  riskClass: 'H' | 'M' | 'L' | string;
+}
+
 export interface SwarmBusResponse {
   generatedAtUtc: string;
   unreadCount: number;
@@ -397,6 +419,7 @@ export interface SwarmBusResponse {
   sessions?: SwarmBusSessionInfo[] | null;
   projects?: SwarmBusProjectStateInfo[] | null;
   queuedIdeas?: SwarmBusIdeaInfo[] | null;
+  subTasks?: ProjectSubTaskInfo[] | null;
 }
 
 export interface VirtualMasterSeatInfo {
@@ -434,6 +457,8 @@ export interface WorkspaceProjectPodInfo {
   queuedIdeas: SwarmBusIdeaInfo[];
   commits24hCount?: number;
   statusNotice?: string | null;
+  activeSubTasks?: ProjectSubTaskInfo[] | null;
+  familyCoverage?: TriFamilyCoverageInfo | null;
 }
 
 export interface ShippedCommitInfo {

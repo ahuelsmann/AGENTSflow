@@ -1,9 +1,14 @@
 import { FluentProvider } from '@fluentui/react-components';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { RecentShippedTimelineCard } from '../components/RecentShippedTimelineCard';
-import { VirtualProjectMastersBoard } from '../components/VirtualProjectMastersBoard';
+import {
+  PROJECT_GRID_COOKIE,
+  PROJECT_GRID_SLOT_COUNT,
+  VirtualProjectMastersBoard,
+  readProjectGridCookie
+} from '../components/VirtualProjectMastersBoard';
 import { mobaDarkTheme } from '../theme/mobaFluentTheme';
 import type { MultiWorkspaceSummary, WorkspaceProjectPodInfo } from '../types/dashboard';
 
@@ -171,6 +176,135 @@ function makeSummary(): MultiWorkspaceSummary {
   };
 }
 
+function clearGridPersistence() {
+  document.cookie = `${PROJECT_GRID_COOKIE}=; path=/; max-age=0`;
+  globalThis.localStorage?.removeItem(PROJECT_GRID_COOKIE);
+}
+
+function renderBoard(summary: MultiWorkspaceSummary) {
+  return render(
+    <FluentProvider theme={mobaDarkTheme}>
+      <VirtualProjectMastersBoard multiWorkspace={summary} nowMs={Date.now()} isDark />
+    </FluentProvider>
+  );
+}
+
+describe('VirtualProjectMastersBoard free-placement grid, sub-tasks and tri-family strip', () => {
+  beforeEach(clearGridPersistence);
+
+  it('uses the 6-slot 3x2 grid with default placement and collapses empty idle rows', () => {
+    renderBoard(makeSummary());
+    expect(PROJECT_GRID_SLOT_COUNT).toBe(6);
+    for (const [idx, name] of ['MOBAflow', 'SentiX', 'AISwarmX'].entries()) {
+      const slot = screen.getByTestId(`project-slot-${idx}`);
+      expect(within(slot).getByLabelText(`Virtual Project Master ${name}`)).toBeInTheDocument();
+    }
+    expect(screen.queryByText('Drop here')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reset Layout' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Move / })).toHaveLength(3);
+  });
+
+  it('swaps cards via drag & drop, persists the arrangement and resets the layout', () => {
+    renderBoard(makeSummary());
+    const dataTransfer = { setData: () => {}, getData: () => '0', effectAllowed: 'move', dropEffect: 'move' };
+    const first = screen.getByLabelText('Virtual Project Master MOBAflow');
+
+    fireEvent.dragStart(first, { dataTransfer });
+    expect(screen.getAllByText('Drop here').length).toBeGreaterThan(0);
+    fireEvent.drop(screen.getByTestId('project-slot-4'), { dataTransfer });
+
+    expect(
+      within(screen.getByTestId('project-slot-4')).getByLabelText('Virtual Project Master MOBAflow')
+    ).toBeInTheDocument();
+    expect(readProjectGridCookie()).toEqual([null, 'sentix', 'mobadev', null, 'mobaflow', null]);
+    expect(globalThis.localStorage.getItem(PROJECT_GRID_COOKIE)).toContain('mobaflow');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Layout' }));
+    expect(readProjectGridCookie()).toBeNull();
+    expect(
+      within(screen.getByTestId('project-slot-0')).getByLabelText('Virtual Project Master MOBAflow')
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reset Layout' })).not.toBeInTheDocument();
+  });
+
+  it('supports click/keyboard move via the grip button and restores a saved arrangement', async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderBoard(makeSummary());
+    const grip = screen.getByRole('button', { name: 'Move SentiX' });
+    grip.focus();
+    await user.keyboard('{Enter}');
+    expect(grip).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getAllByText('Place here').length).toBeGreaterThan(0);
+    await user.click(screen.getByRole('button', { name: 'Place in project slot 6' }));
+    expect(readProjectGridCookie()).toEqual(['mobaflow', null, 'mobadev', null, null, 'sentix']);
+
+    unmount();
+    renderBoard(makeSummary());
+    expect(
+      within(screen.getByTestId('project-slot-5')).getByLabelText('Virtual Project Master SentiX')
+    ).toBeInTheDocument();
+  });
+
+  it('renders the tri-family strip, Class L fast-path badge and parallel/sequential sub-tasks with +N more', () => {
+    const now = new Date().toISOString();
+    const task = (id: number, mode: string, status: string, family: string, model: string | null) => ({
+      id,
+      workspaceId: 'mobadev',
+      issueNumber: 70,
+      title: `Sub-task ${id}`,
+      executionMode: mode,
+      status,
+      assignedFamily: family,
+      assignedModel: model,
+      riskClass: 'M',
+      updatedAtUtc: now
+    });
+    const base = makeSummary();
+    const summary: MultiWorkspaceSummary = {
+      ...base,
+      projects: base.projects.map((pod) => {
+        if (pod.workspaceId === 'mobadev') {
+          return {
+            ...pod,
+            familyCoverage: { openAi: true, claude: true, gemini: false, riskClass: 'M' },
+            activeSubTasks: [
+              task(1, 'parallel', 'in_progress', 'openai', 'GPT-6.2 Sol'),
+              task(2, 'sequential', 'reviewing', 'claude', null),
+              task(3, 'parallel', 'pending', 'gemini', 'Gemini 4 Carbon'),
+              task(4, 'sequential', 'done', 'claude', 'Claude Sonnet 5.5'),
+              task(5, 'parallel', 'pending', 'claude', null)
+            ]
+          };
+        }
+        if (pod.workspaceId === 'sentix') {
+          return { ...pod, familyCoverage: { openAi: false, claude: true, gemini: false, riskClass: 'L' } };
+        }
+        return pod;
+      })
+    };
+    renderBoard(summary);
+
+    const pod = screen.getByLabelText('Virtual Project Master AISwarmX');
+    expect(screen.getByTestId('family-openai-mobadev')).toHaveAttribute('data-active', 'true');
+    expect(screen.getByTestId('family-claude-mobadev')).toHaveAttribute('data-active', 'true');
+    expect(screen.getByTestId('family-gemini-mobadev')).toHaveAttribute('data-active', 'false');
+    expect(within(pod).queryByText('Class L · Fast-Path')).not.toBeInTheDocument();
+    expect(
+      within(screen.getByLabelText('Virtual Project Master SentiX')).getByText('Class L · Fast-Path')
+    ).toBeInTheDocument();
+
+    expect(within(pod).getAllByTestId(/^subtask-/)).toHaveLength(4);
+    expect(within(pod).getByText('+1 more')).toBeInTheDocument();
+    expect(within(pod).getByText('GPT-6.2 Sol')).toBeInTheDocument();
+    expect(within(pod).getAllByText('Parallel').length).toBeGreaterThanOrEqual(2);
+    expect(within(pod).getAllByText('Sequential').length).toBeGreaterThanOrEqual(2);
+    for (const label of ['Active', 'Review', 'Pending', 'Done']) {
+      expect(within(pod).getAllByText(label).length).toBeGreaterThanOrEqual(1);
+    }
+    expect(within(pod).queryByText(/No active sub-tasks/)).not.toBeInTheDocument();
+  });
+});
+
 describe('VirtualProjectMastersBoard & RecentShippedTimelineCard', () => {
   it('renders 3 project pods, 3 seats per pod in P2 -> P1 -> P3 order, lead baton, worktrees and queued ideas', () => {
     const summary = makeSummary();
@@ -196,20 +330,13 @@ describe('VirtualProjectMastersBoard & RecentShippedTimelineCard', () => {
     expect(within(mobaflowPod).getByText('MOBAflow active goal')).toBeInTheDocument();
     expect(within(mobaflowPod).getByText('Decision: Keep PR-free fast slices')).toBeInTheDocument();
 
-    // Seats ordered P2 -> P1 -> P3 inside semantic list, with honest Idle / Standby — parked labels (no "0 tok")
-    const seatList = within(aiswarmxPod).getByRole('list', { name: 'AISwarmX Virtual Master Seats' });
-    const seatRows = within(seatList).getAllByTestId(/^seat-row-/);
-    expect(seatRows.map((el) => el.getAttribute('data-testid'))).toEqual([
-      'seat-row-codex',
-      'seat-row-claude-opus',
-      'seat-row-antigravity-gemini'
-    ]);
-    expect(within(aiswarmxPod).getByText('Building')).toBeInTheDocument();
-    expect(within(aiswarmxPod).getByText('Idle')).toBeInTheDocument();
-    expect(within(aiswarmxPod).getByText('Standby — parked')).toBeInTheDocument();
-    expect(screen.queryByText(/0 tok/i)).not.toBeInTheDocument();
-    expect(within(aiswarmxPod).getByText('Building 3x3 board · #68')).toBeInTheDocument();
-    expect(within(aiswarmxPod).getByText('feat/68-slice3-4-live-dashboard')).toBeInTheDocument();
+    // Streamlined card: no per-project seat list any more (Core Council sits globally in MonitorCards)
+    expect(screen.queryByRole('list', { name: /Virtual Master Seats/ })).not.toBeInTheDocument();
+    expect(screen.queryByTestId(/^seat-row-/)).not.toBeInTheDocument();
+    expect(within(aiswarmxPod).getByText('HEAD abc1234')).toBeInTheDocument();
+    expect(within(aiswarmxPod).getByText('Roter Faden')).toBeInTheDocument();
+    expect(within(aiswarmxPod).getByText('No active sub-tasks — ready for next issue decomposition')).toBeInTheDocument();
+    expect(within(aiswarmxPod).getByRole('group', { name: '3-Family Principle' })).toBeInTheDocument();
 
     // Queued ideas on SentiX
     expect(within(sentixPod).getByText('P1: Add latency sparkline (#88)')).toBeInTheDocument();

@@ -219,6 +219,26 @@ internal static class SwarmBusToolCatalog
                 ["issue_number"] = IntProp("Optional GitHub issue number linked when promoted."),
                 ["agent"] = StringProp("Creating agent identifier (alias: created_by; required for add).")
             },
+            ["action"]),
+
+        Tool(
+            "bus_subtasks",
+            "Decompose an issue into parallel or sequential sub-tasks assigned across the OpenAI, Claude and Gemini model families (list, add, update, clear_done).",
+            new JsonObject
+            {
+                ["action"] = EnumProp(["list", "add", "update", "clear_done"], "list"),
+                ["id"] = IntProp("Sub-task ID (required for update)."),
+                ["workspace_id"] = StringProp("Optional workspace scope (defaults to 'default', or '*' for list)."),
+                ["title"] = StringProp("Sub-task title (required for add)."),
+                ["issue_number"] = IntProp("Optional GitHub issue number."),
+                ["execution_mode"] = EnumProp(["parallel", "sequential"], "parallel"),
+                ["status"] = EnumProp(["pending", "in_progress", "reviewing", "done"], null),
+                ["assigned_family"] = EnumProp(["openai", "claude", "gemini"], "claude"),
+                ["assigned_model"] = StringProp("Optional assigned model, e.g. GPT-6.2 Sol, Claude Opus 5.5, Gemini 4 Carbon."),
+                ["role"] = StringProp("Optional role, e.g. Assessment, Implementation, Context/UI, Independent Review."),
+                ["owner_agent"] = StringProp("Optional owning agent identifier."),
+                ["risk_class"] = EnumProp(["H", "M", "L"], "M")
+            },
             ["action"])
     ];
 

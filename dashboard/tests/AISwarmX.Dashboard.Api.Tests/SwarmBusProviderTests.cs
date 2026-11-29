@@ -99,6 +99,67 @@ public sealed class SwarmBusProviderTests
     }
 
     [Fact]
+    public async Task ReadsProjectSubTasksIndependentlyAndToleratesMissingTableOrColumns()
+    {
+        using var fx = new TempDashboardFixture();
+        var now = DateTimeOffset.UtcNow.ToString("O");
+        var dbPath = Path.Combine(fx.RootPath, "MOBAdev", "swarm-bus-subtasks.db");
+        TempDashboardFixture.CreateSqliteDb(dbPath, $"""
+            CREATE TABLE messages (
+              id INTEGER PRIMARY KEY AUTOINCREMENT, created_at_utc TEXT NOT NULL, sender TEXT NOT NULL, recipient TEXT NOT NULL,
+              topic TEXT NOT NULL, body TEXT NOT NULL, pr_number INTEGER, issue_number INTEGER, priority TEXT NOT NULL DEFAULT 'normal',
+              reply_to_id INTEGER, status TEXT NOT NULL DEFAULT 'unread', acked_by TEXT, acked_at_utc TEXT);
+            CREATE TABLE locks (
+              id INTEGER PRIMARY KEY AUTOINCREMENT, agent TEXT NOT NULL, path_pattern TEXT NOT NULL UNIQUE, pr_number INTEGER,
+              claimed_at_utc TEXT NOT NULL, expires_at_utc TEXT NOT NULL);
+            CREATE TABLE project_subtasks (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              workspace_id TEXT NOT NULL,
+              issue_number INTEGER NULL,
+              title TEXT NOT NULL,
+              execution_mode TEXT NOT NULL DEFAULT 'parallel',
+              status TEXT NOT NULL DEFAULT 'pending',
+              assigned_family TEXT NOT NULL DEFAULT 'claude',
+              assigned_model TEXT NULL,
+              role TEXT NULL,
+              owner_agent TEXT NULL,
+              risk_class TEXT NOT NULL DEFAULT 'M',
+              created_at_utc TEXT NOT NULL,
+              updated_at_utc TEXT NOT NULL
+            );
+            INSERT INTO project_subtasks (workspace_id, issue_number, title, execution_mode, status, assigned_family, assigned_model, risk_class, created_at_utc, updated_at_utc)
+            VALUES ('aiswarmx', 42, 'Schema', 'sequential', 'in_progress', 'openai', 'GPT-6.2 Sol', 'H', '{now}', '{now}');
+            """);
+
+        var paths = new ResolvedDashboardPaths(
+            fx.MobaDevPath, fx.MobaFlowPath, fx.ClaudeHomePath, fx.CodexHomePath,
+            fx.AntigravityHomePath, fx.GeminiConfigPath, string.Empty, dbPath);
+        var result = await new SwarmBusProvider().GetSwarmBusAsync(paths, CancellationToken.None);
+
+        var task = Assert.Single(result.SubTasks!);
+        Assert.Equal("aiswarmx", task.WorkspaceId);
+        Assert.Equal(42, task.IssueNumber);
+        Assert.Equal("sequential", task.ExecutionMode);
+        Assert.Equal("openai", task.AssignedFamily);
+        Assert.Equal("H", task.RiskClass);
+
+        var badDb = Path.Combine(fx.RootPath, "MOBAdev", "swarm-bus-subtasks-bad.db");
+        TempDashboardFixture.CreateSqliteDb(badDb, """
+            CREATE TABLE messages (
+              id INTEGER PRIMARY KEY AUTOINCREMENT, created_at_utc TEXT NOT NULL, sender TEXT NOT NULL, recipient TEXT NOT NULL,
+              topic TEXT NOT NULL, body TEXT NOT NULL, pr_number INTEGER, issue_number INTEGER, priority TEXT NOT NULL DEFAULT 'normal',
+              reply_to_id INTEGER, status TEXT NOT NULL DEFAULT 'unread', acked_by TEXT, acked_at_utc TEXT);
+            CREATE TABLE locks (
+              id INTEGER PRIMARY KEY AUTOINCREMENT, agent TEXT NOT NULL, path_pattern TEXT NOT NULL UNIQUE, pr_number INTEGER,
+              claimed_at_utc TEXT NOT NULL, expires_at_utc TEXT NOT NULL);
+            CREATE TABLE project_subtasks (id INTEGER PRIMARY KEY, title TEXT);
+            """);
+        var bad = await new SwarmBusProvider().GetSwarmBusAsync(paths with { SwarmBusDbPath = badDb }, CancellationToken.None);
+        Assert.Empty(bad.SubTasks!);
+        Assert.Equal("degraded", bad.Source.Status);
+    }
+
+    [Fact]
     public async Task ReadsWorkspaceIdFromV2DatabaseWhenColumnExists()
     {
         using var fx = new TempDashboardFixture();

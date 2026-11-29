@@ -50,6 +50,7 @@ public sealed class MultiWorkspaceProvider
         var queuedIdeas = swarmBus?.QueuedIdeas ?? [];
         var activeLocks = swarmBus?.ActiveLocks ?? [];
         var recentMessages = swarmBus?.RecentMessages ?? [];
+        var allSubTasks = swarmBus?.SubTasks ?? [];
 
         var pods = new List<WorkspaceProjectPodInfo>(resolvedWorkspaces.Count);
         var allShipped24h = new List<ShippedCommitInfo>();
@@ -96,6 +97,13 @@ public sealed class MultiWorkspaceProvider
                 .ToList();
 
             var seats = BuildSeats(wsSessions, wsProjectState, wsLocks, wsMessages, now);
+            var wsSubTasks = allSubTasks
+                .Where(t => WorkspaceMatches(t.WorkspaceId, ws.WorkspaceId, ws.IsDefault, totalPods))
+                .OrderBy(t => string.Equals(t.Status, "done", StringComparison.OrdinalIgnoreCase) ? 1 : 0)
+                .ThenByDescending(t => t.UpdatedAtUtc)
+                .ThenByDescending(t => t.Id)
+                .ToList();
+            var familyCoverage = BuildFamilyCoverage(wsSubTasks, wsSessions);
 
             pods.Add(new WorkspaceProjectPodInfo(
                 WorkspaceId: ws.WorkspaceId,
@@ -116,7 +124,9 @@ public sealed class MultiWorkspaceProvider
                 QueuedIdeaCount: wsIdeas.Count,
                 QueuedIdeas: wsIdeas,
                 Commits24hCount: git.Commits24hCount,
-                StatusNotice: git.StatusNotice));
+                StatusNotice: git.StatusNotice,
+                ActiveSubTasks: wsSubTasks,
+                FamilyCoverage: familyCoverage));
         }
 
         var orderedCommits = allShipped24h
@@ -748,6 +758,66 @@ public sealed class MultiWorkspaceProvider
 
         var detail = string.IsNullOrWhiteSpace(result.StdErr) ? $"exit {result.ExitCode}" : result.StdErr.Trim();
         return $"{operation} failed ({detail})";
+    }
+
+    internal static TriFamilyCoverageInfo BuildFamilyCoverage(
+        IReadOnlyList<ProjectSubTaskInfo> subTasks,
+        IReadOnlyList<SwarmBusSessionInfo> sessions)
+    {
+        var openAi = false;
+        var claude = false;
+        var gemini = false;
+
+        void Mark(string? family)
+        {
+            switch (family?.Trim().ToLowerInvariant())
+            {
+                case "openai": openAi = true; break;
+                case "claude": claude = true; break;
+                case "gemini": gemini = true; break;
+            }
+        }
+
+        foreach (var task in subTasks)
+        {
+            Mark(task.AssignedFamily);
+        }
+
+        foreach (var session in sessions)
+        {
+            if (string.Equals(session.EffectiveState, "idle", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var model = session.Model ?? string.Empty;
+            if (model.Contains("gpt", StringComparison.OrdinalIgnoreCase) ||
+                model.Contains("codex", StringComparison.OrdinalIgnoreCase))
+            {
+                openAi = true;
+            }
+            else if (model.Contains("claude", StringComparison.OrdinalIgnoreCase) ||
+                     model.Contains("opus", StringComparison.OrdinalIgnoreCase) ||
+                     model.Contains("sonnet", StringComparison.OrdinalIgnoreCase) ||
+                     model.Contains("haiku", StringComparison.OrdinalIgnoreCase))
+            {
+                claude = true;
+            }
+            else if (model.Contains("gemini", StringComparison.OrdinalIgnoreCase))
+            {
+                gemini = true;
+            }
+        }
+
+        var risk = "M";
+        if (subTasks.Count > 0)
+        {
+            risk = subTasks.Any(t => string.Equals(t.RiskClass, "H", StringComparison.OrdinalIgnoreCase)) ? "H"
+                : subTasks.All(t => string.Equals(t.RiskClass, "L", StringComparison.OrdinalIgnoreCase)) ? "L"
+                : "M";
+        }
+
+        return new TriFamilyCoverageInfo(openAi, claude, gemini, risk);
     }
 
     private static List<VirtualMasterSeatInfo> BuildSeats(

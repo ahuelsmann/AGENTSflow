@@ -29,3 +29,12 @@ Run on Windows PowerShell:
 ```
 
 Expected output lists `head-of-ai-strategy`, `head-of-mobanews`, and `head-of-ui-ux`.
+
+## Core Council, sub-tasks and tri-family governance (`AISwarmX v4.2.0`)
+
+The standing agents form a **4-Agent Sessionless Core Council** (`GPT-6.2 Sol`, `Claude Opus 5.5` [Claude Code], `Claude Opus 5.5` [Antigravity Fallback], `Gemini 4 Carbon`). They are invoked on demand, so no linked tool sessions are required and Omni-Entry from any tool lands in the Council through `SwarmBus`.
+
+- Issues are decomposed into parallel and sequential sub-tasks with `bus_subtasks` (`list` | `add` | `update` | `clear_done`) using only the positive-allowlist sub-agents: `GPT-6.2 Sol`, `GPT-6.2 Astra`, `Claude Opus 5.5`, `Claude Sonnet 5.5`, `Claude Haiku 4.5` (`Explore`), `Gemini 4 Carbon`, `Gemini 4 Hydrogen`, `GPT-OSS 120B` (`Fable 5.2` is prohibited).
+- Class `H` and `M` issues must cover all 3 Frontier families (`OpenAI` + `Claude` + `Gemini`); Class `L` may use the single-family fast-path.
+
+See [Omni-Entry protocol](../docs/omni-entry-virtual-masters.md) for the full rules.

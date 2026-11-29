@@ -5,6 +5,14 @@ All notable changes to **AISwarmX** (formerly **MOBAdev**) and the local **AISwa
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning follows [Semantic Versioning](https://semver.org/) within **Gen#4** (`4.0.0+`; Gen#3 covered `3.0.0–3.18.0`, and earlier MOBAflow AI setups predate this repository as Gen#1 and Gen#2).
 
+## [4.2.0] - 2026-11-29
+
+### Added & Changed
+- **SwarmBus v2.2 sub-tasks (`AISwarmX.SwarmBus.Core` / `.Mcp`):** new backward-compatible SQLite table `project_subtasks` (+ index `IX_project_subtasks_workspace_status`), store methods `UpsertOrAddSubTask`, `UpdateSubTaskStatus`, `ListSubTasks`, `ClearCompletedSubTasks`, MCP tool `bus_subtasks` (`list` | `add` | `update` | `clear_done`) and `--cli subtasks`. Sub-tasks carry `execution_mode` (`parallel` | `sequential`), `assigned_family` (`openai` | `claude` | `gemini`) and `risk_class` (`H` | `M` | `L`).
+- **Sessionless 4-Agent Core Council:** canonical names `GPT-6.2 Sol` (P2), `Claude Opus 5.5` (P1, Claude Code), `Claude Opus 5.5 (Fallback)` (P1, Antigravity) and `Gemini 4 Carbon` (P3) without `AiSwarmX ...` prefixes; legacy session names are still matched. Monitors report `idle` with `Sessionless on-demand ready.` when the tool home exists but no interactive session is open, and `offline` only when the home directory is missing. `MonitorCards` shows `Core Council · 4 Sessionless Lead Agents`, `Ready · On-Demand` and `Standby · Fallback`, with no false offline warnings.
+- **Free-placement project grid:** `VirtualProjectMastersBoard` uses a 3×2 six-slot drag-and-drop grid (cookie/localStorage `aiswarmx_project_grid_v1`, `Reset Layout`) and drops the per-project seat list in favour of the 3-family strip (`OpenAI` · `Claude` · `Gemini`, `Class L · Fast-Path`), Roter Faden and Parallel/Sequential sub-task rows. API: `ProjectSubTaskInfo`, `TriFamilyCoverageInfo`, `WorkspaceProjectPodInfo.ActiveSubTasks` / `FamilyCoverage`, live-broadcast fingerprint includes sub-tasks.
+- **Governance & docs:** Omni-Entry, delivery workflow, agent README and Antigravity rules codify the sessionless Core Council, issue decomposition via `bus_subtasks` and the mandatory Tri-Family role principle (Class H/M: OpenAI + Claude + Gemini; Class L: fast-path). `ArchitectureDiagramsView` shows Core Council → Sub-Tasks → 3 Project Workspaces.
+
 ## [4.1.0] - 2026-11-29
 
 ### Added & Changed

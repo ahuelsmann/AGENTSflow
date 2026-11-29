@@ -211,9 +211,24 @@ internal static class CliRunner
                 CopyOptionalString(flags, args, "agent", "agent", "created-by", "created_by");
                 return ("bus_ideas", args);
 
+            case "subtasks":
+                args["action"] = GetSingle(flags, "action") ?? "list";
+                CopyOptionalString(flags, args, "id", "id");
+                CopyOptionalString(flags, args, "workspace-id", "workspace_id");
+                CopyOptionalString(flags, args, "title", "title");
+                CopyOptionalString(flags, args, "status", "status");
+                CopyOptionalString(flags, args, "issue-number", "issue_number", "issue");
+                CopyOptionalString(flags, args, "execution-mode", "execution_mode");
+                CopyOptionalString(flags, args, "assigned-family", "assigned_family", "family");
+                CopyOptionalString(flags, args, "assigned-model", "assigned_model", "model");
+                CopyOptionalString(flags, args, "role", "role");
+                CopyOptionalString(flags, args, "owner-agent", "owner_agent", "agent");
+                CopyOptionalString(flags, args, "risk-class", "risk_class");
+                return ("bus_subtasks", args);
+
             default:
                 throw new ArgumentException(
-                    $"Unknown CLI command '{subcommand}'. Expected: send, inbox, ack, locks, review-claim, queue, status, wait, start-work, sessions, project-sync, ideas, import-legacy.");
+                    $"Unknown CLI command '{subcommand}'. Expected: send, inbox, ack, locks, review-claim, queue, status, wait, start-work, sessions, project-sync, ideas, subtasks, import-legacy.");
         }
     }
 

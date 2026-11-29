@@ -278,6 +278,25 @@ public sealed class SwarmLiveBroadcastService(
             {
                 sb.Append(';').Append("idea:").Append(idea.Id).Append(':').Append(idea.Priority).Append(':').Append(idea.Title);
             }
+
+            foreach (var task in pod.ActiveSubTasks ?? [])
+            {
+                sb.Append(';').Append("st:").Append(task.Id)
+                  .Append(':').Append(task.Status)
+                  .Append(':').Append(task.ExecutionMode)
+                  .Append(':').Append(task.AssignedFamily)
+                  .Append(':').Append(task.RiskClass)
+                  .Append(':').Append(task.Title);
+            }
+
+            if (pod.FamilyCoverage is { } fc)
+            {
+                sb.Append(';').Append("fam:")
+                  .Append(fc.OpenAi ? '1' : '0')
+                  .Append(fc.Claude ? '1' : '0')
+                  .Append(fc.Gemini ? '1' : '0')
+                  .Append(fc.RiskClass);
+            }
         }
 
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString()));

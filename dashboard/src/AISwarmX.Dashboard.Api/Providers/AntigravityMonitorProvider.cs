@@ -16,22 +16,24 @@ public sealed partial class AntigravityMonitorProvider
 {
     private const int TailReadBytes = 512 * 1024;
     private const string ArgonMonitorId = "antigravity-monitor";
-    private const string ArgonDisplayName = "AiSwarmX Antigravity Gemini";
+    private const string ArgonDisplayName = "Gemini 4 Carbon";
+    private const string LegacyAiSwarmXGeminiDisplayName = "AiSwarmX Antigravity Gemini";
     private const string LegacyArgonHeadName = "Argon Head";
     private const string LegacyDisplayName = "Antigravity Monitor";
     private const string AiSwarmXNamespacePrefix = "AiSwarmX ";
     private const string MobaNamespacePrefix = "MOBAi ";
     private const string MobaAltPrefix = "MOBA ";
-    private const string ArgonRole = "Head of AI Strategy";
+    private const string ArgonRole = "System Context, UI/UX & Orchestration";
     private const string ArgonProfile = "P3";
     private const string DefaultArgonModel = "Gemini 4 Carbon";
     private const string LegacyDesktopModel = "Orchestrator (Neon)";
 
     private const string OpusMonitorId = "antigravity-opus-head";
-    private const string OpusDisplayName = "AiSwarmX Antigravity Opus";
+    private const string OpusDisplayName = "Claude Opus 5.5 (Fallback)";
+    private const string LegacyAiSwarmXOpusDisplayName = "AiSwarmX Antigravity Opus";
     private const string LegacyMobaiOpusDisplayName = "MOBAi Antigravity Opus";
     private const string LegacyOpusHeadName = "Opus Head";
-    private const string OpusRole = "Acting COO & Opus Orchestrator";
+    private const string OpusRole = "Fallback COO · Quota Reserve";
     private const string OpusProfile = "P1";
     private const string DefaultOpusModel = "Claude Opus 5.5";
 
@@ -83,14 +85,24 @@ public sealed partial class AntigravityMonitorProvider
         var now = _timeProvider.GetUtcNow();
 
         var dbPath = Path.Combine(paths.AntigravityHomePath, "conversation_summaries.db");
-        if (!File.Exists(dbPath))
+        if (!Directory.Exists(paths.AntigravityHomePath))
         {
             IReadOnlyList<MonitorInfo> missing =
             [
-                Unavailable(ArgonMonitorId, ArgonDisplayName, ArgonRole, ArgonProfile, now, "unavailable", "Antigravity database (conversation_summaries.db) not found.", defaultModel: null),
-                Unavailable(OpusMonitorId, OpusDisplayName, OpusRole, OpusProfile, now, "unavailable", "Antigravity database (conversation_summaries.db) not found.", defaultModel: DefaultOpusModel)
+                Unavailable(ArgonMonitorId, ArgonDisplayName, ArgonRole, ArgonProfile, now, "unavailable", "Antigravity home directory not found.", defaultModel: null),
+                Unavailable(OpusMonitorId, OpusDisplayName, OpusRole, OpusProfile, now, "unavailable", "Antigravity home directory not found.", defaultModel: DefaultOpusModel)
             ];
             return Task.FromResult(missing);
+        }
+
+        if (!File.Exists(dbPath))
+        {
+            IReadOnlyList<MonitorInfo> ready =
+            [
+                Ready(ArgonMonitorId, ArgonDisplayName, ArgonRole, ArgonProfile, now, DefaultArgonModel),
+                Ready(OpusMonitorId, OpusDisplayName, OpusRole, OpusProfile, now, DefaultOpusModel)
+            ];
+            return Task.FromResult(ready);
         }
 
         try
@@ -121,7 +133,7 @@ public sealed partial class AntigravityMonitorProvider
 
             var extraSessionCount = Math.Max(0, summaryData.MobaDesktopConversations.Count - (argonSelected is not null ? 1 : 0) - (opusSelected is not null ? 1 : 0));
             var extraNotice = summaryData.MobaDesktopConversations.Count > 2
-                ? $"{summaryData.MobaDesktopConversations.Count} AiSwarmX Antigravity sessions found in summaries (target: 2: {ArgonDisplayName} + {OpusDisplayName})."
+                ? $"{summaryData.MobaDesktopConversations.Count} Antigravity sessions found in summaries (target: 2: {ArgonDisplayName} + {OpusDisplayName})."
                 : null;
 
             var candidateIds = BuildCandidateRootIds(argonSelected?.Id, opusSelected?.Id);
@@ -239,8 +251,8 @@ public sealed partial class AntigravityMonitorProvider
             emptySet);
         return
         [
-            Unavailable(ArgonMonitorId, ArgonDisplayName, ArgonRole, ArgonProfile, now, "ok", $"No {ArgonDisplayName} session found.", scopedRunning.Count, activeSubAgentsByModel: emptyArgonByModel),
-            Unavailable(OpusMonitorId, OpusDisplayName, OpusRole, OpusProfile, now, "ok", $"No {OpusDisplayName} session found.", defaultModel: DefaultOpusModel)
+            Ready(ArgonMonitorId, ArgonDisplayName, ArgonRole, ArgonProfile, now, DefaultArgonModel, scopedRunning.Count, emptyArgonByModel),
+            Ready(OpusMonitorId, OpusDisplayName, OpusRole, OpusProfile, now, DefaultOpusModel)
         ];
     }
 
@@ -288,15 +300,13 @@ public sealed partial class AntigravityMonitorProvider
     {
         if (argonSelected is null)
         {
-            return Unavailable(
+            return Ready(
                 ArgonMonitorId,
                 ArgonDisplayName,
                 ArgonRole,
                 ArgonProfile,
                 context.Now,
-                "ok",
-                $"No {ArgonDisplayName} session found.",
-                activeSubAgentCount: 0);
+                DefaultArgonModel);
         }
 
         var legacyMatched = string.Equals(argonSelected.Title.Trim(), LegacyDisplayName, StringComparison.OrdinalIgnoreCase);
@@ -334,16 +344,13 @@ public sealed partial class AntigravityMonitorProvider
     {
         if (opusSelected is null)
         {
-            return Unavailable(
+            return Ready(
                 OpusMonitorId,
                 OpusDisplayName,
                 OpusRole,
                 OpusProfile,
                 context.Now,
-                "ok",
-                $"No {OpusDisplayName} session found.",
-                activeSubAgentCount: 0,
-                defaultModel: DefaultOpusModel);
+                DefaultOpusModel);
         }
 
         var model = InspectConversationModel(
@@ -890,7 +897,9 @@ public sealed partial class AntigravityMonitorProvider
             return false;
         }
 
-        return trimmed.StartsWith(AiSwarmXNamespacePrefix, StringComparison.OrdinalIgnoreCase) ||
+        return string.Equals(trimmed, ArgonDisplayName, StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(trimmed, OpusDisplayName, StringComparison.OrdinalIgnoreCase) ||
+               trimmed.StartsWith(AiSwarmXNamespacePrefix, StringComparison.OrdinalIgnoreCase) ||
                trimmed.StartsWith(MobaNamespacePrefix, StringComparison.OrdinalIgnoreCase) ||
                trimmed.StartsWith(MobaAltPrefix, StringComparison.OrdinalIgnoreCase) ||
                string.Equals(trimmed, LegacyArgonHeadName, StringComparison.OrdinalIgnoreCase) ||
@@ -912,7 +921,8 @@ public sealed partial class AntigravityMonitorProvider
     private static int GetOpusPriorityRank(string title)
     {
         var trimmed = title.Trim();
-        if (string.Equals(trimmed, OpusDisplayName, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(trimmed, OpusDisplayName, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(trimmed, LegacyAiSwarmXOpusDisplayName, StringComparison.OrdinalIgnoreCase))
         {
             return 6;
         }
@@ -943,7 +953,8 @@ public sealed partial class AntigravityMonitorProvider
     private static int GetGeminiPriorityRank(string title)
     {
         var trimmed = title.Trim();
-        if (string.Equals(trimmed, ArgonDisplayName, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(trimmed, ArgonDisplayName, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(trimmed, LegacyAiSwarmXGeminiDisplayName, StringComparison.OrdinalIgnoreCase))
         {
             return 7;
         }
@@ -977,6 +988,33 @@ public sealed partial class AntigravityMonitorProvider
                string.Equals(trimmed, LegacyDisplayName, StringComparison.OrdinalIgnoreCase)
             ? 1
             : 0;
+    }
+
+    private static MonitorInfo Ready(
+        string id,
+        string displayName,
+        string role,
+        string profile,
+        DateTimeOffset now,
+        string defaultModel,
+        int activeSubAgentCount = 0,
+        IReadOnlyDictionary<string, int>? activeSubAgentsByModel = null)
+    {
+        return new MonitorInfo(
+            Id: id,
+            DisplayName: displayName,
+            Role: role,
+            Profile: profile,
+            Tool: Tool,
+            State: "idle",
+            Model: defaultModel,
+            LastActivityUtc: null,
+            RateLimitResetLabel: null,
+            ActiveSessionCount: 0,
+            AutomationStatus: null,
+            Source: new SourceHealth("ok", now, "Sessionless on-demand ready."),
+            ActiveSubAgentCount: activeSubAgentCount,
+            ActiveSubAgentsByModel: activeSubAgentsByModel);
     }
 
     private static MonitorInfo Unavailable(

@@ -38,3 +38,10 @@ Roles define domain responsibilities and survive model updates (`Role != single 
 ## Restore the setup
 
 Use the [rebuild runbook](rebuild.md) and [versioned agents guide](../agents/README.md) to configure each role on a new machine. In a MOBAflow checkout, follow the project's [AGENTS.md](https://github.com/ahuelsmann/MOBAflow/blob/main/AGENTS.md), Claude entry point and repository skill paths. For each tool, verify the effective instructions and loaded skill revision separately. The [setup inventory](setup-inventory.md) tracks the remaining verification. App, device and hardware actions require explicit maintainer authorization.
+
+## Decompose issues for the Core Council
+
+The **4-Agent Sessionless Core Council** (`GPT-6.2 Sol`, `Claude Opus 5.5` [Claude Code], `Claude Opus 5.5` [Antigravity Fallback], `Gemini 4 Carbon`) needs no linked tool sessions; Omni-Entry from any tool lands in the Council via `SwarmBus`.
+
+1. When an issue moves to Ready, the Council decomposes it into **parallel and sequential sub-tasks** and records them with `bus_subtasks` (`add`, then `update` as `status` moves `pending` -> `in_progress` -> `reviewing` -> `done`; `clear_done` after merge). Use only allowlisted sub-agents: `GPT-6.2 Sol`, `GPT-6.2 Astra`, `Claude Opus 5.5`, `Claude Sonnet 5.5`, `Claude Haiku 4.5` (`Explore`), `Gemini 4 Carbon`, `Gemini 4 Hydrogen`, `GPT-OSS 120B`; `Fable 5.2` is prohibited.
+2. **Mandatory Tri-Family Role Principle:** Class `H` and `M` issues cover `OpenAI` + `Claude` + `Gemini` across Assessment/Architecture, Implementation, Context/UI/UX and Independent Review. Class `L` micro-changes may use the single-family fast-path.

@@ -1,4 +1,4 @@
-# Omni-Entry Virtual Project Master Protocol (`SwarmBus v2.1`, Issue #68)
+# Omni-Entry Virtual Project Master Protocol (`SwarmBus v2.2`, Issue #68)
 
 This document defines the standing **3×3 Virtual Project Master Matrix**, **Omni-Entry (`Lead-on-Input`) Turn Lifecycle**, **Quick-Capture Idea Queue**, **Subscription-Aware Quota Routing**, and **Advisory Cross-Project Bridge** across **ChatGPT Codex**, **Claude Code**, and **Antigravity**.
 
@@ -163,3 +163,30 @@ pwsh -NoProfile -File scripts/Start-ProjectMasters.ps1 -AutoLaunchCli           
 - **Safe by default:** without `-AutoLaunchCli` only the shell opens; you start the CLI yourself. No secrets are read or passed.
 - Repo paths come from `presets/mobaflow.swarm.json`; `${SWARM_REPOS_ROOT}` is taken from the environment or inferred as the nearest ancestor containing `MOBAdev`. Paths that are unresolved, contain shell metacharacters or `..`, do not exist, or fall outside the repos root are skipped with a warning.
 - Requires `wt.exe` (Windows Terminal); `-DryRun` only warns if it is missing.
+
+---
+
+## 7. Sessionless 4-Agent Core Council, Sub-Task Decomposition & Tri-Family Principle (`SwarmBus v2.2`, `AISwarmX v4.2.0`)
+
+### 7.1 4-Agent Sessionless Core Council
+
+The standing coordination layer is a global **Core Council** of 4 lead agents. They run **sessionlessly on demand** (`codex exec`, `claude -p --model opus`, Antigravity HTTP / sub-agents), so **no linked interactive tool session is required**. Omni-Entry from any tool or window lands in the Core Council through `SwarmBus` (`bus_project_sync(action="claim-turn", ...)`).
+
+| Council seat (`monitor id`) | Display name | Profile | Tool | Role |
+| :--- | :--- | :--- | :--- | :--- |
+| `codex-monitor` | `GPT-6.2 Sol` | `P2` | ChatGPT Codex | Technical Director & Architecture |
+| `claude-monitor` | `Claude Opus 5.5` | `P1` | Claude Code | Chief Operating Officer & Synthesis |
+| `antigravity-opus-head` | `Claude Opus 5.5 (Fallback)` | `P1` | Antigravity | Fallback COO · Quota Reserve |
+| `antigravity-monitor` | `Gemini 4 Carbon` | `P3` | Antigravity | System Context, UI/UX & Orchestration |
+
+The dashboard reports a council seat as `idle` (`Ready · On-Demand`, `Standby · Fallback` for the Antigravity Opus fallback) whenever the tool's home directory exists and no quota pause is active. It reports `offline` only when the tool's home directory itself is missing. Legacy session names (`AiSwarmX Claude Opus`, `MOBAi Claude Opus`, `Claude Head`, ...) are still recognized.
+
+### 7.2 Issue Decomposition into Parallel & Sequential Sub-Tasks (`bus_subtasks`)
+
+The Core Council decomposes every `H`/`M` issue into sub-tasks recorded in `project_subtasks` via `bus_subtasks` (`action`: `list` | `add` | `update` | `clear_done`; CLI: `--cli subtasks`). Each sub-task has an `execution_mode` (`parallel` | `sequential`), `status` (`pending` | `in_progress` | `reviewing` | `done`), `assigned_family` (`openai` | `claude` | `gemini`), optional `assigned_model`, `role`, `owner_agent`, and `risk_class` (`H` | `M` | `L`).
+
+Sub-agents are selected only from this **positive allowlist**: `GPT-6.2 Sol`, `GPT-6.2 Astra`, `Claude Opus 5.5`, `Claude Sonnet 5.5`, `Claude Haiku 4.5` (read-only `Explore` only), `Gemini 4 Carbon`, `Gemini 4 Hydrogen`, `GPT-OSS 120B`. **`Claude Fable 5.2` is prohibited.**
+
+### 7.3 Mandatory Tri-Family Role Principle (`OpenAI` + `Claude` + `Gemini`)
+
+`Class H` and `Class M` issues must involve **all 3 Frontier families** across role-based work: Assessment / Architecture, Implementation, Context / UI / UX, and Independent Review. `Class L` micro-changes may use the single-family fast-path. The dashboard project cards show the family strip (`OpenAI` · `Claude` · `Gemini`, or `Class L · Fast-Path`) computed from the workspace sub-tasks and recent session activity.

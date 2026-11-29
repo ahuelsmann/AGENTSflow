@@ -625,7 +625,7 @@ export function MonitorCards({
       <Card
         className={styles.triadHeaderCard}
         appearance="filled"
-        aria-label="Decision and Steering Triad selection panel"
+        aria-label="Core Council selection panel"
         style={{ borderLeft: `3px solid ${triadAccent.solid}` }}
       >
         <div className={styles.triadHeaderRow}>
@@ -636,12 +636,12 @@ export function MonitorCards({
               isDark={isDark}
               size="sm"
             />
-            <h3 className={styles.triadTitle}>Decision &amp; Steering Triad</h3>
+            <h3 className={styles.triadTitle}>Core Council · 4 Sessionless Lead Agents</h3>
             <GlossaryTooltip term="Triad" iconOnly />
             <Text size={200} style={{ color: tokens.colorNeutralForeground2 }}>
               {movingSlotIndex !== null
                 ? 'Select a target slot (2×3 grid) to place or swap the tile, or click the move icon again to cancel.'
-                : '4 Root Orchestrators · Drag or use grip to customize layout'}
+                : 'Omni-Entry across Codex, Claude Code & Antigravity · Drag or use grip to customize layout'}
             </Text>
           </div>
 
@@ -856,9 +856,8 @@ export function MonitorCards({
                             </GlossaryTooltip>
                           </div>
                           <MonitorStateBadge
+                            monitorId={monitor.id}
                             state={monitor.state}
-                            lastActivityUtc={monitor.lastActivityUtc}
-                            nowMs={nowMs}
                           />
                         </div>
 
@@ -1021,16 +1020,11 @@ export function formatIdleStateLabel(
 }
 
 interface MonitorStateBadgeProps {
+  monitorId?: string;
   state: string;
-  lastActivityUtc?: string | null;
-  nowMs: number;
 }
 
-function MonitorStateBadge({
-  state,
-  lastActivityUtc,
-  nowMs
-}: Readonly<MonitorStateBadgeProps>) {
+function MonitorStateBadge({ monitorId, state }: Readonly<MonitorStateBadgeProps>) {
   switch (state) {
     case 'busy':
       return (
@@ -1042,15 +1036,10 @@ function MonitorStateBadge({
         </Badge>
       );
     case 'idle':
-      return (
-        <Badge appearance="tint" color="subtle" shape="rounded" icon={<Clock16Regular />}>
-          {formatIdleStateLabel(lastActivityUtc, nowMs)}
-        </Badge>
-      );
     case 'standby':
       return (
         <Badge appearance="tint" color="success" shape="rounded" icon={<CheckmarkCircle16Regular />}>
-          Standby
+          {monitorId === 'antigravity-opus-head' ? 'Standby · Fallback' : 'Ready · On-Demand'}
         </Badge>
       );
     case 'rate_limited':

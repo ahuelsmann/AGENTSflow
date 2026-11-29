@@ -119,6 +119,7 @@ public class SwarmBusProvider
             var sessions = ReadSessions(connection, now, notices);
             var projects = ReadProjects(connection, now, notices);
             var queuedIdeas = ReadQueuedIdeas(connection, now, notices);
+            var subTasks = ReadSubTasks(connection, now, notices);
 
             var source = notices.Count > 0
                 ? new SourceHealth("degraded", now, string.Join(" | ", notices))
@@ -133,7 +134,8 @@ public class SwarmBusProvider
                 Source: source,
                 Sessions: sessions,
                 Projects: projects,
-                QueuedIdeas: queuedIdeas));
+                QueuedIdeas: queuedIdeas,
+                SubTasks: subTasks));
         }
         catch (SqliteException ex) when (SqliteReadOnlyHelper.IsBusyOrLocked(ex))
         {
@@ -399,6 +401,67 @@ public class SwarmBusProvider
         catch (SqliteException ex)
         {
             notices.Add($"project_ideas read degraded: {ex.Message}");
+            return [];
+        }
+    }
+
+    private static List<ProjectSubTaskInfo> ReadSubTasks(
+        SqliteConnection connection,
+        DateTimeOffset now,
+        List<string> notices)
+    {
+        if (!SqliteMasterHasTable(connection, "project_subtasks"))
+        {
+            return [];
+        }
+
+        try
+        {
+            var cols = GetTableColumns(connection, "project_subtasks");
+            string[] required = ["id", "workspace_id", "title", "execution_mode", "status", "assigned_family", "risk_class", "updated_at_utc"];
+            if (required.Any(c => !cols.Contains(c)))
+            {
+                notices.Add("project_subtasks schema missing required columns.");
+                return [];
+            }
+
+            string Opt(string col) => cols.Contains(col) ? col : "NULL";
+
+            var list = new List<ProjectSubTaskInfo>();
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = $"""
+                SELECT id, workspace_id, {Opt("issue_number")}, title, execution_mode, status,
+                       assigned_family, {Opt("assigned_model")}, {Opt("role")}, {Opt("owner_agent")},
+                       risk_class, updated_at_utc
+                FROM project_subtasks
+                ORDER BY updated_at_utc DESC, id DESC
+                LIMIT 200
+                """;
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                string Str(int i, string fallback = "") => reader.IsDBNull(i) ? fallback : reader.GetString(i);
+                string? NStr(int i) => reader.IsDBNull(i) ? null : reader.GetString(i);
+                list.Add(new ProjectSubTaskInfo(
+                    Id: reader.GetInt64(0),
+                    WorkspaceId: Str(1),
+                    IssueNumber: reader.IsDBNull(2) ? null : reader.GetInt32(2),
+                    Title: Str(3),
+                    ExecutionMode: Str(4, "parallel"),
+                    Status: Str(5, "pending"),
+                    AssignedFamily: Str(6, "claude"),
+                    AssignedModel: NStr(7),
+                    Role: NStr(8),
+                    OwnerAgent: NStr(9),
+                    RiskClass: Str(10, "M"),
+                    UpdatedAtUtc: ParseUtc(Str(11), now)));
+            }
+
+            return list;
+        }
+        catch (SqliteException ex)
+        {
+            notices.Add($"project_subtasks read degraded: {ex.Message}");
             return [];
         }
     }

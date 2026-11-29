@@ -17,13 +17,14 @@ public sealed partial class ClaudeMonitorProvider
     private const int TailReadBytes = 64 * 1024;
     private static readonly TimeSpan SubAgentActiveWindow = TimeSpan.FromMinutes(2);
     private const string MonitorId = "claude-monitor";
-    private const string DisplayName = "AiSwarmX Claude Opus";
+    private const string DisplayName = "Claude Opus 5.5";
+    private const string LegacyAiSwarmXDisplayName = "AiSwarmX Claude Opus";
     private const string LegacyHeadDisplayName = "Claude Head";
     private const string LegacyMonitorDisplayName = "Claude Monitor";
     private const string AiSwarmXNamespacePrefix = "AiSwarmX ";
     private const string MobaNamespacePrefix = "MOBAi ";
     private const string MobaAltPrefix = "MOBA ";
-    private const string Role = "Chief Operating Officer (COO)";
+    private const string Role = "Chief Operating Officer & Synthesis";
     private const string Profile = "P1";
     private const string Tool = "Claude Code";
 
@@ -109,10 +110,26 @@ public sealed partial class ClaudeMonitorProvider
                     ActiveSubAgentsByModel: offlineByModel));
             }
 
-            var noticeText = Directory.Exists(sessionsDir)
-                ? $"No active {DisplayName} session detected."
-                : "Claude sessions directory not found.";
-            return Task.FromResult(Offline(now, noticeText, combinedExternalModels.Count, offlineByModel));
+            if (Directory.Exists(paths.ClaudeHomePath))
+            {
+                return Task.FromResult(new MonitorInfo(
+                    Id: MonitorId,
+                    DisplayName: DisplayName,
+                    Role: Role,
+                    Profile: Profile,
+                    Tool: Tool,
+                    State: "idle",
+                    Model: "claude-opus-5-5",
+                    LastActivityUtc: null,
+                    RateLimitResetLabel: null,
+                    ActiveSessionCount: 0,
+                    AutomationStatus: null,
+                    Source: new SourceHealth("ok", now, "Sessionless on-demand ready."),
+                    ActiveSubAgentCount: combinedExternalModels.Count,
+                    ActiveSubAgentsByModel: offlineByModel));
+            }
+
+            return Task.FromResult(Offline(now, "Claude home directory not found.", combinedExternalModels.Count, offlineByModel));
         }
 
         var selected = sessions
@@ -170,7 +187,7 @@ public sealed partial class ClaudeMonitorProvider
             effectiveThreshold);
 
         var notice = sessions.Count > 1
-            ? $"{sessions.Count} active AiSwarmX Claude sessions detected (target: 1)."
+            ? $"{sessions.Count} active Claude Opus sessions detected (target: 1)."
             : null;
 
         return Task.FromResult(new MonitorInfo(
@@ -1188,7 +1205,9 @@ public sealed partial class ClaudeMonitorProvider
 
     private static bool IsMobaSessionName(string trimmedName)
     {
-        return trimmedName.StartsWith(AiSwarmXNamespacePrefix, StringComparison.OrdinalIgnoreCase) ||
+        return string.Equals(trimmedName, DisplayName, StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(trimmedName, LegacyAiSwarmXDisplayName, StringComparison.OrdinalIgnoreCase) ||
+               trimmedName.StartsWith(AiSwarmXNamespacePrefix, StringComparison.OrdinalIgnoreCase) ||
                trimmedName.StartsWith(MobaNamespacePrefix, StringComparison.OrdinalIgnoreCase) ||
                trimmedName.StartsWith(MobaAltPrefix, StringComparison.OrdinalIgnoreCase) ||
                string.Equals(trimmedName, LegacyHeadDisplayName, StringComparison.OrdinalIgnoreCase) ||
@@ -1203,7 +1222,8 @@ public sealed partial class ClaudeMonitorProvider
             return 0;
         }
 
-        if (string.Equals(trimmed, DisplayName, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(trimmed, DisplayName, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(trimmed, LegacyAiSwarmXDisplayName, StringComparison.OrdinalIgnoreCase))
         {
             return 7;
         }

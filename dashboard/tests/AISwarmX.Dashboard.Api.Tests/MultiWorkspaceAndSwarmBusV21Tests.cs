@@ -684,6 +684,37 @@ public sealed class MultiWorkspaceAndSwarmBusV21Tests
         Assert.NotEqual(keyA, keyB);
     }
 
+    [Fact]
+    public void FamilyCoverageAndFingerprintReflectSubTasks()
+    {
+        var now = DateTimeOffset.UtcNow;
+        ProjectSubTaskInfo Task(long id, string family, string risk, string status = "pending") =>
+            new(id, "aiswarmx", null, $"T{id}", "parallel", status, family, null, null, null, risk, now);
+
+        var none = MultiWorkspaceProvider.BuildFamilyCoverage([], []);
+        Assert.False(none.OpenAi || none.Claude || none.Gemini);
+        Assert.Equal("M", none.RiskClass);
+
+        var all = MultiWorkspaceProvider.BuildFamilyCoverage(
+            [Task(1, "openai", "M"), Task(2, "claude", "H"), Task(3, "gemini", "L")], []);
+        Assert.True(all.OpenAi && all.Claude && all.Gemini);
+        Assert.Equal("H", all.RiskClass);
+
+        var lowOnly = MultiWorkspaceProvider.BuildFamilyCoverage([Task(1, "claude", "L")], []);
+        Assert.Equal("L", lowOnly.RiskClass);
+        Assert.False(lowOnly.OpenAi);
+
+        var pod = new WorkspaceProjectPodInfo(
+            "aiswarmx", "AISwarmX", "ahuelsmann/MOBAdev", true, "abc", null, now, null, null, null, false,
+            [], [], [], 0, 0, []);
+        var summaryA = new MultiWorkspaceSummary(now, [pod], [], 0, 0, [], new SourceHealth("ok", now));
+        var summaryB = new MultiWorkspaceSummary(
+            now, [pod with { ActiveSubTasks = [Task(1, "openai", "M")], FamilyCoverage = all }], [], 0, 0, [], new SourceHealth("ok", now));
+        Assert.NotEqual(
+            SwarmLiveBroadcastService.BuildMultiWorkspaceFingerprint(summaryA),
+            SwarmLiveBroadcastService.BuildMultiWorkspaceFingerprint(summaryB));
+    }
+
     private static ResolvedDashboardPaths CreatePaths(TempDashboardFixture fx, string swarmBusDbPath) =>
         new(
             fx.MobaDevPath,

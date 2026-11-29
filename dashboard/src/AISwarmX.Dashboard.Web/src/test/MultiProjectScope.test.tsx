@@ -420,6 +420,25 @@ describe('Pod focus and glossary copy', () => {
     expect(onSelect).toHaveBeenCalledWith('mobadev');
   });
 
+  it('keeps focus working with free-placement slots and shows empty sub-task hint on every card', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    renderThemed(
+      <VirtualProjectMastersBoard
+        multiWorkspace={summary}
+        nowMs={nowMs}
+        isDark={false}
+        selectedWorkspace="all"
+        onSelectWorkspace={onSelect}
+      />
+    );
+
+    expect(screen.getAllByText('No active sub-tasks — ready for next issue decomposition')).toHaveLength(3);
+    expect(screen.getAllByRole('group', { name: '3-Family Principle' })).toHaveLength(3);
+    await user.click(screen.getByRole('button', { name: 'Focus project MOBAflow' }));
+    expect(onSelect).toHaveBeenCalledWith('mobaflow');
+  });
+
   it('documents per-project WIP limits in the glossary', () => {
     renderThemed(
       <GlossaryTooltip term="WIP">

@@ -52,7 +52,7 @@ function createSnapshotFixture(overrides?: Partial<DashboardSnapshot>): Dashboar
       monitors: [
         {
           id: 'claude-monitor',
-          displayName: 'AiSwarmX Claude Opus',
+          displayName: 'Claude Opus 5.5',
           role: 'Chief Operating Officer (COO)',
           profile: 'P1',
           tool: 'Claude Code',
@@ -67,7 +67,7 @@ function createSnapshotFixture(overrides?: Partial<DashboardSnapshot>): Dashboar
         },
         {
           id: 'codex-monitor',
-          displayName: 'AiSwarmX ChatGPT Codex',
+          displayName: 'GPT-6.2 Sol',
           role: 'Technical Director & CPM',
           profile: 'P2',
           tool: 'ChatGPT Codex',
@@ -82,7 +82,7 @@ function createSnapshotFixture(overrides?: Partial<DashboardSnapshot>): Dashboar
         },
         {
           id: 'antigravity-monitor',
-          displayName: 'AiSwarmX Antigravity Gemini',
+          displayName: 'Gemini 4 Carbon',
           role: 'Head of AI Strategy',
           profile: 'P3',
           tool: 'Antigravity',
@@ -97,7 +97,7 @@ function createSnapshotFixture(overrides?: Partial<DashboardSnapshot>): Dashboar
         },
         {
           id: 'antigravity-opus-head',
-          displayName: 'AiSwarmX Antigravity Opus',
+          displayName: 'Claude Opus 5.5 (Fallback)',
           role: 'Acting COO & Opus Orchestrator',
           profile: 'P1',
           tool: 'Antigravity',
@@ -628,25 +628,25 @@ describe('AISwarmX — Autonomous Dev Engine Dashboard', () => {
 
     const monitorSectionPreview = screen.getByRole('region', { name: 'Live Monitor Status' });
     const triadBar = within(monitorSectionPreview).getByLabelText(
-      'Decision and Steering Triad selection panel'
+      'Core Council selection panel'
     );
     expect(within(triadBar).getByText('3 Busy / Recent')).toBeInTheDocument();
 
-    const codexSubs = within(monitorSectionPreview).getByLabelText('Sub-agents for AiSwarmX ChatGPT Codex');
+    const codexSubs = within(monitorSectionPreview).getByLabelText('Sub-agents for GPT-6.2 Sol');
     expect(within(codexSubs).getByText('GPT-6.2 Sol:')).toBeInTheDocument();
     expect(within(codexSubs).getByText('GPT-6.2 Astra:')).toBeInTheDocument();
 
-    const claudeSubs = within(monitorSectionPreview).getByLabelText('Sub-agents for AiSwarmX Claude Opus');
+    const claudeSubs = within(monitorSectionPreview).getByLabelText('Sub-agents for Claude Opus 5.5');
     expect(within(claudeSubs).getByText('Opus 5.5:')).toBeInTheDocument();
     expect(within(claudeSubs).getByText('Sonnet 5.5:')).toBeInTheDocument();
     expect(within(claudeSubs).getByText('Haiku 4.5:')).toBeInTheDocument();
 
-    const geminiSubs = within(monitorSectionPreview).getByLabelText('Sub-agents for AiSwarmX Antigravity Gemini');
+    const geminiSubs = within(monitorSectionPreview).getByLabelText('Sub-agents for Gemini 4 Carbon');
     expect(within(geminiSubs).getByText('Carbon:')).toBeInTheDocument();
     expect(within(geminiSubs).getByText('Hydrogen:')).toBeInTheDocument();
     expect(within(geminiSubs).getByText('GPT-OSS 120B:')).toBeInTheDocument();
 
-    const opusSubs = within(monitorSectionPreview).getByLabelText('Sub-agents for AiSwarmX Antigravity Opus');
+    const opusSubs = within(monitorSectionPreview).getByLabelText('Sub-agents for Claude Opus 5.5 (Fallback)');
     expect(within(opusSubs).getByText('Opus 5.5:')).toBeInTheDocument();
     expect(within(opusSubs).getByText('Sonnet 5.5:')).toBeInTheDocument();
     expect(within(opusSubs).queryByText('Haiku 4.5:')).not.toBeInTheDocument();
@@ -673,26 +673,26 @@ describe('AISwarmX — Autonomous Dev Engine Dashboard', () => {
       'Open PRs (1)'
     ]);
 
-    // Row 1: Compact monitor cards ordered AiSwarmX ChatGPT Codex -> AiSwarmX Claude Opus -> AiSwarmX Antigravity Gemini -> AiSwarmX Antigravity Opus
+    // Row 1: Compact monitor cards ordered GPT-6.2 Sol -> Claude Opus 5.5 -> Gemini 4 Carbon -> Claude Opus 5.5 (Fallback)
     const monitorSection = screen.getByRole('region', { name: 'Live Monitor Status' });
     expect(
       within(monitorSection)
         .getAllByRole('heading', { level: 2 })
         .map((h) => h.textContent)
     ).toEqual([
-      'AiSwarmX ChatGPT Codex',
-      'AiSwarmX Claude Opus',
-      'AiSwarmX Antigravity Gemini',
-      'AiSwarmX Antigravity Opus'
+      'GPT-6.2 Sol',
+      'Claude Opus 5.5',
+      'Gemini 4 Carbon',
+      'Claude Opus 5.5 (Fallback)'
     ]);
     expect(screen.getByText(/Reset: 12am \(Europe\/Berlin\)/)).toBeInTheDocument();
     expect(screen.getByText('Active · Hourly')).toBeInTheDocument();
-    expect(screen.getAllByText('Standby').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(/Ready · On-Demand|Standby · Fallback/).length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText('Active / Busy')).toBeInTheDocument();
 
     // Unified Decision & Steering Triad header bar integrated into the 2x3 Monitor Grid without duplicate pills
-    const triadRegion = screen.getByLabelText('Decision and Steering Triad selection panel');
-    expect(screen.getByRole('heading', { name: 'Decision & Steering Triad' })).toBeInTheDocument();
+    const triadRegion = screen.getByLabelText('Core Council selection panel');
+    expect(screen.getByRole('heading', { name: 'Core Council · 4 Sessionless Lead Agents' })).toBeInTheDocument();
     expect(
       screen.getByText('Quorum 3 / 4 · 1 Quota Pause (Antigravity + Codex Failover)')
     ).toBeInTheDocument();
@@ -995,14 +995,14 @@ describe('AISwarmX — Autonomous Dev Engine Dashboard', () => {
         })
       ).toBeInTheDocument();
 
-      await user.click(screen.getByRole('button', { name: 'Select AiSwarmX ChatGPT Codex' }));
-      expect(screen.getByText(/AiSwarmX ChatGPT Codex · P2/)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Select GPT-6.2 Sol' }));
+      expect(screen.getByText(/GPT-6.2 Sol · P2/)).toBeInTheDocument();
 
-      await user.click(screen.getByRole('button', { name: 'Select AiSwarmX Antigravity Opus' }));
-      expect(screen.getByText(/AiSwarmX Antigravity Opus · P1/)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Select Claude Opus 5.5 (Fallback)' }));
+      expect(screen.getByText(/Claude Opus 5\.5 \(Fallback\) · P1/)).toBeInTheDocument();
 
-      await user.click(screen.getByRole('button', { name: 'Select AiSwarmX Antigravity Gemini' }));
-      expect(screen.getByText(/AiSwarmX Antigravity Gemini · P3/)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Select Gemini 4 Carbon' }));
+      expect(screen.getByText(/Gemini 4 Carbon · P3/)).toBeInTheDocument();
 
       await user.click(screen.getByRole('button', { name: 'Select lifecycle stage 2. Ready' }));
       expect(screen.getByText('Stage 2 · Ready (Human Maintainer Trigger)')).toBeInTheDocument();
@@ -1021,7 +1021,7 @@ describe('AISwarmX — Autonomous Dev Engine Dashboard', () => {
     await screen.findByRole('heading', { name: 'AISwarmX — Autonomous Dev Engine' });
 
     const monitorSection = screen.getByRole('region', { name: 'Live Monitor Status' });
-    const claudeSubs = within(monitorSection).getByLabelText('Sub-agents for AiSwarmX Claude Opus');
+    const claudeSubs = within(monitorSection).getByLabelText('Sub-agents for Claude Opus 5.5');
     const zeroChip = within(claudeSubs).getByText('Opus 5.5:').parentElement as HTMLElement;
     expect(zeroChip.style.opacity).toBe('0.48');
     expect(zeroChip.style.color).not.toBe('');
@@ -1062,11 +1062,11 @@ describe('AISwarmX — Autonomous Dev Engine Dashboard', () => {
     await screen.findByRole('heading', { name: 'AISwarmX — Autonomous Dev Engine' });
 
     const monitorSection = screen.getByRole('region', { name: 'Live Monitor Status' });
-    const codexSubs = within(monitorSection).getByLabelText('Sub-agents for AiSwarmX ChatGPT Codex');
+    const codexSubs = within(monitorSection).getByLabelText('Sub-agents for GPT-6.2 Sol');
     expect(within(codexSubs).getByText('GPT-6.2 Sol:').parentElement?.style.opacity).toBe('1');
 
     const geminiSubs = within(monitorSection).getByLabelText(
-      'Sub-agents for AiSwarmX Antigravity Gemini'
+      'Sub-agents for Gemini 4 Carbon'
     );
     const hydrogenChip = within(geminiSubs).getByText('Hydrogen:').parentElement as HTMLElement;
     expect(hydrogenChip.style.opacity).toBe('1');
@@ -1077,7 +1077,7 @@ describe('AISwarmX — Autonomous Dev Engine Dashboard', () => {
     expect(carbonChip.style.opacity).toBe('0.48');
     expect(carbonChip.style.color).not.toBe('');
 
-    const opusSubs = within(monitorSection).getByLabelText('Sub-agents for AiSwarmX Antigravity Opus');
+    const opusSubs = within(monitorSection).getByLabelText('Sub-agents for Claude Opus 5.5 (Fallback)');
     expect(within(opusSubs).getByText('Opus 5.5:').parentElement?.style.opacity).toBe('1');
     expect(within(opusSubs).getByText('Sonnet 5.5:').parentElement?.style.opacity).toBe('0.48');
   });
@@ -1096,21 +1096,21 @@ describe('AISwarmX — Autonomous Dev Engine Dashboard', () => {
 
     expect(
       within(within(monitorSection).getByTestId('monitor-slot-3')).getByRole('heading', {
-        name: 'AiSwarmX Antigravity Opus'
+        name: 'Claude Opus 5.5 (Fallback)'
       })
     ).toBeInTheDocument();
     expect(within(monitorSection).getByTestId('monitor-slot-4')).toBeEmptyDOMElement();
     expect(within(monitorSection).getByTestId('monitor-slot-5')).toBeEmptyDOMElement();
 
-    // Move AiSwarmX Antigravity Opus (slot 3) to empty slot 5 via click-move button
+    // Move Claude Opus 5.5 (Fallback) (slot 3) to empty slot 5 via click-move button
     await user.click(
-      within(monitorSection).getByRole('button', { name: 'Move AiSwarmX Antigravity Opus' })
+      within(monitorSection).getByRole('button', { name: 'Move Claude Opus 5.5 (Fallback)' })
     );
     await user.click(within(monitorSection).getByRole('button', { name: 'Place in grid slot 6' }));
 
     expect(
       within(within(monitorSection).getByTestId('monitor-slot-5')).getByRole('heading', {
-        name: 'AiSwarmX Antigravity Opus'
+        name: 'Claude Opus 5.5 (Fallback)'
       })
     ).toBeInTheDocument();
     expect(within(monitorSection).getByTestId('monitor-slot-3')).toBeEmptyDOMElement();
@@ -1124,7 +1124,7 @@ describe('AISwarmX — Autonomous Dev Engine Dashboard', () => {
       'antigravity-opus-head'
     ]);
 
-    // Drag & drop swap: drag AiSwarmX Claude Opus (slot 1) onto AiSwarmX Antigravity Gemini (slot 2)
+    // Drag & drop swap: drag Claude Opus 5.5 (slot 1) onto Gemini 4 Carbon (slot 2)
     const slot1 = within(monitorSection).getByTestId('monitor-slot-1');
     const slot2 = within(monitorSection).getByTestId('monitor-slot-2');
     const claudeCard = slot1.querySelector('[draggable="true"]') as HTMLElement;
@@ -1160,17 +1160,17 @@ describe('AISwarmX — Autonomous Dev Engine Dashboard', () => {
     const reloadedSection = screen.getByRole('region', { name: 'Live Monitor Status' });
     expect(
       within(within(reloadedSection).getByTestId('monitor-slot-1')).getByRole('heading', {
-        name: 'AiSwarmX Antigravity Gemini'
+        name: 'Gemini 4 Carbon'
       })
     ).toBeInTheDocument();
     expect(
       within(within(reloadedSection).getByTestId('monitor-slot-2')).getByRole('heading', {
-        name: 'AiSwarmX Claude Opus'
+        name: 'Claude Opus 5.5'
       })
     ).toBeInTheDocument();
     expect(
       within(within(reloadedSection).getByTestId('monitor-slot-5')).getByRole('heading', {
-        name: 'AiSwarmX Antigravity Opus'
+        name: 'Claude Opus 5.5 (Fallback)'
       })
     ).toBeInTheDocument();
 
@@ -1179,7 +1179,7 @@ describe('AISwarmX — Autonomous Dev Engine Dashboard', () => {
     expect(readMonitorGridCookie()).toBeNull();
     expect(
       within(within(reloadedSection).getByTestId('monitor-slot-3')).getByRole('heading', {
-        name: 'AiSwarmX Antigravity Opus'
+        name: 'Claude Opus 5.5 (Fallback)'
       })
     ).toBeInTheDocument();
   }, 10_000);
@@ -1247,7 +1247,7 @@ describe('AISwarmX — Autonomous Dev Engine Dashboard', () => {
     stubDashboardFetch(customPayload);
 
     render(<App />);
-    const triadRegion = await screen.findByLabelText('Decision and Steering Triad selection panel');
+    const triadRegion = await screen.findByLabelText('Core Council selection panel');
     expect(
       within(triadRegion).getByText('Quorum 3 / 4 · 1 Quota Pause (Claude + Codex + Gemini Active)')
     ).toBeInTheDocument();
@@ -1495,14 +1495,62 @@ describe('AISwarmX — Autonomous Dev Engine Dashboard', () => {
     render(<App />);
 
     const monitorSection = await screen.findByRole('region', { name: 'Live Monitor Status' });
-    expect(within(monitorSection).getByText(/Idle · no activity for 30 min/)).toBeInTheDocument();
-    expect(within(monitorSection).getByText('Idle · inactive')).toBeInTheDocument();
+    expect(within(monitorSection).getAllByText('Ready · On-Demand').length).toBeGreaterThanOrEqual(1);
+    expect(within(monitorSection).queryByText(/Idle · /)).not.toBeInTheDocument();
+    expect(within(monitorSection).queryByText(/Offline \/ Unknown/)).not.toBeInTheDocument();
     expect(within(monitorSection).queryByText('Active / Busy')).not.toBeInTheDocument();
     expect(within(monitorSection).getByText('Quorum 4 / 4 Ready')).toBeInTheDocument();
     expect(within(monitorSection).getByText('0 Busy / Recent')).toBeInTheDocument();
 
     await user.click(screen.getByRole('tab', { name: /Architecture/i }));
     expect(await screen.findAllByText('Idle')).not.toHaveLength(0);
+  });
+
+  it('shows sessionless Core Council agents as Ready · On-Demand without false offline warnings', async () => {
+    const customPayload = createSnapshotFixture();
+    customPayload.monitors.summary = undefined;
+    customPayload.monitors.monitors = customPayload.monitors.monitors.map((m) => ({
+      ...m,
+      state: 'idle',
+      lastActivityUtc: null,
+      rateLimitResetLabel: null,
+      activeSubAgentCount: 0,
+      source: { status: 'ok', updatedAtUtc: new Date().toISOString(), notice: 'Sessionless on-demand ready.', fromCache: false }
+    }));
+
+    stubDashboardFetch(customPayload);
+    render(<App />);
+
+    const monitorSection = await screen.findByRole('region', { name: 'Live Monitor Status' });
+    expect(
+      within(monitorSection).getByRole('heading', { name: 'Core Council · 4 Sessionless Lead Agents' })
+    ).toBeInTheDocument();
+    expect(within(monitorSection).getAllByText('Ready · On-Demand')).toHaveLength(3);
+    expect(within(monitorSection).getAllByText('Standby · Fallback')).toHaveLength(1);
+    expect(within(monitorSection).queryByText('Sessionless on-demand ready.')).not.toBeInTheDocument();
+    expect(within(monitorSection).queryByText(/Offline \/ Unknown/)).not.toBeInTheDocument();
+    expect(within(monitorSection).queryByText('No active session detected.')).not.toBeInTheDocument();
+  });
+
+  it('still warns for genuinely unavailable tools', async () => {
+    const customPayload = createSnapshotFixture();
+    customPayload.monitors.summary = undefined;
+    customPayload.monitors.monitors = customPayload.monitors.monitors.map((m) =>
+      m.id === 'claude-monitor'
+        ? {
+            ...m,
+            state: 'offline',
+            source: { status: 'unavailable', updatedAtUtc: new Date().toISOString(), notice: 'Claude home directory not found.', fromCache: false }
+          }
+        : m
+    );
+
+    stubDashboardFetch(customPayload);
+    render(<App />);
+
+    const monitorSection = await screen.findByRole('region', { name: 'Live Monitor Status' });
+    expect(await within(monitorSection).findByText('Claude home directory not found.')).toBeInTheDocument();
+    expect(within(monitorSection).getByText('Offline / Unknown')).toBeInTheDocument();
   });
 
   it('falls back to legacy mobadev-theme localStorage and mobadev_monitor_grid_v1 cookie', async () => {
@@ -1527,7 +1575,7 @@ describe('AISwarmX — Autonomous Dev Engine Dashboard', () => {
     const monitorSection = screen.getByRole('region', { name: 'Live Monitor Status' });
     expect(
       within(within(monitorSection).getByTestId('monitor-slot-0')).getByRole('heading', {
-        name: 'AiSwarmX Antigravity Opus'
+        name: 'Claude Opus 5.5 (Fallback)'
       })
     ).toBeInTheDocument();
   });

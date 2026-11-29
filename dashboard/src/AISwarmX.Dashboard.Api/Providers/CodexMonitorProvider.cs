@@ -17,13 +17,14 @@ public sealed partial class CodexMonitorProvider
 {
     private const int TailReadBytes = 64 * 1024;
     private const string MonitorId = "codex-monitor";
-    private const string DisplayName = "AiSwarmX ChatGPT Codex";
+    private const string DisplayName = "GPT-6.2 Sol";
+    private const string LegacyAiSwarmXDisplayName = "AiSwarmX ChatGPT Codex";
     private const string LegacyHeadDisplayName = "GPT Head";
     private const string LegacyMonitorDisplayName = "Codex Monitor";
     private const string AiSwarmXNamespacePrefix = "AiSwarmX ";
     private const string MobaNamespacePrefix = "MOBAi ";
     private const string MobaAltPrefix = "MOBA ";
-    private const string Role = "Technical Director & CPM";
+    private const string Role = "Technical Director & Architecture";
     private const string Profile = "P2";
     private const string Tool = "ChatGPT Codex";
     private static readonly TimeSpan BusyThreshold = TimeSpan.FromSeconds(90);
@@ -38,9 +39,14 @@ public sealed partial class CodexMonitorProvider
         var dbPath = Path.Combine(paths.CodexHomePath, "state_5.sqlite");
         var automationStatus = ReadAutomationStatus(paths.CodexHomePath);
 
+        if (!Directory.Exists(paths.CodexHomePath))
+        {
+            return Task.FromResult(Unavailable(now, "unavailable", "Codex home directory not found.", automationStatus));
+        }
+
         if (!File.Exists(dbPath))
         {
-            return Task.FromResult(Unavailable(now, "unavailable", "Codex database (state_5.sqlite) not found.", automationStatus));
+            return Task.FromResult(Ready(now, automationStatus));
         }
 
         try
@@ -85,7 +91,7 @@ public sealed partial class CodexMonitorProvider
                     .Where(t => t.UpdatedAtSeconds >= subAgentCutoffSeconds)
                     .ToList();
                 var fallbackByModel = CountThreadsByModel(fallbackThreads, "gpt-6.2-sol");
-                return Task.FromResult(Unavailable(now, "ok", $"No active {DisplayName} thread found.", automationStatus, fallbackThreads.Count, fallbackByModel));
+                return Task.FromResult(Ready(now, automationStatus, fallbackThreads.Count, fallbackByModel));
             }
 
             var selected = standingThreads
@@ -114,7 +120,7 @@ public sealed partial class CodexMonitorProvider
             var activeSubAgentsByModel = CountThreadsByModel(activeSubThreads, selected.Model ?? "gpt-6.2-sol");
 
             var notice = standingThreads.Count > 1
-                ? $"{standingThreads.Count} non-archived AiSwarmX Codex threads active (target: 1)."
+                ? $"{standingThreads.Count} non-archived Codex council threads active (target: 1)."
                 : null;
             if (!string.IsNullOrEmpty(rateLimitResetLabel))
             {
@@ -165,7 +171,8 @@ public sealed partial class CodexMonitorProvider
             return false;
         }
 
-        return trimmed.StartsWith(AiSwarmXNamespacePrefix, StringComparison.OrdinalIgnoreCase) ||
+        return string.Equals(trimmed, DisplayName, StringComparison.OrdinalIgnoreCase) ||
+               trimmed.StartsWith(AiSwarmXNamespacePrefix, StringComparison.OrdinalIgnoreCase) ||
                trimmed.StartsWith(MobaNamespacePrefix, StringComparison.OrdinalIgnoreCase) ||
                trimmed.StartsWith(MobaAltPrefix, StringComparison.OrdinalIgnoreCase) ||
                string.Equals(trimmed, LegacyHeadDisplayName, StringComparison.OrdinalIgnoreCase) ||
@@ -192,7 +199,8 @@ public sealed partial class CodexMonitorProvider
             return 0;
         }
 
-        if (string.Equals(trimmed, DisplayName, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(trimmed, DisplayName, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(trimmed, LegacyAiSwarmXDisplayName, StringComparison.OrdinalIgnoreCase))
         {
             return 7;
         }
@@ -241,6 +249,29 @@ public sealed partial class CodexMonitorProvider
         }
 
         return counts;
+    }
+
+    private static MonitorInfo Ready(
+        DateTimeOffset now,
+        string? automationStatus,
+        int activeSubAgentCount = 0,
+        IReadOnlyDictionary<string, int>? activeSubAgentsByModel = null)
+    {
+        return new MonitorInfo(
+            Id: MonitorId,
+            DisplayName: DisplayName,
+            Role: Role,
+            Profile: Profile,
+            Tool: Tool,
+            State: "idle",
+            Model: "gpt-6.2-sol",
+            LastActivityUtc: null,
+            RateLimitResetLabel: null,
+            ActiveSessionCount: 0,
+            AutomationStatus: automationStatus,
+            Source: new SourceHealth("ok", now, "Sessionless on-demand ready."),
+            ActiveSubAgentCount: activeSubAgentCount,
+            ActiveSubAgentsByModel: activeSubAgentsByModel);
     }
 
     private static MonitorInfo Unavailable(

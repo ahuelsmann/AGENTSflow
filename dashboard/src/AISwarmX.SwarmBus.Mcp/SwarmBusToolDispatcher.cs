@@ -39,7 +39,8 @@ internal static class SwarmBusToolDispatcher
         "bus_start_work" or
         "bus_sessions" or
         "bus_project_sync" or
-        "bus_ideas" => true,
+        "bus_ideas" or
+        "bus_subtasks" => true,
         _ => false
     };
 
@@ -89,6 +90,9 @@ internal static class SwarmBusToolDispatcher
 
             case "bus_ideas":
                 return await ExecuteIdeasAsync(store, args, cancellationToken).ConfigureAwait(false);
+
+            case "bus_subtasks":
+                return await ExecuteSubTasksAsync(store, args, cancellationToken).ConfigureAwait(false);
 
             default:
                 throw new ArgumentException($"Unknown tool: '{toolName}'.", nameof(toolName));
@@ -481,6 +485,59 @@ internal static class SwarmBusToolDispatcher
 
             default:
                 throw new ArgumentException($"Unsupported bus_ideas action '{action}'. Use: list, add, update.");
+        }
+    }
+
+    private static async Task<(object Payload, bool IsError)> ExecuteSubTasksAsync(
+        SwarmBusStore store,
+        JsonElement args,
+        CancellationToken ct)
+    {
+        var action = (GetString(args, "action") ?? "list").Trim().ToLowerInvariant();
+        var workspaceId = GetString(args, "workspace_id", "workspaceId");
+
+        switch (action)
+        {
+            case "list":
+            {
+                var res = await store.ListSubTasksAsync(workspaceId, GetString(args, "status"), ct).ConfigureAwait(false);
+                return (res, !res.Ok);
+            }
+
+            case "add":
+            case "update":
+            {
+                var id = GetOptionalInt64(args, "id");
+                if (action == "update" && (id is null || id <= 0))
+                {
+                    throw new ArgumentException("bus_subtasks update requires positive \"id\".");
+                }
+
+                var res = await store.UpsertOrAddSubTaskAsync(
+                    new ProjectSubTaskUpsertRequest(
+                        WorkspaceId: workspaceId ?? string.Empty,
+                        Title: GetString(args, "title"),
+                        Id: action == "add" ? null : id,
+                        IssueNumber: GetOptionalInt32(args, "issue_number", "issueNumber", "issue"),
+                        ExecutionMode: GetString(args, "execution_mode", "executionMode"),
+                        Status: GetString(args, "status"),
+                        AssignedFamily: GetString(args, "assigned_family", "assignedFamily"),
+                        AssignedModel: GetString(args, "assigned_model", "assignedModel"),
+                        Role: GetString(args, "role"),
+                        OwnerAgent: GetString(args, "owner_agent", "ownerAgent", "agent"),
+                        RiskClass: GetString(args, "risk_class", "riskClass")),
+                    ct).ConfigureAwait(false);
+                return (res, !res.Ok);
+            }
+
+            case "clear_done":
+            {
+                var res = await store.ClearCompletedSubTasksAsync(workspaceId, ct).ConfigureAwait(false);
+                return (res, !res.Ok);
+            }
+
+            default:
+                throw new ArgumentException($"Unsupported bus_subtasks action '{action}'. Use: list, add, update, clear_done.");
         }
     }
 

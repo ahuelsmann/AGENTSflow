@@ -4029,6 +4029,7 @@ public sealed partial class SwarmBusStore
         EnsureWorkQueueTable(connection);
         EnsureMetaTable(connection);
         EnsureVirtualMasterSchema(connection);
+        EnsureSubTaskSchema(connection);
     }
 
     private static void EnsureMessagesTable(SqliteConnection connection)

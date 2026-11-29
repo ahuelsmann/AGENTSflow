@@ -507,6 +507,26 @@ public sealed record SwarmBusIdeaInfo(
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset UpdatedAtUtc);
 
+public sealed record ProjectSubTaskInfo(
+    long Id,
+    string WorkspaceId,
+    int? IssueNumber,
+    string Title,
+    string ExecutionMode,
+    string Status,
+    string AssignedFamily,
+    string? AssignedModel,
+    string? Role,
+    string? OwnerAgent,
+    string RiskClass,
+    DateTimeOffset UpdatedAtUtc);
+
+public sealed record TriFamilyCoverageInfo(
+    bool OpenAi,
+    bool Claude,
+    bool Gemini,
+    string RiskClass);
+
 public sealed record SwarmBusResponse(
     DateTimeOffset GeneratedAtUtc,
     int UnreadCount,
@@ -516,7 +536,8 @@ public sealed record SwarmBusResponse(
     SourceHealth Source,
     IReadOnlyList<SwarmBusSessionInfo>? Sessions = null,
     IReadOnlyList<SwarmBusProjectStateInfo>? Projects = null,
-    IReadOnlyList<SwarmBusIdeaInfo>? QueuedIdeas = null);
+    IReadOnlyList<SwarmBusIdeaInfo>? QueuedIdeas = null,
+    IReadOnlyList<ProjectSubTaskInfo>? SubTasks = null);
 
 public sealed record VirtualMasterSeatInfo(
     string SeatId,
@@ -551,7 +572,9 @@ public sealed record WorkspaceProjectPodInfo(
     int QueuedIdeaCount,
     IReadOnlyList<SwarmBusIdeaInfo> QueuedIdeas,
     int Commits24hCount = 0,
-    string? StatusNotice = null);
+    string? StatusNotice = null,
+    IReadOnlyList<ProjectSubTaskInfo>? ActiveSubTasks = null,
+    TriFamilyCoverageInfo? FamilyCoverage = null);
 
 public sealed record ShippedCommitInfo(
     string WorkspaceId,

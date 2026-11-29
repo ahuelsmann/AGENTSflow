@@ -50,7 +50,7 @@ public sealed class McpServerProcessTests
             using (var listDoc = await ReadJsonRpcResponseAsync(process.StandardOutput))
             {
                 var tools = listDoc.RootElement.GetProperty("result").GetProperty("tools");
-                Assert.Equal(12, tools.GetArrayLength());
+                Assert.Equal(13, tools.GetArrayLength());
                 var names = tools.EnumerateArray().Select(t => t.GetProperty("name").GetString()!).ToHashSet(StringComparer.Ordinal);
                 Assert.Contains("bus_send", names);
                 Assert.Contains("bus_inbox", names);
@@ -64,6 +64,7 @@ public sealed class McpServerProcessTests
                 Assert.Contains("bus_sessions", names);
                 Assert.Contains("bus_project_sync", names);
                 Assert.Contains("bus_ideas", names);
+                Assert.Contains("bus_subtasks", names);
             }
 
             // 4. bus_start_work

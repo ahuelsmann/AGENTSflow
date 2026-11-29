@@ -185,34 +185,34 @@ export function ArchitectureDiagramsView({
       body: 'Defines product goals, moves issues to Ready (the mandatory start signal), resolves ambiguous trade-offs, and performs manual merges whenever required.'
     },
     triad: {
-      title: 'Decision & Steering Triad (4 Standing Master / Root Heads)',
-      badge: `4/4 Root Heads · Code WIP ${openPrCount}/3`,
+      title: 'Core Council (4 Sessionless Lead Agents)',
+      badge: `4/4 Council Agents · Code WIP ${openPrCount}/3`,
       tone: openPrCount > 3 ? 'danger' : 'ok',
-      body: 'Standing coordination layer across AiSwarmX ChatGPT Codex (P2 Technical Director & CPM), AiSwarmX Claude Opus (P1 COO), AiSwarmX Antigravity Opus (P1 Acting COO & Opus Orchestrator), and AiSwarmX Antigravity Gemini (P3 Head of AI Strategy & UI/UX). All 4 Root Heads can spawn and steer arbitrary multi-model sub-agent swarms.'
+      body: 'Sessionless on-demand coordination layer: GPT-6.2 Sol (P2 Technical Director & Architecture), Claude Opus 5.5 via Claude Code (P1 COO & Synthesis), Claude Opus 5.5 via Antigravity (P1 Fallback COO · Quota Reserve), and Gemini 4 Carbon (P3 System Context, UI/UX & Orchestration). No open tool session is required; Omni-Entry from any tool lands in the Council via SwarmBus. Class H/M issues are decomposed into parallel and sequential sub-tasks covering OpenAI, Claude and Gemini.'
     },
     'codex-monitor': {
-      title: `AiSwarmX ChatGPT Codex · P2 (${codexMon?.model ?? 'gpt-6.2-sol'})`,
+      title: `GPT-6.2 Sol · P2 (${codexMon?.model ?? 'gpt-6.2-sol'})`,
       badge: `${stateLabelShort(codexMon?.state ?? 'offline')} · Sub-agents: ${codexMon?.activeSubAgentCount ?? 0}`,
       tone: stateToStatusKey(codexMon?.state ?? 'offline'),
-      body: 'Master/Root ChatGPT Codex session running as Technical Director & CPM. Tracks Kanban slices, dispatches Codex Writer / Reviewer sub-agents in isolated worktrees, and runs read-only P2 cross-family reviews.'
+      body: 'Sessionless ChatGPT Codex agent (codex exec) acting as Technical Director & Architecture. Tracks Kanban slices, dispatches Codex Writer / Reviewer sub-agents in isolated worktrees, and runs read-only P2 cross-family reviews.'
     },
     'claude-monitor': {
-      title: `AiSwarmX Claude Opus · P1 (${claudeMon?.model ?? 'Claude Opus 5.5'})`,
+      title: `Claude Opus 5.5 · P1 (${claudeMon?.model ?? 'Claude Opus 5.5'})`,
       badge: `${stateLabelShort(claudeMon?.state ?? 'offline')} · Sub-agents: ${claudeMon?.activeSubAgentCount ?? 0}`,
       tone: stateToStatusKey(claudeMon?.state ?? 'offline'),
-      body: 'Master/Root Claude Code session acting as Chief Operating Officer (COO) & Kanban single-writer. Spawns fresh P1 sub-agents for deep architectural implementation and clean-context Final Reviews.'
+      body: 'Sessionless Claude Code agent (claude -p --model opus) acting as Chief Operating Officer & Synthesis and Kanban single-writer. Spawns fresh P1 sub-agents for deep architectural implementation and clean-context Final Reviews.'
     },
     'antigravity-opus-head': {
-      title: `AiSwarmX Antigravity Opus · P1 (${opusMon?.model ?? 'Claude Opus 5.5'})`,
+      title: `Claude Opus 5.5 (Fallback) · P1 (${opusMon?.model ?? 'Claude Opus 5.5'})`,
       badge: `${stateLabelShort(opusMon?.state ?? 'offline')} · Sub-agents: ${opusMon?.activeSubAgentCount ?? 0}`,
       tone: stateToStatusKey(opusMon?.state ?? 'offline'),
-      body: 'Master/Root Antigravity Orchestrator running Claude Opus under Google AI Ultra. Acts as P1 Acting COO / Architecture Lead & Fresh P1 Final Reviewer with full sub-agent swarm spawning.'
+      body: 'Antigravity-hosted Claude Opus acting as Fallback COO and quota reserve when Claude Code is paused, plus Fresh P1 Final Reviewer.'
     },
     'antigravity-monitor': {
-      title: `AiSwarmX Antigravity Gemini · P3 (${agMon?.model ?? 'Gemini 4 Carbon'})`,
+      title: `Gemini 4 Carbon · P3 (${agMon?.model ?? 'Gemini 4 Carbon'})`,
       badge: `${stateLabelShort(agMon?.state ?? 'offline')} · Sub-agents: ${agMon?.activeSubAgentCount ?? 0}`,
       tone: stateToStatusKey(agMon?.state ?? 'offline'),
-      body: 'Master/Root Antigravity Orchestrator running Gemini (Carbon/Neon/Argon). Acts as Head of AI Strategy, UI/UX Architecture Lead (WinUI 3, MAUI, AISwarmX cockpit), and multi-model sub-agent swarm coordinator.'
+      body: 'Antigravity agent running Gemini 4 Carbon. Owns system context, UI/UX architecture (WinUI 3, MAUI, AISwarmX cockpit) and orchestration of Gemini sub-agents.'
     },
     subagents: {
       title: 'Ephemeral Runtime Sub-Agents (Spawned per Task / PR)',
@@ -287,8 +287,8 @@ export function ArchitectureDiagramsView({
       id: 'codex-monitor',
       x: 24,
       cx: 154,
-      title: 'AiSwarmX ChatGPT Codex',
-      subtitle: 'Technical Director & CPM',
+      title: 'GPT-6.2 Sol',
+      subtitle: 'Technical Director & Architecture',
       profile: 'P2 · ChatGPT Codex',
       identityColors: p2Colors,
       monitor: codexMon
@@ -297,8 +297,8 @@ export function ArchitectureDiagramsView({
       id: 'claude-monitor',
       x: 308,
       cx: 438,
-      title: 'AiSwarmX Claude Opus',
-      subtitle: 'Chief Operating Officer',
+      title: 'Claude Opus 5.5',
+      subtitle: 'COO & Synthesis',
       profile: 'P1 · Claude Code',
       identityColors: p1Colors,
       monitor: claudeMon
@@ -307,8 +307,8 @@ export function ArchitectureDiagramsView({
       id: 'antigravity-opus-head',
       x: 592,
       cx: 722,
-      title: 'AiSwarmX Antigravity Opus',
-      subtitle: 'Acting COO · Opus Root',
+      title: 'Claude Opus 5.5 (Fallback)',
+      subtitle: 'Fallback COO · Quota Reserve',
       profile: 'P1 · Antigravity Opus',
       identityColors: p1Colors,
       monitor: opusMon
@@ -317,8 +317,8 @@ export function ArchitectureDiagramsView({
       id: 'antigravity-monitor',
       x: 876,
       cx: 1006,
-      title: 'AiSwarmX Antigravity Gemini',
-      subtitle: 'AI Strategy & UI/UX',
+      title: 'Gemini 4 Carbon',
+      subtitle: 'Context, UI/UX & Orchestration',
       profile: 'P3 · Antigravity Gemini',
       identityColors: p3Colors,
       monitor: agMon
@@ -417,8 +417,8 @@ export function ArchitectureDiagramsView({
         <div className={styles.cardHeader}>
           <h2 className={styles.sectionTitle}>Gen#4 Multi-Project Architecture</h2>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <ContextChip appearance="tint">SwarmBus v2.1</ContextChip>
-            <ContextChip appearance="tint">3 Virtual Project Master Pods</ContextChip>
+            <ContextChip appearance="tint">SwarmBus v2.2</ContextChip>
+            <ContextChip appearance="tint">3 Draggable Project Workspaces</ContextChip>
           </div>
         </div>
         <ul
@@ -434,6 +434,10 @@ export function ArchitectureDiagramsView({
         >
           {[
             {
+              name: 'Core Council → Sub-Tasks → Projects',
+              body: '4-Agent Sessionless Core Council (GPT-6.2 Sol, Claude Opus 5.5, Claude Opus 5.5 Fallback, Gemini 4 Carbon) decomposes issues into Parallel / Sequential Sub-Tasks across OpenAI, Claude and Gemini (Class H/M: all 3 families; Class L: fast-path).'
+            },
+            {
               name: 'MOBAflow #1',
               body: 'Virtual Project Master Pod with its own worktrees and private GitHub Project Kanban #1 (Code WIP 3).'
             },
@@ -446,8 +450,8 @@ export function ArchitectureDiagramsView({
               body: 'Virtual Project Master Pod for rules, SwarmBus and this cockpit, with private GitHub Project Kanban #5 (Code WIP 2).'
             },
             {
-              name: 'SwarmBus v2.1',
-              body: 'Shared SQLite bus with agent_sessions, project_state and project_ideas per workspace, plus the Cross-Project Bridge for advisory insights between pods.'
+              name: 'SwarmBus v2.2',
+              body: 'Shared SQLite bus with agent_sessions, project_state, project_ideas and project_subtasks per workspace, plus the Cross-Project Bridge for advisory insights between pods.'
             },
             {
               name: 'Multi-repo sources of truth',
@@ -478,11 +482,11 @@ export function ArchitectureDiagramsView({
       <Card className={styles.card} appearance="filled">
         <div className={styles.cardHeader}>
           <h2 className={styles.sectionTitle}>
-            1. Swarm Topology: 4 Master/Root Heads, Triad &amp; Ephemeral Sub-Agents
+            1. Core Council: 4 Sessionless Lead Agents → Parallel/Sequential Sub-Tasks (3 Families) → 3 Project Workspaces
           </h2>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <ContextChip appearance="tint">
-              Heads: GPT (P2) → Claude (P1) → Opus (P1) → Carbon (P3)
+              Council: GPT-6.2 Sol (P2) → Opus 5.5 (P1) → Opus 5.5 Fallback (P1) → Gemini 4 Carbon (P3)
             </ContextChip>
             <StatusBadge
               tone={summary.activeSubAgentsTotal > 0 ? 'warn' : 'neutral'}
@@ -499,7 +503,7 @@ export function ArchitectureDiagramsView({
             width="100%"
             style={{ minWidth: 760, maxWidth: '100%', height: 'auto', display: 'block' }}
             role="group"
-            aria-label="Interactive Swarm Topology Diagram connecting Maintainer, Triad, 4 Master/Root Heads, Ephemeral Sub-Agents, and Repositories"
+            aria-label="Interactive Swarm Topology Diagram connecting Maintainer, Core Council, 4 Sessionless Lead Agents, Parallel and Sequential Sub-Tasks across 3 model families, and 3 Project Workspaces"
           >
             <defs>
               <clipPath id="topo-clip-triad">
@@ -639,7 +643,7 @@ export function ArchitectureDiagramsView({
             <g
               role="button"
               tabIndex={0}
-              aria-label="Select Decision and Steering Triad layer"
+              aria-label="Select Core Council layer"
               aria-pressed={selectedTopology === 'triad'}
               aria-controls="topology-node-details"
               style={{ cursor: 'pointer' }}
@@ -678,7 +682,7 @@ export function ArchitectureDiagramsView({
                 fontSize="13"
                 fontWeight="700"
               >
-                Decision &amp; Steering Triad
+                Core Council · Sessionless
               </text>
               <text
                 x="436"
@@ -686,7 +690,7 @@ export function ArchitectureDiagramsView({
                 fill={tokens.colorNeutralForeground2}
                 fontSize="11.5"
               >
-                Risk L / M / H · Slice Scope · Area Locks
+                Omni-Entry · Sub-Tasks · OpenAI + Claude + Gemini
               </text>
               <rect
                 x="808"
