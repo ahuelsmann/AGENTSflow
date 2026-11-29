@@ -2964,8 +2964,8 @@ public sealed partial class SwarmBusStore
                 var rank = 2;
                 if (string.Equals(status, "claimed", StringComparison.Ordinal))
                 {
-                    var isActive = string.IsNullOrWhiteSpace(leaseExpiresStr) ||
-                        (DateTimeOffset.TryParse(leaseExpiresStr, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var expiresAt) &&
+                    var isActive = leaseExpiresStr is null ||
+                        (DateTimeOffset.TryParse(leaseExpiresStr, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var expiresAt) &&
                          expiresAt > nowUtc);
                     rank = isActive ? 0 : 1;
                 }
