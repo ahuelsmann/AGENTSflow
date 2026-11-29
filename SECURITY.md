@@ -8,7 +8,11 @@ Only the latest commit on `main` receives security fixes. AiSwarmX has no long-t
 
 Please **do not** open a public issue, discussion, or pull request for security problems.
 
-Use GitHub private vulnerability reporting instead: open the repository's **Security** tab and choose **Report a vulnerability**. Include:
+Use GitHub private vulnerability reporting instead: open the repository's **Security** tab and choose **Report a vulnerability**.
+
+If the **Report a vulnerability** button is missing (for example because Private Vulnerability Reporting is not enabled on a fork or mirror), contact the repository maintainer privately through the contact options on their GitHub profile and ask them to open a draft security advisory for you. Do not include exploit details in that first contact; share them once a private channel is established.
+
+Include:
 
 - affected component (dashboard API, web cockpit, SwarmBus, MCP server, scripts, or presets),
 - steps to reproduce or a minimal proof of concept,

@@ -17,8 +17,13 @@ AiSwarmX is not tied to `MOBAflow`. Any team can point it at its own repositorie
    Copy-Item presets/starter.swarm.json swarm.config.json
    ```
 
-3. **Edit `swarm.config.json`:** set `githubRepository` (`owner/my-repo`), `githubProjectOwner`, `githubProjectNumber` (your GitHub Projects v2 board), and the workspace `id` / `displayName`. Add one entry to `workspaces` per repository. Keep machine-specific values in `${ENV_VAR}` placeholders.
-4. **Set environment variables** (for example in your PowerShell profile):
+3. **Edit `swarm.config.json`:**
+   - Change `"$schema"` from `"../schemas/swarm.config.schema.json"` to `"./schemas/swarm.config.schema.json"`. The preset's relative path only resolves from inside `presets/`; after copying to the repository root, editors would otherwise fail to find the schema.
+   - Update these values **together** so they stay consistent: the workspace `id` and the top-level `defaultWorkspaceId` (must be identical), `repoPath` (for example `${SWARM_REPOS_ROOT}/MyProject`), and `githubRepository` (your `owner/repo` slug).
+   - Set `displayName`, `githubProjectOwner`, and `githubProjectNumber` (your GitHub Projects v2 board). Add one entry to `workspaces` per repository.
+   - The starter preset intentionally defines no `scripts` (hygiene/watchdog automations). Add a `scripts` block only for scripts that exist in your own installation.
+   - Keep machine-specific values in `${ENV_VAR}` placeholders.
+4. **Set environment variables:**
 
    | Variable | Purpose |
    | --- | --- |
@@ -27,16 +32,15 @@ AiSwarmX is not tied to `MOBAflow`. Any team can point it at its own repositorie
    | `MOBADEV_SWARM_WORKSPACE` | Optional workspace `id` to show instead of `defaultWorkspaceId` |
    | `MOBADEV_CLAUDE_EXE`, `MOBADEV_CODEX_EXE`, `MOBADEV_CODEX_THREAD_ID`, `MOBADEV_ANTIGRAVITY_ENDPOINT` | Optional wake-adapter targets referenced by `standingAgents` |
 
+5. **Start the dashboard** (loopback only, `http://127.0.0.1:5179`) in the **same** shell where you set the variables, in the foreground:
+
    ```powershell
    $env:SWARM_REPOS_ROOT = 'D:\src'
    $env:MOBADEV_SWARM_CONFIG = 'D:\src\AiSwarmX\swarm.config.json'
+   .\dashboard\Start-Dashboard.ps1
    ```
 
-5. **Start the dashboard** (loopback only, `http://127.0.0.1:5179`):
-
-   ```powershell
-   pwsh -NoProfile -File .\dashboard\Start-Dashboard.ps1 -Background
-   ```
+   Shell-local `$env:...` values only reach processes started from that shell. To run the dashboard detached with `pwsh -NoProfile -File .\dashboard\Start-Dashboard.ps1 -Background` (or from agents and scheduled tasks), persist the variables as User or Machine environment variables first, for example `[Environment]::SetEnvironmentVariable('SWARM_REPOS_ROOT', 'D:\src', 'User')`, and open a new shell.
 
 The config contract is defined by [`schemas/swarm.config.schema.json`](schemas/swarm.config.schema.json). [`presets/mobaflow.swarm.json`](presets/mobaflow.swarm.json) is the full multi-project reference preset; see [CONTRIBUTING.md](CONTRIBUTING.md) to propose changes and [SECURITY.md](SECURITY.md) to report vulnerabilities.
 

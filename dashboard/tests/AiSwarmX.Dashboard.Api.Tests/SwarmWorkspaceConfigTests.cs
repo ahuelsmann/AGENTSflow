@@ -91,8 +91,8 @@ public sealed partial class SwarmWorkspaceConfigTests
         Assert.Equal("owner/my-repo", workspace.GitHubRepository);
         Assert.Equal("owner", workspace.GitHubProjectOwner);
         Assert.Equal(Path.GetFullPath(Path.Combine(reposRoot, "MyProject")), Path.GetFullPath(workspace.RepoPath));
-        Assert.True(File.Exists(workspace.Scripts?.Hygiene));
-        Assert.True(File.Exists(workspace.Scripts?.Watchdog));
+        // The starter preset must never point at automation scripts tailored to another repository.
+        Assert.Null(workspace.Scripts);
 
         Assert.Equal(4, config.CapabilityProfiles.Count);
         foreach (var profile in config.CapabilityProfiles.Values)
@@ -187,6 +187,9 @@ public sealed partial class SwarmWorkspaceConfigTests
             @"C:\Repo",
             "C:/Repo",
             @"C:\Users\",
+            // JSON-escaped Windows paths as they appear inside presets and templates.
+            @"C:\\Repo",
+            @"C:\\Users\\",
             "/Users/",
             "/home/",
             "152.53."
@@ -213,6 +216,7 @@ public sealed partial class SwarmWorkspaceConfigTests
         var content = File.ReadAllText(fullPath);
 
         Assert.DoesNotContain(@"C:\Users\", content, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(@"C:\\Users\\", content, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("/Users/", content, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("/home/", content, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotMatch(GuidPatternRegex(), content);

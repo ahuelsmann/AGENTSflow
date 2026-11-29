@@ -2,4 +2,4 @@ blank_issues_enabled: false
 contact_links:
   - name: Security vulnerability
     url: https://docs.github.com/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability
-    about: Report vulnerabilities privately via the repository's Security tab, never in a public issue (see SECURITY.md).
+    about: Report vulnerabilities privately via the repository's Security tab, never in a public issue. If Private Vulnerability Reporting is not enabled (for example on a fork), contact the maintainer privately via their GitHub profile and ask for a draft security advisory (see SECURITY.md).

@@ -15,11 +15,7 @@
       "lowRiskDocPrefixes": [
         "docs/",
         "CHANGELOG.md"
-      ],
-      "scripts": {
-        "hygiene": "scripts/Invoke-RepoHygiene.ps1",
-        "watchdog": "scripts/Invoke-SwarmWatchdog.ps1"
-      }
+      ]
     }
   ],
   "capabilityProfiles": {
