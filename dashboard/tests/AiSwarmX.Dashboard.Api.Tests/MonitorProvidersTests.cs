@@ -946,8 +946,13 @@ public sealed class MonitorProvidersTests
         Assert.Equal(1, monitor.ActiveSubAgentsByModel!["Claude Opus 5.5"]);
         Assert.DoesNotContain(secretText, monitor.Source.Notice ?? string.Empty);
 
-        // Transcript older than SubAgentActiveWindow (> 2 min) is ignored
-        var staleMonitor = await new ClaudeMonitorProvider(new FixedTimeProvider(now.AddMinutes(3))).GetMonitorAsync(paths, CancellationToken.None);
+        // Transcript within the 10-minute active window remains busy across silent tool runs
+        var activeAt3Min = await new ClaudeMonitorProvider(new FixedTimeProvider(now.AddMinutes(3))).GetMonitorAsync(paths, CancellationToken.None);
+        Assert.Equal("busy", activeAt3Min.State);
+        Assert.Equal(1, activeAt3Min.ActiveSessionCount);
+
+        // Transcript older than SubAgentActiveWindow (> 10 min) is ignored
+        var staleMonitor = await new ClaudeMonitorProvider(new FixedTimeProvider(now.AddMinutes(11))).GetMonitorAsync(paths, CancellationToken.None);
         Assert.Equal("idle", staleMonitor.State);
         Assert.Equal("Sessionless on-demand ready.", staleMonitor.Source.Notice);
         Assert.Equal(0, staleMonitor.ActiveSessionCount);

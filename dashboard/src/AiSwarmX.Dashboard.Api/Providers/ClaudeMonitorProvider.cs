@@ -15,7 +15,7 @@ namespace AiSwarmX.Dashboard.Api.Providers;
 public sealed partial class ClaudeMonitorProvider
 {
     private const int TailReadBytes = 64 * 1024;
-    private static readonly TimeSpan SubAgentActiveWindow = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan SubAgentActiveWindow = TimeSpan.FromMinutes(DashboardOptions.DefaultBusyIdleAfterMinutes);
     private const string MonitorId = "claude-monitor";
     private const string DisplayName = "Claude Opus 5.5";
     private const string LegacyAiSwarmXDisplayName = "AiSwarmX Claude Opus";

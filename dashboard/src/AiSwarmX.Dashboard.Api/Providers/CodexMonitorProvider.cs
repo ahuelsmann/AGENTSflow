@@ -27,8 +27,8 @@ public sealed partial class CodexMonitorProvider
     private const string Role = "Technical Director & Architecture";
     private const string Profile = "P2";
     private const string Tool = "ChatGPT Codex";
-    private static readonly TimeSpan BusyThreshold = TimeSpan.FromSeconds(90);
-    private static readonly TimeSpan SubAgentActiveWindow = TimeSpan.FromMinutes(3);
+    private static readonly TimeSpan BusyThreshold = TimeSpan.FromMinutes(DashboardOptions.DefaultBusyIdleAfterMinutes);
+    private static readonly TimeSpan SubAgentActiveWindow = TimeSpan.FromMinutes(DashboardOptions.DefaultBusyIdleAfterMinutes);
     private static readonly TimeSpan RolloutLookbackWindow = TimeSpan.FromHours(12);
 
     public Task<MonitorInfo> GetMonitorAsync(ResolvedDashboardPaths paths, CancellationToken cancellationToken)
@@ -91,7 +91,35 @@ public sealed partial class CodexMonitorProvider
                     .Where(t => t.UpdatedAtSeconds >= subAgentCutoffSeconds)
                     .ToList();
                 var fallbackByModel = CountThreadsByModel(fallbackThreads, "gpt-6.2-sol");
-                return Task.FromResult(Ready(now, automationStatus, fallbackThreads.Count, fallbackByModel));
+                if (fallbackThreads.Count == 0)
+                {
+                    return Task.FromResult(Ready(now, automationStatus, 0, fallbackByModel));
+                }
+
+                var latestFallbackSeconds = fallbackThreads.Max(t => t.UpdatedAtSeconds);
+                var latestFallbackUtc = latestFallbackSeconds > 0
+                    ? DateTimeOffset.FromUnixTimeSeconds(latestFallbackSeconds)
+                    : now;
+                var latestFallbackModel = fallbackThreads
+                    .OrderByDescending(t => t.UpdatedAtSeconds)
+                    .Select(t => t.Model)
+                    .FirstOrDefault(m => !string.IsNullOrWhiteSpace(m)) ?? "gpt-6.2-sol";
+
+                return Task.FromResult(new MonitorInfo(
+                    Id: MonitorId,
+                    DisplayName: DisplayName,
+                    Role: Role,
+                    Profile: Profile,
+                    Tool: Tool,
+                    State: "busy",
+                    Model: latestFallbackModel,
+                    LastActivityUtc: latestFallbackUtc,
+                    RateLimitResetLabel: null,
+                    ActiveSessionCount: fallbackThreads.Count,
+                    AutomationStatus: automationStatus,
+                    Source: new SourceHealth("ok", now, null),
+                    ActiveSubAgentCount: fallbackThreads.Count,
+                    ActiveSubAgentsByModel: fallbackByModel));
             }
 
             var selected = standingThreads
