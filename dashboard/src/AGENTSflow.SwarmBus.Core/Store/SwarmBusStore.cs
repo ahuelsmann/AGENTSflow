@@ -2936,37 +2936,50 @@ public sealed partial class SwarmBusStore
     /// <c>INSERT ... ON CONFLICT(workspace_id, issue_number)</c> updates in place instead of adding a second row.
     /// The surviving row prefers an active claim, then the canonical row, then the oldest row; other rows are deleted.
     /// </summary>
-    private static void CanonicalizeQueueIssueInTx(SqliteConnection connection, string workspaceId, int issueNumber)
+    private void CanonicalizeQueueIssueInTx(SqliteConnection connection, string workspaceId, int issueNumber)
     {
         if (WorkspaceIdAliases.GetAliasGroup(workspaceId).Count <= 1)
         {
             return;
         }
 
-        var rows = new List<(long Id, string WorkspaceId)>();
+        var nowUtc = _timeProvider.GetUtcNow();
+        var candidates = new List<(long Id, string WorkspaceId, int Rank)>();
         using (var selectCmd = connection.CreateCommand())
         {
             selectCmd.CommandText = """
-                SELECT id, workspace_id
+                SELECT id, workspace_id, status, lease_expires_utc
                 FROM work_queue
                 WHERE workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2) AND issue_number = @issueNumber
-                ORDER BY CASE
-                             WHEN status = 'claimed' AND (lease_expires_utc IS NULL OR lease_expires_utc > @nowUtc) THEN 0
-                             WHEN status = 'claimed' THEN 1
-                             ELSE 2
-                         END,
-                         CASE WHEN workspace_id = @workspaceId THEN 0 ELSE 1 END,
-                         id ASC
                 """;
             AddWorkspaceIdParameters(selectCmd, workspaceId);
             selectCmd.Parameters.AddWithValue(ParamIssueNumber, issueNumber);
-            selectCmd.Parameters.AddWithValue("@nowUtc", DateTimeOffset.UtcNow.ToString("O"));
             using var reader = selectCmd.ExecuteReader();
             while (reader.Read())
             {
-                rows.Add((reader.GetInt64(0), reader.GetString(1)));
+                var id = reader.GetInt64(0);
+                var rowWorkspaceId = reader.GetString(1);
+                var status = reader.IsDBNull(2) ? string.Empty : reader.GetString(2);
+                var leaseExpiresStr = reader.IsDBNull(3) ? null : reader.GetString(3);
+                var rank = 2;
+                if (string.Equals(status, "claimed", StringComparison.Ordinal))
+                {
+                    var isActive = string.IsNullOrWhiteSpace(leaseExpiresStr) ||
+                        (DateTimeOffset.TryParse(leaseExpiresStr, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var expiresAt) &&
+                         expiresAt > nowUtc);
+                    rank = isActive ? 0 : 1;
+                }
+
+                candidates.Add((id, rowWorkspaceId, rank));
             }
         }
+
+        var rows = candidates
+            .OrderBy(c => c.Rank)
+            .ThenBy(c => string.Equals(c.WorkspaceId, workspaceId, StringComparison.Ordinal) ? 0 : 1)
+            .ThenBy(c => c.Id)
+            .Select(c => (c.Id, c.WorkspaceId))
+            .ToList();
 
         if (rows.Count == 0 || (rows.Count == 1 && string.Equals(rows[0].WorkspaceId, workspaceId, StringComparison.Ordinal)))
         {
@@ -2994,7 +3007,7 @@ public sealed partial class SwarmBusStore
     /// <summary>
     /// Applies <see cref="CanonicalizeQueueIssueInTx"/> to every issue in the workspace that still has a legacy-alias row.
     /// </summary>
-    private static void CanonicalizeQueueWorkspaceInTx(SqliteConnection connection, string workspaceId)
+    private void CanonicalizeQueueWorkspaceInTx(SqliteConnection connection, string workspaceId)
     {
         if (WorkspaceIdAliases.GetAliasGroup(workspaceId).Count <= 1)
         {
