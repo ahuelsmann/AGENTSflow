@@ -597,7 +597,7 @@ function stubDashboardFetch(snapshot = createSnapshotFixture()) {
   );
 }
 
-describe('AISwarmX — Autonomous Dev Engine Gen3.5 Dashboard', () => {
+describe('AISwarmX — Autonomous Dev Engine Dashboard', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
@@ -614,7 +614,7 @@ describe('AISwarmX — Autonomous Dev Engine Gen3.5 Dashboard', () => {
     render(<App />);
 
     expect(
-      await screen.findByRole('heading', { name: 'AISwarmX — Autonomous Dev Engine Gen3.5' })
+      await screen.findByRole('heading', { name: 'AISwarmX — Autonomous Dev Engine' })
     ).toBeInTheDocument();
     expect(screen.getByText('v3.8.3')).toBeInTheDocument();
     expect(
@@ -833,7 +833,7 @@ describe('AISwarmX — Autonomous Dev Engine Gen3.5 Dashboard', () => {
     stubDashboardFetch();
 
     render(<App />);
-    await screen.findByRole('heading', { name: 'AISwarmX — Autonomous Dev Engine Gen3.5' });
+    await screen.findByRole('heading', { name: 'AISwarmX — Autonomous Dev Engine' });
 
     const configTab = screen.getByRole('tab', { name: 'Configuration' });
     expect(configTab.querySelector('svg')).toBeNull();
@@ -888,7 +888,7 @@ describe('AISwarmX — Autonomous Dev Engine Gen3.5 Dashboard', () => {
       stubDashboardFetch();
 
       render(<App />);
-      await screen.findByRole('heading', { name: 'AISwarmX — Autonomous Dev Engine Gen3.5' });
+      await screen.findByRole('heading', { name: 'AISwarmX — Autonomous Dev Engine' });
 
       const pipelineSection = screen.getByLabelText('Task and CI Pipeline');
     expect(within(pipelineSection).getByRole('heading', { name: 'Task & CI Pipeline' })).toBeInTheDocument();
@@ -949,7 +949,7 @@ describe('AISwarmX — Autonomous Dev Engine Gen3.5 Dashboard', () => {
     stubDashboardFetch(snap);
 
     render(<App />);
-    await screen.findByRole('heading', { name: 'AISwarmX — Autonomous Dev Engine Gen3.5' });
+    await screen.findByRole('heading', { name: 'AISwarmX — Autonomous Dev Engine' });
 
     const pipelineSection = screen.getByLabelText('Task and CI Pipeline');
     expect(within(pipelineSection).getByRole('heading', { name: 'Task & CI Pipeline' })).toBeInTheDocument();
@@ -967,7 +967,7 @@ describe('AISwarmX — Autonomous Dev Engine Gen3.5 Dashboard', () => {
       stubDashboardFetch();
 
       render(<App />);
-      await screen.findByRole('heading', { name: 'AISwarmX — Autonomous Dev Engine Gen3.5' });
+      await screen.findByRole('heading', { name: 'AISwarmX — Autonomous Dev Engine' });
 
       await user.click(screen.getByRole('tab', { name: 'Architecture' }));
 
@@ -1018,7 +1018,7 @@ describe('AISwarmX — Autonomous Dev Engine Gen3.5 Dashboard', () => {
     stubDashboardFetch(snap);
 
     render(<App />);
-    await screen.findByRole('heading', { name: 'AISwarmX — Autonomous Dev Engine Gen3.5' });
+    await screen.findByRole('heading', { name: 'AISwarmX — Autonomous Dev Engine' });
 
     const monitorSection = screen.getByRole('region', { name: 'Live Monitor Status' });
     const claudeSubs = within(monitorSection).getByLabelText('Sub-agents for AiSwarmX Claude Opus');
@@ -1039,7 +1039,7 @@ describe('AISwarmX — Autonomous Dev Engine Gen3.5 Dashboard', () => {
     stubDashboardFetch();
 
     render(<App />);
-    await screen.findByRole('heading', { name: 'AISwarmX — Autonomous Dev Engine Gen3.5' });
+    await screen.findByRole('heading', { name: 'AISwarmX — Autonomous Dev Engine' });
 
     const backToTopLink = screen.getByRole('link', { name: /Back to top/i });
     expect(backToTopLink).toBeInTheDocument();
@@ -1059,7 +1059,7 @@ describe('AISwarmX — Autonomous Dev Engine Gen3.5 Dashboard', () => {
     stubDashboardFetch(snap);
 
     render(<App />);
-    await screen.findByRole('heading', { name: 'AISwarmX — Autonomous Dev Engine Gen3.5' });
+    await screen.findByRole('heading', { name: 'AISwarmX — Autonomous Dev Engine' });
 
     const monitorSection = screen.getByRole('region', { name: 'Live Monitor Status' });
     const codexSubs = within(monitorSection).getByLabelText('Sub-agents for AiSwarmX ChatGPT Codex');
@@ -1087,7 +1087,7 @@ describe('AISwarmX — Autonomous Dev Engine Gen3.5 Dashboard', () => {
     stubDashboardFetch();
 
     const { unmount } = render(<App />);
-    await screen.findByRole('heading', { name: 'AISwarmX — Autonomous Dev Engine Gen3.5' });
+    await screen.findByRole('heading', { name: 'AISwarmX — Autonomous Dev Engine' });
 
     const monitorSection = screen.getByRole('region', { name: 'Live Monitor Status' });
     for (let idx = 0; idx < 6; idx += 1) {
@@ -1156,7 +1156,7 @@ describe('AISwarmX — Autonomous Dev Engine Gen3.5 Dashboard', () => {
     // Unmount and remount cleanly -> restores layout from cookie
     unmount();
     render(<App />);
-    await screen.findByRole('heading', { name: 'AISwarmX — Autonomous Dev Engine Gen3.5' });
+    await screen.findByRole('heading', { name: 'AISwarmX — Autonomous Dev Engine' });
     const reloadedSection = screen.getByRole('region', { name: 'Live Monitor Status' });
     expect(
       within(within(reloadedSection).getByTestId('monitor-slot-1')).getByRole('heading', {
@@ -1519,7 +1519,7 @@ describe('AISwarmX — Autonomous Dev Engine Gen3.5 Dashboard', () => {
 
     stubDashboardFetch();
     render(<App />);
-    await screen.findByRole('heading', { name: 'AISwarmX — Autonomous Dev Engine Gen3.5' });
+    await screen.findByRole('heading', { name: 'AISwarmX — Autonomous Dev Engine' });
 
     expect(document.documentElement.dataset.theme).toBe('light');
     expect(window.localStorage.getItem('aiswarmx-theme')).toBe('light');
@@ -1895,7 +1895,7 @@ describe('AISwarmX — Autonomous Dev Engine Gen3.5 Dashboard', () => {
     stubDashboardFetch(snap);
 
     render(<App />);
-    await screen.findByRole('heading', { name: 'AISwarmX — Autonomous Dev Engine Gen3.5' });
+    await screen.findByRole('heading', { name: 'AISwarmX — Autonomous Dev Engine' });
 
     const pipelineSection = screen.getByLabelText('Task and CI Pipeline');
     expect(within(pipelineSection).getByRole('heading', { name: 'Task & CI Pipeline' })).toBeInTheDocument();
@@ -2391,7 +2391,7 @@ describe('AISwarmX — Autonomous Dev Engine Gen3.5 Dashboard', () => {
     stubDashboardFetch();
 
     render(<App />);
-    await screen.findByRole('heading', { name: 'AISwarmX — Autonomous Dev Engine Gen3.5' });
+    await screen.findByRole('heading', { name: 'AISwarmX — Autonomous Dev Engine' });
     expect(screen.queryByLabelText('Git Worktrees MOBAflow')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /10 Warnings — show breakdown/i }));

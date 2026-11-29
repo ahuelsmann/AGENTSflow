@@ -1,4 +1,4 @@
-# AISwarmX — Autonomous Dev Engine Gen3.5 Dashboard — Architektur- & UI/UX-Konzept
+# AISwarmX — Autonomous Dev Engine Dashboard — Architektur- & UI/UX-Konzept
 
 **Status:** Umgesetzt (v3.9.6 / Gen#3 — historische PR-Gate-Referenzen in diesem Abschnitt stammen vom Stand v3.9.6 vor dem PR-free Master-Merge-Cutover; **`Claude Fable 5.2`-Verbot (8 erlaubte Modelle inkl. `GPT-6.2 Astra` & Read-Only `Haiku 4.5`)**, **Antigravity Multi-Model Quota-Failover + Quota-Pause-Erkennung** (`Gemini` + `Opus 5.5` + `Sonnet 5.5` + `GPT-OSS 120B`), **Variant A Card-Body Sub-Agent Counters**, **Dirty-Preserved Worktree-Schutz + Zero-Token Hygiene/Watchdog**, interaktiver **`Architecture`**-Tab mit 3 Live-SVG-Diagrammen, Live-KPI-Leiste, orthogonales 2-Achsen-WCAG-AA-Farbsystem, `Round Table v2`, `Open Issues` → `Open PRs` & `Ready` → `In progress` → `In review`, Branch-Hygiene-Monitor, einheitliche Tool-Reihenfolge `ChatGPT/GPT → Claude/Opus → Antigravity/Gemini` & plain-English Glossar)  
 **Verantwortlich:** `Antigravity Monitor` (`Head of AI Strategy`, `P3`) gemeinsam mit `Head of UI/UX` (`P3`)  
@@ -9,7 +9,7 @@
 
 ## 1. Ziel, Leitprinzipien & Abgrenzung
 
-Das **AISwarmX — Autonomous Dev Engine Gen3.5 Dashboard** macht das Multi-Model-Agentennetzwerk über **Claude Code**, **ChatGPT Codex** und **Antigravity** auf einen Blick transparent: welche Monitore laufen, welche Modelle/Profile (`P1`–`P4`) aktiv sind, welche Regeln/Agenten synchron sind und welche Aufgaben/PRs in `MOBAflow` gerade in Arbeit sind.
+Das **AISwarmX — Autonomous Dev Engine Dashboard** macht das Multi-Model-Agentennetzwerk über **Claude Code**, **ChatGPT Codex** und **Antigravity** auf einen Blick transparent: welche Monitore laufen, welche Modelle/Profile (`P1`–`P4`) aktiv sind, welche Regeln/Agenten synchron sind und welche Aufgaben/PRs in `MOBAflow` gerade in Arbeit sind.
 
 ### Vier verbindliche Leitprinzipien
 1. **Zero-Duplication (keine zweite Wahrheitsquelle):** Das Dashboard pflegt keine eigene Datenbank für Regeln, Aufgaben oder Status. Es aggregiert ausschließlich **live** aus den Originalquellen (`AISwarmX`, `MOBAflow`, lokale Tool-Metadaten, GitHub). Dadurch entstehen keine Konflikte zwischen `AISwarmX` und `MOBAflow`.
