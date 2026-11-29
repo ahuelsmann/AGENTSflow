@@ -9,7 +9,7 @@ To eliminate stale chat clutter and preserve fresh review context:
 - **Exactly 1 standing Monitoring & Steering Agent per tool (3 total):**
   1. **Claude Code (`Claude Monitor` — `Chief Operating Officer (COO)`, `P1` Claude Opus 5.5):** Central task workflow entry point — initiates workflows, cuts slices, assigns risk classes (`H`/`M`/`L`), spawns/dispatches runtime agents, and lands verified branches directly onto `main` (PR-free Master-merge).
   2. **ChatGPT Codex (`Codex Monitor` — `Technical Director & CPM`, `P2` Sol 6.2 / `gpt-6.2-sol`):** Backlog/Spec-Kit/build-graph precision (`Moba.slnx`) and 30-minute board/lock check.
-  3. **Antigravity (`Antigravity Monitor` — `Head of AI Strategy`, `P3` Orchestrator (Neon) / `gemini-pro-orchestrator-neon`):** Monitors multi-model orchestration, evaluates pilots, and guards `manifest.md` and `AISwarmX` backups.
+  3. **Antigravity (`Antigravity Monitor` — `Head of AI Strategy`, `P3` Orchestrator (Neon) / `gemini-pro-orchestrator-neon`):** Monitors multi-model orchestration, evaluates pilots, and guards `manifest.md` and `AiSwarmX` backups.
 - **Runtime Spawning & Auto-Archival:** All task-scoped execution, review, and domain specialist agents (`Writer`, `Companion Reviewer`, `Final Reviewer`, `Head of UI/UX`, `Head of MOBAnews`, `Security`, `DevOps`) are spawned automatically at task runtime with their assigned model (`P1`–`P4`) and archived or deleted (along with their worktree) immediately on completion (`claude rm` / `--no-session-persistence`, `codex archive`, ephemeral `agy --agent` runs).
 
 ## Active Monitor & Orchestration Mode: `Orchestrator (Neon)` (`gemini-pro-orchestrator-neon`)
@@ -39,7 +39,7 @@ Document `Orchestrator (Neon)` as an explicit `P3`/`P4` option in `MOBAflow/docs
 
 ## Kanban `Ready` Pull-Trigger & Local Automation Strategy
 
-- **Single Intake Owner (`Claude Monitor` / `COO`):** Only `Claude Monitor` picks up issues moved to **`Ready`** on the MOBAflow Kanban board. Keeping a single intake owner eliminates race conditions across Claude Code, ChatGPT Codex, and Antigravity, while the local AISwarmX dashboard stays strictly read-only.
+- **Single Intake Owner (`Claude Monitor` / `COO`):** Only `Claude Monitor` picks up issues moved to **`Ready`** on the MOBAflow Kanban board. Keeping a single intake owner eliminates race conditions across Claude Code, ChatGPT Codex, and Antigravity, while the local AiSwarmX dashboard stays strictly read-only.
 - **Active Mode — Maintainer `Planned` -> `Ready` + Manual Ping in `Claude Monitor` (`COO`):** The maintainer controls the explicit start gate by moving an issue to **`Ready`** on GitHub Project #1 and sending a brief kickoff ping to the standing local **`Claude Monitor`** session (0 idle tokens, 0 background scripts, guaranteed local toolchain). Once started, `Claude Monitor` and the swarm autonomously transition Kanban status through **`In progress`** -> **`In review`** -> **`Done`** — see the kickoff playbook in [claude-ready-intake-task.md](claude-ready-intake-task.md).
 - **Local Pull-Polling Instead of Inbound Webhooks:** Because local workstations stay loopback-only (`127.0.0.1`, no open inbound ports or tunnels) and cloud-hosted autonomous agent teams (`MOBAflow #337`) remain deferred, GitHub state checks stay strictly pull-based via lightweight filtered GraphQL (`status:Ready`, `< 1s`).
 - **Deferred Background Automation Findings:**

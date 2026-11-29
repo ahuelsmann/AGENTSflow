@@ -36,7 +36,7 @@ This standing Root Head (`AiSwarmX Antigravity Gemini`) runs pinned to standalon
      - **Head of UI/UX (`P3`, Antigravity / Gemini 4 Argon):** Product clarity, WinUI 3 / MAUI UX, TrackPlan visuals, and reader-focused documentation (`docs/wiki/`, `MOBAnews`).
    - Documented local cross-tool CLI channels (when authorized and needed):
      - Codex threads: `"$HOME\.codex\.sandbox-bin\codex.exe" queue --thread <id> --message <text>`
-     - Shared MCP bus (`mobai-swarm-bus` / `AISwarmX.SwarmBus.Mcp`): `bus_start_work`, `bus_send`, `bus_inbox`, `bus_ack`, `bus_locks`, `bus_review_claim`, `bus_queue`, `bus_wait`, `bus_status` with explicit `workspace_id` (live in Dashboard `Communication` tab)
+     - Shared MCP bus (`mobai-swarm-bus` / `AiSwarmX.SwarmBus.Mcp`): `bus_start_work`, `bus_send`, `bus_inbox`, `bus_ack`, `bus_locks`, `bus_review_claim`, `bus_queue`, `bus_wait`, `bus_status` with explicit `workspace_id` (live in Dashboard `Communication` tab)
      - Claude Opus 5.5 Option A ephemeral CLI: `pwsh -NoProfile -File <repo-root>\MOBAdev\scripts\Invoke-ClaudeEphemeralWorker.ps1` (`--no-session-persistence`)
 4. **Agent & Customization Ecosystem Hygiene:**
    - Design, evolve, consolidate, or retire custom agents, rules, skills, and hooks across Antigravity (`~/.gemini/config/`), Claude Code (`~/.claude/agents/`), and Codex (`~/.codex/`).

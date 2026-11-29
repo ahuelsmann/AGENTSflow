@@ -17,14 +17,14 @@ Operational playbook and prompt templates for the standing local **`Claude Monit
 Use this short ping when `Claude Monitor` is already running in `<repo-root>/MOBAflow` with loaded workspace context:
 
 ```text
-Prüfe die Ready-Spalte im MOBAflow GitHub Kanban Board und starte das nächste berechtigte Issue gemäß AGENTS.md, master-coordination.instructions.md und AISwarmX/manifest.md.
+Prüfe die Ready-Spalte im MOBAflow GitHub Kanban Board und starte das nächste berechtigte Issue gemäß AGENTS.md, master-coordination.instructions.md und AiSwarmX/manifest.md.
 ```
 
 ## Detailed Intake Prompt (Fresh Session or Explicit Checklist)
 
 ````markdown
 You are **Claude Monitor (`COO`)** for **MOBAflow** (`ahuelsmann/MOBAflow`), running locally in `<repo-root>/MOBAflow`.
-Follow `AGENTS.md`, `.github/instructions/master-coordination.instructions.md`, and the `Planned` -> `Ready` intake rules in `AISwarmX/manifest.md`.
+Follow `AGENTS.md`, `.github/instructions/master-coordination.instructions.md`, and the `Planned` -> `Ready` intake rules in `AiSwarmX/manifest.md`.
 
 ## Step 1 — Fast Kanban Check (`Ready` column only)
 Run this single filtered GraphQL query first (without reading files or running builds yet):
@@ -81,12 +81,12 @@ Read the selected issue (`gh issue view <number> --repo ahuelsmann/MOBAflow`), `
 ## Why Manual Ping Instead of a Background LLM Task (Plus Zero-Token Watchdog)
 
 - **Zero idle LLM tokens:** Nothing burns LLM quota on an empty `Ready` column. For unattended repo cleanup and Kanban drift self-healing with **zero LLM tokens**, run `pwsh -NoProfile -File C:\Repo\ahuelsmann\MOBAdev\scripts\Invoke-SwarmWatchdog.ps1 -AutoHealBoard` (or register its optional Windows Scheduled Task; see [Hygiene & Zero-Token Automation](hygiene-and-automation.md)).
-- **Guaranteed local execution:** Pinging the standing local **`Claude Monitor`** session ensures full access to the authenticated local `gh` CLI (`project` scope), public `AISwarmX` governance, local Git worktrees, `codex.exe`, `agy.exe`, and `sonar.exe`.
+- **Guaranteed local execution:** Pinging the standing local **`Claude Monitor`** session ensures full access to the authenticated local `gh` CLI (`project` scope), public `AiSwarmX` governance, local Git worktrees, `codex.exe`, `agy.exe`, and `sonar.exe`.
 - **Why Claude Desktop `GitHub-Ereignis` triggers were rejected:** Dragging an issue from `Planned` to `Ready` on GitHub Project #1 emits a Project v2 event (`projects_v2_item`), not a repository `issues` webhook (`Alle Issue-Ereignisse`), unfiltered issue triggers burn Opus quota on every bot/issue comment, and event-triggered routines run in cloud sandboxes without local CLI tools or worktree access.
 
 ## Related Governance Documents
 
-- [AISwarmX Manifesto](../manifest.md) (`Planned` → `Ready` maintainer trigger rule)
+- [AiSwarmX Manifesto](../manifest.md) (`Planned` → `Ready` maintainer trigger rule)
 - [Delivery Workflow](delivery-workflow.md) (Issue pull lifecycle & Triad coordination)
 - [Hygiene & Zero-Token Automation](hygiene-and-automation.md) (`Invoke-RepoHygiene.ps1` & `Invoke-SwarmWatchdog.ps1`)
 - [AI Strategy & Pilots](ai-strategy-and-pilots.md) (Quota hygiene & deferred background automation notes)

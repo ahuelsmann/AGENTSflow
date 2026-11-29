@@ -1,4 +1,4 @@
-# Allowed AI Models (`AISwarmX` / `AiSwarmX`)
+# Allowed AI Models (`AiSwarmX` / `AiSwarmX`)
 
 **Status:** Binding allowlist across **ChatGPT Codex**, **Claude Code**, and **Antigravity** (both standing `AiSwarmX` Root Heads and spawned runtime sub-agents, as well as new projects adopting this governance).
 

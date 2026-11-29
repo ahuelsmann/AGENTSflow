@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to **AISwarmX** (formerly **MOBAdev**) and the local **AISwarmX Agent Network Dashboard** are documented in this file.
+All notable changes to **AiSwarmX** (formerly **MOBAdev**) and the local **AiSwarmX Agent Network Dashboard** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning follows [Semantic Versioning](https://semver.org/) within **Gen#4** (`4.0.0+`; Gen#3 covered `3.0.0–3.18.0`, and earlier MOBAflow AI setups predate this repository as Gen#1 and Gen#2).
@@ -8,7 +8,7 @@ Versioning follows [Semantic Versioning](https://semver.org/) within **Gen#4** (
 ## [4.2.0] - 2026-11-29
 
 ### Added & Changed
-- **SwarmBus v2.2 sub-tasks (`AISwarmX.SwarmBus.Core` / `.Mcp`):** new backward-compatible SQLite table `project_subtasks` (+ index `IX_project_subtasks_workspace_status`), store methods `UpsertOrAddSubTask`, `UpdateSubTaskStatus`, `ListSubTasks`, `ClearCompletedSubTasks`, MCP tool `bus_subtasks` (`list` | `add` | `update` | `clear_done`) and `--cli subtasks`. Sub-tasks carry `execution_mode` (`parallel` | `sequential`), `assigned_family` (`openai` | `claude` | `gemini`) and `risk_class` (`H` | `M` | `L`).
+- **SwarmBus v2.2 sub-tasks (`AiSwarmX.SwarmBus.Core` / `.Mcp`):** new backward-compatible SQLite table `project_subtasks` (+ index `IX_project_subtasks_workspace_status`), store methods `UpsertOrAddSubTask`, `UpdateSubTaskStatus`, `ListSubTasks`, `ClearCompletedSubTasks`, MCP tool `bus_subtasks` (`list` | `add` | `update` | `clear_done`) and `--cli subtasks`. Sub-tasks carry `execution_mode` (`parallel` | `sequential`), `assigned_family` (`openai` | `claude` | `gemini`) and `risk_class` (`H` | `M` | `L`).
 - **Sessionless 4-Agent Core Council:** canonical names `GPT-6.2 Sol` (P2), `Claude Opus 5.5` (P1, Claude Code), `Claude Opus 5.5 (Fallback)` (P1, Antigravity) and `Gemini 4 Carbon` (P3) without `AiSwarmX ...` prefixes; legacy session names are still matched. Monitors report `idle` with `Sessionless on-demand ready.` when the tool home exists but no interactive session is open, and `offline` only when the home directory is missing. `MonitorCards` shows `Core Council · 4 Sessionless Lead Agents`, `Ready · On-Demand` and `Standby · Fallback`, with no false offline warnings.
 - **Free-placement project grid:** `VirtualProjectMastersBoard` uses a 3×2 six-slot drag-and-drop grid (cookie/localStorage `aiswarmx_project_grid_v1`, `Reset Layout`) and drops the per-project seat list in favour of the 3-family strip (`OpenAI` · `Claude` · `Gemini`, `Class L · Fast-Path`), Roter Faden and Parallel/Sequential sub-task rows. API: `ProjectSubTaskInfo`, `TriFamilyCoverageInfo`, `WorkspaceProjectPodInfo.ActiveSubTasks` / `FamilyCoverage`, live-broadcast fingerprint includes sub-tasks.
 - **Governance & docs:** Omni-Entry, delivery workflow, agent README and Antigravity rules codify the sessionless Core Council, issue decomposition via `bus_subtasks` and the mandatory Tri-Family role principle (Class H/M: OpenAI + Claude + Gemini; Class L: fast-path). `ArchitectureDiagramsView` shows Core Council → Sub-Tasks → 3 Project Workspaces.
@@ -19,9 +19,9 @@ Versioning follows [Semantic Versioning](https://semver.org/) within **Gen#4** (
 ## [4.1.0] - 2026-11-29
 
 ### Added & Changed
-- **Holistic multi-project presentation (`AISwarmX.Dashboard.Web`):** a global `Project scope` selector (`All Projects` · `MOBAflow` · `SentiX` · `AISwarmX`, persisted in `localStorage` as `aiswarmx-workspace`, default `All Projects`) now drives `PipelineCard`, `MainLandingTickerCard`, `HygieneAndSyncPanel` and the snapshot request. Project badges appear on issue, PR, landing-queue, merged and CI workflow rows; React keys are composite (`workspaceId-number`) so `#1` in two projects never collide; Kanban header links render per project (`MOBAflow Kanban`, `SentiX Kanban`, `AISwarmX Kanban`) or as a single `Project Board` link. `VirtualProjectMastersBoard` gains a `Focus project` ring and the 24h shipped-velocity pills stay synchronized with the selected scope.
-- **Dynamic copy replaces hardcoded MOBAflow text:** `Git Worktrees · <scope>`, `Branch Hygiene · <scope>`, `Only main branches present across MOBAflow, SentiX, and AISwarmX.`, `No open PRs across monitored projects`; `GovernanceMatrixView` uses `Workspace Invariants` / `Domain & Repo Scope`; the WIP glossary lists `MOBAflow: 3`, `SentiX: 3`, `AISwarmX: 2`; `ArchitectureDiagramsView` documents the Gen#4 multi-project architecture (3 Virtual Project Master Pods, SwarmBus v2.1, multi-repo sources of truth).
-- **Backend `workspace` query (`AISwarmX.Dashboard.Api`):** `/api/snapshot`, `/api/pipeline` and `/api/hygiene` accept an optional `workspace` (`all`, `mobaflow`, `sentix`, `mobadev`; `aiswarmx` is an alias for `mobadev`). Unknown values return `400`; omitting it keeps the previous single-project behavior. `all` fans out across workspaces and merges pull requests, recently merged (top 10), active issues, workflow runs (top 20), project boards, worktrees and stale branches (paths guarded by `PathWhitelistGuard`). Items carry `workspaceId` / `projectDisplayName`; `ahuelsmann/MOBAdev` is mapped to `ahuelsmann/AISwarmX` at runtime without changing `presets/mobaflow.swarm.json`. Results are cached per workspace key.
+- **Holistic multi-project presentation (`AiSwarmX.Dashboard.Web`):** a global `Project scope` selector (`All Projects` · `MOBAflow` · `SentiX` · `AiSwarmX`, persisted in `localStorage` as `aiswarmx-workspace`, default `All Projects`) now drives `PipelineCard`, `MainLandingTickerCard`, `HygieneAndSyncPanel` and the snapshot request. Project badges appear on issue, PR, landing-queue, merged and CI workflow rows; React keys are composite (`workspaceId-number`) so `#1` in two projects never collide; Kanban header links render per project (`MOBAflow Kanban`, `SentiX Kanban`, `AiSwarmX Kanban`) or as a single `Project Board` link. `VirtualProjectMastersBoard` gains a `Focus project` ring and the 24h shipped-velocity pills stay synchronized with the selected scope.
+- **Dynamic copy replaces hardcoded MOBAflow text:** `Git Worktrees · <scope>`, `Branch Hygiene · <scope>`, `Only main branches present across MOBAflow, SentiX, and AiSwarmX.`, `No open PRs across monitored projects`; `GovernanceMatrixView` uses `Workspace Invariants` / `Domain & Repo Scope`; the WIP glossary lists `MOBAflow: 3`, `SentiX: 3`, `AiSwarmX: 2`; `ArchitectureDiagramsView` documents the Gen#4 multi-project architecture (3 Virtual Project Master Pods, SwarmBus v2.1, multi-repo sources of truth).
+- **Backend `workspace` query (`AiSwarmX.Dashboard.Api`):** `/api/snapshot`, `/api/pipeline` and `/api/hygiene` accept an optional `workspace` (`all`, `mobaflow`, `sentix`, `mobadev`; `aiswarmx` is an alias for `mobadev`). Unknown values return `400`; omitting it keeps the previous single-project behavior. `all` fans out across workspaces and merges pull requests, recently merged (top 10), active issues, workflow runs (top 20), project boards, worktrees and stale branches (paths guarded by `PathWhitelistGuard`). Items carry `workspaceId` / `projectDisplayName`; `ahuelsmann/MOBAdev` is mapped to `ahuelsmann/AISwarmX` at runtime without changing `presets/mobaflow.swarm.json`. Results are cached per workspace key.
 - **Contracts:** new `WorkspaceOptionInfo`, `WorkspaceBoardLink`, `DashboardSnapshot.SelectedWorkspaceId` / `AvailableWorkspaces`, `PipelineResponse.ProjectBoards`, and optional `WorkspaceId` / `ProjectDisplayName` on pull request, issue, workflow run, worktree and branch records (defaulted, source-compatible).
 - Web package version bumped to `4.1.0`; new API and Vitest suites cover the scope selector, composite keys, badges and the `workspace` endpoints.
 
@@ -30,10 +30,10 @@ Versioning follows [Semantic Versioning](https://semver.org/) within **Gen#4** (
 ## [4.0.1] - 2026-11-28
 
 ### Security
-- **Dependabot npm alerts resolved (`dashboard/src/AISwarmX.Dashboard.Web`):** upgraded `vitest` `^3.0.5` → `^4.1.12` (pulls patched `@vitest/mocker` and `tinypool`); `npm audit` reports `0` vulnerabilities, all 40 tests and `npm run build` pass. Web package version bumped to `4.0.1`.
+- **Dependabot npm alerts resolved (`dashboard/src/AiSwarmX.Dashboard.Web`):** upgraded `vitest` `^3.0.5` → `^4.1.12` (pulls patched `@vitest/mocker` and `tinypool`); `npm audit` reports `0` vulnerabilities, all 40 tests and `npm run build` pass. Web package version bumped to `4.0.1`.
 
 ### Added
-- **`scripts/Start-ProjectMasters.ps1`:** 1-click 3-project launcher opening titled Windows Terminal tabs (`MOBAflow · Claude/Codex`, `SentiX · Claude/Codex`, `AISwarmX · Claude/Codex`) from `presets/mobaflow.swarm.json` with path validation, `-Project`, `-Tool`, `-AutoLaunchCli` (opt-in) and `-DryRun`; documented in `docs/omni-entry-virtual-masters.md`.
+- **`scripts/Start-ProjectMasters.ps1`:** 1-click 3-project launcher opening titled Windows Terminal tabs (`MOBAflow · Claude/Codex`, `SentiX · Claude/Codex`, `AiSwarmX · Claude/Codex`) from `presets/mobaflow.swarm.json` with path validation, `-Project`, `-Tool`, `-AutoLaunchCli` (opt-in) and `-DryRun`; documented in `docs/omni-entry-virtual-masters.md`.
 
 ---
 
@@ -41,7 +41,7 @@ Versioning follows [Semantic Versioning](https://semver.org/) within **Gen#4** (
 
 ### Added & Changed
 - **SwarmBus v2.1 (`agent_sessions`, `project_state`, `project_ideas` + `bus_sessions`, `bus_project_sync`, `bus_ideas`):** 3×3 session registry with TTL fallback to `idle`, Omni-Entry `Lead-on-Input` baton & „Roter Faden“ (`activeGoal`, `currentSlice`, bounded 20-entry `decisions_json`), `WIP=1` Quick-Capture idea queue, and workspace-scoped Codex wake resolution.
-- **Omni-Entry Virtual Project Masters & Subscription Discipline (`docs/omni-entry-virtual-masters.md`, `agents/`):** Standing 3-tool pods per project (`Codex` + `Claude Code` + `Antigravity`) synced across all 3 projects (`MOBAflow`, `SentiX`, `AISwarmX`) within existing flat-rate plans (`ChatGPT Plus`, `Claude Pro`, `Google AI Ultra`; `Claude Fable 5.2` strictly prohibited) plus Advisory Cross-Project Bridge (`topic: "cross-project-insight"`).
+- **Omni-Entry Virtual Project Masters & Subscription Discipline (`docs/omni-entry-virtual-masters.md`, `agents/`):** Standing 3-tool pods per project (`Codex` + `Claude Code` + `Antigravity`) synced across all 3 projects (`MOBAflow`, `SentiX`, `AiSwarmX`) within existing flat-rate plans (`ChatGPT Plus`, `Claude Pro`, `Google AI Ultra`; `Claude Fable 5.2` strictly prohibited) plus Advisory Cross-Project Bridge (`topic: "cross-project-insight"`).
 - **Multi-Project Live Dashboard & 24h Shipped Velocity (`MultiWorkspaceProvider.cs`, `VirtualProjectMastersBoard.tsx`, `RecentShippedTimelineCard.tsx`, `SwarmBusCard.tsx`):** Simultaneous 3-project Virtual Master Pods on `Live Operations`, PR-free local Git worktree & active lock visibility, accurate `24h Shipped Velocity` commit timeline with project filter pills, and SignalR live push across pod/seat/commit state changes.
 
 ---
@@ -84,8 +84,8 @@ Versioning follows [Semantic Versioning](https://semver.org/) within **Gen#4** (
 ## [3.16.0] - 2026-11-28
 
 ### Added & Changed
-- **Live `.NET 10` SwarmBus v2 Cutover & N-World `workspace_id` Isolation (`AISwarmX.SwarmBus.Mcp`, `DashboardOptions`, `SwarmBusProvider`, `SwarmBusCard.tsx`, `claude-swarm-bus-hook.mjs`, `Invoke-SwarmWatchdog.ps1`):**
-  - Added `--cli import-legacy [--legacy-db <path>]` to `AISwarmX.SwarmBus.Mcp` and added [scripts/Publish-SwarmBusMcp.ps1](scripts/Publish-SwarmBusMcp.ps1) to publish the live stdio MCP binary outside `bin/Release` (`%LOCALAPPDATA%\MOBAdev\bin\AISwarmX.SwarmBus.Mcp\AISwarmX.SwarmBus.Mcp.exe`).
+- **Live `.NET 10` SwarmBus v2 Cutover & N-World `workspace_id` Isolation (`AiSwarmX.SwarmBus.Mcp`, `DashboardOptions`, `SwarmBusProvider`, `SwarmBusCard.tsx`, `claude-swarm-bus-hook.mjs`, `Invoke-SwarmWatchdog.ps1`):**
+  - Added `--cli import-legacy [--legacy-db <path>]` to `AiSwarmX.SwarmBus.Mcp` and added [scripts/Publish-SwarmBusMcp.ps1](scripts/Publish-SwarmBusMcp.ps1) to publish the live stdio MCP binary outside `bin/Release` (`%LOCALAPPDATA%\MOBAdev\bin\AiSwarmX.SwarmBus.Mcp\AiSwarmX.SwarmBus.Mcp.exe`).
   - Switched default read/write bus resolution to `swarm-bus-v2.db` (preserving read-only compatibility with legacy `swarm-bus.db`), surfaced `workspaceId` badges on cross-repo messages and locks in `SwarmBusCard.tsx`, added `sentix` to `presets/mobaflow.swarm.json`, and updated `claude-swarm-bus-hook.mjs` + `Invoke-SwarmWatchdog.ps1` for `cwd`/`.git`-inferred `workspace_id` filtering across `N` repositories.
 - **N-World Governance, Pre-Flight Edge-Case Gate & Mandatory `bus_start_work` (`manifest.md`, `agents/`, `docs/delivery-workflow.md`):**
   - Evolved orchestration terminology and rules from 3-world to **N-World Parallel Track Distribution** across arbitrary `N` workspaces.
@@ -96,7 +96,7 @@ Versioning follows [Semantic Versioning](https://semver.org/) within **Gen#4** (
 ## [3.15.1] - 2026-11-28
 
 ### Fixed
-- **Swarm Bus `reply_to` Auto-Ack (`bus/mobai-swarm-bus.mjs`, `AISwarmX.SwarmBus.Core/Store/SwarmBusStore.cs`):**
+- **Swarm Bus `reply_to` Auto-Ack (`bus/mobai-swarm-bus.mjs`, `AiSwarmX.SwarmBus.Core/Store/SwarmBusStore.cs`):**
   - Sending a threaded reply via `bus_send(..., reply_to=<id>)` from the original recipient (or for `all` broadcasts, scoped to the matching workspace in `.NET` v2) now atomically marks the parent `unread` message as `acked` (`acked_by = <sender>`), eliminating orphaned `unread` counts when agents reply without calling `bus_ack` separately.
 - **Swarm Bus Feed Filter Counter Consistency (`SwarmBusCard.tsx`):**
   - Aligned the `Unread` filter button with the `recentMessages` feed window (`Unread (<inFeed>)`, or `Unread (<inFeed> / <total>)` plus an explanatory count note whenever older unread rows exist in SQLite beyond the 20-message window).
@@ -106,16 +106,16 @@ Versioning follows [Semantic Versioning](https://semver.org/) within **Gen#4** (
 ## [3.15.0] - 2026-11-28
 
 ### Added & Changed
-- **AISwarmX Gen3.5 Rebrand & Consistent Solution Rename (`20c2546`, `081fde9`, `b7f1ea2`):**
-  - Renamed `dashboard/MobaDev.Dashboard.slnx` to `dashboard/AISwarmX.Dashboard.slnx`, all 6 projects/directories/namespaces (`AISwarmX.Dashboard.Api`, `AISwarmX.Dashboard.Web`, `AISwarmX.SwarmBus.Core`, `AISwarmX.SwarmBus.Mcp`, `AISwarmX.Dashboard.Api.Tests`, `AISwarmX.SwarmBus.Tests`), `package.json` (`aiswarmx-dashboard-web`), and `Start-Dashboard.ps1` banners & ScheduledTask (`MOBAdev-Dashboard-AutoStart` -> `AISwarmX-Dashboard-AutoStart` with safe rollback, directory-boundary process cleanup, and 6 mocked `pwsh` regression tests).
+- **AiSwarmX Gen3.5 Rebrand & Consistent Solution Rename (`20c2546`, `081fde9`, `b7f1ea2`):**
+  - Renamed `dashboard/MobaDev.Dashboard.slnx` to `dashboard/AiSwarmX.Dashboard.slnx`, all 6 projects/directories/namespaces (`AiSwarmX.Dashboard.Api`, `AiSwarmX.Dashboard.Web`, `AiSwarmX.SwarmBus.Core`, `AiSwarmX.SwarmBus.Mcp`, `AiSwarmX.Dashboard.Api.Tests`, `AiSwarmX.SwarmBus.Tests`), `package.json` (`aiswarmx-dashboard-web`), and `Start-Dashboard.ps1` banners & ScheduledTask (`MOBAdev-Dashboard-AutoStart` -> `AiSwarmX-Dashboard-AutoStart` with safe rollback, directory-boundary process cleanup, and 6 mocked `pwsh` regression tests).
   - Preserved runtime backwards compatibility for existing local paths (`C:\Repo\ahuelsmann\MOBAdev`, `%LOCALAPPDATA%\MOBAdev\swarm-bus.db`), `MOBADEV_*` env vars, and legacy cookies/localStorage.
 - **Repo-Agnostic Workspace Configuration (`cf2edc8`, `081fde9`, Refs #57):**
   - Added `swarm.config.json` schema, loader, dual-prefix monitor support, and `presets/mobaflow.swarm.json` preset for multi-repo operation.
 - **.NET 10 SwarmBus Core, MCP Server & SignalR Live Push (`aeff032`, `dd9352e`, `74eec83`, `f1606c6`, Refs #56):**
-  - Implemented `AISwarmX.SwarmBus.Core` (SQLite WAL bus, file locks, wake leases) and `AISwarmX.SwarmBus.Mcp` (stdio MCP server + CLI, Codex `turn/steer` wake, Claude live drain hook, fail-closed reparse handling & fast EOF drain).
-  - Added SignalR live push hub (`SwarmHub`) and SwarmBus WAL broadcaster in `AISwarmX.Dashboard.Api` for real-time UI updates.
+  - Implemented `AiSwarmX.SwarmBus.Core` (SQLite WAL bus, file locks, wake leases) and `AiSwarmX.SwarmBus.Mcp` (stdio MCP server + CLI, Codex `turn/steer` wake, Claude live drain hook, fail-closed reparse handling & fast EOF drain).
+  - Added SignalR live push hub (`SwarmHub`) and SwarmBus WAL broadcaster in `AiSwarmX.Dashboard.Api` for real-time UI updates.
 - **Live Multi-Repo CI Pipelines, Headless Claude Detection & Compact Round Table (`1f6d2d3`, `131669e`):**
-  - Added live multi-repo GitHub Actions CI Pipelines strip (`AISwarmX`, `MOBAflow`, `SentiX`) with independent `_lastSuccessfulWorkflowRuns` cache and `cached` badge fallback.
+  - Added live multi-repo GitHub Actions CI Pipelines strip (`AiSwarmX`, `MOBAflow`, `SentiX`) with independent `_lastSuccessfulWorkflowRuns` cache and `cached` badge fallback.
   - Added headless `claude -p` tri-state transcript detection and pulsing halo animation on actively working Round Table agents.
   - Removed obsolete `Round Table / Pills` and `Arrows: On/Off` toggles (arrows always visible) and compacted Issue Frame + `AgentRoundTable` SVG (`CARD_H=48`, `R_TABLE=46`, `R_ORBIT=84`, hover/click inspector footer).
 

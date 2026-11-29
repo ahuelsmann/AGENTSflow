@@ -4,13 +4,13 @@
 .DESCRIPTION
     Resolves repo roots from presets/mobaflow.swarm.json (workspace ids mobaflow, sentix, mobadev),
     validates them, and opens one titled Windows Terminal tab per project/tool, e.g.
-    "MOBAflow · Claude", "MOBAflow · Codex", "SentiX · Claude", ... "AISwarmX · Codex".
+    "MOBAflow · Claude", "MOBAflow · Codex", "SentiX · Claude", ... "AiSwarmX · Codex".
     Each tab starts `pwsh -NoExit` in the repo root. By default the CLI is NOT started
     (safe: you type `claude` / `codex` yourself). With -AutoLaunchCli the tab runs `claude` or `codex`.
     The repos root comes from $env:SWARM_REPOS_ROOT, else the nearest ancestor of this repo that
     contains a MOBAdev directory. No secrets are read, stored, or passed.
 .PARAMETER Project
-    All (default), MOBAflow, SentiX or AISwarmX (AISwarmX = preset workspace "mobadev").
+    All (default), MOBAflow, SentiX or AiSwarmX (AiSwarmX = preset workspace "mobadev").
 .PARAMETER Tool
     Both (default), Claude or Codex.
 .PARAMETER AutoLaunchCli
@@ -24,7 +24,7 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('All', 'MOBAflow', 'SentiX', 'AISwarmX')][string]$Project = 'All',
+    [ValidateSet('All', 'MOBAflow', 'SentiX', 'AiSwarmX')][string]$Project = 'All',
     [ValidateSet('Both', 'Claude', 'Codex')][string]$Tool = 'Both',
     [switch]$AutoLaunchCli,
     [switch]$DryRun
@@ -39,7 +39,7 @@ if (-not (Test-Path -LiteralPath $PresetPath -PathType Leaf)) { throw "Preset no
 $preset = Get-Content -LiteralPath $PresetPath -Raw | ConvertFrom-Json
 
 # Display name -> preset workspace id
-$projectMap = [ordered]@{ MOBAflow = 'mobaflow'; SentiX = 'sentix'; AISwarmX = 'mobadev' }
+$projectMap = [ordered]@{ MOBAflow = 'mobaflow'; SentiX = 'sentix'; AiSwarmX = 'mobadev' }
 
 function Resolve-ReposRoot {
     if ($env:SWARM_REPOS_ROOT -and (Test-Path -LiteralPath $env:SWARM_REPOS_ROOT -PathType Container)) {

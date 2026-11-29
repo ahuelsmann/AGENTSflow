@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Claude Code Hook (`SessionStart` / `UserPromptSubmit` / `PreToolUse` / `PostToolUse` / `Stop`)
- * for AISwarmX Swarm Bus.
+ * for AiSwarmX Swarm Bus.
  *
  * Strictly read-only on the Swarm Bus SQLite DB (`MOBADEV_SWARM_BUS_HOOK_DB` /
  * `MOBADEV_SWARM_BUS_DB` or `%LOCALAPPDATA%\MOBAdev\swarm-bus.db`):
@@ -323,7 +323,7 @@ function main() {
       saveWatermarkAtomicMonotonic(stateDbPath, sessionHash, maxBatchId, maxBatchId);
 
       const reasonLines = [
-        `[AISwarmX Swarm Bus — Live Drain] ${batch.length} unread message(s)${hasMore ? ' (more pending)' : ''} require review:`,
+        `[AiSwarmX Swarm Bus — Live Drain] ${batch.length} unread message(s)${hasMore ? ' (more pending)' : ''} require review:`,
         ...formatMessageLines(batch),
         'Review and acknowledge via MCP `mobai-swarm-bus` (`bus_ack`, `bus_send`) before ending your turn.'
       ];
@@ -344,7 +344,7 @@ function main() {
       saveWatermarkAtomicMonotonic(stateDbPath, sessionHash, maxBatchId, 0);
 
       const lines = [
-        '[AISwarmX Swarm Bus — Live Mid-Turn Message Drain]',
+        '[AiSwarmX Swarm Bus — Live Mid-Turn Message Drain]',
         `New unread messages for Claude (${batch.length}${hasMore ? '+' : ''}):`,
         ...formatMessageLines(batch),
         'Tip: use MCP `mobai-swarm-bus` (`bus_ack`, `bus_send`, `bus_locks`) to coordinate.'
@@ -373,7 +373,7 @@ function main() {
       saveWatermarkAtomicMonotonic(stateDbPath, sessionHash, maxId, 0);
     }
 
-    const lines = ['[AISwarmX Swarm Bus — Live Cross-Tool Context]'];
+    const lines = ['[AiSwarmX Swarm Bus — Live Cross-Tool Context]'];
     if (unreadMessages.length > 0) {
       lines.push(`Unread messages for Claude (${unreadMessages.length}${hasMore ? '+' : ''}):`);
       lines.push(...formatMessageLines(unreadMessages));

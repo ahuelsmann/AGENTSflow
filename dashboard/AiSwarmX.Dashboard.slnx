@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AiSwarmX.Dashboard.Api/AiSwarmX.Dashboard.Api.csproj" />
+    <Project Path="src/AiSwarmX.SwarmBus.Core/AiSwarmX.SwarmBus.Core.csproj" />
+    <Project Path="src/AiSwarmX.SwarmBus.Mcp/AiSwarmX.SwarmBus.Mcp.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AiSwarmX.Dashboard.Api.Tests/AiSwarmX.Dashboard.Api.Tests.csproj" />
+    <Project Path="tests/AiSwarmX.SwarmBus.Tests/AiSwarmX.SwarmBus.Tests.csproj" />
+  </Folder>
+</Solution>

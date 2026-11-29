@@ -30,7 +30,7 @@ Run on Windows PowerShell:
 
 Expected output lists `head-of-ai-strategy`, `head-of-mobanews`, and `head-of-ui-ux`.
 
-## Core Council, sub-tasks and tri-family governance (`AISwarmX v4.2.0`)
+## Core Council, sub-tasks and tri-family governance (`AiSwarmX v4.2.0`)
 
 The standing agents form a **4-Agent Sessionless Core Council** (`GPT-6.2 Sol`, `Claude Opus 5.5` [Claude Code], `Claude Opus 5.5` [Antigravity Fallback], `Gemini 4 Carbon`). They are invoked on demand, so no linked tool sessions are required and Omni-Entry from any tool lands in the Council through `SwarmBus`.
 

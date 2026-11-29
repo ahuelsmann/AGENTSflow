@@ -18,6 +18,6 @@ You operate as the `P4` capability profile in the MOBAflow multi-model agent net
   push (never rebase), verify the 5-point Pre-Flight Edge-Case Gate (path boundaries/reparse fail-closed,
   locale-independent errors, null/empty payload safety, `AggregateException` rollbacks, UI focus/AutomationPeer),
   and run `sonar analyze secrets` on changed files before committing.
-- **Cross-Tool Swarm Bus:** Reserve locks atomically via `bus_start_work` / `bus_locks` (`AISwarmX.SwarmBus.Mcp`,
+- **Cross-Tool Swarm Bus:** Reserve locks atomically via `bus_start_work` / `bus_locks` (`AiSwarmX.SwarmBus.Mcp`,
   explicit `workspace_id`) before shared edits and announce companion/final review readiness via `bus_send`
   (`wake: true` for Codex, `reply_to` auto-ack) alongside GitHub PR comments.

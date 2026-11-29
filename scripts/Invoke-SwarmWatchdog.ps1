@@ -407,8 +407,8 @@ $rf30OpenInProgress = @($boardItems | Where-Object { $_.Kind -eq "Issue" -and $_
 $busScript = Join-Path $RepoDevRoot "bus\mobai-swarm-bus.mjs"
 $nodeCmd = Get-Command node -ErrorAction SilentlyContinue
 $codexExe = Join-Path $env:USERPROFILE ".codex\.sandbox-bin\codex.exe"
-$mcpPublishedExe = Join-Path $env:LOCALAPPDATA "MOBAdev\bin\AISwarmX.SwarmBus.Mcp\AISwarmX.SwarmBus.Mcp.exe"
-$mcpBuildExe = Join-Path $RepoDevRoot "dashboard\src\AISwarmX.SwarmBus.Mcp\bin\Release\net10.0\AISwarmX.SwarmBus.Mcp.exe"
+$mcpPublishedExe = Join-Path $env:LOCALAPPDATA "MOBAdev\bin\AiSwarmX.SwarmBus.Mcp\AiSwarmX.SwarmBus.Mcp.exe"
+$mcpBuildExe = Join-Path $RepoDevRoot "dashboard\src\AiSwarmX.SwarmBus.Mcp\bin\Release\net10.0\AiSwarmX.SwarmBus.Mcp.exe"
 $useDotNetBus = [string]::IsNullOrWhiteSpace($env:MOBADEV_SWARM_BUS_DB) -and (
     (Test-Path -LiteralPath $mcpPublishedExe) -or (Test-Path -LiteralPath $mcpBuildExe)
 )
@@ -877,7 +877,7 @@ elseif ($fastPathCandidates.Count -gt 0) {
     "Prüfe die grünen PR-Kandidaten ($prNums) auf Disjoint main-Sync Fast-Path / Ready-Promotion und Auto-Merge."
 }
 elseif ($readyIntakeAvailable) {
-    "Prüfe die Ready-Spalte im MOBAflow GitHub Kanban Board und starte freie disjunkte Spuren gemäß AGENTS.md, master-coordination.instructions.md und AISwarmX/manifest.md (N-Welten-Parallelbetrieb)."
+    "Prüfe die Ready-Spalte im MOBAflow GitHub Kanban Board und starte freie disjunkte Spuren gemäß AGENTS.md, master-coordination.instructions.md und AiSwarmX/manifest.md (N-Welten-Parallelbetrieb)."
 }
 else {
     "Keine Aktion erforderlich — Code WIP ausgelastet oder keine offenen Ready-Issues."
