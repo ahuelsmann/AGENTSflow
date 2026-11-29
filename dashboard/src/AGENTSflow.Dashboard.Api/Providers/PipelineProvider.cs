@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using AGENTSflow.Dashboard.Api.Configuration;
@@ -281,7 +282,7 @@ public sealed partial class PipelineProvider
     }
 
     private const string ActiveKanbanGraphQlQuery =
-        "query($owner:String!,$num:Int!){user(login:$owner){projectV2(number:$num){items(first:100,query:\"status:\\\"In progress\\\",\\\"In review\\\",Ready\"){nodes{fieldValues(first:12){nodes{... on ProjectV2ItemFieldSingleSelectValue{name field{... on ProjectV2SingleSelectField{name}}}... on ProjectV2ItemFieldTextValue{text field{... on ProjectV2Field{name}}}}}content{__typename ... on Issue{number title url state updatedAt}... on PullRequest{number title url state isDraft updatedAt}}}}}}}";
+        "query($owner:String!,$num:Int!){user(login:$owner){projectV2(number:$num){items(first:100,query:\"status:\\\"In progress\\\",\\\"In review\\\",Ready\"){nodes{fieldValues(first:12){nodes{... on ProjectV2ItemFieldSingleSelectValue{name field{... on ProjectV2SingleSelectField{name}}}... on ProjectV2ItemFieldTextValue{text field{... on ProjectV2Field{name}}}}}content{__typename ... on Issue{number title url state updatedAt}... on PullRequest{number title url state isDraft updatedAt repository{nameWithOwner}}}}}}}}";
 
     private sealed record RawKanbanItem(
         int Number,
@@ -301,12 +302,13 @@ public sealed partial class PipelineProvider
     private async Task<(
         bool Available,
         string? Notice,
-        Dictionary<int, string> PrStatuses,
+        Dictionary<string, string> PrStatuses,
         List<RawKanbanItem> RawItems)> TryLoadActiveKanbanBoardAsync(
         DashboardOptions options,
         CancellationToken cancellationToken)
     {
-        var prStatuses = new Dictionary<int, string>();
+        // Keyed by BuildPrStatusKey(owner/repo, number): a board can hold same-number PRs from several repositories.
+        var prStatuses = new Dictionary<string, string>(StringComparer.Ordinal);
         var rawItems = new List<RawKanbanItem>();
 
         if (options.GitHubProjectNumber <= 0 || string.IsNullOrWhiteSpace(options.GitHubProjectOwner))
@@ -389,9 +391,10 @@ public sealed partial class PipelineProvider
                 var isPr = string.Equals(typeName, "PullRequest", StringComparison.OrdinalIgnoreCase);
                 var isIssue = string.Equals(typeName, "Issue", StringComparison.OrdinalIgnoreCase);
 
-                if (isPr && !string.IsNullOrWhiteSpace(status))
+                if (isPr && !string.IsNullOrWhiteSpace(status) &&
+                    BuildPrStatusKey(ReadContentRepository(contentEl), number) is { } prStatusKey)
                 {
-                    prStatuses[number] = status;
+                    prStatuses[prStatusKey] = status;
                 }
 
                 if ((!isPr && !isIssue) || string.IsNullOrWhiteSpace(status) || !IsActiveKanbanColumn(status))
@@ -947,7 +950,7 @@ public sealed partial class PipelineProvider
                 json,
                 isMergedList: true,
                 repository,
-                projectStatuses: new Dictionary<int, string>(),
+                projectStatuses: new Dictionary<string, string>(StringComparer.Ordinal),
                 issuesByNumber,
                 knownPrNumbers);
             return merged
@@ -964,7 +967,7 @@ public sealed partial class PipelineProvider
         string json,
         bool isMergedList,
         string repository,
-        IReadOnlyDictionary<int, string> projectStatuses,
+        IReadOnlyDictionary<string, string> projectStatuses,
         IReadOnlyDictionary<int, LinkedIssueInfo> issuesByNumber,
         IReadOnlySet<int> knownPrNumbers)
     {
@@ -1006,11 +1009,17 @@ public sealed partial class PipelineProvider
             var lockedAreas = ExtractLockedAreas(body);
             // The configured board (exact GitHubProjectOwner/GitHubProjectNumber query) is authoritative; inline
             // projectItems are only a ranked fallback so the status never depends on gh's board order (AGENTSflow #69).
+            // Lookup is keyed by repository + number, so another repository's same-number PR never supplies the status.
             string? projectStatus = null;
-            if (!isMergedList &&
-                (!projectStatuses.TryGetValue(number, out projectStatus) || string.IsNullOrWhiteSpace(projectStatus)))
+            if (!isMergedList)
             {
-                projectStatus = ExtractInlineProjectStatus(el, repository);
+                var statusKey = BuildPrStatusKey(repository, number);
+                if (statusKey is null ||
+                    !projectStatuses.TryGetValue(statusKey, out projectStatus) ||
+                    string.IsNullOrWhiteSpace(projectStatus))
+                {
+                    projectStatus = ExtractInlineProjectStatus(el, repository);
+                }
             }
 
             var comments = ParseComments(el);
@@ -1236,6 +1245,54 @@ public sealed partial class PipelineProvider
         }
 
         return (AggregateOutcome(ciChecks), AggregateOutcome(sonarChecks));
+    }
+
+    /// <summary>
+    /// Builds the configured-board PR status key <c>owner/repo#number</c> (lower-case, legacy repository names mapped
+    /// to their renamed slug). Returns <c>null</c> (fail closed) when the repository is not a valid <c>owner/repo</c> slug.
+    /// </summary>
+    internal static string? BuildPrStatusKey(string? repository, int number)
+    {
+        if (number <= 0 || string.IsNullOrWhiteSpace(repository))
+        {
+            return null;
+        }
+
+        var mapped = WorkspaceIdAliases.MapGitHubRepository(repository.Trim()).Trim();
+        if (!IsValidGitHubRepositorySlug(mapped))
+        {
+            return null;
+        }
+
+        return string.Create(CultureInfo.InvariantCulture, $"{mapped.ToLowerInvariant()}#{number}");
+    }
+
+    /// <summary>
+    /// Reads the owning repository of a board item's content: <c>repository.nameWithOwner</c>, falling back to the
+    /// <c>owner/repo</c> segment of a <c>https://github.com/owner/repo/pull/N</c> URL. Returns <c>null</c> when neither is present.
+    /// </summary>
+    internal static string? ReadContentRepository(JsonElement contentEl)
+    {
+        if (contentEl.TryGetProperty("repository", out var repoEl) &&
+            repoEl.ValueKind == JsonValueKind.Object &&
+            GetString(repoEl, "nameWithOwner") is { } nameWithOwner &&
+            !string.IsNullOrWhiteSpace(nameWithOwner))
+        {
+            return nameWithOwner.Trim();
+        }
+
+        if (GetString(contentEl, "url") is { } url &&
+            Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
+            string.Equals(uri.Host, "github.com", StringComparison.OrdinalIgnoreCase))
+        {
+            var segments = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (segments.Length >= 2)
+            {
+                return segments[0] + "/" + segments[1];
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

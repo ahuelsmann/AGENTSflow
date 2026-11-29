@@ -67,8 +67,13 @@ if ($UnregisterScheduledTask) {
     return
 }
 
-if ($ResetEventState -and (Test-Path -LiteralPath $StatePath)) {
-    Remove-Item -LiteralPath $StatePath -Force -ErrorAction SilentlyContinue
+if ($ResetEventState) {
+    # Persist an empty state file instead of deleting it: a missing new-path file would make the next run
+    # (e.g. without -DispatchEvents) fall back to the pre-#69 legacy state and resurrect the old dedup keys.
+    if (-not (Test-Path -LiteralPath $StateDir)) {
+        New-Item -ItemType Directory -Force -Path $StateDir | Out-Null
+    }
+    '{}' | Set-Content -LiteralPath $StatePath -Encoding utf8NoBOM
 }
 
 # Load deduplication state (prune entries older than 24 hours)

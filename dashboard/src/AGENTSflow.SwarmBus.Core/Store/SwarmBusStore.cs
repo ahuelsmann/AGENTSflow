@@ -2349,13 +2349,40 @@ public sealed partial class SwarmBusStore
         LockUpsertEntry entry)
     {
         var normalizedReq = PathPatternMatcher.NormalizePath(entry.PathPattern);
-        var staleIds = existingLocks
-            .Where(l => string.Equals(PathPatternMatcher.NormalizePath(l.PathPattern), normalizedReq, StringComparison.Ordinal) &&
-                        !string.Equals(l.PathPattern, entry.PathPattern, StringComparison.Ordinal))
-            .Select(l => l.Id)
+        var matchingLocks = existingLocks
+            .Where(l => string.Equals(PathPatternMatcher.NormalizePath(l.PathPattern), normalizedReq, StringComparison.Ordinal))
+            .OrderBy(l => string.Equals(l.WorkspaceId, entry.WorkspaceId, StringComparison.Ordinal) &&
+                          string.Equals(l.PathPattern, entry.PathPattern, StringComparison.Ordinal) ? 0 : 1)
+            .ThenBy(l => l.Id)
             .ToList();
 
-        DeleteLocksByIdInTx(connection, staleIds);
+        if (matchingLocks.Count > 0)
+        {
+            var survivor = matchingLocks[0];
+            var duplicateIds = matchingLocks.Skip(1).Select(l => l.Id).ToList();
+            DeleteLocksByIdInTx(connection, duplicateIds);
+
+            using var update = connection.CreateCommand();
+            update.CommandText = """
+                UPDATE locks
+                SET workspace_id = @workspaceId,
+                    path_pattern = @pathPattern,
+                    agent = @agent,
+                    pr_number = @prNumber,
+                    claimed_at_utc = @claimedAt,
+                    expires_at_utc = @expiresAt
+                WHERE id = @id
+                """;
+            update.Parameters.AddWithValue(ParamId, survivor.Id);
+            AddWorkspaceIdParameters(update, entry.WorkspaceId);
+            update.Parameters.AddWithValue(ParamAgent, entry.Agent);
+            update.Parameters.AddWithValue(ParamPathPattern, entry.PathPattern);
+            update.Parameters.AddWithValue(ParamPrNumber, (object?)entry.PrNumber ?? DBNull.Value);
+            update.Parameters.AddWithValue(ParamClaimedAt, entry.ClaimedAtIso);
+            update.Parameters.AddWithValue(ParamExpiresAt, entry.ExpiresAtIso);
+            update.ExecuteNonQuery();
+            return;
+        }
 
         using var upsert = connection.CreateCommand();
         upsert.CommandText = """
@@ -2437,6 +2464,7 @@ public sealed partial class SwarmBusStore
     private WorkQueueMutationResult? ExecuteQueueUpsertInTx(SqliteConnection connection, ParsedQueueUpsert parsed)
     {
         var nowIso = FormatUtc(_timeProvider.GetUtcNow());
+        CanonicalizeQueueIssueInTx(connection, parsed.WorkspaceId, parsed.IssueNumber);
         if (parsed.IsTerminalWithoutTitle)
         {
             return TryMarkDoneOrRemovedWithoutTitleInTx(connection, parsed.WorkspaceId, parsed.IssueNumber, parsed.Status, nowIso);
@@ -2530,6 +2558,7 @@ public sealed partial class SwarmBusStore
         var nowIso = FormatUtc(now);
         var leaseExpiresIso = FormatUtc(now.AddHours(SwarmBusConstants.DefaultQueueLeaseHours));
 
+        CanonicalizeQueueWorkspaceInTx(connection, normalizedWorkspace);
         var resumed = TryResumeOwnClaimInTx(connection, normalizedWorkspace, normalizedAgent, now, nowIso, leaseExpiresIso);
         if (resumed is not null)
         {
@@ -2591,6 +2620,7 @@ public sealed partial class SwarmBusStore
         var nowIso = FormatUtc(now);
         var leaseExpiresIso = FormatUtc(now.AddHours(SwarmBusConstants.DefaultQueueLeaseHours));
 
+        CanonicalizeQueueIssueInTx(connection, normalizedWorkspace, issueNumber);
         long? matchedId = null;
         using (var selectCmd = connection.CreateCommand())
         {
@@ -2899,6 +2929,99 @@ public sealed partial class SwarmBusStore
 
     private static bool IsLowRisk(string? riskClass) =>
         string.Equals(riskClass?.Trim(), "L", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Collapses <c>work_queue</c> rows for one issue that were written under legacy workspace aliases
+    /// (e.g. <c>mobadev</c>) into a single row stored under the canonical workspace ID, so that a later
+    /// <c>INSERT ... ON CONFLICT(workspace_id, issue_number)</c> updates in place instead of adding a second row.
+    /// The surviving row prefers an active claim, then the canonical row, then the oldest row; other rows are deleted.
+    /// </summary>
+    private static void CanonicalizeQueueIssueInTx(SqliteConnection connection, string workspaceId, int issueNumber)
+    {
+        if (WorkspaceIdAliases.GetAliasGroup(workspaceId).Count <= 1)
+        {
+            return;
+        }
+
+        var rows = new List<(long Id, string WorkspaceId)>();
+        using (var selectCmd = connection.CreateCommand())
+        {
+            selectCmd.CommandText = """
+                SELECT id, workspace_id
+                FROM work_queue
+                WHERE workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2) AND issue_number = @issueNumber
+                ORDER BY CASE
+                             WHEN status = 'claimed' AND (lease_expires_utc IS NULL OR lease_expires_utc > @nowUtc) THEN 0
+                             WHEN status = 'claimed' THEN 1
+                             ELSE 2
+                         END,
+                         CASE WHEN workspace_id = @workspaceId THEN 0 ELSE 1 END,
+                         id ASC
+                """;
+            AddWorkspaceIdParameters(selectCmd, workspaceId);
+            selectCmd.Parameters.AddWithValue(ParamIssueNumber, issueNumber);
+            selectCmd.Parameters.AddWithValue("@nowUtc", DateTimeOffset.UtcNow.ToString("O"));
+            using var reader = selectCmd.ExecuteReader();
+            while (reader.Read())
+            {
+                rows.Add((reader.GetInt64(0), reader.GetString(1)));
+            }
+        }
+
+        if (rows.Count == 0 || (rows.Count == 1 && string.Equals(rows[0].WorkspaceId, workspaceId, StringComparison.Ordinal)))
+        {
+            return;
+        }
+
+        foreach (var duplicate in rows.Skip(1))
+        {
+            using var deleteCmd = connection.CreateCommand();
+            deleteCmd.CommandText = "DELETE FROM work_queue WHERE id = @id";
+            deleteCmd.Parameters.AddWithValue(ParamId, duplicate.Id);
+            deleteCmd.ExecuteNonQuery();
+        }
+
+        if (!string.Equals(rows[0].WorkspaceId, workspaceId, StringComparison.Ordinal))
+        {
+            using var updateCmd = connection.CreateCommand();
+            updateCmd.CommandText = "UPDATE work_queue SET workspace_id = @workspaceId WHERE id = @id";
+            updateCmd.Parameters.AddWithValue(ParamWorkspaceId, workspaceId);
+            updateCmd.Parameters.AddWithValue(ParamId, rows[0].Id);
+            updateCmd.ExecuteNonQuery();
+        }
+    }
+
+    /// <summary>
+    /// Applies <see cref="CanonicalizeQueueIssueInTx"/> to every issue in the workspace that still has a legacy-alias row.
+    /// </summary>
+    private static void CanonicalizeQueueWorkspaceInTx(SqliteConnection connection, string workspaceId)
+    {
+        if (WorkspaceIdAliases.GetAliasGroup(workspaceId).Count <= 1)
+        {
+            return;
+        }
+
+        var issueNumbers = new List<int>();
+        using (var selectCmd = connection.CreateCommand())
+        {
+            selectCmd.CommandText = """
+                SELECT DISTINCT issue_number
+                FROM work_queue
+                WHERE workspace_id IN (@workspaceIdAlias1, @workspaceIdAlias2) AND workspace_id <> @workspaceId
+                """;
+            AddWorkspaceIdParameters(selectCmd, workspaceId);
+            using var reader = selectCmd.ExecuteReader();
+            while (reader.Read())
+            {
+                issueNumbers.Add(reader.GetInt32(0));
+            }
+        }
+
+        foreach (var issueNumber in issueNumbers)
+        {
+            CanonicalizeQueueIssueInTx(connection, workspaceId, issueNumber);
+        }
+    }
 
     private static WorkQueueItem? ClaimQueueItemInTx(
         SqliteConnection connection,

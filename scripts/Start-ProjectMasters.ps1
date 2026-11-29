@@ -72,8 +72,8 @@ function Resolve-SafeRepoPath([string]$RepoPath, [string]$ReposRoot) {
         if ($legacy.Count -eq 0) { return $null }
         $p = [string]$legacy[0]
     }
-    $full = (Resolve-Path -LiteralPath $p).ProviderPath.TrimEnd('\', '/')
-    $rootFull = (Resolve-Path -LiteralPath $ReposRoot).ProviderPath.TrimEnd('\', '/')
+    $full = Get-TrimmedPath (Resolve-Path -LiteralPath $p).ProviderPath
+    $rootFull = Get-TrimmedPath (Resolve-Path -LiteralPath $ReposRoot).ProviderPath
     if (-not (Test-PathUnderRoot -Path $full -Root $rootFull)) { return $null }
     # Fail closed on junctions/symlinks: the physical target must also stay below the physical repos root.
     $fullReal = Resolve-PhysicalPath -Path $full
@@ -83,16 +83,34 @@ function Resolve-SafeRepoPath([string]$RepoPath, [string]$ReposRoot) {
     return $full
 }
 
+function Get-TrimmedPath([string]$Path) {
+    # Trims trailing separators but keeps a volume root intact ('C:\', '\', '/'): 'C:\' must never
+    # collapse to 'C:', which Windows resolves to the current directory on drive C.
+    if ([string]::IsNullOrEmpty($Path)) { return $Path }
+    $pathRoot = [System.IO.Path]::GetPathRoot($Path)
+    $trimmed = $Path.TrimEnd('\', '/')
+    if ($pathRoot -and $trimmed.Length -lt $pathRoot.Length) { return $pathRoot }
+    return $trimmed
+}
+
 function Test-PathUnderRoot([string]$Path, [string]$Root) {
-    $rootWithSeparator = $Root.TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
-    return $Path.TrimEnd('\', '/').StartsWith($rootWithSeparator, [System.StringComparison]::OrdinalIgnoreCase)
+    $rootNormalized = Get-TrimmedPath $Root
+    $rootWithSeparator = if ($rootNormalized.EndsWith('\') -or $rootNormalized.EndsWith('/')) {
+        $rootNormalized
+    }
+    else {
+        $rootNormalized + [System.IO.Path]::DirectorySeparatorChar
+    }
+    $pathNormalized = Get-TrimmedPath $Path
+    if ($pathNormalized.Length -le $rootWithSeparator.Length) { return $false }
+    return $pathNormalized.StartsWith($rootWithSeparator, [System.StringComparison]::OrdinalIgnoreCase)
 }
 
 function Resolve-PhysicalPath([string]$Path) {
     # Resolves every reparse point (junction / symbolic link) along $Path to its final target.
     # Returns $null (fail closed) when a link target cannot be resolved.
     try {
-        $full = [System.IO.Path]::GetFullPath($Path).TrimEnd('\', '/')
+        $full = Get-TrimmedPath ([System.IO.Path]::GetFullPath($Path))
         $root = [System.IO.Path]::GetPathRoot($full)
         $current = $root.TrimEnd('\', '/')
         $segments = @($full.Substring($root.Length).Split([char[]]@('\', '/'), [System.StringSplitOptions]::RemoveEmptyEntries))
@@ -106,7 +124,9 @@ function Resolve-PhysicalPath([string]$Path) {
             }
             $current = $candidate
         }
-        return $current
+        # A bare volume root keeps its separator ('C:\', not 'C:').
+        if ($segments.Count -eq 0) { return $root }
+        return Get-TrimmedPath $current
     }
     catch {
         return $null
