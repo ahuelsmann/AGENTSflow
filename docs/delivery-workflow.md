@@ -6,20 +6,22 @@ This workflow applies to every project governed by `AGENTSflow` (`MOBAflow`, `MO
 
 - **Level Human:** optional `AGENTSflow Monitor` sessions are the maintainer's entry layer; they are not agents.
 - **4 Sessionless Core Agents:** `GPT-6.2 Sol` (`P2`, `codex exec`), `Claude Opus 5.5` (`P1`, `claude -p`), `Claude Opus 5.5 (Fallback)` (`P1`, Antigravity Reserve), `Gemini 4 Carbon` (`P3`, Antigravity). No standing GUI/CLI sessions are required. They steer slice cutting, risk classes and the design Go; the COO (`Claude Opus 5.5`) is the sole intake and merge owner and the CPM/TD role (`GPT-6.2 Sol`) can veto a slice or lock.
-- **Dynamic Sub-Agents:** writers, reviewers and specialists (`Head of UI/UX`, `Head of MOBAnews`, `Security`, `DevOps`) are spawned per issue and sub-task and removed with their worktree afterwards. The Head of AI Strategy role (`Gemini 4 Carbon`) guards [manifest.md](../manifest.md) and the agent backups ([ai-strategy-and-pilots.md](ai-strategy-and-pilots.md)).
+- **Dynamic Sub-Agents:** writers, reviewers and [software-product specialists](../agents/roles/README.md) are spawned per issue and sub-task and removed with their worktree afterwards. The Head of AI Strategy role (`Gemini 4 Carbon`) guards [manifest.md](../manifest.md) and the agent backups ([ai-strategy-and-pilots.md](ai-strategy-and-pilots.md)).
 
 ### Risk classes
 
 - **`H` High (Safety, Runtime & Protocol):** `Backend`, `Common`, `MOBApi`, `MOBAdisplay` (`esp32/`), project-switch/stop logic, runtime/protocol dependencies. Design note, full Tri-Family rounds, binding safety veto.
 - **`M` Medium (Features, UI & Audio):** `MOBAflow`, `MOBAsmart`, `SharedUI`, `TrackPlan.*`, `Speech.*`, `Sound`, `MOBAnews`, UI/feature dependencies. Design note, full Tri-Family rounds; `Gemini` leads UI/product review.
-- **`L` Low (Docs, Wiki & Small Non-Behavioral Fixes):** `docs/`, `docs/wiki/`, `specs/`, test/tooling-only dependency updates, `<=3`-file fixes without behavior change. Single-family fast-path; intent is stated in the commit and bus handoff. Review-fix rounds keep their slice's class; dependency updates take the class of the affected area.
+- **`L` Low (Docs, Wiki & Small Non-Behavioral Fixes):** `docs/`, `docs/wiki/`, `specs/`, test/tooling-only dependency updates, `<=3`-file fixes without behavior change. Outside release, OSS, security and legal gates, the single-family fast-path applies. State intent in the commit and bus handoff. Review-fix rounds keep their slice's class; dependency updates take the class of the affected area.
 
 ## 2. Iterative Tri-Family Rounds
 
+During intake, identify the relevant specialist roles and gates. For each applicable role on Class `H`/`M` deliverables and on any release, OSS, security or legal gate, dispatch **OpenAI GPT-6.2 Sol**, **Anthropic Claude Opus 5.5** and **Google Gemini 4 Carbon** as one primary lead and two independent cross-family challengers/verifiers. Use sessionless, on-demand assignments. Record per-role evidence on SwarmBus and hold the gate if any required verification is pending. Follow the [Tri-Family Specialist Role Matrix](../agents/roles/README.md) for assignments and evidence.
+
 1. **Plan:** for `H`/`M`, write a short design note (10–20 lines: goal, affected files, approach, risks, tests). `Sol`, `Opus` and `Gemini` all review it before the design Go. **Fast-Start (`Class M`):** a slice whose scope, locked paths and acceptance tests are fixed in an approved Spec Kit `plan.md` may start directly with TDD (`Commit 1`: failing tests, `Commit 2`: implementation). `Class H` and unspecified features always need the design Go first.
 2. **Implement:** write the acceptance tests first for new behavior. Commit small and early on the task branch; the other families record findings on the bus as the slice grows.
-3. **Review · Round N:** a fresh, independent session per family reviews the exact head. Any finding opens Round `N+1`; the loop ends only when `Sol`, `Opus` and `Gemini` all report `PASS`. Reviewers claim `(head_sha, role)` with `bus_review_claim` (`claim` | `complete` | `release` | `list`, `ttl_minutes` default `60`) so only one reviewer runs per role per commit. The writer's family never gives the final verdict on its own work.
-4. Publish phase, round and per-family status with `bus_project_sync` (`lifecycle_phase`, `round_number`, `sol_status`, `opus_status`, `gemini_status`). `Class L` skips the rounds and uses one independent check.
+3. **Review · Round N:** a fresh, independent session per family reviews the exact head and base or the exact release artifact revision. Any finding opens Round `N+1`; the loop ends only when `Sol`, `Opus` and `Gemini` all report `PASS`. Reviewers claim `(head_sha, role)` with `bus_review_claim` (`claim` | `complete` | `release` | `list`, `ttl_minutes` default `60`) so only one reviewer runs per role per commit. The writer's family never gives the final verdict on its own work.
+4. Publish phase, round and per-family status with `bus_project_sync` (`lifecycle_phase`, `round_number`, `sol_status`, `opus_status`, `gemini_status`). Class `L` micro-changes outside release, OSS, security and legal gates skip the rounds and use one independent check.
 
 ## 3. SwarmBus v2.2 Connectivity
 
@@ -32,7 +34,7 @@ This workflow applies to every project governed by `AGENTSflow` (`MOBAflow`, `MO
 
 ## 4. Model Allowlist & Flat-Rate Budget
 
-Only the 8 models in [allowed-models.md](allowed-models.md) may be used: `GPT-6.2 Sol`, `GPT-6.2 Astra`, `Claude Opus 5.5`, `Claude Sonnet 5.5`, `Claude Haiku 4.5` (read-only `Explore`), `Gemini 4 Carbon`, `Gemini 4 Hydrogen`, `GPT-OSS 120B`. **`Claude Fable 5.2` is strictly prohibited.** Spending stays inside **ChatGPT Plus**, **Claude Pro** and **Google AI Ultra** with `0 €` extra API spend. During a quota pause the other families take over intake and reviews (`Claude Opus 5.5 (Fallback)` in Antigravity, `GPT-OSS 120B` as `P2` failover) while keeping cross-family diversity.
+Only the 8 models in [allowed-models.md](allowed-models.md) may be used: `GPT-6.2 Sol`, `GPT-6.2 Astra`, `Claude Opus 5.5`, `Claude Sonnet 5.5`, `Claude Haiku 4.5` (read-only `Explore`), `Gemini 4 Carbon`, `Gemini 4 Hydrogen`, `GPT-OSS 120B`. **`Claude Fable 5.2` is strictly prohibited.** Spending stays inside **ChatGPT Plus**, **Claude Pro** and **Google AI Ultra** with `0 €` extra API spend. During a quota pause the other families take over intake and reviews (`Claude Opus 5.5 (Fallback)` in Antigravity, `GPT-OSS 120B` as `P2` failover) while the required Tri-Family gate remains pending until all three specified models report.
 
 ## 5. N-Project Scopes & Private Kanban
 
@@ -47,7 +49,7 @@ Only the 8 models in [allowed-models.md](allowed-models.md) may be used: `GPT-6.
 1. **Locks:** reserve paths with `bus_start_work` / `bus_locks` (explicit `workspace_id`) before editing, also in PR-free repositories. Respect foreign locks.
 2. **5-Point Pre-Flight Edge-Case Gate** before review: path-separator boundaries and fail-closed reparse/symlink checks; locale-independent Windows error handling; fail-closed handling of null/empty payloads; `AggregateException`-safe rollbacks; WinUI focus visuals and `AutomationPeer` landmarks.
 3. **Sync:** before handing a branch on, merge the current `main` into it and rerun affected checks. Never rebase or force-push shared branches. A pure `main` sync that leaves the slice diff untouched does not need another review round; re-verify the automated checks only.
-4. **Direct-to-`main` merge (PR-free):** once build/test gates and the Tri-Family `PASS` (or the `Class L` fast-path) are in place, the COO merges the verified slice directly into `main`. No mandatory GitHub PRs and no separate bot GitHub accounts.
+4. **Direct-to-`main` merge (PR-free):** once build/test gates and the required Tri-Family `PASS` or eligible `Class L` fast-path check are in place, the COO merges the verified slice directly into `main`. No mandatory GitHub PRs and no separate bot GitHub accounts.
 5. **Cleanup:** release locks, remove the slice worktree, delete the task branch and run `git fetch --prune` (or `Invoke-RepoHygiene.ps1`, see [hygiene-and-automation.md](hygiene-and-automation.md)). Record affected documentation and wiki pages, or why none change.
 6. App, device and hardware actions require explicit maintainer authorization; the dashboard stays read-only.
 

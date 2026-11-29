@@ -12,8 +12,9 @@ Global Antigravity rule for all projects governed by `AGENTSflow` (`mobaflow`, `
 ## 2. Iterative Tri-Family Rounds
 
 - `Plan` -> `Implement` -> `Review · Round N`. For Class `H`/`M` issues and bugs `Sol`, `Opus` and `Gemini` contribute in every phase; any finding opens Round `N+1` until all 3 report `PASS`.
+- Apply the [Tri-Family Specialist Role Matrix](../../roles/README.md) to each relevant role on `H`/`M` deliverables and release, OSS, security and legal gates. Invoke OpenAI GPT-6.2 Sol, Anthropic Claude Opus 5.5 and Google Gemini 4 Carbon on demand as one primary lead and two independent cross-family challengers/verifiers per role. A gate stays pending until all three have verified the applicable roles.
 - Publish with `bus_project_sync` (`lifecycle_phase`, `round_number`, `sol_status`, `opus_status`, `gemini_status`).
-- Class `L` micro-changes (docs, wiki, test/tooling-only, <=3-file non-behavioral) may use the single-family fast-path.
+- Class `L` micro-changes (docs, wiki, test/tooling-only, <=3-file non-behavioral) outside release, OSS, security and legal gates may use the single-family fast-path.
 - Class `H`/`M` need a short design note (goal, files, approach, risks, tests) before code. `Class M` slices with a fixed Spec Kit `plan.md` may start directly with TDD; `Class H` always keeps the design Go.
 - The writer's family never gives the final verdict on its own work. Reviewers claim `(head_sha, role)` with `bus_review_claim` so only one reviewer per role runs per commit.
 
