@@ -40,7 +40,7 @@ All Core and Sub-Agents communicate through `SwarmBus` (`mobai-swarm-bus`, `%LOC
 ## 5. N-Project Scopes & Private Kanban
 
 - One `workspace_id` per project; disjoint slices run in parallel across projects. Keep Code WIP <= 3 per repository.
-- **3 private GitHub Kanban boards:** `MOBAflow` #1, `SentiX` #4, `AiSwarmX` #5. Flow `Planned` -> `Ready` (maintainer start trigger) -> `In progress` -> `In review` -> `Done`.
+- **3 private GitHub Kanban boards (`MOBAflow` #1, `SentiX` #4, `AiSwarmX` #5) — mandatory live sync:** Flow `Planned` -> `Ready` (maintainer start trigger) -> `In progress` -> `In review` -> `Done`. Every transition is part of the agent workflow: move to `In progress` only when starting active work within `Code WIP <= 3` (update `Writer` / `Locked areas`), immediately move parked/paused issues back to `Ready` or `Planned`, move implemented slices awaiting maintainer/hardware acceptance to `In review`, and verify `Done` upon issue closure.
 - Local notebook execution only; the cloud pilot (`MOBAflow #337`) is parked.
 
 ## 6. Safety, Locks & Direct-to-Main Gates
