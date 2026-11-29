@@ -1318,14 +1318,14 @@ describe('AiSwarmX — Autonomous Dev Engine Dashboard', () => {
     expect(within(busCard).getByText('MOBAdemo/app/src/shell')).toBeInTheDocument();
     expect(within(busCard).getByText(/^\(exp in (?:1h|59m)\)$/)).toBeInTheDocument();
     expect(within(busCard).getByText('P3 UI/UX PASS on PR #541')).toBeInTheDocument();
-    expect(within(busCard).getByText('sentix')).toBeInTheDocument();
+    expect(within(busCard).getByText('SentiX')).toBeInTheDocument();
     expect(within(busCard).getByText('Acked earlier Sonar pointer')).toBeInTheDocument();
     expect(within(busCard).getByText('confirmed')).toBeInTheDocument();
     expect(within(busCard).getByRole('button', { name: /Confirmed \(1\)/i })).toBeInTheDocument();
 
     await user.click(within(busCard).getByRole('button', { name: /Unread \(1\)/i }));
     expect(within(busCard).getByText('P3 UI/UX PASS on PR #541')).toBeInTheDocument();
-    expect(within(busCard).getByText('sentix')).toBeInTheDocument();
+    expect(within(busCard).getByText('SentiX')).toBeInTheDocument();
     expect(within(busCard).queryByText('Acked earlier Sonar pointer')).not.toBeInTheDocument();
   });
 
@@ -2079,7 +2079,7 @@ describe('AiSwarmX — Autonomous Dev Engine Dashboard', () => {
       within(pulseRegion).getByRole('img', { name: /Recent activity sparkline over 6 hours/i })
     ).toBeInTheDocument();
     expect(within(pulseRegion).getByText('#404')).toBeInTheDocument();
-    expect(within(pulseRegion).getByText('mobaflow')).toBeInTheDocument();
+    expect(within(pulseRegion).getByText('MOBAflow')).toBeInTheDocument();
     expect(within(pulseRegion).queryByText('default')).not.toBeInTheDocument();
     expect(within(pulseRegion).getByText('antigravity-gemini → codex')).toBeInTheDocument();
     expect(within(pulseRegion).getByText('ui-ready')).toBeInTheDocument();

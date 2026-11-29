@@ -11,6 +11,7 @@ import type {
   WorkflowRunInfo
 } from '../types/dashboard';
 import { StatusBadge } from './shared/StatusBadge';
+import { formatWorkspaceDisplayName } from './shared/projectScope';
 
 export interface ActivitySparklineBucket {
   index: number;
@@ -350,7 +351,7 @@ export function SwarmActivityPulseBar({
                   <span className={`${styles.handoffId} mono tabular`}>#{msg.id}</span>
                   {msg.workspaceId && msg.workspaceId !== 'default' && (
                     <Badge appearance="outline" color="subtle" size="small">
-                      {msg.workspaceId}
+                      {formatWorkspaceDisplayName(msg.workspaceId)}
                     </Badge>
                   )}
                   <span className={styles.handoffRoute}>

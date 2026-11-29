@@ -28,6 +28,14 @@ export function scopeLabel(scope: WorkspaceScope): string {
   return PROJECT_SCOPE_OPTIONS.find((o) => o.id === scope)?.label ?? 'All Projects';
 }
 
+export function formatWorkspaceDisplayName(raw: string | null | undefined): string {
+  const normalized = normalizeWorkspaceScope(raw);
+  if (normalized && normalized !== 'all') {
+    return scopeLabel(normalized);
+  }
+  return raw?.trim() || 'default';
+}
+
 /**
  * Describes the active project scope for presentation components. `undefined` means the backend
  * returned a legacy single-project payload, so components keep their MOBAflow-era copy.

@@ -3,6 +3,7 @@ import { Badge, Card, Text, ToggleButton, makeStyles, tokens } from '@fluentui/r
 import { Chat16Regular, LockClosed16Regular } from '@fluentui/react-icons';
 import { formatAbsoluteEn, formatRelativeTimeEn } from '../api/dashboardClient';
 import type { SwarmBusResponse } from '../types/dashboard';
+import { formatWorkspaceDisplayName } from './shared/projectScope';
 import { ContextChip } from './shared/ContextChip';
 
 interface SwarmBusCardProps {
@@ -224,7 +225,7 @@ export function SwarmBusCard({
                 <strong>{session.agent}</strong>
                 {session.workspaceId && session.workspaceId !== 'default' ? (
                   <Badge appearance="outline" color="subtle" size="small">
-                    {session.workspaceId}
+                    {formatWorkspaceDisplayName(session.workspaceId)}
                   </Badge>
                 ) : null}
                 <Badge
@@ -250,7 +251,7 @@ export function SwarmBusCard({
                 </Badge>
                 {idea.workspaceId && idea.workspaceId !== 'default' ? (
                   <Badge appearance="outline" color="subtle" size="small">
-                    {idea.workspaceId}
+                    {formatWorkspaceDisplayName(idea.workspaceId)}
                   </Badge>
                 ) : null}
                 <strong>{idea.title}</strong>
@@ -270,7 +271,7 @@ export function SwarmBusCard({
                 <strong>{lock.agent}</strong>
                 {lock.workspaceId && lock.workspaceId !== 'default' ? (
                   <Badge appearance="outline" color="subtle" size="small">
-                    {lock.workspaceId}
+                    {formatWorkspaceDisplayName(lock.workspaceId)}
                   </Badge>
                 ) : null}
                 <span>{lock.pathPattern}</span>
@@ -328,7 +329,7 @@ export function SwarmBusCard({
                     </span>
                     {msg.workspaceId && msg.workspaceId !== 'default' ? (
                       <Badge appearance="outline" color="subtle">
-                        {msg.workspaceId}
+                        {formatWorkspaceDisplayName(msg.workspaceId)}
                       </Badge>
                     ) : null}
                     <Badge appearance="outline" color="subtle">
