@@ -32,6 +32,8 @@ $HygieneScriptPath = Join-Path $PSScriptRoot "Invoke-RepoHygiene.ps1"
 $LocalAppRoot = if ([string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) { Join-Path $env:USERPROFILE "AppData\Local" } else { $env:LOCALAPPDATA }
 $StateDir = Join-Path $LocalAppRoot "AGENTSflow"
 $StatePath = Join-Path $StateDir "watchdog-state.json"
+# Pre-#69 deduplication state below %LOCALAPPDATA%\MOBAdev; read as a fallback until the new state file exists.
+$LegacyStatePath = Join-Path (Join-Path $LocalAppRoot "MOBAdev") "watchdog-state.json"
 $AlertLogPath = Join-Path $StateDir "watchdog-alerts.log"
 $effectiveSyncQueue = [bool]($SyncQueue -or $DispatchEvents)
 
@@ -72,9 +74,18 @@ if ($ResetEventState -and (Test-Path -LiteralPath $StatePath)) {
 # Load deduplication state (prune entries older than 24 hours)
 $dispatchedKeys = [hashtable]::new([System.StringComparer]::OrdinalIgnoreCase)
 $pruneCutoffUtc = [DateTimeOffset]::UtcNow.AddHours(-24)
-if (Test-Path -LiteralPath $StatePath) {
+$stateReadPath = if (Test-Path -LiteralPath $StatePath -PathType Leaf) {
+    $StatePath
+}
+elseif (-not $ResetEventState -and (Test-Path -LiteralPath $LegacyStatePath -PathType Leaf)) {
+    $LegacyStatePath
+}
+else {
+    $null
+}
+if ($stateReadPath) {
     try {
-        $rawState = Get-Content -LiteralPath $StatePath -Raw -Encoding utf8NoBOM
+        $rawState = Get-Content -LiteralPath $stateReadPath -Raw -Encoding utf8NoBOM
         if (-not [string]::IsNullOrWhiteSpace($rawState)) {
             $parsedState = $rawState | ConvertFrom-Json
             foreach ($prop in $parsedState.PSObject.Properties) {

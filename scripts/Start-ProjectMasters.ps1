@@ -65,16 +65,52 @@ function Resolve-SafeRepoPath([string]$RepoPath, [string]$ReposRoot) {
         # Fall back to a not-yet-renamed pre-#69 checkout folder (AGENTSflow -> MOBAdev/AiSwarmX, MONEYflow -> SentiX).
         $legacyFolders = @{ 'AGENTSflow' = @('MOBAdev', 'AiSwarmX'); 'MONEYflow' = @('SentiX') }
         $leaf = Split-Path -Leaf $p
-        $legacy = if ($legacyFolders.ContainsKey($leaf)) {
-            @($legacyFolders[$leaf] | ForEach-Object { Join-Path (Split-Path -Parent $p) $_ } | Where-Object { Test-Path -LiteralPath $_ -PathType Container })
-        } else { @() }
+        # @(...) keeps $legacy an array for 0/1 matches (StrictMode-safe .Count, no string indexing).
+        $legacy = @(if ($legacyFolders.ContainsKey($leaf)) {
+                $legacyFolders[$leaf] | ForEach-Object { Join-Path (Split-Path -Parent $p) $_ } | Where-Object { Test-Path -LiteralPath $_ -PathType Container }
+            })
         if ($legacy.Count -eq 0) { return $null }
-        $p = $legacy[0]
+        $p = [string]$legacy[0]
     }
     $full = (Resolve-Path -LiteralPath $p).ProviderPath.TrimEnd('\', '/')
-    $rootFull = $ReposRoot.TrimEnd('\', '/')
-    if (-not $full.StartsWith($rootFull + [System.IO.Path]::DirectorySeparatorChar, [System.StringComparison]::OrdinalIgnoreCase)) { return $null }
+    $rootFull = (Resolve-Path -LiteralPath $ReposRoot).ProviderPath.TrimEnd('\', '/')
+    if (-not (Test-PathUnderRoot -Path $full -Root $rootFull)) { return $null }
+    # Fail closed on junctions/symlinks: the physical target must also stay below the physical repos root.
+    $fullReal = Resolve-PhysicalPath -Path $full
+    $rootReal = Resolve-PhysicalPath -Path $rootFull
+    if (-not $fullReal -or -not $rootReal) { return $null }
+    if (-not (Test-PathUnderRoot -Path $fullReal -Root $rootReal)) { return $null }
     return $full
+}
+
+function Test-PathUnderRoot([string]$Path, [string]$Root) {
+    $rootWithSeparator = $Root.TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
+    return $Path.TrimEnd('\', '/').StartsWith($rootWithSeparator, [System.StringComparison]::OrdinalIgnoreCase)
+}
+
+function Resolve-PhysicalPath([string]$Path) {
+    # Resolves every reparse point (junction / symbolic link) along $Path to its final target.
+    # Returns $null (fail closed) when a link target cannot be resolved.
+    try {
+        $full = [System.IO.Path]::GetFullPath($Path).TrimEnd('\', '/')
+        $root = [System.IO.Path]::GetPathRoot($full)
+        $current = $root.TrimEnd('\', '/')
+        $segments = @($full.Substring($root.Length).Split([char[]]@('\', '/'), [System.StringSplitOptions]::RemoveEmptyEntries))
+        foreach ($segment in $segments) {
+            $candidate = $current + [System.IO.Path]::DirectorySeparatorChar + $segment
+            $info = [System.IO.DirectoryInfo]::new($candidate)
+            if ($info.Exists -and ($info.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
+                $target = $info.ResolveLinkTarget($true)
+                if (-not $target) { return $null }
+                $candidate = $target.FullName.TrimEnd('\', '/')
+            }
+            $current = $candidate
+        }
+        return $current
+    }
+    catch {
+        return $null
+    }
 }
 
 $reposRoot = Resolve-ReposRoot

@@ -13,13 +13,14 @@ public static class PathPatternMatcher
         Func<int, int, bool> PairMatches);
 
     /// <summary>
-    /// Normalizes a workspace identifier, defaulting null/whitespace to <c>"default"</c>.
+    /// Normalizes a workspace identifier, defaulting null/whitespace to <c>"default"</c> and mapping legacy
+    /// aliases (<c>mobadev</c>/<c>aiswarmx</c> -> <c>agentsflow</c>, <c>sentix</c> -> <c>moneyflow</c>) to their canonical ID.
     /// </summary>
     public static string NormalizeWorkspaceId(string? workspaceId)
     {
         return string.IsNullOrWhiteSpace(workspaceId)
             ? Contracts.SwarmBusConstants.DefaultWorkspaceId
-            : workspaceId.Trim().ToLowerInvariant();
+            : Contracts.WorkspaceIdAliases.Canonicalize(workspaceId.Trim().ToLowerInvariant());
     }
 
     /// <summary>

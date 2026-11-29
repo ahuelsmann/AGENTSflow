@@ -203,15 +203,35 @@ public static partial class SwarmWorkspaceConfigLoader
             baseLookup = name => caseInsensitive.TryGetValue(name, out var value) ? value : null;
         }
 
-        // AGENTSFLOW_* placeholders fall back to their deprecated MOBADEV_* counterparts (AGENTSflow #69).
-        return name => IsAgentsFlowVariableName(name)
-            ? AgentsFlowEnvironment.GetVariable(name, baseLookup)
-            : baseLookup(name);
+        // AGENTSFLOW_* placeholders fall back to their deprecated MOBADEV_* counterparts and, symmetrically,
+        // legacy ${MOBADEV_*} placeholders fall back to the current AGENTSFLOW_* variables (AGENTSflow #69).
+        return name =>
+        {
+            if (IsPrefixedVariableName(name, AgentsFlowEnvironment.VariablePrefix))
+            {
+                return AgentsFlowEnvironment.GetVariable(name, baseLookup);
+            }
+
+            if (IsPrefixedVariableName(name, AgentsFlowEnvironment.LegacyVariablePrefix))
+            {
+                var legacyValue = baseLookup(name);
+                if (!string.IsNullOrWhiteSpace(legacyValue))
+                {
+                    return legacyValue.Trim();
+                }
+
+                var currentValue = baseLookup(
+                    AgentsFlowEnvironment.VariablePrefix + name[AgentsFlowEnvironment.LegacyVariablePrefix.Length..]);
+                return string.IsNullOrWhiteSpace(currentValue) ? null : currentValue.Trim();
+            }
+
+            return baseLookup(name);
+        };
     }
 
-    private static bool IsAgentsFlowVariableName(string name) =>
-        name.Length > AgentsFlowEnvironment.VariablePrefix.Length &&
-        name.StartsWith(AgentsFlowEnvironment.VariablePrefix, StringComparison.Ordinal);
+    private static bool IsPrefixedVariableName(string name, string prefix) =>
+        name.Length > prefix.Length &&
+        name.StartsWith(prefix, StringComparison.Ordinal);
 
     private static string ExpandPlaceholders(string value, Func<string, string?> envLookup)
     {

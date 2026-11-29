@@ -4,8 +4,19 @@ using AGENTSflow.Dashboard.Api.Hubs;
 using AGENTSflow.Dashboard.Api.Providers;
 using AGENTSflow.Dashboard.Api.Security;
 using AGENTSflow.Dashboard.Api.Services;
+using AGENTSflow.SwarmBus.Core.Contracts;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Bind documented AGENTSFLOW_DASHBOARD__* environment overrides (dashboard/DESIGN.md) and the deprecated
+// MOBADEV_DASHBOARD__* names; AGENTSFLOW_* is added last so it wins over the legacy prefix. Command-line
+// arguments are re-added afterwards to keep their highest precedence (AGENTSflow #69).
+builder.Configuration.AddEnvironmentVariables(prefix: AgentsFlowEnvironment.LegacyVariablePrefix);
+builder.Configuration.AddEnvironmentVariables(prefix: AgentsFlowEnvironment.VariablePrefix);
+if (args.Length > 0)
+{
+    builder.Configuration.AddCommandLine(args);
+}
 
 var dashboardSection = builder.Configuration.GetSection(DashboardOptions.SectionName);
 if (!string.Equals(builder.Environment.EnvironmentName, "Testing", StringComparison.OrdinalIgnoreCase))

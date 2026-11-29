@@ -12,13 +12,6 @@ public static class WorkspaceIdAliases
     public const string AgentsFlow = "agentsflow";
     public const string MoneyFlow = "moneyflow";
 
-    private static readonly Dictionary<string, string> LegacyWorkspaceIds = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["mobadev"] = AgentsFlow,
-        ["aiswarmx"] = AgentsFlow,
-        ["sentix"] = MoneyFlow,
-    };
-
     private static readonly Dictionary<string, string> LegacyGitHubRepositories = new(StringComparer.OrdinalIgnoreCase)
     {
         ["ahuelsmann/MOBAdev"] = "ahuelsmann/AGENTSflow",
@@ -43,11 +36,15 @@ public static class WorkspaceIdAliases
             return string.Empty;
         }
 
-        var trimmed = workspaceId.Trim();
-        return LegacyWorkspaceIds.TryGetValue(trimmed, out var canonical)
-            ? canonical
-            : trimmed.ToLowerInvariant();
+        // Single source of truth shared with SwarmBus storage and lock matching (AGENTSflow #69).
+        return SwarmBus.Core.Contracts.WorkspaceIdAliases.Canonicalize(workspaceId.Trim().ToLowerInvariant());
     }
+
+    /// <summary>
+    /// True when both identifiers resolve to the same canonical workspace id (legacy aliases mapped, case-insensitive).
+    /// </summary>
+    public static bool AreEquivalent(string? a, string? b) =>
+        SwarmBus.Core.Contracts.WorkspaceIdAliases.AreEquivalent(a, b);
 
     /// <summary>True when <paramref name="workspaceId"/> is <c>agentsflow</c> or one of its legacy aliases.</summary>
     public static bool IsAgentsFlow(string? workspaceId) =>

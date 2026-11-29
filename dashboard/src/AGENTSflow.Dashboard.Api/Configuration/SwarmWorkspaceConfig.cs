@@ -86,8 +86,12 @@ public sealed record SwarmConfig(
 
     private WorkspaceDefinition? FindWorkspaceOrNull(string workspaceId)
     {
+        // Exact (case-insensitive) match wins; legacy aliases (mobadev/aiswarmx -> agentsflow,
+        // sentix -> moneyflow) resolve to the canonical preset workspace afterwards (AGENTSflow #69).
         return Workspaces.FirstOrDefault(workspace =>
-            string.Equals(workspace.Id, workspaceId, StringComparison.OrdinalIgnoreCase));
+                   string.Equals(workspace.Id, workspaceId, StringComparison.OrdinalIgnoreCase))
+               ?? Workspaces.FirstOrDefault(workspace =>
+                   WorkspaceIdAliases.AreEquivalent(workspace.Id, workspaceId));
     }
 
     private string ResolveAgentsFlowInstallationPath(string selectedRepoPath)

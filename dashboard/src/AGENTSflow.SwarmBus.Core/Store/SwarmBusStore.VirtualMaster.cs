@@ -387,14 +387,14 @@ public sealed partial class SwarmBusStore
         cmd.CommandText = """
             SELECT session_id, updated_at_utc
             FROM agent_sessions
-            WHERE workspace_id = @workspaceId
+            WHERE workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2)
               AND (lower(agent) = lower(@recipient) OR (@isBroadcast = 1 AND lower(agent) = 'codex'))
               AND session_id IS NOT NULL
               AND trim(session_id) <> ''
             ORDER BY updated_at_utc DESC
             LIMIT 1
             """;
-        cmd.Parameters.AddWithValue(ParamWorkspaceId, workspaceId);
+        AddWorkspaceIdParameters(cmd, workspaceId);
         cmd.Parameters.AddWithValue(ParamRecipient, recipient);
         cmd.Parameters.AddWithValue("@isBroadcast", isBroadcast ? 1 : 0);
 
@@ -503,7 +503,7 @@ public sealed partial class SwarmBusStore
                 updated_at_utc = excluded.updated_at_utc,
                 activity_expires_utc = excluded.activity_expires_utc
             """;
-        upsertCmd.Parameters.AddWithValue(ParamWorkspaceId, input.WorkspaceId);
+        AddWorkspaceIdParameters(upsertCmd, input.WorkspaceId);
         upsertCmd.Parameters.AddWithValue(ParamAgent, effectiveAgent);
         upsertCmd.Parameters.AddWithValue("@sessionId", (object?)sessionId ?? DBNull.Value);
         upsertCmd.Parameters.AddWithValue("@tool", (object?)tool ?? DBNull.Value);
@@ -535,10 +535,10 @@ public sealed partial class SwarmBusStore
         using var cmd = connection.CreateCommand();
         cmd.CommandText = """
             DELETE FROM agent_sessions
-            WHERE workspace_id = @workspaceId
+            WHERE workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2)
               AND lower(agent) = lower(@agent)
             """;
-        cmd.Parameters.AddWithValue(ParamWorkspaceId, workspaceId);
+        AddWorkspaceIdParameters(cmd, workspaceId);
         cmd.Parameters.AddWithValue(ParamAgent, agent);
         var removed = cmd.ExecuteNonQuery();
 
@@ -562,11 +562,12 @@ public sealed partial class SwarmBusStore
             SELECT workspace_id, agent, session_id, tool, model, state, activity,
                    issue_number, branch, registered_at_utc, updated_at_utc, activity_expires_utc
             FROM agent_sessions
-            WHERE workspace_id = @workspaceId
+            WHERE workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2)
               AND lower(agent) = lower(@agent)
+            ORDER BY CASE WHEN workspace_id = @workspaceId THEN 0 ELSE 1 END
             LIMIT 1
             """;
-        cmd.Parameters.AddWithValue(ParamWorkspaceId, workspaceId);
+        AddWorkspaceIdParameters(cmd, workspaceId);
         cmd.Parameters.AddWithValue(ParamAgent, agent);
 
         using var reader = cmd.ExecuteReader();
@@ -584,11 +585,11 @@ public sealed partial class SwarmBusStore
             SELECT workspace_id, agent, session_id, tool, model, state, activity,
                    issue_number, branch, registered_at_utc, updated_at_utc, activity_expires_utc
             FROM agent_sessions
-            WHERE (@allWorkspaces = 1 OR workspace_id = @workspaceId)
+            WHERE (@allWorkspaces = 1 OR workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2))
             ORDER BY workspace_id ASC, lower(agent) ASC
             """;
         cmd.Parameters.AddWithValue(ParamAllWorkspaces, allWorkspaces ? 1 : 0);
-        cmd.Parameters.AddWithValue(ParamWorkspaceId, workspaceId);
+        AddWorkspaceIdParameters(cmd, workspaceId);
 
         var rows = new List<AgentSessionRecord>();
         using var reader = cmd.ExecuteReader();
@@ -844,7 +845,7 @@ public sealed partial class SwarmBusStore
                 opus_round_status = excluded.opus_round_status,
                 gemini_round_status = excluded.gemini_round_status
             """;
-        cmd.Parameters.AddWithValue(ParamWorkspaceId, workspaceId);
+        AddWorkspaceIdParameters(cmd, workspaceId);
         cmd.Parameters.AddWithValue("@activeGoal", (object?)activeGoal ?? DBNull.Value);
         cmd.Parameters.AddWithValue("@currentSlice", (object?)currentSlice ?? DBNull.Value);
         cmd.Parameters.AddWithValue("@leadAgent", (object?)leadAgent ?? DBNull.Value);
@@ -871,10 +872,11 @@ public sealed partial class SwarmBusStore
                    lead_lease_expires_utc, decisions_json, updated_at_utc, updated_by,
                    lifecycle_phase, round_number, sol_round_status, opus_round_status, gemini_round_status
             FROM project_state
-            WHERE workspace_id = @workspaceId
+            WHERE workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2)
+            ORDER BY CASE WHEN workspace_id = @workspaceId THEN 0 ELSE 1 END
             LIMIT 1
             """;
-        cmd.Parameters.AddWithValue(ParamWorkspaceId, workspaceId);
+        AddWorkspaceIdParameters(cmd, workspaceId);
 
         using var reader = cmd.ExecuteReader();
         return reader.Read() ? MapProjectState(reader, now) : null;
@@ -892,11 +894,11 @@ public sealed partial class SwarmBusStore
                    lead_lease_expires_utc, decisions_json, updated_at_utc, updated_by,
                    lifecycle_phase, round_number, sol_round_status, opus_round_status, gemini_round_status
             FROM project_state
-            WHERE (@allWorkspaces = 1 OR workspace_id = @workspaceId)
+            WHERE (@allWorkspaces = 1 OR workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2))
             ORDER BY workspace_id ASC
             """;
         cmd.Parameters.AddWithValue(ParamAllWorkspaces, allWorkspaces ? 1 : 0);
-        cmd.Parameters.AddWithValue(ParamWorkspaceId, workspaceId);
+        AddWorkspaceIdParameters(cmd, workspaceId);
 
         var rows = new List<ProjectStateRecord>();
         using var reader = cmd.ExecuteReader();
@@ -999,7 +1001,7 @@ public sealed partial class SwarmBusStore
                 @issueNumber, @createdBy, @createdAt, @updatedAt);
             SELECT last_insert_rowid();
             """;
-        cmd.Parameters.AddWithValue(ParamWorkspaceId, workspaceId);
+        AddWorkspaceIdParameters(cmd, workspaceId);
         cmd.Parameters.AddWithValue(ParamTitle, title);
         cmd.Parameters.AddWithValue("@details", (object?)details ?? DBNull.Value);
         cmd.Parameters.AddWithValue(ParamPriority, priority);
@@ -1043,7 +1045,7 @@ public sealed partial class SwarmBusStore
         }
 
         if (expectedWorkspaceId is not null &&
-            !string.Equals(existing.WorkspaceId, expectedWorkspaceId, StringComparison.Ordinal))
+            !WorkspaceIdAliases.AreEquivalent(existing.WorkspaceId, expectedWorkspaceId))
         {
             return new ProjectIdeaMutationResult(
                 Ok: false,
@@ -1117,12 +1119,12 @@ public sealed partial class SwarmBusStore
             SELECT id, workspace_id, title, details, priority, status,
                    issue_number, created_by, created_at_utc, updated_at_utc
             FROM project_ideas
-            WHERE (@allWorkspaces = 1 OR workspace_id = @workspaceId)
+            WHERE (@allWorkspaces = 1 OR workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2))
               AND (@status IS NULL OR status = @status)
             ORDER BY priority ASC, id ASC
             """;
         cmd.Parameters.AddWithValue(ParamAllWorkspaces, allWorkspaces ? 1 : 0);
-        cmd.Parameters.AddWithValue(ParamWorkspaceId, workspaceId);
+        AddWorkspaceIdParameters(cmd, workspaceId);
         cmd.Parameters.AddWithValue(ParamStatus, (object?)statusFilter ?? DBNull.Value);
 
         var items = new List<ProjectIdeaItem>();
@@ -1144,11 +1146,11 @@ public sealed partial class SwarmBusStore
         cmd.CommandText = """
             SELECT COUNT(*)
             FROM project_ideas
-            WHERE (@allWorkspaces = 1 OR workspace_id = @workspaceId)
+            WHERE (@allWorkspaces = 1 OR workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2))
               AND status = 'queued'
             """;
         cmd.Parameters.AddWithValue(ParamAllWorkspaces, allWorkspaces ? 1 : 0);
-        cmd.Parameters.AddWithValue(ParamWorkspaceId, workspaceId);
+        AddWorkspaceIdParameters(cmd, workspaceId);
         return Convert.ToInt32(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
     }
 

@@ -1004,10 +1004,13 @@ public sealed partial class PipelineProvider
             var (ciStatus, sonarStatus) = isMergedList ? ("pass", "pass") : ClassifyChecks(el);
             var riskClass = ExtractRiskClass(body, title);
             var lockedAreas = ExtractLockedAreas(body);
-            var projectStatus = isMergedList ? null : ExtractInlineProjectStatus(el);
-            if (string.IsNullOrWhiteSpace(projectStatus))
+            // The configured board (exact GitHubProjectOwner/GitHubProjectNumber query) is authoritative; inline
+            // projectItems are only a ranked fallback so the status never depends on gh's board order (AGENTSflow #69).
+            string? projectStatus = null;
+            if (!isMergedList &&
+                (!projectStatuses.TryGetValue(number, out projectStatus) || string.IsNullOrWhiteSpace(projectStatus)))
             {
-                projectStatuses.TryGetValue(number, out projectStatus);
+                projectStatus = ExtractInlineProjectStatus(el, repository);
             }
 
             var comments = ParseComments(el);
@@ -1235,7 +1238,12 @@ public sealed partial class PipelineProvider
         return (AggregateOutcome(ciChecks), AggregateOutcome(sonarChecks));
     }
 
-    private static string? ExtractInlineProjectStatus(JsonElement prElement)
+    /// <summary>
+    /// Selects the inline <c>projectItems</c> status deterministically: exact <c>&lt;Product&gt; Kanban</c> of
+    /// <paramref name="repository"/> first, then a board titled exactly <c>Kanban</c>, then any other
+    /// <c>* Kanban</c> board, then any other board; ties are broken by ordinal title so board order never matters.
+    /// </summary>
+    internal static string? ExtractInlineProjectStatus(JsonElement prElement, string? repository)
     {
         if (!prElement.TryGetProperty("projectItems", out var projectItems) ||
             projectItems.ValueKind != JsonValueKind.Array)
@@ -1243,7 +1251,8 @@ public sealed partial class PipelineProvider
             return null;
         }
 
-        string? fallback = null;
+        var productBoardTitle = BuildProductKanbanTitle(repository);
+        (int Rank, string Title, string Status)? best = null;
         foreach (var item in projectItems.EnumerateArray())
         {
             if (item.ValueKind != JsonValueKind.Object ||
@@ -1259,16 +1268,56 @@ public sealed partial class PipelineProvider
                 continue;
             }
 
-            var projectTitle = GetString(item, "title");
-            if (IsKanbanProjectTitle(projectTitle))
+            var projectTitle = GetString(item, "title")?.Trim() ?? string.Empty;
+            var candidate = (Rank: RankProjectTitle(projectTitle, productBoardTitle), Title: projectTitle, Status: statusName.Trim());
+            if (best is null || IsBetterCandidate(candidate, best.Value))
             {
-                return statusName.Trim();
+                best = candidate;
             }
-
-            fallback ??= statusName.Trim();
         }
 
-        return fallback;
+        return best?.Status;
+    }
+
+    private static bool IsBetterCandidate((int Rank, string Title, string Status) candidate, (int Rank, string Title, string Status) current)
+    {
+        if (candidate.Rank != current.Rank)
+        {
+            return candidate.Rank < current.Rank;
+        }
+
+        var titleOrder = string.CompareOrdinal(candidate.Title, current.Title);
+        return titleOrder != 0
+            ? titleOrder < 0
+            : string.CompareOrdinal(candidate.Status, current.Status) < 0;
+    }
+
+    private static int RankProjectTitle(string projectTitle, string? productBoardTitle)
+    {
+        if (productBoardTitle is not null && string.Equals(projectTitle, productBoardTitle, StringComparison.OrdinalIgnoreCase))
+        {
+            return 0;
+        }
+
+        if (string.Equals(projectTitle, "Kanban", StringComparison.OrdinalIgnoreCase))
+        {
+            return 1;
+        }
+
+        return IsKanbanProjectTitle(projectTitle) ? 2 : 3;
+    }
+
+    private static string? BuildProductKanbanTitle(string? repository)
+    {
+        if (string.IsNullOrWhiteSpace(repository))
+        {
+            return null;
+        }
+
+        var mapped = WorkspaceIdAliases.MapGitHubRepository(repository.Trim());
+        var slash = mapped.LastIndexOf('/');
+        var product = slash >= 0 ? mapped[(slash + 1)..] : mapped;
+        return string.IsNullOrWhiteSpace(product) ? null : product + " Kanban";
     }
 
     /// <summary>

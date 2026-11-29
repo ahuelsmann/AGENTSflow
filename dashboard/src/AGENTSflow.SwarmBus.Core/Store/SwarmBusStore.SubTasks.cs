@@ -217,7 +217,7 @@ public sealed partial class SwarmBusStore
                     @model, @role, @owner, @risk, @createdAt, @updatedAt);
                 SELECT last_insert_rowid();
                 """;
-            insert.Parameters.AddWithValue(ParamWorkspaceId, v.WorkspaceId);
+            AddWorkspaceIdParameters(insert, v.WorkspaceId);
             insert.Parameters.AddWithValue(ParamIssueNumber, (object?)v.IssueNumber ?? DBNull.Value);
             insert.Parameters.AddWithValue(ParamTitle, v.Title!);
             insert.Parameters.AddWithValue("@mode", v.ExecutionMode ?? "parallel");
@@ -240,7 +240,7 @@ public sealed partial class SwarmBusStore
             return new ProjectSubTaskMutationResult(false, "update", v.WorkspaceId, false, null, "not_found");
         }
 
-        if (v.WorkspaceSpecified && !string.Equals(existing.WorkspaceId, v.WorkspaceId, StringComparison.Ordinal))
+        if (v.WorkspaceSpecified && !WorkspaceIdAliases.AreEquivalent(existing.WorkspaceId, v.WorkspaceId))
         {
             return new ProjectSubTaskMutationResult(false, "update", v.WorkspaceId, false, null, "workspace_mismatch");
         }
@@ -273,8 +273,8 @@ public sealed partial class SwarmBusStore
     private static ProjectSubTaskMutationResult ClearDoneInTx(SqliteConnection connection, string workspaceId)
     {
         using var cmd = connection.CreateCommand();
-        cmd.CommandText = "DELETE FROM project_subtasks WHERE workspace_id = @workspaceId AND status = 'done'";
-        cmd.Parameters.AddWithValue(ParamWorkspaceId, workspaceId);
+        cmd.CommandText = "DELETE FROM project_subtasks WHERE workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2) AND status = 'done'";
+        AddWorkspaceIdParameters(cmd, workspaceId);
         var removed = cmd.ExecuteNonQuery();
         return new ProjectSubTaskMutationResult(true, "clear_done", workspaceId, removed > 0, null, null, removed);
     }
@@ -298,12 +298,12 @@ public sealed partial class SwarmBusStore
         cmd.CommandText = $"""
             SELECT {SubTaskColumns}
             FROM project_subtasks
-            WHERE (@allWorkspaces = 1 OR workspace_id = @workspaceId)
+            WHERE (@allWorkspaces = 1 OR workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2))
               AND (@status IS NULL OR status = @status)
             ORDER BY updated_at_utc DESC, id DESC
             """;
         cmd.Parameters.AddWithValue(ParamAllWorkspaces, allWorkspaces ? 1 : 0);
-        cmd.Parameters.AddWithValue(ParamWorkspaceId, workspaceId);
+        AddWorkspaceIdParameters(cmd, workspaceId);
         cmd.Parameters.AddWithValue(ParamStatus, (object?)statusFilter ?? DBNull.Value);
 
         var items = new List<ProjectSubTaskItem>();

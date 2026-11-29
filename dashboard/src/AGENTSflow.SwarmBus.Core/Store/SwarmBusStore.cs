@@ -85,6 +85,8 @@ public sealed partial class SwarmBusStore
     private const string TableProjectIdeas = "project_ideas";
 
     private const string ParamWorkspaceId = "@workspaceId";
+    private const string ParamWorkspaceIdAlias1 = "@workspaceIdAlias1";
+    private const string ParamWorkspaceIdAlias2 = "@workspaceIdAlias2";
     private const string ParamAllWorkspaces = "@allWorkspaces";
     private const string ParamAllRecipients = "@allRecipients";
     private const string ParamUnreadOnly = "@unreadOnly";
@@ -1533,7 +1535,7 @@ public sealed partial class SwarmBusStore
                 ON CONFLICT(id) DO NOTHING
                 """;
             cmd.Parameters.AddWithValue(ParamId, row.Id);
-            cmd.Parameters.AddWithValue(ParamWorkspaceId, row.WorkspaceId);
+            AddWorkspaceIdParameters(cmd, row.WorkspaceId);
             cmd.Parameters.AddWithValue(ParamCreatedAt, row.CreatedAtUtc);
             cmd.Parameters.AddWithValue(ParamSender, row.Sender);
             cmd.Parameters.AddWithValue(ParamRecipient, row.Recipient);
@@ -1567,7 +1569,7 @@ public sealed partial class SwarmBusStore
                 VALUES (@workspaceId, @agent, @pathPattern, @prNumber, @claimedAt, @expiresAt)
                 ON CONFLICT(workspace_id, path_pattern) DO NOTHING
                 """;
-            cmd.Parameters.AddWithValue(ParamWorkspaceId, row.WorkspaceId);
+            AddWorkspaceIdParameters(cmd, row.WorkspaceId);
             cmd.Parameters.AddWithValue(ParamAgent, row.Agent);
             cmd.Parameters.AddWithValue(ParamPathPattern, row.PathPattern);
             cmd.Parameters.AddWithValue(ParamPrNumber, (object?)row.PrNumber ?? DBNull.Value);
@@ -1590,7 +1592,7 @@ public sealed partial class SwarmBusStore
                 VALUES (@workspaceId, @prNumber, @headSha, @role, @agent, @claimedAt, @status, @expiresAt, @completedAt)
                 ON CONFLICT(workspace_id, pr_number, head_sha, role) DO NOTHING
                 """;
-            cmd.Parameters.AddWithValue(ParamWorkspaceId, row.WorkspaceId);
+            AddWorkspaceIdParameters(cmd, row.WorkspaceId);
             cmd.Parameters.AddWithValue(ParamPrNumber, row.PrNumber);
             cmd.Parameters.AddWithValue(ParamHeadSha, row.HeadSha);
             cmd.Parameters.AddWithValue(ParamRole, row.Role);
@@ -1616,7 +1618,7 @@ public sealed partial class SwarmBusStore
                 VALUES (@workspaceId, @issueNumber, @title, @priority, @riskClass, @status, @claimedBy, @claimedAt, @leaseExpires, @updatedAt)
                 ON CONFLICT(workspace_id, issue_number) DO NOTHING
                 """;
-            cmd.Parameters.AddWithValue(ParamWorkspaceId, row.WorkspaceId);
+            AddWorkspaceIdParameters(cmd, row.WorkspaceId);
             cmd.Parameters.AddWithValue(ParamIssueNumber, row.IssueNumber);
             cmd.Parameters.AddWithValue(ParamTitle, row.Title);
             cmd.Parameters.AddWithValue(ParamPriority, row.Priority);
@@ -1643,7 +1645,7 @@ public sealed partial class SwarmBusStore
                 VALUES (@workspaceId, @key, @value, @updatedAt)
                 ON CONFLICT(workspace_id, key) DO NOTHING
                 """;
-            cmd.Parameters.AddWithValue(ParamWorkspaceId, row.WorkspaceId);
+            AddWorkspaceIdParameters(cmd, row.WorkspaceId);
             cmd.Parameters.AddWithValue(ParamKey, row.Key);
             cmd.Parameters.AddWithValue(ParamValue, row.Value);
             cmd.Parameters.AddWithValue(ParamUpdatedAt, row.UpdatedAtUtc);
@@ -2074,7 +2076,7 @@ public sealed partial class SwarmBusStore
                    pr_number, issue_number, priority, reply_to_id, status,
                    acked_by, acked_at_utc, state, wake_ok, wake_state, wake_attempt_expires_at_utc
             FROM messages
-            WHERE (@allWorkspaces = 1 OR workspace_id = @workspaceId)
+            WHERE (@allWorkspaces = 1 OR workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2))
               AND (@allRecipients = 1 OR lower(recipient) = lower(@agent) OR lower(recipient) = 'all')
               AND (@unreadOnly = 0 OR status = 'unread')
               AND (@sinceId <= 0 OR id > @sinceId)
@@ -2082,7 +2084,7 @@ public sealed partial class SwarmBusStore
             LIMIT @limit
             """;
         cmd.Parameters.AddWithValue(ParamAllWorkspaces, allWorkspaces ? 1 : 0);
-        cmd.Parameters.AddWithValue(ParamWorkspaceId, workspaceId);
+        AddWorkspaceIdParameters(cmd, workspaceId);
         cmd.Parameters.AddWithValue(ParamAllRecipients, includeAllRecipients ? 1 : 0);
         cmd.Parameters.AddWithValue(ParamAgent, normalizedAgent);
         cmd.Parameters.AddWithValue(ParamUnreadOnly, unreadOnly ? 1 : 0);
@@ -2365,7 +2367,7 @@ public sealed partial class SwarmBusStore
                 claimed_at_utc = excluded.claimed_at_utc,
                 expires_at_utc = excluded.expires_at_utc
             """;
-        upsert.Parameters.AddWithValue(ParamWorkspaceId, entry.WorkspaceId);
+        AddWorkspaceIdParameters(upsert, entry.WorkspaceId);
         upsert.Parameters.AddWithValue(ParamAgent, entry.Agent);
         upsert.Parameters.AddWithValue(ParamPathPattern, entry.PathPattern);
         upsert.Parameters.AddWithValue(ParamPrNumber, (object?)entry.PrNumber ?? DBNull.Value);
@@ -2464,11 +2466,11 @@ public sealed partial class SwarmBusStore
                 claimed_at_utc = NULL,
                 lease_expires_utc = NULL,
                 updated_at_utc = @updatedAt
-            WHERE workspace_id = @workspaceId AND issue_number = @issueNumber
+            WHERE workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2) AND issue_number = @issueNumber
             """;
         updateCmd.Parameters.AddWithValue(ParamStatus, incomingStatus);
         updateCmd.Parameters.AddWithValue(ParamUpdatedAt, nowIso);
-        updateCmd.Parameters.AddWithValue(ParamWorkspaceId, workspaceId);
+        AddWorkspaceIdParameters(updateCmd, workspaceId);
         updateCmd.Parameters.AddWithValue(ParamIssueNumber, issueNumber);
         updateCmd.ExecuteNonQuery();
 
@@ -2504,7 +2506,7 @@ public sealed partial class SwarmBusStore
                 lease_expires_utc = CASE WHEN excluded.status IN ('done', 'removed') THEN NULL ELSE work_queue.lease_expires_utc END,
                 updated_at_utc = excluded.updated_at_utc
             """;
-        upsertCmd.Parameters.AddWithValue(ParamWorkspaceId, parsed.WorkspaceId);
+        AddWorkspaceIdParameters(upsertCmd, parsed.WorkspaceId);
         upsertCmd.Parameters.AddWithValue(ParamIssueNumber, parsed.IssueNumber);
         upsertCmd.Parameters.AddWithValue(ParamTitle, parsed.Title!);
         upsertCmd.Parameters.AddWithValue(ParamPriority, parsed.Priority);
@@ -2595,14 +2597,14 @@ public sealed partial class SwarmBusStore
             selectCmd.CommandText = """
                 SELECT id
                 FROM work_queue
-                WHERE workspace_id = @workspaceId
+                WHERE workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2)
                   AND issue_number = @issueNumber
                   AND status = 'claimed'
                   AND lower(claimed_by) = lower(@owner)
                   AND lease_expires_utc > @nowIso
                 LIMIT 1
                 """;
-            selectCmd.Parameters.AddWithValue(ParamWorkspaceId, normalizedWorkspace);
+            AddWorkspaceIdParameters(selectCmd, normalizedWorkspace);
             selectCmd.Parameters.AddWithValue(ParamIssueNumber, issueNumber);
             selectCmd.Parameters.AddWithValue("@owner", normalizedOwner);
             selectCmd.Parameters.AddWithValue("@nowIso", nowIso);
@@ -2675,13 +2677,13 @@ public sealed partial class SwarmBusStore
         cmd.CommandText = """
             UPDATE work_queue
             SET status = 'queued', claimed_by = NULL, claimed_at_utc = NULL, lease_expires_utc = NULL, updated_at_utc = @updatedAt
-            WHERE workspace_id = @workspaceId
+            WHERE workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2)
               AND issue_number = @issueNumber
               AND status = 'claimed'
               AND (@agent IS NULL OR lower(claimed_by) = lower(@agent))
             """;
         cmd.Parameters.AddWithValue(ParamUpdatedAt, nowIso);
-        cmd.Parameters.AddWithValue(ParamWorkspaceId, normalizedWorkspace);
+        AddWorkspaceIdParameters(cmd, normalizedWorkspace);
         cmd.Parameters.AddWithValue(ParamIssueNumber, issueNumber);
         cmd.Parameters.AddWithValue(ParamAgent, (object?)normalizedAgent ?? DBNull.Value);
 
@@ -2737,14 +2739,14 @@ public sealed partial class SwarmBusStore
         cmd.CommandText = """
             UPDATE work_queue
             SET status = 'done', lease_expires_utc = NULL, updated_at_utc = @updatedAt
-            WHERE workspace_id = @workspaceId
+            WHERE workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2)
               AND issue_number = @issueNumber
               AND (@expectedStatus IS NULL OR status = @expectedStatus)
               AND (@expectedOwner IS NULL OR lower(claimed_by) = lower(@expectedOwner))
               AND (@claimedBeforeUtc IS NULL OR (claimed_at_utc IS NOT NULL AND claimed_at_utc < @claimedBeforeUtc))
             """;
         cmd.Parameters.AddWithValue(ParamUpdatedAt, nowIso);
-        cmd.Parameters.AddWithValue(ParamWorkspaceId, parsed.WorkspaceId);
+        AddWorkspaceIdParameters(cmd, parsed.WorkspaceId);
         cmd.Parameters.AddWithValue(ParamIssueNumber, parsed.IssueNumber);
         cmd.Parameters.AddWithValue("@expectedStatus", (object?)parsed.ExpectedStatus ?? DBNull.Value);
         cmd.Parameters.AddWithValue("@expectedOwner", (object?)parsed.ExpectedOwner ?? DBNull.Value);
@@ -2812,7 +2814,7 @@ public sealed partial class SwarmBusStore
                 value = excluded.value,
                 updated_at_utc = excluded.updated_at_utc
             """;
-        cmd.Parameters.AddWithValue(ParamWorkspaceId, workspaceId);
+        AddWorkspaceIdParameters(cmd, workspaceId);
         cmd.Parameters.AddWithValue(ParamKey, key);
         cmd.Parameters.AddWithValue(ParamValue, value);
         cmd.Parameters.AddWithValue(ParamUpdatedAt, nowIso);
@@ -2952,13 +2954,13 @@ public sealed partial class SwarmBusStore
         cmd.CommandText = """
             SELECT recipient, COUNT(*) AS unread_count
             FROM messages
-            WHERE (@allWorkspaces = 1 OR workspace_id = @workspaceId)
+            WHERE (@allWorkspaces = 1 OR workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2))
               AND status = 'unread'
             GROUP BY recipient
             ORDER BY unread_count DESC, recipient ASC
             """;
         cmd.Parameters.AddWithValue(ParamAllWorkspaces, allWorkspaces ? 1 : 0);
-        cmd.Parameters.AddWithValue(ParamWorkspaceId, workspaceId);
+        AddWorkspaceIdParameters(cmd, workspaceId);
 
         var result = new List<RecipientUnreadCount>();
         using var reader = cmd.ExecuteReader();
@@ -2978,11 +2980,11 @@ public sealed partial class SwarmBusStore
         cmd.CommandText = """
             SELECT COUNT(*)
             FROM messages
-            WHERE (@allWorkspaces = 1 OR workspace_id = @workspaceId)
+            WHERE (@allWorkspaces = 1 OR workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2))
               AND status = 'unread'
             """;
         cmd.Parameters.AddWithValue(ParamAllWorkspaces, allWorkspaces ? 1 : 0);
-        cmd.Parameters.AddWithValue(ParamWorkspaceId, workspaceId);
+        AddWorkspaceIdParameters(cmd, workspaceId);
 
         var scalar = cmd.ExecuteScalar();
         return scalar is not null && scalar != DBNull.Value
@@ -3002,12 +3004,12 @@ public sealed partial class SwarmBusStore
                    pr_number, issue_number, priority, reply_to_id, status,
                    acked_by, acked_at_utc, state, wake_ok, wake_state, wake_attempt_expires_at_utc
             FROM messages
-            WHERE (@allWorkspaces = 1 OR workspace_id = @workspaceId)
+            WHERE (@allWorkspaces = 1 OR workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2))
             ORDER BY id DESC
             LIMIT @limit
             """;
         cmd.Parameters.AddWithValue(ParamAllWorkspaces, allWorkspaces ? 1 : 0);
-        cmd.Parameters.AddWithValue(ParamWorkspaceId, workspaceId);
+        AddWorkspaceIdParameters(cmd, workspaceId);
         cmd.Parameters.AddWithValue(ParamLimit, limit);
         return ReadMessages(cmd);
     }
@@ -3112,7 +3114,7 @@ public sealed partial class SwarmBusStore
             INSERT INTO review_claims (workspace_id, pr_number, head_sha, role, agent, claimed_at_utc, status, expires_at_utc, completed_at_utc)
             VALUES (@workspaceId, @prNumber, @headSha, @role, @agent, @claimedAt, 'claimed', @expiresAt, NULL)
             """;
-        insertCmd.Parameters.AddWithValue(ParamWorkspaceId, workspaceId);
+        AddWorkspaceIdParameters(insertCmd, workspaceId);
         insertCmd.Parameters.AddWithValue(ParamPrNumber, prNumber);
         insertCmd.Parameters.AddWithValue(ParamHeadSha, headSha);
         insertCmd.Parameters.AddWithValue(ParamRole, role);
@@ -3387,14 +3389,14 @@ public sealed partial class SwarmBusStore
         cmd.CommandText = """
             SELECT id, workspace_id, pr_number, head_sha, role, agent, claimed_at_utc, status, expires_at_utc, completed_at_utc
             FROM review_claims
-            WHERE (@allWorkspaces = 1 OR workspace_id = @workspaceId)
+            WHERE (@allWorkspaces = 1 OR workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2))
               AND (@prNumber IS NULL OR pr_number = @prNumber)
               AND (@headSha IS NULL OR lower(head_sha) = @headSha)
               AND (@role IS NULL OR role = @role)
             ORDER BY id DESC
             """;
         cmd.Parameters.AddWithValue(ParamAllWorkspaces, allWorkspaces ? 1 : 0);
-        cmd.Parameters.AddWithValue(ParamWorkspaceId, normalizedWorkspace);
+        AddWorkspaceIdParameters(cmd, normalizedWorkspace);
         cmd.Parameters.AddWithValue(ParamPrNumber, (object?)prNumber ?? DBNull.Value);
         cmd.Parameters.AddWithValue(ParamHeadSha, (object?)headSha ?? DBNull.Value);
         cmd.Parameters.AddWithValue(ParamRole, (object?)role ?? DBNull.Value);
@@ -3456,7 +3458,7 @@ public sealed partial class SwarmBusStore
         latestCmd.CommandText = """
             SELECT id, body, status, state, wake_ok, wake_state, wake_attempt_expires_at_utc
             FROM messages
-            WHERE workspace_id = @workspaceId
+            WHERE workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2)
               AND lower(sender) = lower(@sender)
               AND lower(recipient) = lower(@recipient)
               AND topic = @topic
@@ -3465,7 +3467,7 @@ public sealed partial class SwarmBusStore
             ORDER BY id DESC
             LIMIT 1
             """;
-        latestCmd.Parameters.AddWithValue(ParamWorkspaceId, input.WorkspaceId);
+        AddWorkspaceIdParameters(latestCmd, input.WorkspaceId);
         latestCmd.Parameters.AddWithValue(ParamSender, input.Sender);
         latestCmd.Parameters.AddWithValue(ParamRecipient, input.Recipient);
         latestCmd.Parameters.AddWithValue(ParamTopic, input.Topic);
@@ -3509,13 +3511,13 @@ public sealed partial class SwarmBusStore
         supersedeCmd.CommandText = """
             UPDATE messages
             SET status = 'acked', acked_by = 'auto-superseded', acked_at_utc = @ackedAt
-            WHERE workspace_id = @workspaceId
+            WHERE workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2)
               AND lower(sender) = 'watchdog'
               AND pr_number = @prNumber
               AND status = 'unread'
             """;
         supersedeCmd.Parameters.AddWithValue(ParamAckedAt, createdAtIso);
-        supersedeCmd.Parameters.AddWithValue(ParamWorkspaceId, workspaceId);
+        AddWorkspaceIdParameters(supersedeCmd, workspaceId);
         supersedeCmd.Parameters.AddWithValue(ParamPrNumber, prNumber);
         supersedeCmd.ExecuteNonQuery();
     }
@@ -3536,14 +3538,14 @@ public sealed partial class SwarmBusStore
             SET status = 'acked',
                 acked_by = @sender,
                 acked_at_utc = @ackedAt
-            WHERE workspace_id = @workspaceId
+            WHERE workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2)
               AND id = @replyToId
               AND status = 'unread'
               AND (lower(recipient) = lower(@sender) OR lower(recipient) = 'all')
             """;
         autoAckCmd.Parameters.AddWithValue(ParamSender, input.Sender);
         autoAckCmd.Parameters.AddWithValue(ParamAckedAt, createdAtIso);
-        autoAckCmd.Parameters.AddWithValue(ParamWorkspaceId, input.WorkspaceId);
+        AddWorkspaceIdParameters(autoAckCmd, input.WorkspaceId);
         autoAckCmd.Parameters.AddWithValue(ParamReplyToId, input.ReplyToId.Value);
         autoAckCmd.ExecuteNonQuery();
     }
@@ -3574,7 +3576,7 @@ public sealed partial class SwarmBusStore
                 @ackedBy, @ackedAt, @state, @wakeOk, @wakeState, @wakeExpires);
             SELECT last_insert_rowid();
             """;
-        insertCmd.Parameters.AddWithValue(ParamWorkspaceId, input.WorkspaceId);
+        AddWorkspaceIdParameters(insertCmd, input.WorkspaceId);
         insertCmd.Parameters.AddWithValue(ParamCreatedAt, createdAtIso);
         insertCmd.Parameters.AddWithValue(ParamSender, input.Sender);
         insertCmd.Parameters.AddWithValue(ParamRecipient, input.Recipient);
@@ -3788,6 +3790,22 @@ public sealed partial class SwarmBusStore
         return SwarmBusConstants.ValidPriorities.Contains(candidate) ? candidate : NormalPriority;
     }
 
+    /// <summary>
+    /// Binds <c>@workspaceId</c> plus the alias parameters used by <c>workspace_id IN (...)</c> filters so that rows
+    /// written under a legacy workspace alias (e.g. <c>mobadev</c>) stay visible to the canonical ID (<c>agentsflow</c>).
+    /// Writes bind <c>@workspaceId</c> to the value as given (already canonical via <see cref="PathPatternMatcher.NormalizeWorkspaceId"/>).
+    /// Unused alias slots repeat the value, so non-aliased workspaces keep exact-match semantics.
+    /// </summary>
+    private static void AddWorkspaceIdParameters(SqliteCommand command, string workspaceId)
+    {
+        command.Parameters.AddWithValue(ParamWorkspaceId, workspaceId);
+        var aliases = WorkspaceIdAliases.GetAliasGroup(workspaceId)
+            .Where(alias => !string.Equals(alias, workspaceId, StringComparison.Ordinal))
+            .ToArray();
+        command.Parameters.AddWithValue(ParamWorkspaceIdAlias1, aliases.Length > 0 ? aliases[0] : workspaceId);
+        command.Parameters.AddWithValue(ParamWorkspaceIdAlias2, aliases.Length > 1 ? aliases[1] : workspaceId);
+    }
+
     private static string RequireNonEmpty(string? value, string errorMessage, string paramName)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -3825,10 +3843,10 @@ public sealed partial class SwarmBusStore
         cmd.CommandText = """
             SELECT id, workspace_id, agent, path_pattern, pr_number, claimed_at_utc, expires_at_utc
             FROM locks
-            WHERE workspace_id = @workspaceId
+            WHERE workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2)
             ORDER BY id ASC
             """;
-        cmd.Parameters.AddWithValue(ParamWorkspaceId, workspaceId);
+        AddWorkspaceIdParameters(cmd, workspaceId);
         return ReadLocksFromCommand(cmd);
     }
 
@@ -3901,13 +3919,14 @@ public sealed partial class SwarmBusStore
         cmd.CommandText = """
             SELECT id, workspace_id, pr_number, head_sha, role, agent, claimed_at_utc, status, expires_at_utc, completed_at_utc
             FROM review_claims
-            WHERE workspace_id = @workspaceId
+            WHERE workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2)
               AND pr_number = @prNumber
               AND lower(head_sha) = @headSha
               AND role = @role
+            ORDER BY CASE WHEN workspace_id = @workspaceId THEN 0 ELSE 1 END
             LIMIT 1
             """;
-        cmd.Parameters.AddWithValue(ParamWorkspaceId, workspaceId);
+        AddWorkspaceIdParameters(cmd, workspaceId);
         cmd.Parameters.AddWithValue(ParamPrNumber, prNumber);
         cmd.Parameters.AddWithValue(ParamHeadSha, headSha);
         cmd.Parameters.AddWithValue(ParamRole, role);
@@ -3936,10 +3955,11 @@ public sealed partial class SwarmBusStore
             SELECT id, workspace_id, issue_number, title, priority, risk_class, status,
                    claimed_by, claimed_at_utc, lease_expires_utc, updated_at_utc
             FROM work_queue
-            WHERE workspace_id = @workspaceId AND issue_number = @issueNumber
+            WHERE workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2) AND issue_number = @issueNumber
+            ORDER BY CASE WHEN workspace_id = @workspaceId THEN 0 ELSE 1 END
             LIMIT 1
             """;
-        cmd.Parameters.AddWithValue(ParamWorkspaceId, workspaceId);
+        AddWorkspaceIdParameters(cmd, workspaceId);
         cmd.Parameters.AddWithValue(ParamIssueNumber, issueNumber);
 
         using var reader = cmd.ExecuteReader();
@@ -3969,11 +3989,11 @@ public sealed partial class SwarmBusStore
             SELECT id, workspace_id, issue_number, title, priority, risk_class, status,
                    claimed_by, claimed_at_utc, lease_expires_utc, updated_at_utc
             FROM work_queue
-            WHERE workspace_id = @workspaceId
+            WHERE workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2)
               AND (@status IS NULL OR status = @status)
             ORDER BY priority ASC, id ASC
             """;
-        cmd.Parameters.AddWithValue(ParamWorkspaceId, workspaceId);
+        AddWorkspaceIdParameters(cmd, workspaceId);
         cmd.Parameters.AddWithValue(ParamStatus, (object?)statusFilter ?? DBNull.Value);
 
         var items = new List<WorkQueueItem>();
@@ -4006,10 +4026,10 @@ public sealed partial class SwarmBusStore
         cmd.CommandText = """
             SELECT key, value
             FROM meta
-            WHERE workspace_id = @workspaceId
+            WHERE workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2)
             ORDER BY key ASC
             """;
-        cmd.Parameters.AddWithValue(ParamWorkspaceId, workspaceId);
+        AddWorkspaceIdParameters(cmd, workspaceId);
 
         var map = new Dictionary<string, string>(StringComparer.Ordinal);
         using var reader = cmd.ExecuteReader();
@@ -4024,8 +4044,8 @@ public sealed partial class SwarmBusStore
     private static int ReadMetaInt(SqliteConnection connection, string workspaceId, string key)
     {
         using var cmd = connection.CreateCommand();
-        cmd.CommandText = "SELECT value FROM meta WHERE workspace_id = @workspaceId AND key = @key LIMIT 1";
-        cmd.Parameters.AddWithValue(ParamWorkspaceId, workspaceId);
+        cmd.CommandText = "SELECT value FROM meta WHERE workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2) AND key = @key ORDER BY CASE WHEN workspace_id = @workspaceId THEN 0 ELSE 1 END LIMIT 1";
+        AddWorkspaceIdParameters(cmd, workspaceId);
         cmd.Parameters.AddWithValue(ParamKey, key);
         var raw = cmd.ExecuteScalar() as string;
         return int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) ? parsed : 0;
