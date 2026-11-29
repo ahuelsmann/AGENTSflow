@@ -412,10 +412,10 @@ export function ArchitectureDiagramsView({
         </div>
       </Card>
 
-      {/* Gen#4 Multi-Project Architecture */}
-      <Card className={styles.card} appearance="filled" aria-label="Gen#4 Multi-Project Architecture">
+      {/* Multi-Project Architecture */}
+      <Card className={styles.card} appearance="filled" aria-label="Multi-Project Architecture">
         <div className={styles.cardHeader}>
-          <h2 className={styles.sectionTitle}>Gen#4 Multi-Project Architecture</h2>
+          <h2 className={styles.sectionTitle}>Multi-Project Architecture</h2>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <ContextChip appearance="tint">SwarmBus v2.2</ContextChip>
             <ContextChip appearance="tint">3 Draggable Project Workspaces</ContextChip>

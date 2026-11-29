@@ -245,7 +245,7 @@ describe('VirtualProjectMastersBoard free-placement grid, sub-tasks and tri-fami
     ).toBeInTheDocument();
   });
 
-  it('renders the tri-family strip, Class L fast-path badge and parallel/sequential sub-tasks with +N more', () => {
+  it('renders the calm status row, Class L fast-path badge and parallel/sequential sub-tasks with +N more', () => {
     const now = new Date().toISOString();
     const task = (id: number, mode: string, status: string, family: string, model: string | null) => ({
       id,
@@ -285,9 +285,7 @@ describe('VirtualProjectMastersBoard free-placement grid, sub-tasks and tri-fami
     renderBoard(summary);
 
     const pod = screen.getByLabelText('Virtual Project Master AiSwarmX');
-    expect(screen.getByTestId('family-openai-mobadev')).toHaveAttribute('data-active', 'true');
-    expect(screen.getByTestId('family-claude-mobadev')).toHaveAttribute('data-active', 'true');
-    expect(screen.getByTestId('family-gemini-mobadev')).toHaveAttribute('data-active', 'false');
+    expect(screen.getByTestId('round-family-sol-mobadev')).toHaveAttribute('data-status', 'pending');
     expect(within(pod).queryByText('Class L · Fast-Path')).not.toBeInTheDocument();
     expect(
       within(screen.getByLabelText('Virtual Project Master SentiX')).getByText('Class L · Fast-Path')
@@ -328,20 +326,45 @@ describe('VirtualProjectMastersBoard free-placement grid, sub-tasks and tri-fami
     const strip = screen.getByTestId('round-strip-mobadev');
     expect(strip).toHaveAttribute('data-phase', 'review');
     expect(strip).toHaveAttribute('data-round', '3');
-    expect(within(strip).getByText('Plan')).toBeInTheDocument();
-    expect(within(strip).getByText('Implement')).toBeInTheDocument();
     expect(within(strip).getByText('Review · Round 3')).toBeInTheDocument();
-    expect(screen.getByTestId('round-phase-review-mobadev')).toHaveAttribute('data-current', 'true');
-    expect(screen.getByTestId('round-phase-plan-mobadev')).toHaveAttribute('data-current', 'false');
-    expect(within(strip).getByText('Sol · PASS')).toBeInTheDocument();
-    expect(within(strip).getByText('Opus · Findings')).toBeInTheDocument();
-    expect(within(strip).getByText('Gemini · Active')).toBeInTheDocument();
+    expect(within(strip).queryByText('Plan')).not.toBeInTheDocument();
+    expect(screen.getByTestId('round-family-sol-mobadev')).toHaveAttribute('data-status', 'pass');
+    expect(screen.getByTestId('round-family-opus-mobadev')).toHaveAttribute('data-status', 'findings');
+    expect(screen.getByTestId('round-family-gemini-mobadev')).toHaveAttribute('data-status', 'active');
+    expect(within(strip).getByText('Sol')).toBeInTheDocument();
+    expect(within(strip).getByText('Opus')).toBeInTheDocument();
+    expect(within(strip).getByText('Gemini')).toBeInTheDocument();
 
     // Pods without round state default to Plan · Round 1 with all families pending.
     const defaultStrip = screen.getByTestId('round-strip-sentix');
     expect(defaultStrip).toHaveAttribute('data-phase', 'plan');
-    expect(within(defaultStrip).getByText('Sol · Pending')).toBeInTheDocument();
-    expect(within(defaultStrip).getByText('Review · Round 1')).toBeInTheDocument();
+    expect(within(defaultStrip).getByText('Plan · Round 1')).toBeInTheDocument();
+    expect(screen.getByTestId('round-family-sol-sentix')).toHaveAttribute('data-status', 'pending');
+  });
+
+  it('caps visible worktree chips at 3 and shows a +N more chip', () => {
+    const base = makeSummary();
+    const wt = (i: number) => ({
+      folderName: `artifacts/worktrees/wt-${i}`,
+      branch: `feat/branch-${i}`,
+      headShort: `abc000${i}`,
+      isMain: false,
+      status: 'active',
+      linkedPrNumber: null,
+      isDirty: false
+    });
+    const summary: MultiWorkspaceSummary = {
+      ...base,
+      projects: base.projects.map((pod) =>
+        pod.workspaceId === 'mobadev' ? { ...pod, activeWorktrees: [1, 2, 3, 4, 5].map(wt) } : pod
+      )
+    };
+    renderBoard(summary);
+    const pod = screen.getByLabelText('Virtual Project Master AiSwarmX');
+    expect(within(pod).getByText('feat/branch-3')).toBeInTheDocument();
+    expect(within(pod).queryByText('feat/branch-4')).not.toBeInTheDocument();
+    expect(within(pod).getByText('+2 more')).toBeInTheDocument();
+    expect(within(pod).getByText('5 active worktrees')).toBeInTheDocument();
   });
 });
 
@@ -376,7 +399,7 @@ describe('VirtualProjectMastersBoard & RecentShippedTimelineCard', () => {
     expect(within(aiswarmxPod).getByText('HEAD abc1234')).toBeInTheDocument();
     expect(within(aiswarmxPod).getByText('Roter Faden')).toBeInTheDocument();
     expect(within(aiswarmxPod).getByText('No active sub-tasks — ready for next issue decomposition')).toBeInTheDocument();
-    expect(within(aiswarmxPod).getByRole('group', { name: '3-Family Principle' })).toBeInTheDocument();
+    expect(within(aiswarmxPod).getByRole('group', { name: 'Tri-Family Iterative Round' })).toBeInTheDocument();
 
     // Queued ideas on SentiX
     expect(within(sentixPod).getByText('P1: Add latency sparkline (#88)')).toBeInTheDocument();

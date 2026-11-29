@@ -434,7 +434,7 @@ describe('Pod focus and glossary copy', () => {
     );
 
     expect(screen.getAllByText('No active sub-tasks — ready for next issue decomposition')).toHaveLength(3);
-    expect(screen.getAllByRole('group', { name: '3-Family Principle' })).toHaveLength(3);
+    expect(screen.getAllByRole('group', { name: 'Tri-Family Iterative Round' })).toHaveLength(3);
     await user.click(screen.getByRole('button', { name: 'Focus project MOBAflow' }));
     expect(onSelect).toHaveBeenCalledWith('mobaflow');
   });

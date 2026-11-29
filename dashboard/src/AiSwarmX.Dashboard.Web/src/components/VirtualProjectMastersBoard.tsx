@@ -1,13 +1,5 @@
-import { Fragment, useState } from 'react';
-import {
-  Button,
-  Card,
-  Text,
-  Tooltip,
-  makeStyles,
-  mergeClasses,
-  tokens
-} from '@fluentui/react-components';
+import { useState } from 'react';
+import { Button, Card, Text, Tooltip, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import {
   ArrowSwap16Regular,
   Branch16Regular,
@@ -39,14 +31,7 @@ interface VirtualProjectMastersBoardProps {
 
 export const PROJECT_GRID_COOKIE = 'aiswarmx_project_grid_v1';
 export const PROJECT_GRID_SLOT_COUNT = 6;
-export const DEFAULT_PROJECT_SLOTS: (string | null)[] = [
-  'mobaflow',
-  'sentix',
-  'mobadev',
-  null,
-  null,
-  null
-];
+export const DEFAULT_PROJECT_SLOTS: (string | null)[] = ['mobaflow', 'sentix', 'mobadev', null, null, null];
 
 function isValidSlotArray(parsed: unknown): parsed is (string | null)[] {
   return (
@@ -143,10 +128,7 @@ export function resolveProjectGridSlots(
   savedSlots: (string | null)[] | null
 ): { slots: (WorkspaceProjectPodInfo | null)[]; slotIds: (string | null)[] } {
   const byId = new Map(projects.map((p) => [podKey(p), p]));
-  const slots: (WorkspaceProjectPodInfo | null)[] = Array.from(
-    { length: PROJECT_GRID_SLOT_COUNT },
-    () => null
-  );
+  const slots: (WorkspaceProjectPodInfo | null)[] = Array.from({ length: PROJECT_GRID_SLOT_COUNT }, () => null);
   const placed = new Set<string>();
   const sourceOrder = savedSlots ?? DEFAULT_PROJECT_SLOTS;
 
@@ -298,7 +280,7 @@ const useStyles = makeStyles({
     border: `1px solid ${tokens.colorNeutralStroke2}`,
     display: 'flex',
     flexDirection: 'column',
-    justifyContent: 'space-between'
+    justifyContent: 'flex-start'
   },
   podHeader: {
     display: 'flex',
@@ -330,71 +312,24 @@ const useStyles = makeStyles({
     gap: '6px',
     flexWrap: 'wrap'
   },
-  familyStrip: {
-    display: 'flex',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: '5px'
-  },
-  roundStrip: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '4px'
-  },
   roundRow: {
     display: 'flex',
     alignItems: 'center',
+    justifyContent: 'space-between',
     flexWrap: 'wrap',
-    gap: '5px'
+    gap: '6px'
   },
-  phaseOn: {
+  roundFamilies: {
     display: 'inline-flex',
     alignItems: 'center',
-    padding: '1px 8px',
-    borderRadius: tokens.borderRadiusCircular,
-    fontSize: tokens.fontSizeBase100,
-    fontWeight: tokens.fontWeightSemibold,
-    backgroundColor: tokens.colorBrandBackground2,
-    color: tokens.colorBrandForeground2,
-    border: `1px solid ${tokens.colorBrandStroke1}`
+    flexWrap: 'wrap',
+    gap: '4px'
   },
-  phaseDone: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    padding: '1px 8px',
-    borderRadius: tokens.borderRadiusCircular,
-    fontSize: tokens.fontSizeBase100,
-    color: tokens.colorPaletteGreenForeground1,
-    border: `1px solid ${tokens.colorPaletteGreenBorder1}`
-  },
-  phaseOff: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    padding: '1px 8px',
-    borderRadius: tokens.borderRadiusCircular,
-    fontSize: tokens.fontSizeBase100,
-    color: tokens.colorNeutralForeground3,
-    border: `1px dashed ${tokens.colorNeutralStroke2}`
-  },
-  familyChipOn: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    padding: '1px 8px',
-    borderRadius: tokens.borderRadiusCircular,
-    fontSize: tokens.fontSizeBase100,
-    fontWeight: tokens.fontWeightSemibold,
-    backgroundColor: tokens.colorPaletteGreenBackground1,
-    color: tokens.colorPaletteGreenForeground1,
-    border: `1px solid ${tokens.colorPaletteGreenBorder1}`
-  },
-  familyChipOff: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    padding: '1px 8px',
-    borderRadius: tokens.borderRadiusCircular,
-    fontSize: tokens.fontSizeBase100,
-    color: tokens.colorNeutralForeground3,
-    border: `1px dashed ${tokens.colorNeutralStroke2}`
+  footerWrap: {
+    marginTop: 'auto',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '8px'
   },
   roterFadenBox: {
     display: 'flex',
@@ -510,47 +445,6 @@ const useStyles = makeStyles({
 
 type Styles = ReturnType<typeof useStyles>;
 
-function TriFamilyStrip({
-  coverage,
-  styles,
-  workspaceId
-}: {
-  coverage?: TriFamilyCoverageInfo | null;
-  styles: Styles;
-  workspaceId: string;
-}) {
-  const isFastPath = coverage?.riskClass?.toUpperCase() === 'L';
-  const chip = (label: string, key: string, on: boolean) => (
-    <span
-      className={on ? styles.familyChipOn : styles.familyChipOff}
-      data-testid={`family-${key}-${workspaceId}`}
-      data-active={on ? 'true' : 'false'}
-    >
-      {label}
-    </span>
-  );
-
-  return (
-    <div
-      className={styles.familyStrip}
-      role="group"
-      aria-label="3-Family Principle"
-      data-testid={`family-strip-${workspaceId}`}
-    >
-      {chip('OpenAI', 'openai', !!coverage?.openAi)}
-      <span aria-hidden="true">·</span>
-      {chip('Claude', 'claude', !!coverage?.claude)}
-      <span aria-hidden="true">·</span>
-      {chip('Gemini', 'gemini', !!coverage?.gemini)}
-      {isFastPath && (
-        <StatusBadge tone="neutral" size="small">
-          Class L · Fast-Path
-        </StatusBadge>
-      )}
-    </div>
-  );
-}
-
 const ROUND_PHASES: { key: string; label: string }[] = [
   { key: 'plan', label: 'Plan' },
   { key: 'implement', label: 'Implement' },
@@ -577,66 +471,98 @@ function roundStatusTone(status: string): 'ok' | 'warn' | 'neutral' | 'danger' {
   }
 }
 
-function TriFamilyRoundStrip({
+const FAMILY_FULL_NAMES: Record<string, string> = {
+  sol: 'Sol (OpenAI)',
+  opus: 'Opus (Claude)',
+  gemini: 'Gemini (Google)'
+};
+
+function CalmStatusRow({
   round,
+  coverage,
   styles,
   workspaceId
 }: {
   round?: TriFamilyRoundInfo | null;
+  coverage?: TriFamilyCoverageInfo | null;
   styles: Styles;
   workspaceId: string;
 }) {
   const phase = (round?.lifecyclePhase ?? 'plan').trim().toLowerCase();
   const roundNumber = Math.max(1, round?.roundNumber ?? 1);
-  const activeIndex = phase === 'done' ? ROUND_PHASES.length : Math.max(0, ROUND_PHASES.findIndex((p) => p.key === phase));
+  const phaseLabel = phase === 'done' ? 'Done' : (ROUND_PHASES.find((p) => p.key === phase)?.label ?? 'Plan');
+  const activeIndex =
+    phase === 'done'
+      ? ROUND_PHASES.length
+      : Math.max(
+          0,
+          ROUND_PHASES.findIndex((p) => p.key === phase)
+        );
+  const progression = [
+    ...ROUND_PHASES.map((p, i) => (i === activeIndex ? `[${p.label}]` : p.label)),
+    ...(phase === 'done' ? ['[Done]'] : [])
+  ].join(' → ');
   const families: { key: string; label: string; status: string }[] = [
-    { key: 'sol', label: 'Sol', status: (round?.solStatus ?? 'pending').trim().toLowerCase() },
-    { key: 'opus', label: 'Opus', status: (round?.opusStatus ?? 'pending').trim().toLowerCase() },
-    { key: 'gemini', label: 'Gemini', status: (round?.geminiStatus ?? 'pending').trim().toLowerCase() }
+    {
+      key: 'sol',
+      label: 'Sol',
+      status: (round?.solStatus ?? 'pending').trim().toLowerCase()
+    },
+    {
+      key: 'opus',
+      label: 'Opus',
+      status: (round?.opusStatus ?? 'pending').trim().toLowerCase()
+    },
+    {
+      key: 'gemini',
+      label: 'Gemini',
+      status: (round?.geminiStatus ?? 'pending').trim().toLowerCase()
+    }
   ];
+  const isFastPath = coverage?.riskClass?.toUpperCase() === 'L' && !families.some((f) => f.status === 'active');
 
   return (
     <div
-      className={styles.roundStrip}
+      className={styles.roundRow}
       role="group"
       aria-label="Tri-Family Iterative Round"
       data-testid={`round-strip-${workspaceId}`}
       data-phase={phase}
       data-round={roundNumber}
     >
-      <div className={styles.roundRow}>
-        {ROUND_PHASES.map((p, index) => {
-          const cls =
-            index < activeIndex ? styles.phaseDone : index === activeIndex ? styles.phaseOn : styles.phaseOff;
-          const label = p.key === 'review' ? `${p.label} · Round ${roundNumber}` : p.label;
-          return (
-            <Fragment key={p.key}>
-              {index > 0 && <span aria-hidden="true">→</span>}
-              <span
-                className={cls}
-                data-testid={`round-phase-${p.key}-${workspaceId}`}
-                data-current={index === activeIndex ? 'true' : 'false'}
-              >
-                {label}
-              </span>
-            </Fragment>
-          );
-        })}
-        {phase === 'done' && (
-          <StatusBadge tone="ok" size="small">
-            Done
+      <Tooltip content={`${progression} · Round ${roundNumber}`} relationship="description">
+        <span tabIndex={0} className={styles.focusTrigger} data-testid={`round-pill-${workspaceId}`}>
+          <StatusBadge tone={phase === 'done' ? 'ok' : 'neutral'} size="small">
+            {phaseLabel} · Round {roundNumber}
           </StatusBadge>
+        </span>
+      </Tooltip>
+      <span className={styles.roundFamilies}>
+        {isFastPath ? (
+          <StatusBadge tone="neutral" size="small">
+            Class L · Fast-Path
+          </StatusBadge>
+        ) : (
+          families.map((f) => (
+            <Tooltip
+              key={f.key}
+              content={`${FAMILY_FULL_NAMES[f.key]}: ${ROUND_STATUS_LABELS[f.status] ?? f.status}`}
+              relationship="description"
+            >
+              <span
+                tabIndex={0}
+                className={styles.focusTrigger}
+                data-testid={`round-family-${f.key}-${workspaceId}`}
+                data-status={f.status}
+              >
+                <StatusBadge tone={roundStatusTone(f.status)} size="small">
+                  {f.label}
+                </StatusBadge>
+              </span>
+            </Tooltip>
+          ))
         )}
-      </div>
-      <div className={styles.roundRow}>
-        {families.map((f) => (
-          <span key={f.key} data-testid={`round-family-${f.key}-${workspaceId}`} data-status={f.status}>
-            <StatusBadge tone={roundStatusTone(f.status)} size="small">
-              {f.label} · {ROUND_STATUS_LABELS[f.status] ?? f.status}
-            </StatusBadge>
-          </span>
-        ))}
-      </div>
+      </span>
     </div>
   );
 }
@@ -670,6 +596,7 @@ function SubTaskRow({ task, styles }: { task: ProjectSubTaskInfo; styles: Styles
 }
 
 const MAX_VISIBLE_SUBTASKS = 4;
+const MAX_VISIBLE_WORKTREES = 3;
 
 function ProjectPodCard({
   pod,
@@ -698,14 +625,11 @@ function ProjectPodCard({
   const visibleSubTasks = subTasks.slice(0, MAX_VISIBLE_SUBTASKS);
   const hiddenSubTasks = Math.max(0, subTasks.length - visibleSubTasks.length);
   const wsKey = podKey(pod);
+  const hiddenWorktrees = pod.activeWorktrees.slice(MAX_VISIBLE_WORKTREES);
 
   return (
     <Card
-      className={mergeClasses(
-        styles.podCard,
-        isSelected && styles.podCardSelected,
-        isDragging && styles.cardDragging
-      )}
+      className={mergeClasses(styles.podCard, isSelected && styles.podCardSelected, isDragging && styles.cardDragging)}
       role="article"
       aria-label={`Virtual Project Master ${pod.displayName}`}
       data-selected={isSelected ? 'true' : undefined}
@@ -752,9 +676,7 @@ function ProjectPodCard({
                 appearance={isSelected ? 'primary' : 'subtle'}
                 aria-pressed={isSelected}
                 aria-label={
-                  isSelected
-                    ? `Focused on ${pod.displayName} — show all projects`
-                    : `Focus project ${pod.displayName}`
+                  isSelected ? `Focused on ${pod.displayName} — show all projects` : `Focus project ${pod.displayName}`
                 }
                 onClick={(e) => {
                   e.stopPropagation();
@@ -776,8 +698,7 @@ function ProjectPodCard({
           </div>
         </div>
 
-        <TriFamilyStrip coverage={pod.familyCoverage} styles={styles} workspaceId={wsKey} />
-        <TriFamilyRoundStrip round={pod.roundState} styles={styles} workspaceId={wsKey} />
+        <CalmStatusRow round={pod.roundState} coverage={pod.familyCoverage} styles={styles} workspaceId={wsKey} />
 
         {pod.statusNotice && (
           <div className={styles.countersRow}>
@@ -794,9 +715,7 @@ function ProjectPodCard({
           <CompassNorthwest16Regular aria-hidden="true" />
           <span>Roter Faden</span>
         </div>
-        <Text className={styles.goalText}>
-          {pod.activeGoal?.trim() ? pod.activeGoal : 'No active goal set'}
-        </Text>
+        <Text className={styles.goalText}>{pod.activeGoal?.trim() ? pod.activeGoal : 'No active goal set'}</Text>
         <Text className={styles.sliceText}>
           {pod.currentSlice?.trim() ? `Slice: ${pod.currentSlice}` : 'Awaiting next slice'}
         </Text>
@@ -811,80 +730,85 @@ function ProjectPodCard({
                 <SubTaskRow key={task.id} task={task} styles={styles} />
               ))}
             </ul>
-            {hiddenSubTasks > 0 && (
-              <Text className={styles.subTaskEmpty}>+{hiddenSubTasks} more</Text>
-            )}
+            {hiddenSubTasks > 0 && <Text className={styles.subTaskEmpty}>+{hiddenSubTasks} more</Text>}
           </>
         ) : (
-          <Text className={styles.subTaskEmpty}>
-            No active sub-tasks — ready for next issue decomposition
-          </Text>
+          <Text className={styles.subTaskEmpty}>No active sub-tasks — ready for next issue decomposition</Text>
         )}
       </div>
 
-      <div className={styles.countersRow}>
-        <ContextChip size="small">
-          {pod.activeWorktrees.length} active worktree{pod.activeWorktrees.length === 1 ? '' : 's'}
-        </ContextChip>
-        <ContextChip size="small">
-          {pod.activeLockCount} lock{pod.activeLockCount === 1 ? '' : 's'}
-        </ContextChip>
-        <ContextChip size="small">
-          {pod.queuedIdeaCount} idea{pod.queuedIdeaCount === 1 ? '' : 's'}
-        </ContextChip>
-      </div>
+      <div className={styles.footerWrap}>
+        <div className={styles.countersRow}>
+          <ContextChip size="small">
+            {pod.activeWorktrees.length} active worktree
+            {pod.activeWorktrees.length === 1 ? '' : 's'}
+          </ContextChip>
+          <ContextChip size="small">
+            {pod.activeLockCount} lock{pod.activeLockCount === 1 ? '' : 's'}
+          </ContextChip>
+          <ContextChip size="small">
+            {pod.queuedIdeaCount} idea{pod.queuedIdeaCount === 1 ? '' : 's'}
+          </ContextChip>
+        </div>
 
-      {(pod.activeWorktrees.length > 0 || visibleIdeas.length > 0) && (
-        <div>
-          {pod.activeWorktrees.length > 0 && (
-            <div className={styles.stripSection}>
-              <span className={styles.stripLabel}>
-                <Branch16Regular aria-hidden="true" />
-                <span>Worktrees</span>
-              </span>
-              <ul role="list" className={styles.stripList} aria-label={`${pod.displayName} active worktrees`}>
-                {pod.activeWorktrees.map((wt) => (
-                  <li key={wt.folderName}>
-                    <Tooltip content={`Worktree path: ${wt.folderName}`} relationship="description">
-                      <span tabIndex={0} className={styles.focusTrigger}>
-                        <ContextChip size="small" mono>
-                          {wt.branch}
-                        </ContextChip>
-                      </span>
-                    </Tooltip>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {visibleIdeas.length > 0 && (
-            <div className={styles.stripSection}>
-              <span className={styles.stripLabel}>
-                <Lightbulb16Regular aria-hidden="true" />
-                <span>Ideas</span>
-              </span>
-              <ul role="list" className={styles.stripList} aria-label={`${pod.displayName} queued ideas`}>
-                {visibleIdeas.map((idea) => {
-                  const label = `P${idea.priority}: ${idea.title}${idea.issueNumber ? ` (#${idea.issueNumber})` : ''}`;
-                  return (
-                    <li key={idea.id}>
-                      <Tooltip
-                        content={idea.details?.trim() ? idea.details : idea.title}
-                        relationship="description"
-                      >
+        {(pod.activeWorktrees.length > 0 || visibleIdeas.length > 0) && (
+          <div>
+            {pod.activeWorktrees.length > 0 && (
+              <div className={styles.stripSection}>
+                <span className={styles.stripLabel}>
+                  <Branch16Regular aria-hidden="true" />
+                  <span>Worktrees</span>
+                </span>
+                <ul role="list" className={styles.stripList} aria-label={`${pod.displayName} active worktrees`}>
+                  {pod.activeWorktrees.slice(0, MAX_VISIBLE_WORKTREES).map((wt) => (
+                    <li key={wt.folderName}>
+                      <Tooltip content={`Worktree path: ${wt.folderName}`} relationship="description">
                         <span tabIndex={0} className={styles.focusTrigger}>
-                          <ContextChip size="small">{label}</ContextChip>
+                          <ContextChip size="small" mono>
+                            {wt.branch}
+                          </ContextChip>
                         </span>
                       </Tooltip>
                     </li>
-                  );
-                })}
-              </ul>
-            </div>
-          )}
-        </div>
-      )}
+                  ))}
+                  {hiddenWorktrees.length > 0 && (
+                    <li>
+                      <Tooltip content={hiddenWorktrees.map((wt) => wt.branch).join(', ')} relationship="description">
+                        <span tabIndex={0} className={styles.focusTrigger} data-testid={`worktrees-more-${wsKey}`}>
+                          <ContextChip size="small">+{hiddenWorktrees.length} more</ContextChip>
+                        </span>
+                      </Tooltip>
+                    </li>
+                  )}
+                </ul>
+              </div>
+            )}
+
+            {visibleIdeas.length > 0 && (
+              <div className={styles.stripSection}>
+                <span className={styles.stripLabel}>
+                  <Lightbulb16Regular aria-hidden="true" />
+                  <span>Ideas</span>
+                </span>
+                <ul role="list" className={styles.stripList} aria-label={`${pod.displayName} queued ideas`}>
+                  {visibleIdeas.map((idea) => {
+                    const label = `P${idea.priority}: ${idea.title}${idea.issueNumber ? ` (#${idea.issueNumber})` : ''}`;
+                    return (
+                      <li key={idea.id}>
+                        <Tooltip content={idea.details?.trim() ? idea.details : idea.title} relationship="description">
+                          <span tabIndex={0} className={styles.focusTrigger}>
+                            <ContextChip size="small">{label}</ContextChip>
+                          </span>
+                        </Tooltip>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </Card>
   );
 }
@@ -896,9 +820,7 @@ export function VirtualProjectMastersBoard({
   onSelectWorkspace
 }: VirtualProjectMastersBoardProps) {
   const styles = useStyles();
-  const [savedSlotIds, setSavedSlotIds] = useState<(string | null)[] | null>(() =>
-    readProjectGridCookie()
-  );
+  const [savedSlotIds, setSavedSlotIds] = useState<(string | null)[] | null>(() => readProjectGridCookie());
   const [draggedSlotIndex, setDraggedSlotIndex] = useState<number | null>(null);
   const [dragOverSlotIndex, setDragOverSlotIndex] = useState<number | null>(null);
   const [movingSlotIndex, setMovingSlotIndex] = useState<number | null>(null);
@@ -944,8 +866,7 @@ export function VirtualProjectMastersBoard({
   };
 
   // A row is collapsed when nothing in it holds a project and the user is not arranging.
-  const rowHasProject = (row: number) =>
-    slots.slice(row * 3, row * 3 + 3).some((pod) => pod !== null);
+  const rowHasProject = (row: number) => slots.slice(row * 3, row * 3 + 3).some((pod) => pod !== null);
 
   return (
     <section className={styles.section} aria-label="Multi-Project Virtual Masters Board">
@@ -976,12 +897,7 @@ export function VirtualProjectMastersBoard({
             : 'Project Workspaces · Drag or use grip to customize layout'}
         </Text>
         {isCustomLayout && (
-          <Button
-            appearance="subtle"
-            size="small"
-            icon={<ArrowSwap16Regular />}
-            onClick={handleResetLayout}
-          >
+          <Button appearance="subtle" size="small" icon={<ArrowSwap16Regular />} onClick={handleResetLayout}>
             Reset Layout
           </Button>
         )}
@@ -992,9 +908,7 @@ export function VirtualProjectMastersBoard({
           const row = Math.floor(slotIndex / 3);
           const col = (slotIndex % 3) + 1;
           const isDropHovered =
-            dragOverSlotIndex === slotIndex &&
-            draggedSlotIndex !== null &&
-            draggedSlotIndex !== slotIndex;
+            dragOverSlotIndex === slotIndex && draggedSlotIndex !== null && draggedSlotIndex !== slotIndex;
           const isMoveTarget = movingSlotIndex !== null && movingSlotIndex !== slotIndex;
           const collapsed = !pod && !isArranging && !rowHasProject(row);
           const id = pod ? podKey(pod) : null;
@@ -1090,10 +1004,7 @@ export function VirtualProjectMastersBoard({
                 />
               ) : isArranging ? (
                 <div
-                  className={mergeClasses(
-                    styles.emptySlot,
-                    (isDropHovered || isMoveTarget) && styles.emptySlotActive
-                  )}
+                  className={mergeClasses(styles.emptySlot, (isDropHovered || isMoveTarget) && styles.emptySlotActive)}
                 >
                   {isMoveTarget ? (
                     <Button

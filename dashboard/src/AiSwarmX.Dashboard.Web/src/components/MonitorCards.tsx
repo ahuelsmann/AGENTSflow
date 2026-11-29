@@ -38,7 +38,6 @@ import { normalizeSubAgentModel } from './ActiveAgentsStrip';
 import { GlossaryTooltip } from './GlossaryTooltip';
 import {
   IconGlyphBox,
-  ModelBadge,
   ProfileBadge,
   RoleBadge,
   resolveModelVisual,
@@ -939,27 +938,17 @@ export function MonitorCards({
                       </div>
 
                       <div className={styles.footerRow}>
-                        <ModelBadge
-                          model={monitor.model}
-                          isDark={isDark}
-                          mono
-                          identityTone={identityTone}
-                          ghosted={
-                            monitor.state === 'rate_limited' ||
-                            monitor.state === 'offline' ||
-                            /^<?synthetic>?$/i.test((monitor.model ?? '').trim())
-                          }
-                        />
-
-                        <span
-                          className={styles.activityWrap}
-                          title={`Last Activity: ${formatAbsoluteEn(monitor.lastActivityUtc)}`}
-                        >
-                          <Clock16Regular style={{ width: 13, height: 13 }} aria-hidden="true" />
-                          <Text size={200} className="tabular">
-                            {formatRelativeTimeEn(monitor.lastActivityUtc, nowMs)}
-                          </Text>
-                        </span>
+                        {monitor.lastActivityUtc ? (
+                          <span
+                            className={styles.activityWrap}
+                            title={`Last Activity: ${formatAbsoluteEn(monitor.lastActivityUtc)}`}
+                          >
+                            <Clock16Regular style={{ width: 13, height: 13 }} aria-hidden="true" />
+                            <Text size={200} className="tabular">
+                              {formatRelativeTimeEn(monitor.lastActivityUtc, nowMs)}
+                            </Text>
+                          </span>
+                        ) : null}
                       </div>
                     </Card>
                   );

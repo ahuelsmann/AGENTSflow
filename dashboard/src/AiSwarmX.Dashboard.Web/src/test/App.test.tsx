@@ -1026,10 +1026,8 @@ describe('AiSwarmX — Autonomous Dev Engine Dashboard', () => {
     expect(zeroChip.style.opacity).toBe('0.48');
     expect(zeroChip.style.color).not.toBe('');
 
-    const syntheticText = within(monitorSection).getByText('<synthetic>');
-    const syntheticBadge = syntheticText.parentElement as HTMLElement;
-    expect(syntheticBadge.style.opacity).toBe('0.52');
-    expect(syntheticBadge.style.borderColor).toBe('rgba(255, 154, 82, 0.34)');
+    // The redundant footer ModelBadge is gone: the raw model string is no longer rendered on the card.
+    expect(within(monitorSection).queryByText('<synthetic>')).not.toBeInTheDocument();
   });
 
   it('renders Back to top link at the bottom of Live Operations and scrolls to top when clicked', async () => {
