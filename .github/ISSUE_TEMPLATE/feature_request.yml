@@ -1,0 +1,36 @@
+name: Feature request
+description: Propose a new capability or an improvement to the swarm workflow.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Outcome and motivation
+      description: What problem does this solve, and for whom?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed approach
+      description: Files or components affected, rough approach, and alternatives considered.
+    validations:
+      required: true
+  - type: dropdown
+    id: risk-class
+    attributes:
+      label: Estimated risk class
+      description: See docs/delivery-workflow.md. Class M/H changes need a short design note before code.
+      options:
+        - "L - docs, tests, tooling, non-behavioral"
+        - "M - bounded behavior change"
+        - "H - security, concurrency, persistence, locking, wake adapters"
+        - "Not sure"
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      placeholder: "- [ ] ..."

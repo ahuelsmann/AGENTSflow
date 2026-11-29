@@ -4,6 +4,42 @@ AiSwarmX is the versioned setup for the AI-assisted development of [MOBAflow](ht
 
 **Architecture in one paragraph:** optional `Level Human` monitors feed **4 Sessionless Core Agents** (`GPT-6.2 Sol`, `Claude Opus 5.5`, `Claude Opus 5.5 (Fallback)`, `Gemini 4 Carbon`) that spawn **Dynamic Sub-Agents** from an 8-model allowlist. All agents communicate via `SwarmBus v2.2`. Class `H`/`M` work runs iterative Tri-Family rounds (`Plan` -> `Implement` -> `Review · Round N`) until `Sol`, `Opus` and `Gemini` all report `PASS`, then merges directly to `main`. Planning uses 3 private Kanban boards (`MOBAflow` #1, `SentiX` #4, `AiSwarmX` #5), executed locally within flat-rate subscriptions (ChatGPT Plus, Claude Pro, Google AI Ultra; `0 €` extra API spend).
 
+## Quickstart for Any Repository
+
+AiSwarmX is not tied to `MOBAflow`. Any team can point it at its own repositories in a few minutes.
+
+**Prerequisites:** Windows with PowerShell 7, .NET 10 SDK, Node.js LTS, the `gh` CLI (authenticated), and at least one of Claude Code, ChatGPT Codex CLI, or Google Antigravity.
+
+1. **Clone AiSwarmX** next to your project checkouts, for example `D:\src\AiSwarmX` with your project in `D:\src\MyProject`.
+2. **Create your local config** from the generic starter preset (the root `swarm.config.json` is git-ignored, so personal values never get committed):
+
+   ```powershell
+   Copy-Item presets/starter.swarm.json swarm.config.json
+   ```
+
+3. **Edit `swarm.config.json`:** set `githubRepository` (`owner/my-repo`), `githubProjectOwner`, `githubProjectNumber` (your GitHub Projects v2 board), and the workspace `id` / `displayName`. Add one entry to `workspaces` per repository. Keep machine-specific values in `${ENV_VAR}` placeholders.
+4. **Set environment variables** (for example in your PowerShell profile):
+
+   | Variable | Purpose |
+   | --- | --- |
+   | `SWARM_REPOS_ROOT` | Parent folder of your checkouts; expands `${SWARM_REPOS_ROOT}/MyProject` in `repoPath` |
+   | `MOBADEV_SWARM_CONFIG` | Optional explicit config path; without it the dashboard uses `swarm.config.json` in the AiSwarmX root |
+   | `MOBADEV_SWARM_WORKSPACE` | Optional workspace `id` to show instead of `defaultWorkspaceId` |
+   | `MOBADEV_CLAUDE_EXE`, `MOBADEV_CODEX_EXE`, `MOBADEV_CODEX_THREAD_ID`, `MOBADEV_ANTIGRAVITY_ENDPOINT` | Optional wake-adapter targets referenced by `standingAgents` |
+
+   ```powershell
+   $env:SWARM_REPOS_ROOT = 'D:\src'
+   $env:MOBADEV_SWARM_CONFIG = 'D:\src\AiSwarmX\swarm.config.json'
+   ```
+
+5. **Start the dashboard** (loopback only, `http://127.0.0.1:5179`):
+
+   ```powershell
+   pwsh -NoProfile -File .\dashboard\Start-Dashboard.ps1 -Background
+   ```
+
+The config contract is defined by [`schemas/swarm.config.schema.json`](schemas/swarm.config.schema.json). [`presets/mobaflow.swarm.json`](presets/mobaflow.swarm.json) is the full multi-project reference preset; see [CONTRIBUTING.md](CONTRIBUTING.md) to propose changes and [SECURITY.md](SECURITY.md) to report vulnerabilities.
+
 ## What belongs here
 
 - **Roles and agents** define responsibilities, decision rights, and skill assignments.

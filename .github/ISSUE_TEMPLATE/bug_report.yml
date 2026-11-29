@@ -1,0 +1,52 @@
+name: Bug report
+description: Report a defect in the dashboard, SwarmBus, scripts, presets, or docs.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Remove secrets, tokens, local user paths, and session/thread IDs from logs before pasting.
+        Security issues must be reported privately (see SECURITY.md).
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Dashboard API
+        - Dashboard web cockpit
+        - SwarmBus / MCP server
+        - Scripts (watchdog, hygiene, wake)
+        - Presets / schema
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Actual behavior versus expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Copy presets/starter.swarm.json to swarm.config.json
+        2. Set SWARM_REPOS_ROOT=...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, .NET SDK version, Node version, and which AI tools (Claude Code, Codex, Antigravity) are involved.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs (redacted)
+      render: text

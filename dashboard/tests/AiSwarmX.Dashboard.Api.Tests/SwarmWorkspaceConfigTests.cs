@@ -72,11 +72,52 @@ public sealed partial class SwarmWorkspaceConfigTests
     }
 
     [Fact]
-    public void Schema_StructuralPropertiesMatchPresetConfig()
+    public void LoadFromFile_LoadsGenericStarterPresetWithSingleWorkspaceAndPlaceholders()
+    {
+        var repoRoot = FindWorktreeRoot();
+        var presetPath = Path.Combine(repoRoot, "presets", "starter.swarm.json");
+        var reposRoot = Path.Combine(Path.GetTempPath(), "swarm-starter-repos");
+
+        var config = SwarmWorkspaceConfigLoader.LoadFromFile(
+            presetPath,
+            new Dictionary<string, string?> { ["SWARM_REPOS_ROOT"] = reposRoot });
+
+        Assert.Equal("1.0", config.SchemaVersion);
+        Assert.Equal("my-project", config.DefaultWorkspaceId);
+        Assert.Equal(repoRoot, config.BaseDirectory);
+
+        var workspace = Assert.Single(config.Workspaces);
+        Assert.Same(workspace, config.GetWorkspace());
+        Assert.Equal("owner/my-repo", workspace.GitHubRepository);
+        Assert.Equal("owner", workspace.GitHubProjectOwner);
+        Assert.Equal(Path.GetFullPath(Path.Combine(reposRoot, "MyProject")), Path.GetFullPath(workspace.RepoPath));
+        Assert.True(File.Exists(workspace.Scripts?.Hygiene));
+        Assert.True(File.Exists(workspace.Scripts?.Watchdog));
+
+        Assert.Equal(4, config.CapabilityProfiles.Count);
+        foreach (var profile in config.CapabilityProfiles.Values)
+        {
+            Assert.NotEmpty(profile.AllowedModels);
+            Assert.Contains("Claude Fable 5.2", profile.ProhibitedModels);
+            Assert.Contains("claude-fable-5-2", profile.ProhibitedModels);
+        }
+
+        Assert.NotEmpty(config.StandingAgents);
+        Assert.Equal("http://127.0.0.1:5179", config.Dashboard.BindUrl);
+
+        var options = config.ToDashboardOptions();
+        Assert.Equal("owner/my-repo", options.GitHubRepository);
+        Assert.Equal("owner", options.GitHubProjectOwner);
+    }
+
+    [Theory]
+    [InlineData("presets/mobaflow.swarm.json")]
+    [InlineData("presets/starter.swarm.json")]
+    public void Schema_StructuralPropertiesMatchPresetConfig(string presetRelativePath)
     {
         var repoRoot = FindWorktreeRoot();
         var schemaPath = Path.Combine(repoRoot, "schemas", "swarm.config.schema.json");
-        var presetPath = Path.Combine(repoRoot, "presets", "mobaflow.swarm.json");
+        var presetPath = Path.Combine(repoRoot, presetRelativePath.Replace('/', Path.DirectorySeparatorChar));
 
         using var schemaDoc = JsonDocument.Parse(File.ReadAllText(schemaPath));
         using var presetDoc = JsonDocument.Parse(File.ReadAllText(presetPath));
@@ -124,7 +165,46 @@ public sealed partial class SwarmWorkspaceConfigTests
     }
 
     [Theory]
+    [InlineData("presets/starter.swarm.json")]
+    [InlineData("CONTRIBUTING.md")]
+    [InlineData("SECURITY.md")]
+    [InlineData("CODE_OF_CONDUCT.md")]
+    [InlineData(".github/ISSUE_TEMPLATE/bug_report.yml")]
+    [InlineData(".github/ISSUE_TEMPLATE/feature_request.yml")]
+    [InlineData(".github/ISSUE_TEMPLATE/config.yml")]
+    public void OpenSourceArtifacts_DoNotContainPersonalHandlesOrLocalPaths(string relativePath)
+    {
+        var repoRoot = FindWorktreeRoot();
+        var fullPath = Path.Combine(repoRoot, relativePath.Replace('/', Path.DirectorySeparatorChar));
+        Assert.True(File.Exists(fullPath), $"Expected open-source artifact '{relativePath}' to exist.");
+        var content = File.ReadAllText(fullPath);
+        Assert.False(string.IsNullOrWhiteSpace(content), $"Open-source artifact '{relativePath}' must not be empty.");
+
+        string[] forbidden =
+        [
+            "ahuelsmann",
+            "andre",
+            @"C:\Repo",
+            "C:/Repo",
+            @"C:\Users\",
+            "/Users/",
+            "/home/",
+            "152.53."
+        ];
+
+        foreach (var token in forbidden)
+        {
+            Assert.False(
+                content.Contains(token, StringComparison.OrdinalIgnoreCase),
+                $"Open-source artifact '{relativePath}' must not contain personal handle or local path '{token}'.");
+        }
+
+        Assert.DoesNotMatch(GuidPatternRegex(), content);
+    }
+
+    [Theory]
     [InlineData("presets/mobaflow.swarm.json")]
+    [InlineData("presets/starter.swarm.json")]
     [InlineData("schemas/swarm.config.schema.json")]
     public void RepositoryArtifacts_DoNotContainPersonalPathsOrGuidLiterals(string relativePath)
     {

@@ -1,0 +1,119 @@
+{
+  "$schema": "../schemas/swarm.config.schema.json",
+  "schemaVersion": "1.0",
+  "swarmName": "My Agent Swarm",
+  "defaultWorkspaceId": "my-project",
+  "workspaces": [
+    {
+      "id": "my-project",
+      "displayName": "MyProject",
+      "repoPath": "${SWARM_REPOS_ROOT}/MyProject",
+      "githubRepository": "owner/my-repo",
+      "githubProjectOwner": "owner",
+      "githubProjectNumber": 1,
+      "codeWipLimit": 3,
+      "lowRiskDocPrefixes": [
+        "docs/",
+        "CHANGELOG.md"
+      ],
+      "scripts": {
+        "hygiene": "scripts/Invoke-RepoHygiene.ps1",
+        "watchdog": "scripts/Invoke-SwarmWatchdog.ps1"
+      }
+    }
+  ],
+  "capabilityProfiles": {
+    "P1": {
+      "description": "Depth, Architecture & Safety",
+      "allowedModels": [
+        "Opus 5.5",
+        "claude-opus-5-5"
+      ],
+      "prohibitedModels": [
+        "Claude Fable 5.2",
+        "claude-fable-5-2"
+      ]
+    },
+    "P2": {
+      "description": "Repo, Build, Fact Precision & Cross-Family Verification",
+      "allowedModels": [
+        "GPT-6.2 Sol",
+        "gpt-6.2-sol",
+        "GPT-6.2 Astra",
+        "gpt-6.2-astra"
+      ],
+      "prohibitedModels": [
+        "Claude Fable 5.2",
+        "claude-fable-5-2"
+      ]
+    },
+    "P3": {
+      "description": "System Context, Product & UI/UX Architecture",
+      "allowedModels": [
+        "Gemini 4 Carbon",
+        "gemini-4-carbon-medium"
+      ],
+      "prohibitedModels": [
+        "Claude Fable 5.2",
+        "claude-fable-5-2"
+      ]
+    },
+    "P4": {
+      "description": "Cadence, Triage, Fast Delivery & Read-Only Explore",
+      "allowedModels": [
+        "Sonnet 5.5",
+        "claude-sonnet-5-5"
+      ],
+      "prohibitedModels": [
+        "Claude Fable 5.2",
+        "claude-fable-5-2"
+      ]
+    }
+  },
+  "standingAgents": [
+    {
+      "id": "claude-opus",
+      "displayName": "Claude Opus",
+      "family": "claude",
+      "profile": "P1",
+      "role": "COO & Primary Intake Owner",
+      "wakeAdapter": {
+        "kind": "claude-ephemeral",
+        "executableOrEnv": "${MOBADEV_CLAUDE_EXE}"
+      }
+    },
+    {
+      "id": "codex",
+      "displayName": "ChatGPT Codex",
+      "family": "openai",
+      "profile": "P2",
+      "role": "Technical Director",
+      "wakeAdapter": {
+        "kind": "codex-queue",
+        "threadIdOrEnv": "${MOBADEV_CODEX_THREAD_ID}",
+        "executableOrEnv": "${MOBADEV_CODEX_EXE}"
+      }
+    },
+    {
+      "id": "antigravity-gemini",
+      "displayName": "Antigravity Gemini",
+      "family": "gemini",
+      "profile": "P3",
+      "role": "Product & UI/UX Reviewer",
+      "wakeAdapter": {
+        "kind": "antigravity-http",
+        "endpointOrEnv": "${MOBADEV_ANTIGRAVITY_ENDPOINT}"
+      }
+    }
+  ],
+  "bus": {
+    "dbPath": "${LOCALAPPDATA}/MOBAdev/swarm-bus-v2.db",
+    "lockTtlMinutes": 30
+  },
+  "dashboard": {
+    "bindUrl": "http://127.0.0.1:5179",
+    "staticWebRootPath": "dashboard/src/AiSwarmX.Dashboard.Web/dist",
+    "localCacheTtlSeconds": 8,
+    "githubCacheTtlSeconds": 45
+  }
+}

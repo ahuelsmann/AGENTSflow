@@ -432,3 +432,6 @@ dashboard/**/appsettings.Development.json
 dashboard/**/appsettings.Local.json
 dashboard/**/dist/
 dashboard/**/.vite/
+
+# Personal swarm configuration (copy presets/starter.swarm.json and keep it local)
+/swarm.config.json
