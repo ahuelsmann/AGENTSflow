@@ -542,6 +542,108 @@ public sealed partial class SwarmWorkspaceConfigTests
         }
     }
 
+    [Theory]
+    [InlineData("owner//MyRepo")]
+    [InlineData("/owner/MyRepo")]
+    [InlineData("owner/MyRepo/")]
+    [InlineData("/MyRepo")]
+    [InlineData("owner/")]
+    [InlineData("owner/ MyRepo")]
+    [InlineData("owner/...")]
+    [InlineData("owner/....")]
+    [InlineData("../MyRepo")]
+    [InlineData("owner/MyRepo.")]
+    [InlineData("owner/NUL")]
+    [InlineData("owner/NUL.txt")]
+    [InlineData("owner/nul.tar.gz")]
+    [InlineData("owner/Con")]
+    [InlineData("owner/PRN")]
+    [InlineData("owner/aux.md")]
+    [InlineData("owner/COM1")]
+    [InlineData("owner/com9.log")]
+    [InlineData("owner/LPT1")]
+    [InlineData("owner/lpt9")]
+    [InlineData("NUL/MyRepo")]
+    public void DashboardOptions_ResolvePaths_RejectsMalformedOrReservedRepositorySegments(string unsafeRepository)
+    {
+        using var fx = new TempDashboardFixture();
+
+        var rejected = new DashboardOptions { MobaDevRepoPath = fx.MobaDevPath, GitHubRepository = unsafeRepository }.ResolvePaths();
+
+        Assert.Equal(string.Empty, rejected.MobaFlowRepoPath);
+    }
+
+    [Theory]
+    [InlineData("owner/my.repo", "my.repo")]
+    [InlineData("owner/.github", ".github")]
+    [InlineData("owner/CONSOLE", "CONSOLE")]
+    [InlineData("owner/COM10", "COM10")]
+    [InlineData("owner/LPT0", "LPT0")]
+    [InlineData("owner/NULL", "NULL")]
+    [InlineData(" owner/MyRepo ", "MyRepo")]
+    public void DashboardOptions_ResolvePaths_AcceptsLegitimateRepositorySegments(string repository, string expectedFolder)
+    {
+        using var fx = new TempDashboardFixture();
+        var parent = Directory.GetParent(fx.MobaDevPath)!.FullName;
+
+        var derived = new DashboardOptions { MobaDevRepoPath = fx.MobaDevPath, GitHubRepository = repository }.ResolvePaths();
+
+        Assert.Equal(Path.Combine(parent, expectedFolder), derived.MobaFlowRepoPath);
+    }
+
+    [Fact]
+    public void DashboardOptions_NonExplicitAppSettingsValues_DoNotSuppressPresetAutoDiscovery()
+    {
+        using var fx = new TempDashboardFixture();
+        var repoRoot = FindWorktreeRoot();
+
+        // A customized baseline appsettings.json (non-explicit provider) sets core workspace keys.
+        var baselineAppSettings = Path.Combine(fx.RootPath, "appsettings.json");
+        File.WriteAllText(baselineAppSettings, $$"""
+            {
+              "Dashboard": {
+                "GitHubRepository": "someone/Other",
+                "MobaFlowRepoPath": {{JsonSerializer.Serialize(fx.MobaFlowPath)}}
+              }
+            }
+            """);
+
+        var baselineOnly = new ConfigurationBuilder()
+            .AddJsonFile(baselineAppSettings, optional: false)
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Dashboard:MobaDevRepoPath"] = repoRoot
+            })
+            .Build();
+
+        var baselineKeys = DashboardOptions.CaptureExplicitOverrideKeys(baselineOnly);
+        Assert.DoesNotContain(nameof(DashboardOptions.GitHubRepository), baselineKeys);
+        Assert.DoesNotContain(nameof(DashboardOptions.MobaFlowRepoPath), baselineKeys);
+
+        var autoDiscovered = baselineOnly.GetSection(DashboardOptions.SectionName).Get<DashboardOptions>()!
+            .ResolveWithSwarmConfig(new Dictionary<string, string?>(), baselineKeys);
+
+        Assert.Equal("ahuelsmann/MOBAflow", autoDiscovered.GitHubRepository);
+        Assert.Equal(1, autoDiscovered.GitHubProjectNumber);
+
+        // An explicit higher-precedence override of a core workspace key still suppresses the fallback preset.
+        var explicitOverride = new ConfigurationBuilder()
+            .AddJsonFile(baselineAppSettings, optional: false)
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Dashboard:MobaDevRepoPath"] = repoRoot,
+                ["Dashboard:GitHubRepository"] = "explicit/Override"
+            })
+            .Build();
+
+        var explicitKeys = DashboardOptions.CaptureExplicitOverrideKeys(explicitOverride);
+        var preserved = explicitOverride.GetSection(DashboardOptions.SectionName).Get<DashboardOptions>()!
+            .ResolveWithSwarmConfig(new Dictionary<string, string?>(), explicitKeys);
+
+        Assert.Equal("explicit/Override", preserved.GitHubRepository);
+        Assert.Equal(0, preserved.GitHubProjectNumber);
+    }
+
     [Fact]
     public void ShippedDashboardDefaults_ContainNoPersonalOrRepositorySpecificIdentifiers()
     {

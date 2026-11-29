@@ -137,12 +137,23 @@ public sealed class DashboardOptions
         return copy;
     }
 
+    /// <remarks>
+    /// When <paramref name="explicitOverrideKeys"/> is known (captured via <see cref="CaptureExplicitOverrideKeys"/>),
+    /// only explicit higher-precedence overrides of the core workspace keys suppress the fallback preset; values that
+    /// stem solely from the baseline <c>appsettings.json</c> never do. Without captured keys (direct callers), any
+    /// non-default core workspace value is treated as caller intent and suppresses the fallback preset.
+    /// </remarks>
     private bool ShouldApplyFallbackPreset(IReadOnlySet<string>? explicitOverrideKeys)
     {
         if (HasExplicitOverride(explicitOverrideKeys, nameof(MobaFlowRepoPath)) ||
             HasExplicitOverride(explicitOverrideKeys, nameof(GitHubRepository)))
         {
             return false;
+        }
+
+        if (explicitOverrideKeys is not null)
+        {
+            return true;
         }
 
         var defaults = new DashboardOptions();
@@ -426,8 +437,8 @@ public sealed class DashboardOptions
             return string.Empty;
         }
 
-        var segments = gitHubRepository.Trim().Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (segments.Length != 2 || !IsSafeRepositoryFolderName(segments[1]))
+        var segments = gitHubRepository.Trim().Split('/');
+        if (segments.Length != 2 || !IsSafeRepositorySegment(segments[0]) || !IsSafeRepositorySegment(segments[1]))
         {
             return string.Empty;
         }
@@ -436,11 +447,48 @@ public sealed class DashboardOptions
         return parent is null ? string.Empty : Path.Combine(parent.FullName, segments[1]);
     }
 
-    private static bool IsSafeRepositoryFolderName(string name)
+    /// <summary>
+    /// Fail-closed check for a single <c>owner</c> or <c>repo</c> segment used as a filesystem folder name.
+    /// Rejects empty or whitespace-padded segments, dots-only segments (<c>.</c>, <c>..</c>, <c>...</c>),
+    /// trailing dots (silently stripped by Win32), invalid file name characters and Windows reserved device
+    /// names (<c>CON</c>, <c>PRN</c>, <c>AUX</c>, <c>NUL</c>, <c>COM1</c>-<c>COM9</c>, <c>LPT1</c>-<c>LPT9</c>),
+    /// both bare and followed by an extension such as <c>NUL.txt</c>.
+    /// </summary>
+    private static bool IsSafeRepositorySegment(string segment)
     {
-        return name is not ("." or "..") &&
-               name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 &&
-               name.IndexOfAny(['/', '\\', ':']) < 0;
+        if (string.IsNullOrWhiteSpace(segment) ||
+            !string.Equals(segment, segment.Trim(), StringComparison.Ordinal) ||
+            segment.EndsWith('.'))
+        {
+            return false;
+        }
+
+        if (segment.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+            segment.IndexOfAny(['/', '\\', ':']) >= 0)
+        {
+            return false;
+        }
+
+        return !IsWindowsReservedDeviceName(segment);
+    }
+
+    private static bool IsWindowsReservedDeviceName(string segment)
+    {
+        var dotIndex = segment.IndexOf('.', StringComparison.Ordinal);
+        var stem = (dotIndex >= 0 ? segment[..dotIndex] : segment).TrimEnd(' ');
+
+        if (stem.Length == 3)
+        {
+            return stem.Equals("CON", StringComparison.OrdinalIgnoreCase) ||
+                   stem.Equals("PRN", StringComparison.OrdinalIgnoreCase) ||
+                   stem.Equals("AUX", StringComparison.OrdinalIgnoreCase) ||
+                   stem.Equals("NUL", StringComparison.OrdinalIgnoreCase);
+        }
+
+        return stem.Length == 4 &&
+               (stem.StartsWith("COM", StringComparison.OrdinalIgnoreCase) ||
+                stem.StartsWith("LPT", StringComparison.OrdinalIgnoreCase)) &&
+               stem[3] is >= '1' and <= '9';
     }
 
     /// <summary>
