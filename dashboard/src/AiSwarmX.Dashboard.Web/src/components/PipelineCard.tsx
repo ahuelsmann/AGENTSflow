@@ -1,7 +1,6 @@
 import { Fragment, useState } from 'react';
 import {
   Badge,
-  Button,
   Card,
   Link,
   MessageBar,
@@ -89,17 +88,15 @@ const useStyles = makeStyles({
   prList: {
     display: 'flex',
     flexDirection: 'column',
-    gap: '12px'
+    gap: '8px'
   },
   prRow: {
     display: 'flex',
     flexDirection: 'column',
-    gap: '5px',
+    gap: '6px',
     padding: '10px 12px',
-    borderRadius: tokens.borderRadiusLarge,
-    backgroundColor: tokens.colorNeutralBackground2,
-    border: `1px solid ${tokens.colorNeutralStroke1}`,
-    boxShadow: tokens.shadow4
+    borderRadius: tokens.borderRadiusMedium,
+    backgroundColor: tokens.colorNeutralBackground2
   },
   prTop: {
     display: 'flex',
@@ -186,8 +183,7 @@ const useStyles = makeStyles({
     gap: '8px',
     padding: '8px 10px',
     borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: tokens.colorNeutralBackground2,
-    border: `1px solid ${tokens.colorNeutralStroke2}`
+    backgroundColor: tokens.colorNeutralBackground2
   },
   kanbanCountsGroup: {
     display: 'inline-flex',
@@ -233,7 +229,6 @@ const useStyles = makeStyles({
     padding: '8px 12px',
     borderRadius: tokens.borderRadiusMedium,
     backgroundColor: tokens.colorNeutralBackground2,
-    border: `1px solid ${tokens.colorNeutralStroke2}`,
     marginBottom: '8px'
   },
   kanbanGroupLeft: {
@@ -255,8 +250,7 @@ const useStyles = makeStyles({
     gap: '8px',
     padding: '10px 12px',
     borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: tokens.colorNeutralBackground2,
-    border: `1px solid ${tokens.colorNeutralStroke2}`
+    backgroundColor: tokens.colorNeutralBackground2
   },
   workflowRunsHeader: {
     display: 'flex',
@@ -311,13 +305,9 @@ interface PipelineCardProps {
 }
 
 type PipelineViewMode = 'open' | 'issues';
-type KanbanStageFilter = 'all' | 'ready' | 'in progress' | 'in review';
-
-const KANBAN_GROUPS = ['Ready', 'In progress', 'In review', 'Via Open PR'] as const;
-const MAX_COLLAPSED_READY_ITEMS = 3;
 
 interface KanbanColumnGroup {
-  key: 'in progress' | 'in review' | 'other' | 'ready';
+  key: 'active' | 'other';
   label: string;
   tone: StatusKey;
   subtitle: string;
@@ -327,32 +317,24 @@ interface KanbanColumnGroup {
 export function PipelineCard({ pipeline, monitors, nowMs, isDark, scope }: PipelineCardProps) {
   const styles = useStyles();
   const [viewMode, setViewMode] = useState<PipelineViewMode>('issues');
-  const [stageFilter, setStageFilter] = useState<KanbanStageFilter>('all');
-  const [showAllReady, setShowAllReady] = useState(false);
 
   const allKanbanItems = pipeline.activeIssues ?? [];
   const inReviewItems = allKanbanItems.filter((i) => i.kanbanStatus.toLowerCase() === 'in review');
   const inProgressItems = allKanbanItems.filter((i) => i.kanbanStatus.toLowerCase() === 'in progress');
-  const readyItems = allKanbanItems.filter((i) => i.kanbanStatus.toLowerCase() === 'ready');
+  const activeWorkItems = [...inProgressItems, ...inReviewItems];
   const fallbackItems = allKanbanItems.filter(
     (i) => !['in review', 'in progress', 'ready'].includes(i.kanbanStatus.toLowerCase())
   );
+  const visibleKanbanItems = [...activeWorkItems, ...fallbackItems];
 
   const columnGroups: KanbanColumnGroup[] = (
     [
       {
-        key: 'in progress' as const,
-        label: 'In progress',
+        key: 'active' as const,
+        label: 'In progress & In review',
         tone: 'warn' as StatusKey,
-        subtitle: 'Active implementation in isolated worktrees & sub-agent swarms',
-        items: inProgressItems
-      },
-      {
-        key: 'in review' as const,
-        label: 'In review',
-        tone: 'warn' as StatusKey,
-        subtitle: 'Automated CI, SonarCloud & Cross-Family gates running',
-        items: inReviewItems
+        subtitle: 'Active implementation, automated gates & pending reviews',
+        items: activeWorkItems
       },
       ...(fallbackItems.length > 0
         ? [
@@ -364,16 +346,9 @@ export function PipelineCard({ pipeline, monitors, nowMs, isDark, scope }: Pipel
               items: fallbackItems
             }
           ]
-        : []),
-      {
-        key: 'ready' as const,
-        label: 'Ready',
-        tone: 'ok' as StatusKey,
-        subtitle: 'Maintainer-authorized queue — awaiting next free WIP slot',
-        items: readyItems
-      }
+        : [])
     ] satisfies KanbanColumnGroup[]
-  ).filter((g) => g.items.length > 0 && (stageFilter === 'all' || g.key === stageFilter));
+  ).filter((g) => g.items.length > 0);
 
   const noOpenPrsText =
     scope && scope.id !== 'all'
@@ -405,7 +380,7 @@ export function PipelineCard({ pipeline, monitors, nowMs, isDark, scope }: Pipel
               checked={effectiveViewMode === 'issues'}
               onClick={() => setViewMode('issues')}
             >
-              <span className="tabular">Open Issues ({allKanbanItems.length})</span>
+              <span className="tabular">Open Issues ({visibleKanbanItems.length})</span>
             </ToggleButton>
             <ToggleButton
               size="small"
@@ -418,7 +393,7 @@ export function PipelineCard({ pipeline, monitors, nowMs, isDark, scope }: Pipel
           </div>
         ) : (
           <Badge appearance="tint" color="subtle" shape="rounded" className="tabular">
-            Open Issues ({allKanbanItems.length})
+            Open Issues ({visibleKanbanItems.length})
           </Badge>
         )}
       </div>
@@ -482,58 +457,10 @@ export function PipelineCard({ pipeline, monitors, nowMs, isDark, scope }: Pipel
       {pipeline.source.status !== 'unavailable' && effectiveViewMode === 'issues' && (
         <>
           <div className={styles.kanbanSummaryStrip}>
-            <div className={styles.kanbanCountsGroup} role="group" aria-label="Filter Kanban stage">
-              <ToggleButton
-                size="small"
-                appearance={stageFilter === 'all' ? 'primary' : 'subtle'}
-                checked={stageFilter === 'all'}
-                onClick={() => setStageFilter('all')}
-              >
-                <span className="tabular">All: {allKanbanItems.length}</span>
-              </ToggleButton>
-              <button
-                type="button"
-                className={`${styles.stagePillButton}${stageFilter === 'ready' ? ` ${styles.stagePillButtonActive}` : ''}`}
-                aria-pressed={stageFilter === 'ready'}
-                onClick={() => setStageFilter((prev) => (prev === 'ready' ? 'all' : 'ready'))}
-              >
-                <StatusBadge tone="ok" className="tabular">
-                  Ready: {readyItems.length}
-                </StatusBadge>
-              </button>
-              <span className={styles.chevronSep} aria-hidden="true">
-                ›
-              </span>
-              <button
-                type="button"
-                className={`${styles.stagePillButton}${stageFilter === 'in progress' ? ` ${styles.stagePillButtonActive}` : ''}`}
-                aria-pressed={stageFilter === 'in progress'}
-                onClick={() =>
-                  setStageFilter((prev) => (prev === 'in progress' ? 'all' : 'in progress'))
-                }
-              >
-                <StatusBadge tone="warn" className="tabular">
-                  In progress: {inProgressItems.length}
-                </StatusBadge>
-              </button>
-              <span className={styles.chevronSep} aria-hidden="true">
-                ›
-              </span>
-              <button
-                type="button"
-                className={`${styles.stagePillButton}${stageFilter === 'in review' ? ` ${styles.stagePillButtonActive}` : ''}`}
-                aria-pressed={stageFilter === 'in review'}
-                onClick={() =>
-                  setStageFilter((prev) => (prev === 'in review' ? 'all' : 'in review'))
-                }
-              >
-                <StatusBadge
-                  tone={inReviewItems.length > 0 ? 'warn' : 'neutral'}
-                  className="tabular"
-                >
-                  In review: {inReviewItems.length}
-                </StatusBadge>
-              </button>
+            <div className={styles.kanbanCountsGroup} role="group" aria-label="Active Kanban work">
+              <StatusBadge tone={activeWorkItems.length > 0 ? 'warn' : 'neutral'} className="tabular">
+                In progress &amp; In review: {activeWorkItems.length}
+              </StatusBadge>
             </div>
 
             {projectBoards.length > 0 ? (
@@ -578,20 +505,12 @@ export function PipelineCard({ pipeline, monitors, nowMs, isDark, scope }: Pipel
             )}
           </div>
 
-          {readyItems.length + inProgressItems.length + inReviewItems.length > 0 && (
+          {activeWorkItems.length > 0 && (
             <div
               className={styles.stageBarTrack}
               role="img"
-              aria-label={`Workflow distribution: Ready ${readyItems.length}, In progress ${inProgressItems.length}, In review ${inReviewItems.length}`}
+              aria-label={`Active workflow distribution: In progress ${inProgressItems.length}, In review ${inReviewItems.length}`}
             >
-              {readyItems.length > 0 && (
-                <div
-                  style={{
-                    flexGrow: readyItems.length,
-                    backgroundColor: getStatusStyles('ok', isDark).solid
-                  }}
-                />
-              )}
               {inProgressItems.length > 0 && (
                 <div
                   style={{
@@ -611,76 +530,46 @@ export function PipelineCard({ pipeline, monitors, nowMs, isDark, scope }: Pipel
             </div>
           )}
 
-          {allKanbanItems.length === 0 ? (
+          {visibleKanbanItems.length === 0 ? (
             <div className={styles.emptyState}>
               <CheckmarkCircle16Regular style={{ width: 22, height: 22 }} aria-hidden="true" />
-              <Text weight="semibold">No open issues on Kanban ({KANBAN_GROUPS.slice(0, 3).join(' / ')})</Text>
+              <Text weight="semibold">No active issues (In progress / In review)</Text>
               <Text size={200}>
-                Issues and PRs in Ready, In progress, or In review appear here 1:1 with GitHub Kanban.
+                Issues in In progress or In review appear here 1:1 with GitHub Kanban. Ready items stay in GitHub.
               </Text>
             </div>
-          ) : columnGroups.length === 0 ? (
-            <div className={styles.emptyState}>
-              <CheckmarkCircle16Regular style={{ width: 22, height: 22 }} aria-hidden="true" />
-              <Text weight="semibold">No items in selected Kanban stage</Text>
-              <Button size="small" appearance="subtle" onClick={() => setStageFilter('all')}>
-                Show all stages
-              </Button>
-            </div>
           ) : (
-            columnGroups.map((group) => {
-              const canCollapseReady =
-                group.key === 'ready' &&
-                group.items.length > MAX_COLLAPSED_READY_ITEMS &&
-                stageFilter === 'all';
-              const visibleGroupItems =
-                canCollapseReady && !showAllReady
-                  ? group.items.slice(0, MAX_COLLAPSED_READY_ITEMS)
-                  : group.items;
-
-              return (
-                <div key={group.label}>
-                  <div
-                    className={styles.kanbanGroupHeader}
-                    style={{
-                      borderLeft: `3px solid ${getStatusStyles(group.tone, isDark).solid}`
-                    }}
-                  >
-                    <div className={styles.kanbanGroupLeft}>
-                      <span className={styles.kanbanGroupTitle}>
-                        {group.label} ({group.items.length})
-                      </span>
-                      <Text size={200} style={{ color: tokens.colorNeutralForeground2 }}>
-                        {group.subtitle}
-                      </Text>
-                    </div>
-                    {canCollapseReady && (
-                      <Button
-                        size="small"
-                        appearance="subtle"
-                        onClick={() => setShowAllReady((prev) => !prev)}
-                      >
-                        {showAllReady
-                          ? 'Show fewer Ready issues'
-                          : `Show all ${group.items.length} Ready issues`}
-                      </Button>
-                    )}
-                  </div>
-                  <div className={styles.prList}>
-                    {visibleGroupItems.map((item) => (
-                      <KanbanItemRow
-                        key={`${item.workspaceId ?? 'default'}-${item.itemKind ?? 'Issue'}-${item.number}`}
-                        issue={item}
-                        monitors={monitors}
-                        nowMs={nowMs}
-                        isDark={isDark}
-                        styles={styles}
-                      />
-                    ))}
+            columnGroups.map((group) => (
+              <div key={group.label}>
+                <div
+                  className={styles.kanbanGroupHeader}
+                  style={{
+                    borderLeft: `3px solid ${getStatusStyles(group.tone, isDark).solid}`
+                  }}
+                >
+                  <div className={styles.kanbanGroupLeft}>
+                    <span className={styles.kanbanGroupTitle}>
+                      {group.label} ({group.items.length})
+                    </span>
+                    <Text size={200} style={{ color: tokens.colorNeutralForeground2 }}>
+                      {group.subtitle}
+                    </Text>
                   </div>
                 </div>
-              );
-            })
+                <div className={styles.prList}>
+                  {group.items.map((item) => (
+                    <KanbanItemRow
+                      key={`${item.workspaceId ?? 'default'}-${item.itemKind ?? 'Issue'}-${item.number}`}
+                      issue={item}
+                      monitors={monitors}
+                      nowMs={nowMs}
+                      isDark={isDark}
+                      styles={styles}
+                    />
+                  ))}
+                </div>
+              </div>
+            ))
           )}
         </>
       )}

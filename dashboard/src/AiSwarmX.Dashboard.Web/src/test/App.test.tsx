@@ -891,17 +891,10 @@ describe('AiSwarmX — Autonomous Dev Engine Dashboard', () => {
       await screen.findByRole('heading', { name: 'AiSwarmX — Autonomous Dev Engine' });
 
       const pipelineSection = screen.getByLabelText('Task and CI Pipeline');
-    expect(within(pipelineSection).getByRole('heading', { name: 'Task & CI Pipeline' })).toBeInTheDocument();
-      expect(within(pipelineSection).getByText('Ready: 0')).toBeInTheDocument();
-      expect(within(pipelineSection).getByText('In progress: 3')).toBeInTheDocument();
-      expect(within(pipelineSection).getByText('In review: 1')).toBeInTheDocument();
-
-      const pipelineText = pipelineSection.textContent ?? '';
-      expect(pipelineText.indexOf('Ready: 0')).toBeLessThan(pipelineText.indexOf('In progress: 3'));
-      expect(pipelineText.indexOf('In progress: 3')).toBeLessThan(pipelineText.indexOf('In review: 1'));
-      expect(pipelineText.indexOf('In progress (3)')).toBeLessThan(
-        pipelineText.indexOf('In review (1)')
-      );
+      expect(within(pipelineSection).getByRole('heading', { name: 'Task & CI Pipeline' })).toBeInTheDocument();
+      expect(within(pipelineSection).getByText('In progress & In review: 4')).toBeInTheDocument();
+      expect(within(pipelineSection).getByText('In progress & In review (4)')).toBeInTheDocument();
+      expect(within(pipelineSection).queryByText(/Ready:/)).not.toBeInTheDocument();
 
       expect(screen.getByRole('link', { name: /Open GitHub Kanban/i })).toHaveAttribute(
         'href',
@@ -2315,7 +2308,7 @@ describe('AiSwarmX — Autonomous Dev Engine Dashboard', () => {
         title: 'Zero agent inline bar check',
         url: 'https://github.com/ahuelsmann/MOBAflow/issues/62',
         gitHubState: 'OPEN',
-        kanbanStatus: 'Ready',
+        kanbanStatus: 'In progress',
         priority: 'P2',
         area: 'Docs',
         issueType: 'Task',
@@ -2350,11 +2343,10 @@ describe('AiSwarmX — Autonomous Dev Engine Dashboard', () => {
     expect(within(emptyBar).getByText('0 Agents')).toBeInTheDocument();
     expect(within(emptyBar).getByText('Awaiting Agent Assignment')).toBeInTheDocument();
     expect(within(emptyBar).getByText('· No agent evidence recorded yet')).toBeInTheDocument();
-    expect(within(emptyBar).getByText('Class L · Ready')).toBeInTheDocument();
+    expect(within(emptyBar).getByText('Class L · In progress')).toBeInTheDocument();
   });
 
-  it('orders Kanban groups Active-First (In progress -> In review -> Ready), collapses > 3 Ready items, filters by stage, and shows inline PR title on LinkedPullRequestPill', async () => {
-    const user = userEvent.setup();
+  it('merges In progress and In review into one active group, hides Ready backlog, and shows inline PR title on LinkedPullRequestPill', async () => {
     const snap = createSnapshotFixture();
     const makeReadyIssue = (num: number) => ({
       number: num,
@@ -2379,24 +2371,19 @@ describe('AiSwarmX — Autonomous Dev Engine Dashboard', () => {
     snap.pipeline.activeIssues = [
       ...snap.pipeline.activeIssues!,
       makeReadyIssue(601),
-      makeReadyIssue(602),
-      makeReadyIssue(603),
-      makeReadyIssue(604)
+      makeReadyIssue(602)
     ];
 
     stubDashboardFetch(snap);
     render(<App />);
 
     const pipelineSection = await screen.findByLabelText('Task and CI Pipeline');
-    const text = pipelineSection.textContent ?? '';
+    expect(within(pipelineSection).getByText('In progress & In review: 4')).toBeInTheDocument();
+    expect(within(pipelineSection).getByText('In progress & In review (4)')).toBeInTheDocument();
 
-    // Summary funnel preserves left-to-right lifecycle order
-    expect(text.indexOf('Ready: 4')).toBeLessThan(text.indexOf('In progress: 3'));
-    expect(text.indexOf('In progress: 3')).toBeLessThan(text.indexOf('In review: 1'));
-
-    // Vertical groups render Active-First: In progress -> In review -> Ready
-    expect(text.indexOf('In progress (3)')).toBeLessThan(text.indexOf('In review (1)'));
-    expect(text.indexOf('In review (1)')).toBeLessThan(text.indexOf('Ready (4)'));
+    // Ready backlog items are intentionally hidden on the live dashboard (kept on GitHub)
+    expect(within(pipelineSection).queryByText('Ready backlog slice #601')).not.toBeInTheDocument();
+    expect(within(pipelineSection).queryByText(/Ready:/)).not.toBeInTheDocument();
 
     // LinkedPullRequestPill renders inline prRef.title
     expect(
@@ -2404,32 +2391,6 @@ describe('AiSwarmX — Autonomous Dev Engine Dashboard', () => {
         '· ci(quality): enforce C# whitespace gate (RF-10 slice 3)'
       )
     ).toBeInTheDocument();
-
-    // Ready collapses to top 3 items by default when > 3 Ready items exist
-    expect(within(pipelineSection).getByText('Ready backlog slice #601')).toBeInTheDocument();
-    expect(within(pipelineSection).getByText('Ready backlog slice #603')).toBeInTheDocument();
-    expect(
-      within(pipelineSection).queryByText('Ready backlog slice #604')
-    ).not.toBeInTheDocument();
-
-    const expandReadyBtn = within(pipelineSection).getByRole('button', {
-      name: 'Show all 4 Ready issues'
-    });
-    await user.click(expandReadyBtn);
-    expect(within(pipelineSection).getByText('Ready backlog slice #604')).toBeInTheDocument();
-
-    const collapseReadyBtn = within(pipelineSection).getByRole('button', {
-      name: 'Show fewer Ready issues'
-    });
-    await user.click(collapseReadyBtn);
-    expect(
-      within(pipelineSection).queryByText('Ready backlog slice #604')
-    ).not.toBeInTheDocument();
-
-    // Clicking Ready stage filter shows all 4 Ready items and hides In progress / In review
-    await user.click(within(pipelineSection).getByRole('button', { name: 'Ready: 4' }));
-    expect(within(pipelineSection).getByText('Ready backlog slice #604')).toBeInTheDocument();
-    expect(within(pipelineSection).queryByText('In progress (3)')).not.toBeInTheDocument();
   });
 
   it('switches from Live Operations to dedicated Hygiene tab when clicking View Worktrees in Warning Breakdown popover', async () => {
