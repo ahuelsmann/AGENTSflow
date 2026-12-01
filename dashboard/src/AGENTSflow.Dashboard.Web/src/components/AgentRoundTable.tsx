@@ -814,7 +814,7 @@ export function AgentRoundTable({
               return null;
             }
             const to = workflowSeats[idx + 1];
-            let a1 = from.rad;
+            const a1 = from.rad;
             let a2 = to.rad;
             while (a2 <= a1) {
               a2 += Math.PI * 2;

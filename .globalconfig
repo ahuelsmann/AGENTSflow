@@ -1,0 +1,60 @@
+# Global Roslyn Analyzer Configuration for AGENTSflow
+#
+# Release builds run with AnalysisMode=All, EnforceCodeStyleInBuild=true, and TreatWarningsAsErrors=true.
+# Every CAxxxx, IDExxxx, and compiler diagnostic NOT listed below is enforced as a hard build error in Release.
+#
+# Pre-existing rules firing on current code are baselined to `suggestion` below so Slice 3 lands cleanly
+# without touching locked production/test files; RF-01 Slices 7-9 tighten and burn these down incrementally.
+is_global = true
+
+# =============================================================================
+# XML Documentation (Release sets GenerateDocumentationFile=true)
+# =============================================================================
+dotnet_diagnostic.CS1574.severity = suggestion # Unresolved XML cref on pre-existing Core doc comment (tighten in RF-01 Slice 7)
+
+# =============================================================================
+# Production & Shared Baseline Rules (tightened incrementally in RF-01 Slices 7-9)
+# =============================================================================
+
+# Design & API contracts
+dotnet_diagnostic.CA1001.severity = suggestion # Types owning SemaphoreSlim/disposable fields on long-lived stores/services
+dotnet_diagnostic.CA1031.severity = suggestion # Defensive catch(Exception) boundaries in MCP stdio, wake, and read-only providers
+dotnet_diagnostic.CA1032.severity = suggestion # Standard exception constructor overloads
+dotnet_diagnostic.CA1054.severity = suggestion # String URL parameters on DTOs and configuration models
+dotnet_diagnostic.CA1055.severity = suggestion # String URL return values on DTO/projection helpers
+dotnet_diagnostic.CA1056.severity = suggestion # String URL properties on JSON DTOs and options
+dotnet_diagnostic.CA1062.severity = suggestion # Public argument null checks (Nullable=enable already enforces nullability contracts)
+dotnet_diagnostic.CA1508.severity = suggestion # Defensive null/state guards flagged as dead conditional code in SQLite readers
+dotnet_diagnostic.CA1515.severity = suggestion # Public types in Dashboard.Api host assembly (required for Minimal API & WebApplicationFactory<Program>)
+
+# Globalization & string normalization
+dotnet_diagnostic.CA1307.severity = suggestion # Explicit StringComparison overloads
+dotnet_diagnostic.CA1308.severity = suggestion # Deliberate ToLowerInvariant normalization for canonical workspace IDs, slugs, and tokens
+
+# Performance & logging idioms
+dotnet_diagnostic.CA1814.severity = suggestion # Small 2D bool[,] DP matrices in glob/path pattern matching
+dotnet_diagnostic.CA1819.severity = suggestion # Array properties on immutable JSON/DTO contracts
+dotnet_diagnostic.CA1826.severity = suggestion # LINQ Enumerable helpers on small indexable collections
+dotnet_diagnostic.CA1848.severity = suggestion # LoggerMessage source-generated delegates vs ILogger extension calls
+dotnet_diagnostic.CA1849.severity = suggestion # Synchronous stream/writer calls inside async methods
+dotnet_diagnostic.CA1859.severity = suggestion # Private helpers typed as IReadOnlyList<T>/interfaces instead of concrete collections
+dotnet_diagnostic.CA1873.severity = suggestion # Potentially expensive argument evaluation in logging calls
+
+# Reliability, async & disposal patterns
+dotnet_diagnostic.CA2000.severity = suggestion # Disposable ownership transfer across watchers, processes, and factory helpers
+dotnet_diagnostic.CA2007.severity = suggestion # ConfigureAwait(false) across application, host, and library awaits
+dotnet_diagnostic.CA2016.severity = suggestion # Forwarding CancellationToken to optional overloads in MCP adapters
+dotnet_diagnostic.CA2025.severity = suggestion # Passing IDisposable instances into background/unawaited tasks in MCP host
+
+# Security review baselines (parameterized SQLite & non-cryptographic jitter)
+dotnet_diagnostic.CA2100.severity = suggestion # SQLite CommandText assembled from internal schema constants with bound parameters
+dotnet_diagnostic.CA5394.severity = suggestion # Non-cryptographic Random used for retry/backoff jitter
+
+# =============================================================================
+# Test-Only Baseline Rules (xUnit naming, relative client paths, test fixtures)
+# =============================================================================
+dotnet_diagnostic.CA1305.severity = suggestion # Culture-sensitive formatting in test assertions/fixtures
+dotnet_diagnostic.CA1707.severity = suggestion # Underscores in Method_Scenario_Expected xUnit test method names
+dotnet_diagnostic.CA1861.severity = suggestion # Inline constant arrays passed to test helper calls
+dotnet_diagnostic.CA2234.severity = suggestion # Relative string paths passed to HttpClient in WebApplicationFactory integration tests
+dotnet_diagnostic.CA5350.severity = suggestion # SHA-1 helper used in deterministic git/hash test fixtures

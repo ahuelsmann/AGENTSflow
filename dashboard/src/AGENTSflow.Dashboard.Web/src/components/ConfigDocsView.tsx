@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Badge,
   Button,
@@ -158,10 +158,15 @@ export function ConfigDocsView({
   const [filterText, setFilterText] = useState('');
 
   const [selectedPath, setSelectedPath] = useState<string | null>(requestedPath ?? null);
+  const requestedPathRef = useRef(requestedPath);
   const [contentCache, setContentCache] = useState<Record<string, ConfigDocContentResponse>>({});
   const [loadingPath, setLoadingPath] = useState<string | null>(null);
   const [contentError, setContentError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'formatted' | 'raw'>('formatted');
+
+  useEffect(() => {
+    requestedPathRef.current = requestedPath;
+  }, [requestedPath]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -173,9 +178,10 @@ export function ConfigDocsView({
         setCatalog(res);
         setLoadingCatalog(false);
         if (res.files.length > 0) {
+          const currentRequestedPath = requestedPathRef.current;
           const initial =
-            requestedPath && res.files.some((f) => f.relativePath === requestedPath)
-              ? requestedPath
+            currentRequestedPath && res.files.some((f) => f.relativePath === currentRequestedPath)
+              ? currentRequestedPath
               : res.files[0].relativePath;
           setSelectedPath((prev) => prev ?? initial);
         }
