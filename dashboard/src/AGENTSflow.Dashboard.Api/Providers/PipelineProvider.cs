@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using AGENTSflow.Dashboard.Api.Configuration;
 using AGENTSflow.Dashboard.Api.Contracts;
+using AGENTSflow.SwarmBus.Core.Contracts;
 
 namespace AGENTSflow.Dashboard.Api.Providers;
 

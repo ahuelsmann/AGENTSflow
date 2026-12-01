@@ -2,6 +2,7 @@ using System.Text;
 using AGENTSflow.Dashboard.Api.Configuration;
 using AGENTSflow.Dashboard.Api.Contracts;
 using AGENTSflow.Dashboard.Api.Security;
+using AGENTSflow.SwarmBus.Core.Contracts;
 
 namespace AGENTSflow.Dashboard.Api.Providers;
 

@@ -5,6 +5,7 @@ using AGENTSflow.Dashboard.Api.Providers;
 using AGENTSflow.Dashboard.Api.Security;
 using AGENTSflow.Dashboard.Api.Services;
 using AGENTSflow.SwarmBus.Core.Contracts;
+using AGENTSflow.SwarmBus.Core.ReadModel;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -79,6 +80,8 @@ builder.Services.AddSingleton<GovernanceProvider>();
 builder.Services.AddSingleton<ConfigDocsProvider>();
 builder.Services.AddSingleton<PipelineProvider>();
 builder.Services.AddSingleton<WorktreeProvider>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<ISwarmBusReadModel, SqliteSwarmBusReadModel>();
 builder.Services.AddSingleton<SwarmBusProvider>();
 builder.Services.AddSingleton<MultiWorkspaceProvider>();
 builder.Services.AddSingleton<DashboardSnapshotService>();

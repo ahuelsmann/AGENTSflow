@@ -2,7 +2,7 @@ using System.Globalization;
 using AGENTSflow.Dashboard.Api.Configuration;
 using AGENTSflow.Dashboard.Api.Contracts;
 using AGENTSflow.Dashboard.Api.Security;
-using AgentsFlowEnvironment = AGENTSflow.SwarmBus.Core.Contracts.AgentsFlowEnvironment;
+using AGENTSflow.SwarmBus.Core.Contracts;
 
 namespace AGENTSflow.Dashboard.Api.Providers;
 

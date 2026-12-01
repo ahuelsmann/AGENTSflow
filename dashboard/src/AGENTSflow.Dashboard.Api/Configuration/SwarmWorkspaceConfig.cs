@@ -1,3 +1,5 @@
+using AGENTSflow.SwarmBus.Core.Contracts;
+
 namespace AGENTSflow.Dashboard.Api.Configuration;
 
 /// <summary>

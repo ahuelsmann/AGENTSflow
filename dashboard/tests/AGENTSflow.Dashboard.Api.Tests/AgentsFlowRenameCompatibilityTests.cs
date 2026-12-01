@@ -1,4 +1,5 @@
 using AGENTSflow.Dashboard.Api.Configuration;
+using AGENTSflow.SwarmBus.Core.Contracts;
 using Xunit;
 
 namespace AGENTSflow.Dashboard.Api.Tests;
