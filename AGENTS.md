@@ -116,15 +116,16 @@ RF-01 plans a later move to top-level `src/` and `tests/`. Use the paths above u
 
 ## Build and validation
 
-Run these commands from the repository root. Read the relevant solution, project and package manifests for the
-active toolchain. Select checks by change and stop if a build fails before running its `--no-build` tests.
+Run these commands from the repository root. Read `global.json`, `Directory.Build.props`, `Directory.Packages.props`,
+and the relevant solution, project and package manifests for the active toolchain, central package versions and
+Release analyzer gates. Select checks by change and stop if a build fails before running its `--no-build` tests.
 
 | Change | Evidence |
 | --- | --- |
 | Docs, instructions or ADRs | Secrets scan, relative links, command paths and diff review |
 | EditorConfig or Git attributes | Check representative attributes, encoding and line endings against tracked files |
 | Core, MCP or API behavior | Debug build and relevant tests, plus Release build and tests for integration handoff |
-| Dashboard Web | Vitest and production build. Check keyboard, accessible names and responsive layout for UI changes |
+| Dashboard Web | ESLint, Vitest and production build. Check keyboard, accessible names and responsive layout for UI changes |
 | PowerShell | Parser check and relevant behavior tests for changed scripts |
 
 ### .NET and web commands
@@ -137,12 +138,14 @@ dotnet test dashboard/AGENTSflow.Dashboard.slnx -c Release --no-build
 
 $web = 'dashboard/src/AGENTSflow.Dashboard.Web'
 npm --prefix $web ci
+npm --prefix $web run lint
 npm --prefix $web test
 npm --prefix $web run build
 ```
 
-The test script runs `vitest run`. The build script runs `tsc --noEmit && vite build`. Confirm that a focused test
-run executes the intended tests. [Testing instructions](.github/instructions/testing.instructions.md)
+The lint script runs `eslint src --max-warnings 0`. The test script runs `vitest run`. The build script runs
+`tsc --noEmit && vite build`. Confirm that a focused test run executes the intended tests.
+[Testing instructions](.github/instructions/testing.instructions.md)
 
 ### Secrets, whitespace and PowerShell parsing
 

@@ -16,7 +16,7 @@ export interface SwarmHubSubscriptionHandlers {
 
 export interface SwarmHubConnectionLike {
   readonly state: HubConnectionState;
-  on(methodName: string, newMethod: (...args: any[]) => any): void;
+  on: HubConnection['on'];
   onreconnecting(callback: (error?: Error) => void): void;
   onreconnected(callback: (connectionId?: string) => void): void;
   onclose(callback: (error?: Error) => void): void;
