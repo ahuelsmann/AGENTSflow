@@ -909,6 +909,35 @@ public sealed class MonitorProvidersTests
         Assert.False(worktreeIsAgentsFlow);
     }
 
+    [Theory]
+    [InlineData("Civitas")]
+    [InlineData("MONEYflow")]
+    public void ClaudeMonitorProvider_IsMonitoredProjectFolder_ResolvesSiblingsFromMobaFlowParentWhenAgentsFlowLivesElsewhere(string siblingName)
+    {
+        using var fx = new TempDashboardFixture();
+        // AGENTSflow under a different parent than ${SWARM_REPOS_ROOT} (where MOBAflow and the siblings live).
+        var agentsFlowElsewhere = Path.Combine(fx.RootPath, "tools", "AGENTSflow");
+        var reposRoot = Path.Combine(fx.RootPath, "repos");
+        var mobaFlowPath = Path.Combine(reposRoot, "MOBAflow");
+        var paths = new ResolvedDashboardPaths(
+            agentsFlowElsewhere, mobaFlowPath, fx.ClaudeHomePath, fx.CodexHomePath,
+            fx.AntigravityHomePath, fx.GeminiConfigPath, string.Empty);
+
+        var siblingRoot = ClaudeMonitorProvider.EncodeProjectFolder(Path.Combine(reposRoot, siblingName));
+        var siblingWorktree = ClaudeMonitorProvider.EncodeProjectFolder(
+            Path.Combine(reposRoot, siblingName, "artifacts", "worktrees", "slice"));
+        var agentsFlowSideSibling = ClaudeMonitorProvider.EncodeProjectFolder(
+            Path.Combine(fx.RootPath, "tools", siblingName));
+
+        Assert.True(ClaudeMonitorProvider.IsMonitoredProjectFolder(siblingRoot, paths, out var rootIsAgentsFlow));
+        Assert.True(ClaudeMonitorProvider.IsMonitoredProjectFolder(siblingWorktree, paths, out var worktreeIsAgentsFlow));
+        Assert.True(ClaudeMonitorProvider.IsMonitoredProjectFolder(agentsFlowSideSibling, paths, out _));
+        Assert.False(rootIsAgentsFlow);
+        Assert.False(worktreeIsAgentsFlow);
+        Assert.False(ClaudeMonitorProvider.IsMonitoredProjectFolder(
+            ClaudeMonitorProvider.EncodeProjectFolder(Path.Combine(reposRoot, "RandomRepo")), paths, out _));
+    }
+
     [Fact]
     public async Task ClaudeMonitorProvider_DetectsActiveHeadlessProjectTranscripts()
     {

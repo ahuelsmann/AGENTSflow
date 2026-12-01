@@ -461,6 +461,60 @@ describe('VirtualProjectMastersBoard free-placement grid, sub-tasks and tri-fami
     expect(slots.every((pod) => pod !== null)).toBe(true);
   });
 
+  it('Reset Layout also clears legacy pre-#69 cookie and storage so no old layout resurrects on reload', () => {
+    const legacy = JSON.stringify(['agentsflow', 'moneyflow', 'mobaflow', null, null, null]);
+    document.cookie = `${LEGACY_PROJECT_GRID_COOKIE}=${encodeURIComponent(legacy)}; path=/`;
+    globalThis.localStorage.setItem(LEGACY_PROJECT_GRID_COOKIE, legacy);
+    const { unmount } = renderBoard(makeSummary());
+    expect(
+      within(screen.getByTestId('project-slot-0')).getByLabelText('Virtual Project Master AGENTSflow')
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Layout' }));
+
+    expect(document.cookie).not.toContain(`${LEGACY_PROJECT_GRID_COOKIE}=`);
+    expect(document.cookie).not.toContain(`${PROJECT_GRID_COOKIE}=`);
+    expect(globalThis.localStorage.getItem(LEGACY_PROJECT_GRID_COOKIE)).toBeNull();
+    expect(globalThis.localStorage.getItem(PROJECT_GRID_COOKIE)).toBeNull();
+    expect(readProjectGridCookie()).toBeNull();
+
+    unmount();
+    renderBoard(makeSummary());
+    expect(
+      within(screen.getByTestId('project-slot-0')).getByLabelText('Virtual Project Master MOBAflow')
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reset Layout' })).not.toBeInTheDocument();
+  });
+
+  it('persists reorders of slots beyond the default six (>6 projects) across reload', () => {
+    const summary: MultiWorkspaceSummary = {
+      ...makeSummary(),
+      projects: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8'].map((id) => makePod(id, id.toUpperCase()))
+    };
+    const nameIn = (idx: number) =>
+      within(screen.getByTestId(`project-slot-${idx}`)).getByRole('article').getAttribute('aria-label');
+
+    const { unmount } = renderBoard(summary);
+    const before6 = nameIn(6);
+    const before7 = nameIn(7);
+    expect(before6).not.toEqual(before7);
+
+    const dataTransfer = { setData: () => {}, getData: () => '6', effectAllowed: 'move', dropEffect: 'move' };
+    fireEvent.dragStart(screen.getByLabelText(before6!), { dataTransfer });
+    fireEvent.drop(screen.getByTestId('project-slot-7'), { dataTransfer });
+    expect(nameIn(7)).toEqual(before6);
+    expect(nameIn(6)).toEqual(before7);
+
+    const persisted = readProjectGridCookie();
+    expect(persisted).toHaveLength(8);
+    expect(persisted!.length).toBeGreaterThan(PROJECT_GRID_SLOT_COUNT);
+
+    unmount();
+    renderBoard(summary);
+    expect(nameIn(7)).toEqual(before6);
+    expect(nameIn(6)).toEqual(before7);
+  });
+
   it('caps visible worktree chips at 3 and shows a +N more chip', () => {
     const base = makeSummary();
     const wt = (i: number) => ({

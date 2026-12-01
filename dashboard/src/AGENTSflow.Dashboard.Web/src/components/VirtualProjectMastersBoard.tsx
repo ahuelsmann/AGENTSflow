@@ -33,12 +33,15 @@ export const PROJECT_GRID_COOKIE = 'agentsflow_project_grid_v1';
 /** Pre-#69 project grid cookie / storage key, read as a fallback. */
 export const LEGACY_PROJECT_GRID_COOKIE = 'aiswarmx_project_grid_v1';
 export const PROJECT_GRID_SLOT_COUNT = 6;
+/** Upper bound for persisted slots so a tampered cookie cannot grow the layout without limit. */
+export const PROJECT_GRID_MAX_SLOT_COUNT = 32;
 export const DEFAULT_PROJECT_SLOTS: (string | null)[] = ['mobaflow', 'moneyflow', 'agentsflow', 'civitas', null, null];
 
 function isValidSlotArray(parsed: unknown): parsed is (string | null)[] {
   return (
     Array.isArray(parsed) &&
-    parsed.length === PROJECT_GRID_SLOT_COUNT &&
+    parsed.length >= PROJECT_GRID_SLOT_COUNT &&
+    parsed.length <= PROJECT_GRID_MAX_SLOT_COUNT &&
     parsed.every((entry) => entry === null || (typeof entry === 'string' && entry.length > 0))
   );
 }
@@ -93,7 +96,9 @@ export function readProjectGridCookie(): (string | null)[] | null {
 }
 
 export function writeProjectGridCookie(slots: (string | null)[]): void {
-  const normalized = Array.from({ length: PROJECT_GRID_SLOT_COUNT }, (_, idx) => {
+  // Persist every slot (projects beyond the default six append extra slots) so reorders of slot >= 7 survive reload.
+  const length = Math.min(PROJECT_GRID_MAX_SLOT_COUNT, Math.max(PROJECT_GRID_SLOT_COUNT, slots.length));
+  const normalized = Array.from({ length }, (_, idx) => {
     const value = slots[idx];
     return typeof value === 'string' && value.length > 0 ? value : null;
   });
@@ -113,17 +118,20 @@ export function writeProjectGridCookie(slots: (string | null)[]): void {
 }
 
 export function clearProjectGridCookie(): void {
-  try {
-    if (typeof document !== 'undefined') {
-      document.cookie = `${PROJECT_GRID_COOKIE}=; path=/; max-age=0; SameSite=Lax`;
+  // Clear the legacy key too, otherwise the pre-#69 fallback would resurrect an old layout on reload.
+  for (const key of [PROJECT_GRID_COOKIE, LEGACY_PROJECT_GRID_COOKIE]) {
+    try {
+      if (typeof document !== 'undefined') {
+        document.cookie = `${key}=; path=/; max-age=0; SameSite=Lax`;
+      }
+    } catch {
+      // Ignore restricted cookie write errors.
     }
-  } catch {
-    // Ignore restricted cookie write errors.
-  }
-  try {
-    globalThis.localStorage?.removeItem(PROJECT_GRID_COOKIE);
-  } catch {
-    // Ignore restricted storage errors.
+    try {
+      globalThis.localStorage?.removeItem(key);
+    } catch {
+      // Ignore restricted storage errors.
+    }
   }
 }
 

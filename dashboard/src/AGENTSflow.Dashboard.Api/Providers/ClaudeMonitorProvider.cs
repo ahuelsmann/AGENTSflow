@@ -419,14 +419,18 @@ public sealed partial class ClaudeMonitorProvider
             return true;
         }
 
-        // Sibling product repositories (MONEYflow, Civitas) live next to the AGENTSflow/MOBAflow checkouts.
+        // Sibling product repositories (MONEYflow, Civitas) live next to the AGENTSflow and/or MOBAflow checkouts.
+        // Check both parents: they may differ (e.g. AGENTSflow outside ${SWARM_REPOS_ROOT}), so a non-null
+        // AGENTSflow-derived sibling must not shadow the MOBAflow-derived one.
         foreach (var siblingName in MonitoredSiblingRepoNames)
         {
-            var sibling = ResolveSiblingRepoPath(paths.AgentsFlowRepoPath, siblingName)
-                ?? ResolveSiblingRepoPath(paths.MobaFlowRepoPath, siblingName);
-            if (MatchesEncodedPrefix(folderName, TryEncodeRootPrefix(sibling)))
+            foreach (var knownRepoPath in new[] { paths.AgentsFlowRepoPath, paths.MobaFlowRepoPath })
             {
-                return true;
+                var sibling = ResolveSiblingRepoPath(knownRepoPath, siblingName);
+                if (MatchesEncodedPrefix(folderName, TryEncodeRootPrefix(sibling)))
+                {
+                    return true;
+                }
             }
         }
 
