@@ -2,7 +2,7 @@ namespace AGENTSflow.Dashboard.Api.Configuration;
 
 /// <summary>
 /// Canonical workspace ids, GitHub repositories and checkout folder names of the product family
-/// (MOBAflow · AGENTSflow · MONEYflow), plus the deprecated aliases from before the AGENTSflow #69 rename
+/// (MOBAflow · MONEYflow · AGENTSflow · Civitas), plus the deprecated aliases from before the AGENTSflow #69 rename
 /// (<c>mobadev</c>/<c>aiswarmx</c> -> <c>agentsflow</c>, <c>sentix</c> -> <c>moneyflow</c>) so existing bus rows,
 /// browser storage and local checkouts keep resolving.
 /// </summary>
@@ -11,6 +11,7 @@ public static class WorkspaceIdAliases
     public const string MobaFlow = "mobaflow";
     public const string AgentsFlow = "agentsflow";
     public const string MoneyFlow = "moneyflow";
+    public const string Civitas = "civitas";
 
     private static readonly Dictionary<string, string> LegacyGitHubRepositories = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -54,6 +55,10 @@ public static class WorkspaceIdAliases
     public static bool IsMoneyFlow(string? workspaceId) =>
         string.Equals(Normalize(workspaceId), MoneyFlow, StringComparison.Ordinal);
 
+    /// <summary>True when <paramref name="workspaceId"/> is <c>civitas</c> (case-insensitive, trimmed).</summary>
+    public static bool IsCivitas(string? workspaceId) =>
+        string.Equals(Normalize(workspaceId), Civitas, StringComparison.Ordinal);
+
     /// <summary>Maps a legacy <c>owner/repo</c> slug to its renamed repository; other values are returned unchanged.</summary>
     public static string MapGitHubRepository(string githubRepository)
     {
@@ -75,5 +80,5 @@ public static class WorkspaceIdAliases
 
     /// <summary>All current and legacy sibling checkout folder names used to recognize a repos root.</summary>
     public static IReadOnlyList<string> KnownCheckoutFolderNames { get; } =
-        ["MOBAflow", "AGENTSflow", "MONEYflow", "MOBAdev", "AiSwarmX", "SentiX"];
+        ["MOBAflow", "AGENTSflow", "MONEYflow", "Civitas", "MOBAdev", "AiSwarmX", "SentiX"];
 }

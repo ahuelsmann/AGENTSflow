@@ -114,7 +114,7 @@ describe('Project scope selector (StatusHeader)', () => {
     return onChange;
   }
 
-  it('renders an accessible All Projects | MOBAflow | MONEYflow | AGENTSflow group and reports selection', async () => {
+  it('renders an accessible All Projects | MOBAflow | MONEYflow | AGENTSflow | Civitas group and reports selection', async () => {
     const user = userEvent.setup();
     const onChange = renderHeader('all');
 
@@ -122,7 +122,7 @@ describe('Project scope selector (StatusHeader)', () => {
     const labels = within(group)
       .getAllByRole('button')
       .map((b) => b.textContent);
-    expect(labels).toEqual(['All Projects', 'MOBAflow', 'MONEYflow', 'AGENTSflow']);
+    expect(labels).toEqual(['All Projects', 'MOBAflow', 'MONEYflow', 'AGENTSflow', 'Civitas']);
     expect(within(group).getByRole('button', { name: 'All Projects' })).toHaveAttribute('aria-pressed', 'true');
 
     await user.click(within(group).getByRole('button', { name: 'AGENTSflow' }));
@@ -433,7 +433,7 @@ describe('Pod focus and glossary copy', () => {
       />
     );
 
-    expect(screen.getAllByText('No active sub-tasks — ready for next issue decomposition')).toHaveLength(3);
+    expect(screen.getAllByText('No active sub-tasks')).toHaveLength(3);
     expect(screen.getAllByRole('group', { name: 'Tri-Family Iterative Round' })).toHaveLength(3);
     await user.click(screen.getByRole('button', { name: 'Focus project MOBAflow' }));
     expect(onSelect).toHaveBeenCalledWith('mobaflow');

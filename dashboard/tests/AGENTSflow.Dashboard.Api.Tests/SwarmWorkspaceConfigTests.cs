@@ -23,7 +23,14 @@ public sealed partial class SwarmWorkspaceConfigTests
         Assert.Equal("mobaflow", config.DefaultWorkspaceId);
         Assert.Equal(repoRoot, config.BaseDirectory);
 
-        Assert.Equal(3, config.Workspaces.Count);
+        Assert.Equal(4, config.Workspaces.Count);
+        var civitas = config.GetWorkspace("civitas");
+        Assert.Equal("Civitas", civitas.DisplayName);
+        Assert.Equal("ahuelsmann/Civitas", civitas.GitHubRepository);
+        Assert.Equal("ahuelsmann", civitas.GitHubProjectOwner);
+        Assert.Equal(6, civitas.GitHubProjectNumber);
+        Assert.Equal(3, civitas.CodeWipLimit);
+        Assert.Equal(["docs/", "specs/", "plans/"], civitas.LowRiskDocPrefixes);
         var moneyFlow = config.GetWorkspace("moneyflow");
         Assert.Equal("ahuelsmann/MONEYflow", moneyFlow.GitHubRepository);
         Assert.Equal(4, moneyFlow.GitHubProjectNumber);

@@ -30,6 +30,9 @@ public sealed partial class ClaudeMonitorProvider
     private const string Profile = "P1";
     private const string Tool = "Claude Code";
 
+    /// <summary>Sibling product checkouts (next to AGENTSflow/MOBAflow) whose Claude project folders are monitored.</summary>
+    private static readonly string[] MonitoredSiblingRepoNames = ["MONEYflow", "Civitas"];
+
     private readonly TimeProvider _timeProvider;
 
     public ClaudeMonitorProvider()
@@ -416,10 +419,18 @@ public sealed partial class ClaudeMonitorProvider
             return true;
         }
 
-        var moneyflowSibling = ResolveSiblingRepoPath(paths.AgentsFlowRepoPath, "MONEYflow")
-            ?? ResolveSiblingRepoPath(paths.MobaFlowRepoPath, "MONEYflow");
-        var moneyflowPrefix = TryEncodeRootPrefix(moneyflowSibling);
-        return MatchesEncodedPrefix(folderName, moneyflowPrefix);
+        // Sibling product repositories (MONEYflow, Civitas) live next to the AGENTSflow/MOBAflow checkouts.
+        foreach (var siblingName in MonitoredSiblingRepoNames)
+        {
+            var sibling = ResolveSiblingRepoPath(paths.AgentsFlowRepoPath, siblingName)
+                ?? ResolveSiblingRepoPath(paths.MobaFlowRepoPath, siblingName);
+            if (MatchesEncodedPrefix(folderName, TryEncodeRootPrefix(sibling)))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static string? TryEncodeRootPrefix(string? repoPath)

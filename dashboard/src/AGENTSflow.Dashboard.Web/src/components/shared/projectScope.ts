@@ -9,7 +9,8 @@ export const PROJECT_SCOPE_OPTIONS: readonly ProjectScopeOption[] = [
   { id: 'all', label: 'All Projects' },
   { id: 'mobaflow', label: 'MOBAflow' },
   { id: 'moneyflow', label: 'MONEYflow' },
-  { id: 'agentsflow', label: 'AGENTSflow' }
+  { id: 'agentsflow', label: 'AGENTSflow' },
+  { id: 'civitas', label: 'Civitas' }
 ];
 
 export const WORKSPACE_STORAGE_KEY = 'agentsflow-workspace';
@@ -32,7 +33,11 @@ export function normalizeWorkspaceScope(raw: string | null | undefined): Workspa
   if (aliased) {
     return aliased;
   }
-  return value === 'all' || value === 'mobaflow' || value === 'moneyflow' || value === 'agentsflow'
+  return value === 'all' ||
+    value === 'mobaflow' ||
+    value === 'moneyflow' ||
+    value === 'agentsflow' ||
+    value === 'civitas'
     ? value
     : null;
 }

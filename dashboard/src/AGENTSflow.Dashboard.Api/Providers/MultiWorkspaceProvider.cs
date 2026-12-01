@@ -8,7 +8,7 @@ namespace AGENTSflow.Dashboard.Api.Providers;
 
 /// <summary>
 /// Aggregates local git activity (worktrees + 24h commits) and SwarmBus v2.1 state across
-/// configured workspaces (MOBAflow, MONEYflow, AGENTSflow) strictly read-only.
+/// configured workspaces (MOBAflow, MONEYflow, AGENTSflow, Civitas) strictly read-only.
 /// </summary>
 public sealed class MultiWorkspaceProvider
 {
@@ -439,7 +439,8 @@ public sealed class MultiWorkspaceProvider
         if (workspaceId.Equals("mobaflow", StringComparison.OrdinalIgnoreCase)) return 0;
         if (WorkspaceIdAliases.IsMoneyFlow(workspaceId)) return 1;
         if (WorkspaceIdAliases.IsAgentsFlow(workspaceId)) return 2;
-        return 3;
+        if (WorkspaceIdAliases.IsCivitas(workspaceId)) return 3;
+        return 4;
     }
 
     private static string MapGitHubRepository(string githubRepository) =>

@@ -54,6 +54,20 @@
         "specs/",
         "CHANGELOG.md"
       ]
+    },
+    {
+      "id": "civitas",
+      "displayName": "Civitas",
+      "repoPath": "${SWARM_REPOS_ROOT}/Civitas",
+      "githubRepository": "ahuelsmann/Civitas",
+      "githubProjectOwner": "ahuelsmann",
+      "githubProjectNumber": 6,
+      "codeWipLimit": 3,
+      "lowRiskDocPrefixes": [
+        "docs/",
+        "specs/",
+        "plans/"
+      ]
     }
   ],
   "capabilityProfiles": {

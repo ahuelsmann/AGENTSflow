@@ -888,6 +888,27 @@ public sealed class MonitorProvidersTests
         Assert.Equal("standby", agHeads[1].State);
     }
 
+    [Theory]
+    [InlineData("MONEYflow", true)]
+    [InlineData("Civitas", true)]
+    [InlineData("RandomRepo", false)]
+    public void ClaudeMonitorProvider_IsMonitoredProjectFolder_RecognizesSiblingProductRepos(string siblingName, bool expected)
+    {
+        using var fx = new TempDashboardFixture();
+        var paths = new ResolvedDashboardPaths(
+            fx.AgentsFlowPath, fx.MobaFlowPath, fx.ClaudeHomePath, fx.CodexHomePath,
+            fx.AntigravityHomePath, fx.GeminiConfigPath, string.Empty);
+        var parentDir = Path.GetDirectoryName(fx.AgentsFlowPath)!;
+
+        var rootFolder = ClaudeMonitorProvider.EncodeProjectFolder(Path.Combine(parentDir, siblingName));
+        var worktreeFolder = ClaudeMonitorProvider.EncodeProjectFolder(Path.Combine(parentDir, siblingName, "artifacts", "worktrees", "slice"));
+
+        Assert.Equal(expected, ClaudeMonitorProvider.IsMonitoredProjectFolder(rootFolder, paths, out var rootIsAgentsFlow));
+        Assert.Equal(expected, ClaudeMonitorProvider.IsMonitoredProjectFolder(worktreeFolder, paths, out var worktreeIsAgentsFlow));
+        Assert.False(rootIsAgentsFlow);
+        Assert.False(worktreeIsAgentsFlow);
+    }
+
     [Fact]
     public async Task ClaudeMonitorProvider_DetectsActiveHeadlessProjectTranscripts()
     {

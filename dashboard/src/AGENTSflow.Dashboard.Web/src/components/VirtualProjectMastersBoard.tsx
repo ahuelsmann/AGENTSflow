@@ -33,7 +33,7 @@ export const PROJECT_GRID_COOKIE = 'agentsflow_project_grid_v1';
 /** Pre-#69 project grid cookie / storage key, read as a fallback. */
 export const LEGACY_PROJECT_GRID_COOKIE = 'aiswarmx_project_grid_v1';
 export const PROJECT_GRID_SLOT_COUNT = 6;
-export const DEFAULT_PROJECT_SLOTS: (string | null)[] = ['mobaflow', 'moneyflow', 'agentsflow', null, null, null];
+export const DEFAULT_PROJECT_SLOTS: (string | null)[] = ['mobaflow', 'moneyflow', 'agentsflow', 'civitas', null, null];
 
 function isValidSlotArray(parsed: unknown): parsed is (string | null)[] {
   return (
@@ -131,39 +131,57 @@ function podKey(pod: WorkspaceProjectPodInfo): string {
   return normalizeWorkspaceScope(pod.workspaceId) ?? pod.workspaceId;
 }
 
+/**
+ * Hydrates persisted slot ids with workspaces the backend reports but the saved layout does not know yet
+ * (for example a newly onboarded project such as Civitas). Missing ids, in backend order, fill the first
+ * `null` slot or the first slot holding a stale id that no longer maps to a project; when no slot is free they
+ * are appended after the persisted slots so no project is ever hidden behind an old cookie.
+ */
+export function hydrateSavedProjectSlots(
+  savedSlots: readonly (string | null)[],
+  projectIds: readonly string[]
+): (string | null)[] {
+  const known = new Set(projectIds);
+  const seen = new Set<string>();
+  const hydrated = savedSlots.map((id) => {
+    if (id === null || !known.has(id) || seen.has(id)) {
+      return null;
+    }
+    seen.add(id);
+    return id;
+  });
+
+  for (const id of projectIds) {
+    if (seen.has(id)) {
+      continue;
+    }
+    const freeIdx = hydrated.indexOf(null);
+    if (freeIdx === -1) {
+      hydrated.push(id);
+    } else {
+      hydrated[freeIdx] = id;
+    }
+    seen.add(id);
+  }
+
+  return hydrated;
+}
+
 export function resolveProjectGridSlots(
   projects: WorkspaceProjectPodInfo[],
   savedSlots: (string | null)[] | null
 ): { slots: (WorkspaceProjectPodInfo | null)[]; slotIds: (string | null)[] } {
-  const byId = new Map(projects.map((p) => [podKey(p), p]));
-  const slots: (WorkspaceProjectPodInfo | null)[] = Array.from({ length: PROJECT_GRID_SLOT_COUNT }, () => null);
-  const placed = new Set<string>();
-  const sourceOrder = savedSlots ?? DEFAULT_PROJECT_SLOTS;
-
-  for (let i = 0; i < PROJECT_GRID_SLOT_COUNT; i += 1) {
-    const id = sourceOrder[i];
-    if (typeof id === 'string' && !placed.has(id)) {
-      const pod = byId.get(id);
-      if (pod) {
-        slots[i] = pod;
-        placed.add(id);
-      }
+  const byId = new Map<string, WorkspaceProjectPodInfo>();
+  for (const pod of projects) {
+    const id = podKey(pod);
+    if (!byId.has(id)) {
+      byId.set(id, pod);
     }
   }
 
-  for (const [id, pod] of byId) {
-    if (placed.has(id)) {
-      continue;
-    }
-    const freeIdx = slots.indexOf(null);
-    if (freeIdx === -1) {
-      break;
-    }
-    slots[freeIdx] = pod;
-    placed.add(id);
-  }
-
-  return { slots, slotIds: slots.map((pod) => (pod ? podKey(pod) : null)) };
+  const slotIds = hydrateSavedProjectSlots(savedSlots ?? DEFAULT_PROJECT_SLOTS, [...byId.keys()]);
+  const slots = slotIds.map((id) => (id === null ? null : (byId.get(id) ?? null)));
+  return { slots, slotIds };
 }
 
 function slotsEqual(left: (string | null)[], right: (string | null)[]): boolean {
@@ -174,7 +192,7 @@ const useStyles = makeStyles({
   section: {
     display: 'flex',
     flexDirection: 'column',
-    gap: '10px'
+    gap: '8px'
   },
   srOnly: {
     position: 'absolute',
@@ -193,7 +211,7 @@ const useStyles = makeStyles({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: '8px',
-    padding: '8px 12px',
+    padding: '6px 12px',
     borderRadius: tokens.borderRadiusMedium,
     backgroundColor: tokens.colorNeutralBackground1,
     border: `1px solid ${tokens.colorNeutralStroke2}`
@@ -223,17 +241,16 @@ const useStyles = makeStyles({
     fontSize: tokens.fontSizeBase200,
     color: tokens.colorNeutralForeground2
   },
-  grid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-    gap: '12px',
-    '@media (max-width: 1079px)': {
-      gridTemplateColumns: 'minmax(0, 1fr)'
-    }
+  list: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '8px',
+    width: '100%'
   },
   slotWrapper: {
     display: 'flex',
     flexDirection: 'column',
+    width: '100%',
     minWidth: 0,
     borderRadius: tokens.borderRadiusMedium,
     transitionProperty: 'outline-color, background-color, opacity',
@@ -250,14 +267,12 @@ const useStyles = makeStyles({
     display: 'none'
   },
   emptySlot: {
-    flex: '1 1 auto',
-    minHeight: '120px',
+    minHeight: '32px',
     display: 'flex',
-    flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
     gap: '4px',
-    padding: '10px 14px',
+    padding: '2px 12px',
     borderRadius: tokens.borderRadiusMedium,
     border: `1px dashed ${tokens.colorNeutralStroke2}`,
     color: tokens.colorNeutralForeground3,
@@ -275,55 +290,45 @@ const useStyles = makeStyles({
     padding: '2px 4px'
   },
   podCardSelected: {
-    border: `2px solid ${tokens.colorNeutralForeground1}`,
-    boxShadow: tokens.shadow8
+    border: `1px solid ${tokens.colorNeutralForeground1}`,
+    outline: `1px solid ${tokens.colorNeutralForeground1}`
   },
   podCard: {
-    flex: '1 1 auto',
     cursor: 'grab',
     width: '100%',
-    padding: '12px 14px',
-    gap: '10px',
+    padding: '6px 12px 8px',
+    gap: '6px',
     backgroundColor: tokens.colorNeutralBackground1,
     border: `1px solid ${tokens.colorNeutralStroke2}`,
+    boxShadow: 'none',
     display: 'flex',
     flexDirection: 'column',
     justifyContent: 'flex-start'
   },
-  podHeader: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '6px'
-  },
-  podTitleRow: {
+  headerBar: {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: '8px',
-    flexWrap: 'wrap'
+    flexWrap: 'wrap',
+    gap: '8px'
   },
-  podTitleGroup: {
+  cluster: {
     display: 'flex',
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: '6px',
-    flexWrap: 'wrap'
+    minWidth: 0
   },
   podTitle: {
     margin: 0,
-    fontSize: tokens.fontSizeBase400,
+    fontSize: tokens.fontSizeBase300,
     fontWeight: tokens.fontWeightSemibold,
-    color: tokens.colorNeutralForeground1
-  },
-  countersRow: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '6px',
-    flexWrap: 'wrap'
+    color: tokens.colorNeutralForeground1,
+    whiteSpace: 'nowrap'
   },
   roundRow: {
-    display: 'flex',
+    display: 'inline-flex',
     alignItems: 'center',
-    justifyContent: 'space-between',
     flexWrap: 'wrap',
     gap: '6px'
   },
@@ -333,25 +338,35 @@ const useStyles = makeStyles({
     flexWrap: 'wrap',
     gap: '4px'
   },
-  footerWrap: {
-    marginTop: 'auto',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '8px'
-  },
-  roterFadenBox: {
-    display: 'flex',
-    flexDirection: 'column',
+  body: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr)',
     gap: '4px',
-    padding: '8px 10px',
-    borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: tokens.colorNeutralBackground2,
-    border: `1px solid ${tokens.colorNeutralStroke2}`
+    '@media (min-width: 900px)': {
+      gridTemplateColumns: 'minmax(0, 1.3fr) minmax(0, 1fr)',
+      columnGap: '16px'
+    }
   },
-  roterFadenHeader: {
+  zone: {
     display: 'flex',
+    flexDirection: 'column',
+    gap: '2px',
+    minWidth: 0
+  },
+  zoneLine: {
+    display: 'flex',
+    alignItems: 'baseline',
+    gap: '6px',
+    minWidth: 0,
+    fontSize: tokens.fontSizeBase200,
+    lineHeight: tokens.lineHeightBase200
+  },
+  zoneLabel: {
+    display: 'inline-flex',
     alignItems: 'center',
-    gap: '5px',
+    alignSelf: 'center',
+    gap: '4px',
+    flexShrink: 0,
     fontSize: tokens.fontSizeBase100,
     fontWeight: tokens.fontWeightSemibold,
     textTransform: 'uppercase',
@@ -359,25 +374,50 @@ const useStyles = makeStyles({
     color: tokens.colorNeutralForeground3
   },
   goalText: {
+    flexShrink: 1,
+    minWidth: 0,
     fontSize: tokens.fontSizeBase200,
     fontWeight: tokens.fontWeightSemibold,
     color: tokens.colorNeutralForeground1,
-    lineHeight: tokens.lineHeightBase200
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap'
   },
   sliceText: {
+    flexShrink: 0,
+    maxWidth: '45%',
     fontSize: tokens.fontSizeBase200,
-    color: tokens.colorNeutralForeground2
+    color: tokens.colorNeutralForeground2,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap'
+  },
+  mutedText: {
+    minWidth: 0,
+    fontSize: tokens.fontSizeBase200,
+    color: tokens.colorNeutralForeground3,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap'
   },
   decisionText: {
     fontSize: tokens.fontSizeBase100,
+    lineHeight: tokens.lineHeightBase100,
     color: tokens.colorNeutralForeground3,
-    whiteSpace: 'normal',
-    wordBreak: 'break-word'
+    wordBreak: 'break-word',
+    display: '-webkit-box',
+    WebkitBoxOrient: 'vertical',
+    WebkitLineClamp: 2,
+    overflow: 'hidden'
   },
-  subTaskSection: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '4px'
+  decisionInline: {
+    flex: '1 1 auto',
+    minWidth: 0,
+    fontSize: tokens.fontSizeBase100,
+    color: tokens.colorNeutralForeground3,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap'
   },
   subTaskList: {
     listStyle: 'none',
@@ -385,13 +425,14 @@ const useStyles = makeStyles({
     padding: 0,
     display: 'flex',
     flexDirection: 'column',
-    gap: '4px'
+    gap: '2px'
   },
   subTaskRow: {
     display: 'flex',
     alignItems: 'center',
-    flexWrap: 'wrap',
+    flexWrap: 'nowrap',
     gap: '5px',
+    minWidth: 0,
     fontSize: tokens.fontSizeBase200,
     color: tokens.colorNeutralForeground1
   },
@@ -403,7 +444,7 @@ const useStyles = makeStyles({
     whiteSpace: 'nowrap'
   },
   subTaskEmpty: {
-    fontSize: tokens.fontSizeBase100,
+    fontSize: tokens.fontSizeBase200,
     color: tokens.colorNeutralForeground3
   },
   seatMeta: {
@@ -419,31 +460,19 @@ const useStyles = makeStyles({
       outlineOffset: '2px'
     }
   },
-  stripSection: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: '5px',
-    paddingTop: '6px',
-    borderTop: `1px solid ${tokens.colorNeutralStroke2}`
-  },
   stripList: {
     listStyle: 'none',
     margin: 0,
     padding: 0,
-    display: 'flex',
+    display: 'inline-flex',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: '5px'
+    gap: '4px'
   },
-  stripLabel: {
+  stripIcon: {
     display: 'inline-flex',
     alignItems: 'center',
-    gap: '4px',
-    fontSize: tokens.fontSizeBase100,
-    fontWeight: tokens.fontWeightSemibold,
-    color: tokens.colorNeutralForeground3,
-    marginRight: '2px'
+    color: tokens.colorNeutralForeground3
   },
   noticeText: {
     fontSize: tokens.fontSizeBase100,
@@ -605,8 +634,57 @@ function SubTaskRow({ task, styles }: { task: ProjectSubTaskInfo; styles: Styles
 
 const MAX_VISIBLE_SUBTASKS = 4;
 const MAX_VISIBLE_WORKTREES = 3;
+const MAX_VISIBLE_IDEAS = 3;
 
-function ProjectPodCard({
+function RoterFadenZone({ pod, styles }: { pod: WorkspaceProjectPodInfo; styles: Styles }) {
+  const goal = pod.activeGoal?.trim() ?? '';
+  const slice = pod.currentSlice?.trim() ?? '';
+  const latestDecision = pod.decisions.length > 0 ? pod.decisions[pod.decisions.length - 1] : null;
+  const label = (
+    <span className={styles.zoneLabel}>
+      <CompassNorthwest16Regular aria-hidden="true" />
+      <span>Roter Faden</span>
+    </span>
+  );
+
+  if (!goal && !slice) {
+    // Idle project: one muted line; a historical decision stays on the same line, truncated (full text on hover).
+    return (
+      <div className={styles.zone} data-testid={`roter-faden-${podKey(pod)}`} data-empty="true">
+        <div className={styles.zoneLine}>
+          {label}
+          <span className={styles.mutedText}>No active goal set · Awaiting next slice</span>
+          {latestDecision && (
+            <span className={styles.decisionInline} title={`Decision: ${latestDecision}`}>
+              Decision: {latestDecision}
+            </span>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={styles.zone} data-testid={`roter-faden-${podKey(pod)}`}>
+      <div className={styles.zoneLine}>
+        {label}
+        <span className={goal ? styles.goalText : styles.mutedText} title={goal || undefined}>
+          {goal || 'No active goal set'}
+        </span>
+        <span className={styles.sliceText} title={slice ? `Slice: ${slice}` : undefined}>
+          {slice ? `· Slice: ${slice}` : '· Awaiting next slice'}
+        </span>
+      </div>
+      {latestDecision && (
+        <span className={styles.decisionText} title={`Decision: ${latestDecision}`}>
+          Decision: {latestDecision}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function ProjectPodRow({
   pod,
   styles,
   isSelected,
@@ -627,8 +705,7 @@ function ProjectPodCard({
   onDragStart: (e: React.DragEvent) => void;
   onDragEnd: () => void;
 }) {
-  const latestDecision = pod.decisions.length > 0 ? pod.decisions[pod.decisions.length - 1] : null;
-  const visibleIdeas = pod.queuedIdeas.slice(0, 3);
+  const visibleIdeas = pod.queuedIdeas.slice(0, MAX_VISIBLE_IDEAS);
   const subTasks = pod.activeSubTasks ?? [];
   const visibleSubTasks = subTasks.slice(0, MAX_VISIBLE_SUBTASKS);
   const hiddenSubTasks = Math.max(0, subTasks.length - visibleSubTasks.length);
@@ -645,108 +722,57 @@ function ProjectPodCard({
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
     >
-      <div className={styles.podHeader}>
-        <div className={styles.podTitleRow}>
-          <div className={styles.podTitleGroup}>
-            <Button
-              appearance={isMoving ? 'primary' : 'subtle'}
-              size="small"
-              className={styles.moveButton}
-              icon={<ReOrderDotsVertical16Regular />}
-              aria-label={`Move ${pod.displayName}`}
-              aria-pressed={isMoving}
-              title="Drag card or click to move to another project grid slot"
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleMove();
-              }}
-            />
-            <h3 className={styles.podTitle}>{pod.displayName}</h3>
-            {pod.repoAvailable && pod.headShort ? (
-              <Tooltip content={pod.headSubject ?? `HEAD ${pod.headShort}`} relationship="description">
-                <span tabIndex={0} className={styles.focusTrigger}>
-                  <ContextChip size="small" mono>
-                    HEAD {pod.headShort}
-                  </ContextChip>
-                </span>
-              </Tooltip>
-            ) : (
-              <StatusBadge tone="neutral" size="small">
-                Repo offline
-              </StatusBadge>
-            )}
-          </div>
-
-          <div className={styles.podTitleGroup}>
-            {onFocusProject && (
-              <Button
-                size="small"
-                appearance={isSelected ? 'primary' : 'subtle'}
-                aria-pressed={isSelected}
-                aria-label={
-                  isSelected ? `Focused on ${pod.displayName} — show all projects` : `Focus project ${pod.displayName}`
-                }
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onFocusProject();
-                }}
-              >
-                {isSelected ? 'Focused' : 'Focus'}
-              </Button>
-            )}
-            {pod.isLeadActive && pod.leadAgent && (
-              <Tooltip content={`Active Lead Baton held by ${pod.leadAgent}`} relationship="description">
-                <span tabIndex={0} className={styles.focusTrigger}>
-                  <StatusBadge tone="ok" size="small" icon={<Star16Filled aria-hidden="true" />}>
-                    Lead: {pod.leadAgent}
-                  </StatusBadge>
-                </span>
-              </Tooltip>
-            )}
-          </div>
-        </div>
-
-        <CalmStatusRow round={pod.roundState} coverage={pod.familyCoverage} styles={styles} workspaceId={wsKey} />
-
-        {pod.statusNotice && (
-          <div className={styles.countersRow}>
-            <StatusBadge tone="warn" size="small">
-              Git degraded
+      <div className={styles.headerBar} data-testid={`project-header-${wsKey}`}>
+        <div className={styles.cluster}>
+          <Button
+            appearance={isMoving ? 'primary' : 'subtle'}
+            size="small"
+            className={styles.moveButton}
+            icon={<ReOrderDotsVertical16Regular />}
+            aria-label={`Move ${pod.displayName}`}
+            aria-pressed={isMoving}
+            title="Drag the row or click to move it to another position in the list"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleMove();
+            }}
+          />
+          <h3 className={styles.podTitle}>{pod.displayName}</h3>
+          {pod.repoAvailable && pod.headShort ? (
+            <Tooltip content={pod.headSubject ?? `HEAD ${pod.headShort}`} relationship="description">
+              <span tabIndex={0} className={styles.focusTrigger}>
+                <ContextChip size="small" mono>
+                  HEAD {pod.headShort}
+                </ContextChip>
+              </span>
+            </Tooltip>
+          ) : (
+            <StatusBadge tone="neutral" size="small">
+              Repo offline
             </StatusBadge>
-            <Text className={styles.noticeText}>{pod.statusNotice}</Text>
-          </div>
-        )}
-      </div>
-
-      <div className={styles.roterFadenBox}>
-        <div className={styles.roterFadenHeader}>
-          <CompassNorthwest16Regular aria-hidden="true" />
-          <span>Roter Faden</span>
+          )}
+          <CalmStatusRow round={pod.roundState} coverage={pod.familyCoverage} styles={styles} workspaceId={wsKey} />
+          {pod.isLeadActive && pod.leadAgent && (
+            <Tooltip content={`Active Lead Baton held by ${pod.leadAgent}`} relationship="description">
+              <span tabIndex={0} className={styles.focusTrigger}>
+                <StatusBadge tone="ok" size="small" icon={<Star16Filled aria-hidden="true" />}>
+                  Lead: {pod.leadAgent}
+                </StatusBadge>
+              </span>
+            </Tooltip>
+          )}
+          {pod.statusNotice && (
+            <Tooltip content={pod.statusNotice} relationship="description">
+              <span tabIndex={0} className={styles.focusTrigger}>
+                <StatusBadge tone="warn" size="small">
+                  Git degraded
+                </StatusBadge>
+              </span>
+            </Tooltip>
+          )}
         </div>
-        <Text className={styles.goalText}>{pod.activeGoal?.trim() ? pod.activeGoal : 'No active goal set'}</Text>
-        <Text className={styles.sliceText}>
-          {pod.currentSlice?.trim() ? `Slice: ${pod.currentSlice}` : 'Awaiting next slice'}
-        </Text>
-        {latestDecision && <Text className={styles.decisionText}>Decision: {latestDecision}</Text>}
-      </div>
 
-      <div className={styles.subTaskSection} data-testid={`subtasks-${wsKey}`}>
-        {visibleSubTasks.length > 0 ? (
-          <>
-            <ul role="list" className={styles.subTaskList} aria-label={`${pod.displayName} sub-tasks`}>
-              {visibleSubTasks.map((task) => (
-                <SubTaskRow key={task.id} task={task} styles={styles} />
-              ))}
-            </ul>
-            {hiddenSubTasks > 0 && <Text className={styles.subTaskEmpty}>+{hiddenSubTasks} more</Text>}
-          </>
-        ) : (
-          <Text className={styles.subTaskEmpty}>No active sub-tasks — ready for next issue decomposition</Text>
-        )}
-      </div>
-
-      <div className={styles.footerWrap}>
-        <div className={styles.countersRow}>
+        <div className={styles.cluster}>
           <ContextChip size="small">
             {pod.activeWorktrees.length} active worktree
             {pod.activeWorktrees.length === 1 ? '' : 's'}
@@ -757,65 +783,91 @@ function ProjectPodCard({
           <ContextChip size="small">
             {pod.queuedIdeaCount} idea{pod.queuedIdeaCount === 1 ? '' : 's'}
           </ContextChip>
+
+          {pod.activeWorktrees.length > 0 && (
+            <ul role="list" className={styles.stripList} aria-label={`${pod.displayName} active worktrees`}>
+              <li className={styles.stripIcon} aria-hidden="true">
+                <Branch16Regular />
+              </li>
+              {pod.activeWorktrees.slice(0, MAX_VISIBLE_WORKTREES).map((wt) => (
+                <li key={wt.folderName}>
+                  <Tooltip content={`Worktree path: ${wt.folderName}`} relationship="description">
+                    <span tabIndex={0} className={styles.focusTrigger}>
+                      <ContextChip size="small" mono>
+                        {wt.branch}
+                      </ContextChip>
+                    </span>
+                  </Tooltip>
+                </li>
+              ))}
+              {hiddenWorktrees.length > 0 && (
+                <li>
+                  <Tooltip content={hiddenWorktrees.map((wt) => wt.branch).join(', ')} relationship="description">
+                    <span tabIndex={0} className={styles.focusTrigger} data-testid={`worktrees-more-${wsKey}`}>
+                      <ContextChip size="small">+{hiddenWorktrees.length} more</ContextChip>
+                    </span>
+                  </Tooltip>
+                </li>
+              )}
+            </ul>
+          )}
+
+          {visibleIdeas.length > 0 && (
+            <ul role="list" className={styles.stripList} aria-label={`${pod.displayName} queued ideas`}>
+              <li className={styles.stripIcon} aria-hidden="true">
+                <Lightbulb16Regular />
+              </li>
+              {visibleIdeas.map((idea) => {
+                const label = `P${idea.priority}: ${idea.title}${idea.issueNumber ? ` (#${idea.issueNumber})` : ''}`;
+                return (
+                  <li key={idea.id}>
+                    <Tooltip content={idea.details?.trim() ? idea.details : idea.title} relationship="description">
+                      <span tabIndex={0} className={styles.focusTrigger}>
+                        <ContextChip size="small">{label}</ContextChip>
+                      </span>
+                    </Tooltip>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          {onFocusProject && (
+            <Button
+              size="small"
+              appearance={isSelected ? 'primary' : 'subtle'}
+              aria-pressed={isSelected}
+              aria-label={
+                isSelected ? `Focused on ${pod.displayName} — show all projects` : `Focus project ${pod.displayName}`
+              }
+              onClick={(e) => {
+                e.stopPropagation();
+                onFocusProject();
+              }}
+            >
+              {isSelected ? 'Focused' : 'Focus'}
+            </Button>
+          )}
         </div>
+      </div>
 
-        {(pod.activeWorktrees.length > 0 || visibleIdeas.length > 0) && (
-          <div>
-            {pod.activeWorktrees.length > 0 && (
-              <div className={styles.stripSection}>
-                <span className={styles.stripLabel}>
-                  <Branch16Regular aria-hidden="true" />
-                  <span>Worktrees</span>
-                </span>
-                <ul role="list" className={styles.stripList} aria-label={`${pod.displayName} active worktrees`}>
-                  {pod.activeWorktrees.slice(0, MAX_VISIBLE_WORKTREES).map((wt) => (
-                    <li key={wt.folderName}>
-                      <Tooltip content={`Worktree path: ${wt.folderName}`} relationship="description">
-                        <span tabIndex={0} className={styles.focusTrigger}>
-                          <ContextChip size="small" mono>
-                            {wt.branch}
-                          </ContextChip>
-                        </span>
-                      </Tooltip>
-                    </li>
-                  ))}
-                  {hiddenWorktrees.length > 0 && (
-                    <li>
-                      <Tooltip content={hiddenWorktrees.map((wt) => wt.branch).join(', ')} relationship="description">
-                        <span tabIndex={0} className={styles.focusTrigger} data-testid={`worktrees-more-${wsKey}`}>
-                          <ContextChip size="small">+{hiddenWorktrees.length} more</ContextChip>
-                        </span>
-                      </Tooltip>
-                    </li>
-                  )}
-                </ul>
-              </div>
-            )}
+      <div className={styles.body}>
+        <RoterFadenZone pod={pod} styles={styles} />
 
-            {visibleIdeas.length > 0 && (
-              <div className={styles.stripSection}>
-                <span className={styles.stripLabel}>
-                  <Lightbulb16Regular aria-hidden="true" />
-                  <span>Ideas</span>
-                </span>
-                <ul role="list" className={styles.stripList} aria-label={`${pod.displayName} queued ideas`}>
-                  {visibleIdeas.map((idea) => {
-                    const label = `P${idea.priority}: ${idea.title}${idea.issueNumber ? ` (#${idea.issueNumber})` : ''}`;
-                    return (
-                      <li key={idea.id}>
-                        <Tooltip content={idea.details?.trim() ? idea.details : idea.title} relationship="description">
-                          <span tabIndex={0} className={styles.focusTrigger}>
-                            <ContextChip size="small">{label}</ContextChip>
-                          </span>
-                        </Tooltip>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            )}
-          </div>
-        )}
+        <div className={styles.zone} data-testid={`subtasks-${wsKey}`}>
+          {visibleSubTasks.length > 0 ? (
+            <>
+              <ul role="list" className={styles.subTaskList} aria-label={`${pod.displayName} sub-tasks`}>
+                {visibleSubTasks.map((task) => (
+                  <SubTaskRow key={task.id} task={task} styles={styles} />
+                ))}
+              </ul>
+              {hiddenSubTasks > 0 && <Text className={styles.subTaskEmpty}>+{hiddenSubTasks} more</Text>}
+            </>
+          ) : (
+            <Text className={styles.subTaskEmpty}>No active sub-tasks</Text>
+          )}
+        </div>
       </div>
     </Card>
   );
@@ -852,9 +904,9 @@ export function VirtualProjectMastersBoard({
   const moveOrSwapSlot = (fromIndex: number, toIndex: number) => {
     if (
       fromIndex >= 0 &&
-      fromIndex < PROJECT_GRID_SLOT_COUNT &&
+      fromIndex < slotIds.length &&
       toIndex >= 0 &&
-      toIndex < PROJECT_GRID_SLOT_COUNT &&
+      toIndex < slotIds.length &&
       fromIndex !== toIndex
     ) {
       const next = [...slotIds];
@@ -872,9 +924,6 @@ export function VirtualProjectMastersBoard({
     clearProjectGridCookie();
     clearTransient();
   };
-
-  // A row is collapsed when nothing in it holds a project and the user is not arranging.
-  const rowHasProject = (row: number) => slots.slice(row * 3, row * 3 + 3).some((pod) => pod !== null);
 
   return (
     <section className={styles.section} aria-label="Multi-Project Virtual Masters Board">
@@ -901,8 +950,8 @@ export function VirtualProjectMastersBoard({
       <div className={styles.gridToolbar}>
         <Text className={styles.gridHint}>
           {movingSlotIndex !== null
-            ? 'Select a target slot (3×2 grid) to place or swap the project, or click the move icon again to cancel.'
-            : 'Project Workspaces · Drag or use grip to customize layout'}
+            ? 'Select a target position in the list to place or swap the project, or click the move icon again to cancel.'
+            : 'Project Workspaces · Drag a row or use its grip to reorder'}
         </Text>
         {isCustomLayout && (
           <Button appearance="subtle" size="small" icon={<ArrowSwap16Regular />} onClick={handleResetLayout}>
@@ -911,21 +960,20 @@ export function VirtualProjectMastersBoard({
         )}
       </div>
 
-      <div role="group" className={styles.grid} aria-label="Workspace Virtual Master Pods">
+      <div role="group" className={styles.list} aria-label="Workspace Virtual Master Pods">
         {slots.map((pod, slotIndex) => {
-          const row = Math.floor(slotIndex / 3);
-          const col = (slotIndex % 3) + 1;
           const isDropHovered =
             dragOverSlotIndex === slotIndex && draggedSlotIndex !== null && draggedSlotIndex !== slotIndex;
           const isMoveTarget = movingSlotIndex !== null && movingSlotIndex !== slotIndex;
-          const collapsed = !pod && !isArranging && !rowHasProject(row);
+          // Empty positions only exist as compact drop targets while the user is reordering.
+          const collapsed = !pod && !isArranging;
           const id = pod ? podKey(pod) : null;
 
           return (
             <div
               key={`slot-${slotIndex}`}
               data-testid={`project-slot-${slotIndex}`}
-              aria-label={`Project slot ${slotIndex + 1} (Row ${row + 1}, Column ${col})`}
+              aria-label={`Project position ${slotIndex + 1}`}
               className={mergeClasses(
                 styles.slotWrapper,
                 collapsed && styles.slotCollapsed,
@@ -968,7 +1016,7 @@ export function VirtualProjectMastersBoard({
               }}
             >
               {pod && id ? (
-                <ProjectPodCard
+                <ProjectPodRow
                   pod={pod}
                   styles={styles}
                   isDragging={draggedSlotIndex === slotIndex}

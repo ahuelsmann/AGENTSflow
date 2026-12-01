@@ -4,10 +4,13 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { RecentShippedTimelineCard } from '../components/RecentShippedTimelineCard';
 import {
+  LEGACY_PROJECT_GRID_COOKIE,
   PROJECT_GRID_COOKIE,
   PROJECT_GRID_SLOT_COUNT,
   VirtualProjectMastersBoard,
-  readProjectGridCookie
+  hydrateSavedProjectSlots,
+  readProjectGridCookie,
+  resolveProjectGridSlots
 } from '../components/VirtualProjectMastersBoard';
 import { mobaDarkTheme } from '../theme/mobaFluentTheme';
 import type { MultiWorkspaceSummary, WorkspaceProjectPodInfo } from '../types/dashboard';
@@ -177,8 +180,14 @@ function makeSummary(): MultiWorkspaceSummary {
 }
 
 function clearGridPersistence() {
-  document.cookie = `${PROJECT_GRID_COOKIE}=; path=/; max-age=0`;
-  globalThis.localStorage?.removeItem(PROJECT_GRID_COOKIE);
+  for (const key of [PROJECT_GRID_COOKIE, LEGACY_PROJECT_GRID_COOKIE]) {
+    document.cookie = `${key}=; path=/; max-age=0`;
+    globalThis.localStorage?.removeItem(key);
+  }
+}
+
+function withCivitas(summary: MultiWorkspaceSummary): MultiWorkspaceSummary {
+  return { ...summary, projects: [...summary.projects, makePod('civitas', 'Civitas')] };
 }
 
 function renderBoard(summary: MultiWorkspaceSummary) {
@@ -342,6 +351,116 @@ describe('VirtualProjectMastersBoard free-placement grid, sub-tasks and tri-fami
     expect(screen.getByTestId('round-family-sol-moneyflow')).toHaveAttribute('data-status', 'pending');
   });
 
+  it('stacks project rows as a full-width list and hides empty positions while idle', () => {
+    renderBoard(makeSummary());
+    const list = screen.getByRole('group', { name: 'Workspace Virtual Master Pods' });
+    const rows = within(list).getAllByRole('article');
+    expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual([
+      'Virtual Project Master MOBAflow',
+      'Virtual Project Master MONEYflow',
+      'Virtual Project Master AGENTSflow'
+    ]);
+    // Header bar keeps grip, name, HEAD chip, round strip, summary chips and worktree chips on one row.
+    const header = screen.getByTestId('project-header-agentsflow');
+    expect(within(header).getByRole('button', { name: 'Move AGENTSflow' })).toBeInTheDocument();
+    expect(within(header).getByText('HEAD abc1234')).toBeInTheDocument();
+    expect(within(header).getByTestId('round-strip-agentsflow')).toBeInTheDocument();
+    expect(within(header).getByText('1 active worktree')).toBeInTheDocument();
+    expect(within(header).getByText('feat/68-slice3-4-live-dashboard')).toBeInTheDocument();
+    for (const idx of [3, 4, 5]) {
+      expect(screen.getByTestId(`project-slot-${idx}`)).toBeEmptyDOMElement();
+    }
+  });
+
+  it('renders a single muted Roter Faden line without a goal and clamps long decisions with a full-text title', () => {
+    const longDecision = `Historic decision ${'with a lot of detail '.repeat(30)}`.trim();
+    const base = makeSummary();
+    const summary: MultiWorkspaceSummary = {
+      ...base,
+      projects: base.projects.map((pod) => {
+        if (pod.workspaceId === 'moneyflow') {
+          return { ...pod, activeGoal: null, currentSlice: '  ', decisions: [longDecision] };
+        }
+        if (pod.workspaceId === 'agentsflow') {
+          return { ...pod, decisions: ['older', longDecision] };
+        }
+        return pod;
+      })
+    };
+    renderBoard(summary);
+
+    const idle = screen.getByTestId('roter-faden-moneyflow');
+    expect(idle).toHaveAttribute('data-empty', 'true');
+    expect(within(idle).getByText('No active goal set · Awaiting next slice')).toBeInTheDocument();
+    expect(within(idle).getByTitle(`Decision: ${longDecision}`)).toBeInTheDocument();
+    expect(
+      within(screen.getByLabelText('Virtual Project Master MONEYflow')).getByText('No active sub-tasks')
+    ).toBeInTheDocument();
+
+    const active = screen.getByTestId('roter-faden-agentsflow');
+    expect(active).not.toHaveAttribute('data-empty');
+    expect(within(active).getByText('AGENTSflow active goal')).toBeInTheDocument();
+    expect(within(active).getByText('· Slice: Slice 3')).toBeInTheDocument();
+    expect(within(active).getByTitle(`Decision: ${longDecision}`)).toHaveTextContent(`Decision: ${longDecision}`);
+    expect(within(active).queryByText('Decision: older')).not.toBeInTheDocument();
+  });
+
+  it('places Civitas in the 4th default slot', () => {
+    renderBoard(withCivitas(makeSummary()));
+    expect(
+      within(screen.getByTestId('project-slot-3')).getByLabelText('Virtual Project Master Civitas')
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reset Layout' })).not.toBeInTheDocument();
+  });
+
+  it('hydrates an existing saved layout with newly onboarded workspaces without a layout reset', () => {
+    const saved = ['agentsflow', null, 'mobaflow', 'moneyflow', null, null];
+    document.cookie = `${PROJECT_GRID_COOKIE}=${encodeURIComponent(JSON.stringify(saved))}; path=/`;
+    renderBoard(withCivitas(makeSummary()));
+
+    const expected = ['AGENTSflow', 'Civitas', 'MOBAflow', 'MONEYflow'];
+    for (const [idx, name] of expected.entries()) {
+      expect(
+        within(screen.getByTestId(`project-slot-${idx}`)).getByLabelText(`Virtual Project Master ${name}`)
+      ).toBeInTheDocument();
+    }
+  });
+
+  it('hydrates legacy pre-#69 storage slots (aliases canonicalized) with Civitas', () => {
+    globalThis.localStorage.setItem(
+      LEGACY_PROJECT_GRID_COOKIE,
+      JSON.stringify(['sentix', 'mobaflow', 'mobadev', null, null, null])
+    );
+    renderBoard(withCivitas(makeSummary()));
+    const order = within(screen.getByRole('group', { name: 'Workspace Virtual Master Pods' }))
+      .getAllByRole('article')
+      .map((row) => row.getAttribute('aria-label'));
+    expect(order).toEqual([
+      'Virtual Project Master MONEYflow',
+      'Virtual Project Master MOBAflow',
+      'Virtual Project Master AGENTSflow',
+      'Virtual Project Master Civitas'
+    ]);
+  });
+
+  it('hydrateSavedProjectSlots fills null or stale slots, drops duplicates and appends when the layout is full', () => {
+    expect(hydrateSavedProjectSlots(['a', null, 'b', null, null, null], ['a', 'b', 'c'])).toEqual([
+      'a',
+      'c',
+      'b',
+      null,
+      null,
+      null
+    ]);
+    expect(hydrateSavedProjectSlots(['gone', 'a', 'a', null], ['a', 'b'])).toEqual(['b', 'a', null, null]);
+    expect(hydrateSavedProjectSlots(['a', 'b'], ['a', 'b', 'c'])).toEqual(['a', 'b', 'c']);
+
+    const pods = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'].map((id) => makePod(id, id.toUpperCase()));
+    const { slots } = resolveProjectGridSlots(pods, null);
+    expect(slots).toHaveLength(7);
+    expect(slots.every((pod) => pod !== null)).toBe(true);
+  });
+
   it('caps visible worktree chips at 3 and shows a +N more chip', () => {
     const base = makeSummary();
     const wt = (i: number) => ({
@@ -398,7 +517,7 @@ describe('VirtualProjectMastersBoard & RecentShippedTimelineCard', () => {
     expect(screen.queryByTestId(/^seat-row-/)).not.toBeInTheDocument();
     expect(within(agentsflowPod).getByText('HEAD abc1234')).toBeInTheDocument();
     expect(within(agentsflowPod).getByText('Roter Faden')).toBeInTheDocument();
-    expect(within(agentsflowPod).getByText('No active sub-tasks — ready for next issue decomposition')).toBeInTheDocument();
+    expect(within(agentsflowPod).getByText('No active sub-tasks')).toBeInTheDocument();
     expect(within(agentsflowPod).getByRole('group', { name: 'Tri-Family Iterative Round' })).toBeInTheDocument();
 
     // Queued ideas on MONEYflow

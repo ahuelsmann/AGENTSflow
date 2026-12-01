@@ -1,8 +1,8 @@
 # AGENTSflow
 
-AGENTSflow is the versioned setup for the AI-assisted development of [MOBAflow](https://github.com/ahuelsmann/MOBAflow), `MONEYflow` and `AGENTSflow` itself (and future projects). It documents how AI agents are configured and how they collaborate across Codex, Claude Code, and Antigravity. The external GitHub repository is `ahuelsmann/AGENTSflow`.
+AGENTSflow is the versioned setup for the AI-assisted development of [MOBAflow](https://github.com/ahuelsmann/MOBAflow), `MONEYflow`, `Civitas` (`ahuelsmann/Civitas`) and `AGENTSflow` itself (and future projects). It documents how AI agents are configured and how they collaborate across Codex, Claude Code, and Antigravity. The external GitHub repository is `ahuelsmann/AGENTSflow`.
 
-**Architecture in one paragraph:** optional `Level Human` monitors feed **4 Sessionless Core Agents** (`GPT-6.2 Sol`, `Claude Opus 5.5`, `Claude Opus 5.5 (Fallback)`, `Gemini 4 Carbon`) that spawn **Dynamic Sub-Agents** from an 8-model allowlist. All agents communicate via `SwarmBus v2.2`. Class `H`/`M` work runs iterative Tri-Family rounds (`Plan` -> `Implement` -> `Review · Round N`) until `Sol`, `Opus` and `Gemini` all report `PASS`, then merges directly to `main`. Planning uses 3 private Kanban boards (`MOBAflow` #1, `MONEYflow` #4, `AGENTSflow` #5), executed locally within flat-rate subscriptions (ChatGPT Plus, Claude Pro, Google AI Ultra; `0 €` extra API spend).
+**Architecture in one paragraph:** optional `Level Human` monitors feed **4 Sessionless Core Agents** (`GPT-6.2 Sol`, `Claude Opus 5.5`, `Claude Opus 5.5 (Fallback)`, `Gemini 4 Carbon`) that spawn **Dynamic Sub-Agents** from an 8-model allowlist. All agents communicate via `SwarmBus v2.2`. Class `H`/`M` work runs iterative Tri-Family rounds (`Plan` -> `Implement` -> `Review · Round N`) until `Sol`, `Opus` and `Gemini` all report `PASS`, then merges directly to `main`. Planning uses 4 private Kanban boards (`MOBAflow` #1, `MONEYflow` #4, `AGENTSflow` #5, `Civitas` #6), executed locally within flat-rate subscriptions (ChatGPT Plus, Claude Pro, Google AI Ultra; `0 €` extra API spend).
 
 ## Quickstart for Any Repository
 

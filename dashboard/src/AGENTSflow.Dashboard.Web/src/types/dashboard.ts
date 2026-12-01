@@ -252,7 +252,7 @@ export interface WorkspaceOptionInfo {
 }
 
 /** Project scope selected in the global header: all projects or one workspace id. */
-export type WorkspaceScope = 'all' | 'mobaflow' | 'moneyflow' | 'agentsflow';
+export type WorkspaceScope = 'all' | 'mobaflow' | 'moneyflow' | 'agentsflow' | 'civitas';
 
 export interface PipelineResponse {
   generatedAtUtc: string;
