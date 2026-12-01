@@ -15,4 +15,6 @@ AGENTSflow is built on a simple conviction: **software development never works w
 3. **Small Batches & Disjoint Ownership:** Work lands in small, verified slices directly to `main` using isolated worktrees and disjoint `SwarmBus` path locks.
 4. **Evidence Before Claims:** Every `PASS`, status transition, or release claim must cite observed test, build, CI, or manual verification evidence.
 
+Use the [agent instructions](AGENTS.md) for operating rules, including the review round limits, and the [architecture decision records](docs/adr/README.md) for their rationale.
+
 See [README.md](README.md), the [delivery workflow](docs/delivery-workflow.md), and the [Tri-Family Specialist Role Matrix](agents/roles/README.md).
