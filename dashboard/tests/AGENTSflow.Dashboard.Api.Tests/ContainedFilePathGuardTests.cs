@@ -8,7 +8,9 @@ namespace AGENTSflow.Dashboard.Api.Tests;
 
 /// <summary>
 /// Covers <see cref="PathWhitelistGuard.IsAllowedContainedFilePath"/> and its enforcement in
-/// <see cref="ConfigDocsProvider"/> (#71 RF-01: containment, size bound, symlink/junction rejection).
+/// <see cref="ConfigDocsProvider"/> (#71 RF-01: containment, size bound, symlink/junction rejection on the root's
+/// ancestors, the root and every segment, directory guards before enumeration, opened-handle verification and the
+/// streaming byte cap).
 /// </summary>
 public sealed class ContainedFilePathGuardTests
 {
@@ -119,9 +121,9 @@ public sealed class ContainedFilePathGuardTests
         File.WriteAllText(Path.Combine(outsideDir, "leak.md"), "# Leak\n");
 
         var linkDir = Path.Combine(fx.AgentsFlowPath, "docs");
-        if (!LinkTestHelper.TryCreateDirectoryLink(linkDir, outsideDir))
+        if (!LinkTestHelper.CreateDirectoryLinkOrRequireOnWindows(linkDir, outsideDir))
         {
-            return; // Platform cannot create directory links in this environment.
+            return; // Non-Windows platform cannot create directory links in this environment.
         }
 
         Assert.False(PathWhitelistGuard.IsAllowedContainedFilePath(Path.Combine(linkDir, "leak.md"), fx.AgentsFlowPath));
@@ -130,7 +132,7 @@ public sealed class ContainedFilePathGuardTests
         var nestedParent = Path.Combine(fx.AgentsFlowPath, "skills");
         Directory.CreateDirectory(nestedParent);
         var nestedLink = Path.Combine(nestedParent, "evil");
-        Assert.True(LinkTestHelper.TryCreateDirectoryLink(nestedLink, outsideDir));
+        Assert.True(LinkTestHelper.CreateDirectoryLinkOrRequireOnWindows(nestedLink, outsideDir));
         Assert.False(PathWhitelistGuard.IsAllowedContainedFilePath(Path.Combine(nestedLink, "leak.md"), fx.AgentsFlowPath));
     }
 
@@ -140,12 +142,191 @@ public sealed class ContainedFilePathGuardTests
         using var fx = new TempDashboardFixture();
         File.WriteAllText(Path.Combine(fx.AgentsFlowPath, "manifest.md"), "# Manifest\n");
         var linkedRoot = Path.Combine(fx.RootPath, "linked-root");
-        if (!LinkTestHelper.TryCreateDirectoryLink(linkedRoot, fx.AgentsFlowPath))
+        if (!LinkTestHelper.CreateDirectoryLinkOrRequireOnWindows(linkedRoot, fx.AgentsFlowPath))
         {
             return;
         }
 
         Assert.False(PathWhitelistGuard.IsAllowedContainedFilePath(Path.Combine(linkedRoot, "manifest.md"), linkedRoot));
+        Assert.False(PathWhitelistGuard.IsAllowedContainedDirectoryPath(linkedRoot, linkedRoot));
+    }
+
+    [Fact]
+    public void ContainedPathGuards_RejectJunctionOnAncestorAboveRoot()
+    {
+        using var fx = new TempDashboardFixture();
+        var realRepo = Path.Combine(fx.RootPath, "real_parent", "repo");
+        var realDocs = Path.Combine(realRepo, "docs");
+        Directory.CreateDirectory(realDocs);
+        File.WriteAllText(Path.Combine(realRepo, "README.md"), "# Readme\n");
+
+        // Control: the real (link-free) chain is accepted, so the rejection below is caused by the ancestor link.
+        Assert.True(PathWhitelistGuard.IsAllowedContainedFilePath(Path.Combine(realRepo, "README.md"), realRepo));
+        Assert.True(PathWhitelistGuard.IsAllowedContainedDirectoryPath(realDocs, realRepo));
+
+        var junctionParent = Path.Combine(fx.RootPath, "junction_parent");
+        if (!LinkTestHelper.CreateDirectoryLinkOrRequireOnWindows(junctionParent, Path.Combine(fx.RootPath, "real_parent")))
+        {
+            return;
+        }
+
+        var linkedRepo = Path.Combine(junctionParent, "repo");
+        Assert.True(File.Exists(Path.Combine(linkedRepo, "README.md")));
+        Assert.False(PathWhitelistGuard.IsAllowedContainedFilePath(Path.Combine(linkedRepo, "README.md"), linkedRepo));
+        Assert.False(PathWhitelistGuard.IsAllowedContainedDirectoryPath(Path.Combine(linkedRepo, "docs"), linkedRepo));
+        Assert.False(PathWhitelistGuard.IsAllowedContainedDirectoryPath(linkedRepo, linkedRepo));
+    }
+
+    [Fact]
+    public void IsAllowedContainedDirectoryPath_AcceptsRealDirectoriesAndRejectsOutsideOrLinkedOnes()
+    {
+        using var fx = new TempDashboardFixture();
+        var docs = Path.Combine(fx.AgentsFlowPath, "docs");
+        Directory.CreateDirectory(docs);
+        var outside = Path.Combine(fx.RootPath, "outside-dir");
+        Directory.CreateDirectory(outside);
+
+        Assert.True(PathWhitelistGuard.IsAllowedContainedDirectoryPath(docs, fx.AgentsFlowPath));
+        Assert.True(PathWhitelistGuard.IsAllowedContainedDirectoryPath(fx.AgentsFlowPath, fx.AgentsFlowPath));
+        Assert.False(PathWhitelistGuard.IsAllowedContainedDirectoryPath(null, fx.AgentsFlowPath));
+        Assert.False(PathWhitelistGuard.IsAllowedContainedDirectoryPath(docs, null));
+        Assert.False(PathWhitelistGuard.IsAllowedContainedDirectoryPath(docs + "\0", fx.AgentsFlowPath));
+        Assert.False(PathWhitelistGuard.IsAllowedContainedDirectoryPath(outside, fx.AgentsFlowPath));
+        Assert.False(PathWhitelistGuard.IsAllowedContainedDirectoryPath(fx.AgentsFlowPath + "-evil", fx.AgentsFlowPath));
+        Assert.False(PathWhitelistGuard.IsAllowedContainedDirectoryPath(Path.Combine(fx.AgentsFlowPath, "missing"), fx.AgentsFlowPath));
+
+        var skills = Path.Combine(fx.AgentsFlowPath, "skills");
+        Directory.CreateDirectory(skills);
+        var skillLink = Path.Combine(skills, "evil");
+        if (!LinkTestHelper.CreateDirectoryLinkOrRequireOnWindows(skillLink, outside))
+        {
+            return;
+        }
+
+        Assert.True(PathWhitelistGuard.IsAllowedContainedDirectoryPath(skills, fx.AgentsFlowPath));
+        Assert.False(PathWhitelistGuard.IsAllowedContainedDirectoryPath(skillLink, fx.AgentsFlowPath));
+        Assert.False(PathWhitelistGuard.IsAllowedContainedDirectoryPath(Path.Combine(skillLink, "nested"), fx.AgentsFlowPath));
+    }
+
+    [Fact]
+    public void IsOpenedFileHandleContained_VerifiesTheOpenedHandleNotThePathString()
+    {
+        using var fx = new TempDashboardFixture();
+        var inside = Path.Combine(fx.AgentsFlowPath, "inside.md");
+        File.WriteAllText(inside, "# Inside\n");
+        var outsideDir = Path.Combine(fx.RootPath, "outside-target");
+        Directory.CreateDirectory(outsideDir);
+        var outsideFile = Path.Combine(outsideDir, "leak.md");
+        File.WriteAllText(outsideFile, "# Leak\n");
+
+        if (!OperatingSystem.IsWindows() && !OperatingSystem.IsLinux())
+        {
+            using var unsupported = new FileStream(inside, FileMode.Open, FileAccess.Read, FileShare.Read);
+            Assert.False(PathWhitelistGuard.IsOpenedFileHandleContained(unsupported.SafeFileHandle, fx.AgentsFlowPath));
+            return;
+        }
+
+        using (var insideStream = new FileStream(inside, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.True(PathWhitelistGuard.IsOpenedFileHandleContained(insideStream.SafeFileHandle, fx.AgentsFlowPath));
+            Assert.False(PathWhitelistGuard.IsOpenedFileHandleContained(insideStream.SafeFileHandle, null));
+            Assert.False(PathWhitelistGuard.IsOpenedFileHandleContained(insideStream.SafeFileHandle, fx.AgentsFlowPath + "-evil"));
+        }
+
+        using (var outsideStream = new FileStream(outsideFile, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.False(PathWhitelistGuard.IsOpenedFileHandleContained(outsideStream.SafeFileHandle, fx.AgentsFlowPath));
+        }
+
+        Assert.False(PathWhitelistGuard.IsOpenedFileHandleContained(null, fx.AgentsFlowPath));
+
+        // A path that LOOKS contained but was swapped for a junction resolves (via the handle) outside the root.
+        var swappedDir = Path.Combine(fx.AgentsFlowPath, "docs");
+        if (!LinkTestHelper.CreateDirectoryLinkOrRequireOnWindows(swappedDir, outsideDir))
+        {
+            return;
+        }
+
+        using var swappedStream = new FileStream(Path.Combine(swappedDir, "leak.md"), FileMode.Open, FileAccess.Read, FileShare.Read);
+        Assert.False(PathWhitelistGuard.IsOpenedFileHandleContained(swappedStream.SafeFileHandle, fx.AgentsFlowPath));
+
+        // A junctioned root (or root under a junctioned ancestor) is also rejected even if both resolve to the same target.
+        var linkedRoot = Path.Combine(fx.RootPath, "linked-root");
+        Assert.True(LinkTestHelper.CreateDirectoryLinkOrRequireOnWindows(linkedRoot, outsideDir));
+        using var linkedRootStream = new FileStream(Path.Combine(linkedRoot, "leak.md"), FileMode.Open, FileAccess.Read, FileShare.Read);
+        Assert.False(PathWhitelistGuard.IsOpenedFileHandleContained(linkedRootStream.SafeFileHandle, linkedRoot));
+    }
+
+    [Fact]
+    public void ReadBoundedUtf8_EnforcesByteCapDuringReadEvenWhenLengthLies()
+    {
+        // A stream that reports Length == 0 but keeps yielding bytes (post-open growth) is cut off at maxBytes + 1.
+        using var growing = new GrowingStream();
+        Assert.Null(ConfigDocsProvider.ReadBoundedUtf8(growing, 1024));
+        Assert.Equal(1025, growing.BytesServed);
+
+        // Exactly at the cap: served; one byte over: rejected.
+        Assert.Equal(new string('a', 1024), ConfigDocsProvider.ReadBoundedUtf8(new MemoryStream(Enumerable.Repeat((byte)'a', 1024).ToArray()), 1024));
+        Assert.Null(ConfigDocsProvider.ReadBoundedUtf8(new MemoryStream(Enumerable.Repeat((byte)'a', 1025).ToArray()), 1024));
+        Assert.Equal(string.Empty, ConfigDocsProvider.ReadBoundedUtf8(new MemoryStream(), 1024));
+        Assert.Null(ConfigDocsProvider.ReadBoundedUtf8(new MemoryStream([1]), -1));
+
+        // UTF-8 BOM is stripped; multi-byte characters decode correctly.
+        byte[] withBom = [0xEF, 0xBB, 0xBF, .. "# Grüße\n"u8.ToArray()];
+        Assert.Equal("# Grüße\n", ConfigDocsProvider.ReadBoundedUtf8(new MemoryStream(withBom), 1024));
+    }
+
+    [Fact]
+    public async Task ConfigDocsProvider_SkipsJunctionedDocsDirectoryBeforeEnumeration()
+    {
+        using var fx = new TempDashboardFixture();
+        await File.WriteAllTextAsync(Path.Combine(fx.AgentsFlowPath, "manifest.md"), "# Manifest\n");
+        var outsideDocs = Path.Combine(fx.RootPath, "outside-docs");
+        Directory.CreateDirectory(outsideDocs);
+        await File.WriteAllTextAsync(Path.Combine(outsideDocs, "leak.md"), "# Leak\n");
+        var docsLink = Path.Combine(fx.AgentsFlowPath, "docs");
+        if (!LinkTestHelper.CreateDirectoryLinkOrRequireOnWindows(docsLink, outsideDocs))
+        {
+            return;
+        }
+
+        Assert.False(PathWhitelistGuard.IsAllowedContainedDirectoryPath(docsLink, fx.AgentsFlowPath));
+
+        var provider = new ConfigDocsProvider();
+        var paths = new ResolvedDashboardPaths(
+            fx.AgentsFlowPath, fx.MobaFlowPath, fx.ClaudeHomePath, fx.CodexHomePath,
+            fx.AntigravityHomePath, fx.GeminiConfigPath, string.Empty);
+        var catalog = await provider.GetCatalogAsync(paths, "agentsflow", CancellationToken.None);
+
+        Assert.Contains(catalog.Files, f => f.RelativePath == "manifest.md");
+        Assert.DoesNotContain(catalog.Files, f => f.RelativePath.StartsWith("docs/", StringComparison.Ordinal));
+        Assert.Null(await provider.GetDocumentContentAsync(paths, "agentsflow", "docs/leak.md", CancellationToken.None));
+    }
+
+    private sealed class GrowingStream : Stream
+    {
+        public long BytesServed { get; private set; }
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => 0;
+        public override long Position { get => BytesServed; set => throw new NotSupportedException(); }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            Array.Fill(buffer, (byte)'x', offset, count);
+            BytesServed += count;
+            return count;
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     [Fact]
@@ -182,7 +363,7 @@ public sealed class ContainedFilePathGuardTests
         await File.WriteAllTextAsync(Path.Combine(outsideSkill, "SKILL.md"), "# Exfiltrated\n");
         var skillsDir = Path.Combine(fx.AgentsFlowPath, "skills");
         Directory.CreateDirectory(skillsDir);
-        var skillLinkCreated = LinkTestHelper.TryCreateDirectoryLink(Path.Combine(skillsDir, "evil"), outsideSkill);
+        var skillLinkCreated = LinkTestHelper.CreateDirectoryLinkOrRequireOnWindows(Path.Combine(skillsDir, "evil"), outsideSkill);
 
         // Agents directory itself junctioned outside the root.
         var outsideAgents = Path.Combine(fx.RootPath, "outside-agents");
@@ -190,7 +371,7 @@ public sealed class ContainedFilePathGuardTests
         await File.WriteAllTextAsync(Path.Combine(outsideAgents, "leak.md"), "# Leak\n");
         var claudeDir = Path.Combine(fx.AgentsFlowPath, "agents", "claude");
         Directory.CreateDirectory(claudeDir);
-        var agentsLinkCreated = LinkTestHelper.TryCreateDirectoryLink(Path.Combine(claudeDir, "agents"), outsideAgents);
+        var agentsLinkCreated = LinkTestHelper.CreateDirectoryLinkOrRequireOnWindows(Path.Combine(claudeDir, "agents"), outsideAgents);
 
         var provider = new ConfigDocsProvider();
         var paths = new ResolvedDashboardPaths(
@@ -234,6 +415,21 @@ public sealed class ContainedFilePathGuardTests
 
 internal static class LinkTestHelper
 {
+    /// <summary>
+    /// Creates a directory link. On Windows, junctions need no privilege, so failure is a test failure (never a
+    /// silent skip); elsewhere returns false when the platform refuses.
+    /// </summary>
+    public static bool CreateDirectoryLinkOrRequireOnWindows(string linkPath, string targetPath)
+    {
+        var created = TryCreateDirectoryLink(linkPath, targetPath);
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.True(created, $"mklink /J '{linkPath}' -> '{targetPath}' failed on Windows.");
+        }
+
+        return created;
+    }
+
     /// <summary>
     /// Creates a directory junction on Windows (no privilege required) or a directory symlink elsewhere.
     /// Returns false when the platform refuses to create the link.

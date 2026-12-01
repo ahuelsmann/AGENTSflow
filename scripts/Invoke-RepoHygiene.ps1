@@ -2,11 +2,12 @@
 .SYNOPSIS
     Lossless Git worktree and local branch hygiene for MOBAflow and AGENTSflow (zero LLM tokens).
 .DESCRIPTION
-    Safely removes only clean worktrees and local branches whose EXACT current commit SHA is proven to be
-    integrated into origin/main (or github/main) via Git ancestry or patch-equivalence (git cherry).
-    Branch names, PR numbers and merged-PR metadata are never accepted as proof. Dirty worktrees, unmerged
-    work, standing 'claude/review-from-start', 'main', and branches backing open PRs are always preserved.
-    Never deletes remote GitHub branches.
+    Safely removes only clean worktrees and local branches whose EXACT current commit SHA is a Git ancestor of
+    origin/main (or github/main). Patch-equivalence (git cherry) is never accepted: it ignores merge commits and
+    whitespace, so it cannot prove that local conflict resolutions were integrated. Branch names, PR numbers and
+    merged-PR metadata are never accepted as proof. Dirty or detached worktrees, unmerged work, standing
+    'claude/review-from-start', 'main', and branches backing open PRs are always preserved. Local branches are
+    deleted only with 'git branch -d' (never -D). Never deletes remote GitHub branches.
 #>
 [CmdletBinding()]
 param(
@@ -135,9 +136,10 @@ function Resolve-RemoteMainRef {
 
 function Test-CommitIntegratedIntoMain {
     <#
-        Lossless proof that the EXACT commit SHA is integrated into the pinned remote main commit:
-          1. ancestry: git merge-base --is-ancestor <sha> <main>   (exit 0 = ancestor, 1 = not, other = error)
-          2. patch-equivalence: git cherry <main> <sha> lists only '-' commits (zero '+' lines)
+        Lossless proof that the EXACT commit SHA is integrated into the pinned remote main commit, by strict
+        ancestry only: git merge-base --is-ancestor <sha> <main> (exit 0 = ancestor, 1 = not, other = error).
+        Patch-equivalence (git cherry) is deliberately NOT accepted: it skips merge commits and ignores whitespace,
+        so a branch carrying a local merge/conflict resolution could be misreported as integrated.
         Branch names, PR numbers and merged-PR metadata are never accepted as proof. Any git error fails closed.
     #>
     param(
@@ -157,23 +159,21 @@ function Test-CommitIntegratedIntoMain {
     if ($ancestry.ExitCode -eq 0) {
         return [pscustomobject]@{ Integrated = $true; Reason = "ancestor-of-$($RemoteMain.Name)" }
     }
-    if ($ancestry.ExitCode -ne 1) {
-        return [pscustomobject]@{ Integrated = $false; Reason = "ancestry-check-failed" }
+    if ($ancestry.ExitCode -eq 1) {
+        return [pscustomobject]@{ Integrated = $false; Reason = "unmerged-commits-differ-from-main" }
     }
 
-    $cherry = Invoke-GitSafe -RepoPath $RepoPath -GitArgs @("cherry", $RemoteMain.Sha, $CommitSha)
-    if ($cherry.ExitCode -ne 0) {
-        return [pscustomobject]@{ Integrated = $false; Reason = "cherry-check-failed" }
-    }
+    return [pscustomobject]@{ Integrated = $false; Reason = "ancestry-check-failed" }
+}
 
-    $cherryLines = @($cherry.Lines | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
-    $unexpected = @($cherryLines | Where-Object { $_ -cnotmatch '^[+-] (?:[0-9a-f]{40}|[0-9a-f]{64})$' })
-    $unmerged = @($cherryLines | Where-Object { $_.StartsWith("+", [System.StringComparison]::Ordinal) })
-    if ($cherryLines.Count -gt 0 -and $unexpected.Count -eq 0 -and $unmerged.Count -eq 0) {
-        return [pscustomobject]@{ Integrated = $true; Reason = "patch-equivalent-to-$($RemoteMain.Name)" }
+function Test-IsAncestor {
+    <# Returns $true only when git merge-base --is-ancestor exits 0; any other exit code (incl. errors) is $false. #>
+    param([string]$RepoPath, [string]$CommitSha, [string]$TargetSha)
+    if (-not (Test-FullCommitSha $CommitSha) -or -not (Test-FullCommitSha $TargetSha)) {
+        return $false
     }
-
-    return [pscustomobject]@{ Integrated = $false; Reason = "unmerged-commits-differ-from-main" }
+    $res = Invoke-GitSafe -RepoPath $RepoPath -GitArgs @("merge-base", "--is-ancestor", $CommitSha, $TargetSha)
+    return ($res.ExitCode -eq 0)
 }
 
 function Get-CurrentRefSha {
@@ -257,6 +257,13 @@ if (Test-Path $MobaFlowPath) {
             continue
         }
 
+        # Never prune a detached worktree: a commit reachable only from its detached HEAD would lose its only
+        # ref and reflog when the worktree administrative directory is removed.
+        if ([string]::IsNullOrWhiteSpace($wt.Branch) -or $wt.Branch -eq "(detached)") {
+            $preservedUnmerged.Add([pscustomobject]@{ Path = $wt.Path; Branch = "(detached)"; Reason = "detached-head" })
+            continue
+        }
+
         if (-not (Test-Path $wt.Path)) {
             $preservedUnmerged.Add([pscustomobject]@{ Path = $wt.Path; Branch = $wt.Branch; Reason = "missing-on-disk" })
             continue
@@ -275,7 +282,7 @@ if (Test-Path $MobaFlowPath) {
         }
 
         # Hard SHA-verified integration proof (clean worktrees only): the exact worktree HEAD commit must be
-        # an ancestor of, or patch-equivalent to, the pinned remote main commit.
+        # an ancestor of the pinned remote main commit.
         $verifiedSha = "$($wt.Head)".Trim()
         $proof = Test-CommitIntegratedIntoMain -RepoPath $MobaFlowPath -CommitSha $verifiedSha -RemoteMain $flowRemoteMain
         if (-not $proof.Integrated) {
@@ -289,11 +296,18 @@ if (Test-Path $MobaFlowPath) {
 
         $removedOk = $true
         if (-not $DryRun) {
-            # Re-verify right before removal: HEAD must still be the verified SHA and the tree still clean.
+            # Re-verify right before removal: the worktree HEAD AND its named branch ref must both still equal the
+            # verified SHA and the tree must still be clean. The worktree sits on a named branch, so even a commit
+            # racing in after this check stays reachable from refs/heads/<branch>; 'git worktree remove' never
+            # deletes that ref (branch deletion below is separately guarded by 'git branch -d').
             $headNow = Get-CurrentRefSha -RepoPath $wt.Path -Ref "HEAD"
+            $branchRefNow = Get-CurrentRefSha -RepoPath $MobaFlowPath -Ref "refs/heads/$($wt.Branch)"
             $statusNow = Invoke-GitSafe -RepoPath $wt.Path -GitArgs @("status", "--porcelain")
             $dirtyNow = @($statusNow.Lines | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
-            if ($headNow -cne $verifiedSha -or $statusNow.ExitCode -ne 0 -or $dirtyNow.Count -gt 0) {
+            if ($headNow -cne $verifiedSha -or
+                $branchRefNow -cne $verifiedSha -or
+                $statusNow.ExitCode -ne 0 -or
+                $dirtyNow.Count -gt 0) {
                 $removedOk = $false
                 $preservedUnmerged.Add([pscustomobject]@{
                     Path   = $wt.Path
@@ -345,7 +359,8 @@ function Prune-LocalBranches {
     $remoteMain = Resolve-RemoteMainRef -RepoPath $RepoPath
     $checkedOut = Get-CheckedOutBranches -RepoPath $RepoPath
 
-    $refsRes = Invoke-GitSafe -RepoPath $RepoPath -GitArgs @("for-each-ref", "--format=%(refname:short)|%(objectname)", "refs/heads")
+    # Full ref names avoid the ambiguity of %(refname:short) (e.g. "heads/<name>" when a same-named tag exists).
+    $refsRes = Invoke-GitSafe -RepoPath $RepoPath -GitArgs @("for-each-ref", "--format=%(refname)|%(objectname)", "refs/heads")
     if ($refsRes.ExitCode -ne 0) {
         return [pscustomobject]@{ Deleted = $deleted; Kept = $kept }
     }
@@ -353,7 +368,9 @@ function Prune-LocalBranches {
     foreach ($rawLine in $refsRes.Lines) {
         if ([string]::IsNullOrWhiteSpace($rawLine)) { continue }
         $parts = $rawLine.Split('|', 2)
-        $branchName = $parts[0].Trim()
+        $fullRef = $parts[0].Trim()
+        if (-not $fullRef.StartsWith("refs/heads/", [System.StringComparison]::Ordinal)) { continue }
+        $branchName = $fullRef.Substring("refs/heads/".Length)
         $verifiedSha = if ($parts.Length -gt 1) { $parts[1].Trim() } else { "" }
         if ([string]::IsNullOrWhiteSpace($branchName)) { continue }
 
@@ -372,6 +389,20 @@ function Prune-LocalBranches {
             continue
         }
 
+        # 'git branch -d' judges "merged" against the local repository (upstream or HEAD), so the verified SHA must
+        # also be contained in local main and in the primary checkout's HEAD. While local main lags the remote, the
+        # branch is conservatively preserved until main is fast-forwarded.
+        $localMainSha = Get-CurrentRefSha -RepoPath $RepoPath -Ref "refs/heads/main"
+        if ($null -eq $localMainSha -or -not (Test-IsAncestor -RepoPath $RepoPath -CommitSha $verifiedSha -TargetSha $localMainSha)) {
+            $kept.Add([pscustomobject]@{ Repository = $RepoLabel; Branch = $branchName; Reason = "local-main-behind-remote" })
+            continue
+        }
+        $primaryHeadSha = Get-CurrentRefSha -RepoPath $RepoPath -Ref "HEAD"
+        if ($null -eq $primaryHeadSha -or -not (Test-IsAncestor -RepoPath $RepoPath -CommitSha $verifiedSha -TargetSha $primaryHeadSha)) {
+            $kept.Add([pscustomobject]@{ Repository = $RepoLabel; Branch = $branchName; Reason = "primary-head-missing-commit" })
+            continue
+        }
+
         if (-not $DryRun) {
             # Re-verify right before deletion: the branch must still resolve to the exact verified SHA and must not
             # have been checked out by a concurrent worktree in the meantime.
@@ -385,17 +416,15 @@ function Prune-LocalBranches {
                 continue
             }
 
-            # Atomic compare-and-delete (instead of 'git branch -D', which does not compare the old value): git
-            # refuses with a non-zero exit if refs/heads/<branch> no longer equals the verified SHA, so a commit
-            # landing between the re-verification above and the delete can never be lost.
-            $delRes = Invoke-GitSafe -RepoPath $RepoPath -GitArgs @("update-ref", "-d", "refs/heads/$branchName", $verifiedSha)
+            # Native safe delete (lowercase -d, NEVER -D): git itself refuses branches checked out in any worktree
+            # and branches whose current tip is not merged, deletes the ref with an old-value check and removes the
+            # branch.<name> config together with the ref. A commit landing after the re-check above is therefore
+            # never lost, and no separate config edit can hit a concurrently recreated branch.
+            $delRes = Invoke-GitSafe -RepoPath $RepoPath -GitArgs @("branch", "-d", $branchName)
             if ($delRes.ExitCode -ne 0) {
                 $kept.Add([pscustomobject]@{ Repository = $RepoLabel; Branch = $branchName; Reason = "delete-failed: $($delRes.Lines -join ' ')" })
                 continue
             }
-
-            # Mirror 'git branch -D' housekeeping: drop the stale branch.<name>.* config (an absent section is fine).
-            $null = Invoke-GitSafe -RepoPath $RepoPath -GitArgs @("config", "--remove-section", "branch.$branchName")
         }
         $deleted.Add([pscustomobject]@{
             Repository = $RepoLabel

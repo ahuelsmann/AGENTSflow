@@ -67,18 +67,11 @@ if ($UnregisterScheduledTask) {
     return
 }
 
-if ($ResetEventState) {
-    # Persist an empty state file instead of deleting it: a missing new-path file would make the next run
-    # (e.g. without -DispatchEvents) fall back to the pre-#69 legacy state and resurrect the old dedup keys.
-    if (-not (Test-Path -LiteralPath $StateDir)) {
-        New-Item -ItemType Directory -Force -Path $StateDir | Out-Null
-    }
-    '{}' | Set-Content -LiteralPath $StatePath -Encoding utf8NoBOM
-}
-
 # SwarmBus v2.2 single source of truth: the watchdog talks ONLY to the .NET SwarmBus CLI (swarm-bus-v2.db).
 # The legacy Node bus (bus/mobai-swarm-bus.mjs -> v1 swarm-bus.db) is never invoked, so a missing .NET CLI can
 # never silently split queue/meta/message state across two databases (split-brain guard, #71).
+# Resolution AND a live health probe run FIRST, before -ResetEventState touches the dedup state, before repo
+# hygiene and before any GitHub board mutation, so a missing or unusable CLI fails closed with zero side effects.
 $mcpPublishedExe = Join-Path $LocalAppRoot "AGENTSflow\bin\AGENTSflow.SwarmBus.Mcp\AGENTSflow.SwarmBus.Mcp.exe"
 # Pre-#69 published binary (same swarm-bus-v2.db), read-compatible only until Publish-SwarmBusMcp.ps1 has been re-run.
 $legacyMcpPublishedExe = Join-Path $LocalAppRoot "MOBAdev\bin\AiSwarmX.SwarmBus.Mcp\AiSwarmX.SwarmBus.Mcp.exe"
@@ -87,14 +80,47 @@ $activeMcpExe = @($mcpPublishedExe, $legacyMcpPublishedExe, $mcpBuildExe) |
     Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } |
     Select-Object -First 1
 
+$failClosedKind = $null
+$failClosedMessage = $null
 if ([string]::IsNullOrWhiteSpace($activeMcpExe)) {
+    $failClosedKind = "SwarmBusCliMissing"
     $failClosedMessage = "SwarmBus v2.2 .NET CLI (AGENTSflow.SwarmBus.Mcp.exe) not found (checked '$mcpPublishedExe', '$legacyMcpPublishedExe', '$mcpBuildExe'). " +
         "Refusing to fall back to the legacy Node bus (mobai-swarm-bus.mjs / swarm-bus.db). Run scripts\Publish-SwarmBusMcp.ps1 and retry."
+}
+else {
+    # Live health probe: the resolved binary must actually start, exit 0 and emit a JSON status object.
+    $probeExitCode = $null
+    $probeParsed = $null
+    $probeError = $null
+    try {
+        $global:LASTEXITCODE = 0
+        $probeOutput = & $activeMcpExe --cli status --workspace-id mobaflow 2>$null
+        $probeExitCode = $LASTEXITCODE
+        $probeText = (@($probeOutput) | ForEach-Object { "$_" }) -join "`n"
+        if (-not [string]::IsNullOrWhiteSpace($probeText)) {
+            $probeParsed = $probeText | ConvertFrom-Json -ErrorAction Stop
+        }
+    }
+    catch {
+        $probeError = "$($_.Exception.Message)"
+    }
+
+    $probeHealthy = ($null -eq $probeError) -and ($probeExitCode -eq 0) -and ($null -ne $probeParsed) -and
+        ($probeParsed -is [System.Management.Automation.PSCustomObject])
+    if (-not $probeHealthy) {
+        $probeDetail = if ($probeError) { "error: $probeError" } else { "exit code: $probeExitCode" }
+        $failClosedKind = "SwarmBusCliUnhealthy"
+        $failClosedMessage = "SwarmBus v2.2 .NET CLI (AGENTSflow.SwarmBus.Mcp.exe) at '$activeMcpExe' failed its health probe ('--cli status', $probeDetail). " +
+            "Refusing to touch watchdog state, repo hygiene or boards. Re-run scripts\Publish-SwarmBusMcp.ps1 and retry."
+    }
+}
+
+if ($null -ne $failClosedKind) {
     try {
         if (-not (Test-Path -LiteralPath $StateDir)) {
             New-Item -ItemType Directory -Force -Path $StateDir | Out-Null
         }
-        Add-Content -LiteralPath $AlertLogPath -Value "[$([DateTimeOffset]::UtcNow.ToString("O"))] [SwarmBusCliMissing] [Watchdog] $failClosedMessage" -Encoding utf8NoBOM
+        Add-Content -LiteralPath $AlertLogPath -Value "[$([DateTimeOffset]::UtcNow.ToString("O"))] [$failClosedKind] [Watchdog] $failClosedMessage" -Encoding utf8NoBOM
     }
     catch {
         Write-Verbose "Watchdog alert log write failed: $_"
@@ -109,6 +135,15 @@ if ([string]::IsNullOrWhiteSpace($activeMcpExe)) {
     }
     [Console]::Error.WriteLine("ERROR: $failClosedMessage")
     exit 2
+}
+
+if ($ResetEventState) {
+    # Persist an empty state file instead of deleting it: a missing new-path file would make the next run
+    # (e.g. without -DispatchEvents) fall back to the pre-#69 legacy state and resurrect the old dedup keys.
+    if (-not (Test-Path -LiteralPath $StateDir)) {
+        New-Item -ItemType Directory -Force -Path $StateDir | Out-Null
+    }
+    '{}' | Set-Content -LiteralPath $StatePath -Encoding utf8NoBOM
 }
 
 # Load deduplication state (prune entries older than 24 hours)

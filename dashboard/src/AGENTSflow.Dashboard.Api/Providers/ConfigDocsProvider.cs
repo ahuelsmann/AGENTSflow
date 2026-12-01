@@ -9,11 +9,14 @@ namespace AGENTSflow.Dashboard.Api.Providers;
 /// Strictly allow-listed, read-only provider for AGENTSflow configuration files and MOBAflow instructions.
 /// Never accesses files outside predefined Markdown catalogs or files blocked by <see cref="PathWhitelistGuard"/>;
 /// every catalog entry and read is confined to the repository root via
-/// <see cref="PathWhitelistGuard.IsAllowedContainedFilePath"/> (no symlink/junction segments, bounded size).
+/// <see cref="PathWhitelistGuard.IsAllowedContainedFilePath"/> (no symlink/junction segments, bounded size),
+/// catalog directories are verified with <see cref="PathWhitelistGuard.IsAllowedContainedDirectoryPath"/> before
+/// enumeration, and reads verify the opened handle and enforce a streaming byte cap.
 /// </summary>
 public sealed class ConfigDocsProvider
 {
     private const int MaxContentCharacters = 512 * 1024;
+    private static readonly UTF8Encoding Utf8NoBomLenient = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: false);
 
     public Task<ConfigDocsCatalogResponse> GetCatalogAsync(
         ResolvedDashboardPaths paths,
@@ -72,7 +75,7 @@ public sealed class ConfigDocsProvider
             return Task.FromResult<ConfigDocContentResponse?>(null);
         }
 
-        var raw = ReadBoundedUtf8(match.FullPath, PathWhitelistGuard.DefaultMaxContainedFileBytes);
+        var raw = ReadBoundedUtf8(match.FullPath, repoRoot, PathWhitelistGuard.DefaultMaxContainedFileBytes);
         if (raw is null)
         {
             return Task.FromResult<ConfigDocContentResponse?>(null);
@@ -99,19 +102,71 @@ public sealed class ConfigDocsProvider
     }
 
     /// <summary>
-    /// Reads a UTF-8 file but returns <see langword="null"/> when the opened handle exceeds <paramref name="maxBytes"/>,
-    /// so a file grown between validation and read is never served unbounded.
+    /// Opens the file, verifies the OPENED handle (canonical final path inside <paramref name="repoRoot"/>, regular
+    /// single-link non-reparse file) to close the check-to-open swap window, then reads at most
+    /// <paramref name="maxBytes"/> bytes. Returns <see langword="null"/> on any verification failure, I/O error, or
+    /// when the file holds more than <paramref name="maxBytes"/> bytes at read time (post-open growth included).
     /// </summary>
-    private static string? ReadBoundedUtf8(string fullPath, long maxBytes)
+    private static string? ReadBoundedUtf8(string fullPath, string repoRoot, long maxBytes)
     {
-        using var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-        if (stream.Length > maxBytes)
+        try
+        {
+            using var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (!PathWhitelistGuard.IsOpenedFileHandleContained(stream.SafeFileHandle, repoRoot))
+            {
+                return null;
+            }
+
+            return ReadBoundedUtf8(stream, maxBytes);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Reads from <paramref name="stream"/> in chunks with a hard cap of <paramref name="maxBytes"/> + 1 bytes and
+    /// decodes the bounded buffer as UTF-8 (a leading UTF-8 BOM is dropped). Never trusts the stream's reported length,
+    /// so a stream that keeps growing is cut off as soon as it exceeds the cap and <see langword="null"/> is returned.
+    /// </summary>
+    internal static string? ReadBoundedUtf8(Stream stream, long maxBytes)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        if (maxBytes < 0 || maxBytes >= Array.MaxLength)
         {
             return null;
         }
 
-        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-        return reader.ReadToEnd();
+        var buffer = new byte[(int)Math.Min(81_920, maxBytes + 1)];
+        using var bounded = new MemoryStream();
+        long total = 0;
+        while (true)
+        {
+            var request = (int)Math.Min(buffer.Length, maxBytes + 1 - total);
+            var read = stream.Read(buffer, 0, request);
+            if (read <= 0)
+            {
+                break;
+            }
+
+            total += read;
+            if (total > maxBytes)
+            {
+                return null;
+            }
+
+            bounded.Write(buffer, 0, read);
+        }
+
+        var bytes = bounded.GetBuffer().AsSpan(0, (int)bounded.Length);
+        ReadOnlySpan<byte> utf8Bom = [0xEF, 0xBB, 0xBF];
+        if (bytes.StartsWith(utf8Bom))
+        {
+            bytes = bytes[utf8Bom.Length..];
+        }
+
+        return Utf8NoBomLenient.GetString(bytes);
     }
 
     private static string NormalizeScope(string scope)
@@ -131,7 +186,9 @@ public sealed class ConfigDocsProvider
         var repo = "ahuelsmann/AGENTSflow";
         var root = paths.AgentsFlowRepoPath;
         var entries = new List<CatalogEntry>();
-        if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root))
+        if (string.IsNullOrWhiteSpace(root) ||
+            !Directory.Exists(root) ||
+            !PathWhitelistGuard.IsAllowedContainedDirectoryPath(root, root))
         {
             return (repo, root, entries);
         }
@@ -170,7 +227,9 @@ public sealed class ConfigDocsProvider
         string group)
     {
         var dir = Path.Combine(repoRoot, relativeDir);
-        if (!Directory.Exists(dir))
+        // Containment + reparse-free ancestry is verified BEFORE enumeration, so a junctioned catalog directory is
+        // never even listed.
+        if (!Directory.Exists(dir) || !PathWhitelistGuard.IsAllowedContainedDirectoryPath(dir, repoRoot))
         {
             return;
         }
@@ -197,7 +256,7 @@ public sealed class ConfigDocsProvider
         string repoRoot)
     {
         var skillsDir = Path.Combine(repoRoot, "skills");
-        if (!Directory.Exists(skillsDir))
+        if (!Directory.Exists(skillsDir) || !PathWhitelistGuard.IsAllowedContainedDirectoryPath(skillsDir, repoRoot))
         {
             return;
         }
@@ -207,7 +266,7 @@ public sealed class ConfigDocsProvider
                      .OrderBy(d => Path.GetFileName(d), StringComparer.OrdinalIgnoreCase))
         {
             var skillName = Path.GetFileName(subDir);
-            if (skillName.StartsWith('.'))
+            if (skillName.StartsWith('.') || !PathWhitelistGuard.IsAllowedContainedDirectoryPath(subDir, repoRoot))
             {
                 continue;
             }

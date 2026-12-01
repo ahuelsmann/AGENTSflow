@@ -39,7 +39,7 @@ public sealed class SafetyScriptTests
         git.Run(flow, "checkout", "main");
         git.Run(flow, "merge", "--ff-only", "feature/merged");
 
-        // Genuinely merged (patch-equivalence): cherry-picked onto main under a different SHA.
+        // Patch-equivalent only (cherry-picked onto main under a different SHA): NOT ancestry-integrated -> preserved.
         git.Run(flow, "checkout", "-b", "feature/cherry");
         git.Commit(flow, "cherry.txt", "cherry");
         git.Run(flow, "checkout", "main");
@@ -115,17 +115,115 @@ public sealed class SafetyScriptTests
         Assert.True(Directory.Exists(unmergedWorktree), result.StdOut);
         Assert.True(File.Exists(Path.Combine(unmergedWorktree, "wt13.txt")));
 
-        // Pruned: genuinely integrated heads (ancestry and patch-equivalence).
+        // Preserved: patch-equivalence (git cherry) is no longer accepted as integration proof.
+        Assert.Contains("feature/cherry", branches);
+
+        // Pruned: genuinely integrated heads (strict ancestry only), deleted via 'git branch -d'.
         Assert.DoesNotContain("feature/merged", branches);
-        Assert.DoesNotContain("feature/cherry", branches);
         Assert.DoesNotContain("feature/wt-merged", branches);
         Assert.False(Directory.Exists(mergedWorktree), result.StdOut);
         Assert.Contains("main", branches);
 
         Assert.Contains("ancestor-of-origin/main", result.StdOut, StringComparison.Ordinal);
-        Assert.Contains("patch-equivalent-to-origin/main", result.StdOut, StringComparison.Ordinal);
+        Assert.DoesNotContain("patch-equivalent", result.StdOut, StringComparison.Ordinal);
         Assert.DoesNotContain("merged-pr-match", result.StdOut, StringComparison.Ordinal);
         Assert.DoesNotContain("merged-pr-tag", result.StdOut, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RepoHygiene_PreservesPatchEquivalentBranchWithLocalMergeResolution_DetachedWorktree_AndLaggingLocalMain()
+    {
+        var pwsh = ResolvePwshPath();
+        if (pwsh is null || !GitAvailable())
+        {
+            return;
+        }
+
+        using var sandbox = new ScriptSandbox("hygiene-strict");
+        var scriptPath = sandbox.CopyScript("Invoke-RepoHygiene.ps1");
+        var git = new GitRunner(sandbox.GitConfigPath);
+
+        var remote = Path.Combine(sandbox.Root, "remote.git");
+        var flow = Path.Combine(sandbox.Root, "MOBAflow");
+        Directory.CreateDirectory(remote);
+        Directory.CreateDirectory(flow);
+        git.Run(remote, "init", "--bare", "-b", "main");
+        git.Run(flow, "init", "-b", "main");
+        git.Commit(flow, "base.txt", "base");
+        git.Run(flow, "remote", "add", "origin", remote);
+
+        // feature/evil-merge: a commit cherry-picked onto main (patch-equivalent), PLUS a local merge of a side branch
+        // (itself patch-equivalent to main) whose merge commit adds content that exists nowhere on main. 'git cherry'
+        // skips merge commits and reports only '-' lines, so the old proof would have pruned the branch and lost
+        // the merge resolution.
+        git.Run(flow, "checkout", "-b", "feature/evil-merge");
+        git.Commit(flow, "feature.txt", "feature work");
+        git.Run(flow, "checkout", "-b", "side", "main");
+        git.Commit(flow, "side.txt", "side work");
+        git.Run(flow, "checkout", "main");
+        git.Commit(flow, "main-only.txt", "main diverges");
+        git.Run(flow, "cherry-pick", "feature/evil-merge");
+        git.Run(flow, "cherry-pick", "side");
+        git.Run(flow, "checkout", "feature/evil-merge");
+        git.Run(flow, "merge", "--no-ff", "--no-commit", "side");
+        File.WriteAllText(Path.Combine(flow, "resolution.txt"), "local merge resolution that main never received\n");
+        git.Run(flow, "add", "--", "resolution.txt");
+        git.Run(flow, "commit", "-m", "local merge resolution");
+        var evilMergeSha = git.Run(flow, "rev-parse", "HEAD").Trim();
+        var cherryOutput = git.Run(flow, "cherry", "main", "feature/evil-merge");
+        Assert.NotEmpty(cherryOutput.Trim());
+        Assert.DoesNotContain("+", cherryOutput, StringComparison.Ordinal); // Proves the old proof would have pruned it.
+        git.Run(flow, "checkout", "main");
+        git.Run(flow, "branch", "-D", "side"); // Test setup only; the side commit stays reachable via the merge.
+        git.Run(flow, "push", "origin", "main");
+
+        // Detached worktree at an integrated SHA (ancestor of origin/main) -> must be preserved (detached-head).
+        var integratedSha = git.Run(flow, "rev-parse", "main~1").Trim();
+        var detachedWorktree = Path.Combine(sandbox.Root, "wt-detached");
+        git.Run(flow, "worktree", "add", "--detach", detachedWorktree, integratedSha);
+
+        // feature/remote-only is integrated into origin/main, but local main lags behind -> preserved until local
+        // main fast-forwards (git branch -d judges "merged" against the local repository).
+        git.Run(flow, "checkout", "-b", "feature/remote-only");
+        git.Commit(flow, "remote-only.txt", "remote only");
+        var remoteOnlySha = git.Run(flow, "rev-parse", "HEAD").Trim();
+        git.Run(flow, "push", "origin", "feature/remote-only:main");
+        git.Run(flow, "checkout", "main");
+
+        var harness = """
+            function Resolve-DnsName { return [pscustomobject]@{ Name = 'github.com' } }
+            function gh { $global:LASTEXITCODE = 0; return '[]' }
+            & $env:TARGET_SCRIPT -MobaFlowPath $env:FLOW_PATH -AgentsFlowPath $env:AGENTS_PATH -Json
+            exit 0
+            """;
+
+        var result = sandbox.RunHarness(pwsh, scriptPath, harness, new Dictionary<string, string>
+        {
+            ["FLOW_PATH"] = flow,
+            ["AGENTS_PATH"] = Path.Combine(sandbox.Root, "AGENTSflow-absent"),
+            ["GIT_CONFIG_GLOBAL"] = sandbox.GitConfigPath,
+            ["GIT_CONFIG_NOSYSTEM"] = "1"
+        });
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal(remoteOnlySha, git.Run(flow, "rev-parse", "refs/remotes/origin/main").Trim());
+
+        // Patch-equivalent commit + local merge resolution: preserved with its exact SHA.
+        Assert.Equal(evilMergeSha, git.Run(flow, "rev-parse", "refs/heads/feature/evil-merge").Trim());
+        Assert.Contains("unmerged-local-branch", result.StdOut, StringComparison.Ordinal);
+        Assert.DoesNotContain("patch-equivalent", result.StdOut, StringComparison.Ordinal);
+
+        // Detached worktree: still registered and on disk.
+        Assert.True(Directory.Exists(detachedWorktree), result.StdOut);
+        Assert.Contains(
+            "wt-detached",
+            git.Run(flow, "worktree", "list", "--porcelain"),
+            StringComparison.Ordinal);
+        Assert.Contains("detached-head", result.StdOut, StringComparison.Ordinal);
+
+        // Integrated on origin/main but not yet on local main: preserved.
+        Assert.Equal(remoteOnlySha, git.Run(flow, "rev-parse", "refs/heads/feature/remote-only").Trim());
+        Assert.Contains("local-main-behind-remote", result.StdOut, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -213,6 +311,83 @@ public sealed class SafetyScriptTests
         var alertLog = Path.Combine(localAppData, "AGENTSflow", "watchdog-alerts.log");
         Assert.True(File.Exists(alertLog));
         Assert.Contains("SwarmBusCliMissing", File.ReadAllText(alertLog), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("missing", "SwarmBusCliMissing")]
+    [InlineData("corrupt", "SwarmBusCliUnhealthy")]
+    [InlineData("nonzero", "SwarmBusCliUnhealthy")]
+    public void SwarmWatchdog_FailsClosedBeforeResetEventStateHygieneAndBoardActions(string cliVariant, string expectedAlert)
+    {
+        var pwsh = ResolvePwshPath();
+        if (pwsh is null)
+        {
+            return;
+        }
+
+        if (cliVariant == "nonzero" && !OperatingSystem.IsWindows())
+        {
+            return; // Uses the always-present whoami.exe as a valid binary that rejects the CLI arguments.
+        }
+
+        using var sandbox = new ScriptSandbox($"watchdog-{cliVariant}");
+        var scriptPath = sandbox.CopyScript("Invoke-SwarmWatchdog.ps1");
+        var markerPath = Path.Combine(sandbox.Root, "side-effects.log");
+
+        // Stand-in hygiene script next to the watchdog: running it at all is a detectable side effect.
+        File.WriteAllText(
+            Path.Combine(sandbox.Root, "scripts", "Invoke-RepoHygiene.ps1"),
+            "Add-Content -LiteralPath $env:MARKER_PATH -Value 'HYGIENE'\n'{}'\n");
+
+        var localAppData = Path.Combine(sandbox.Root, "localappdata");
+        var stateDir = Path.Combine(localAppData, "AGENTSflow");
+        Directory.CreateDirectory(stateDir);
+        var statePath = Path.Combine(stateDir, "watchdog-state.json");
+        var originalState = $"{{\"CiOrSonarFailed:pr-1\":\"{DateTimeOffset.UtcNow:O}\"}}";
+        File.WriteAllText(statePath, originalState);
+        var originalStateBytes = File.ReadAllBytes(statePath);
+
+        var publishedExe = Path.Combine(stateDir, "bin", "AGENTSflow.SwarmBus.Mcp", "AGENTSflow.SwarmBus.Mcp.exe");
+        switch (cliVariant)
+        {
+            case "corrupt":
+                Directory.CreateDirectory(Path.GetDirectoryName(publishedExe)!);
+                File.WriteAllBytes(publishedExe, [0x4D, 0x5A, 0x00, 0x13, 0x37, 0xDE, 0xAD, 0xBE, 0xEF]);
+                break;
+            case "nonzero":
+                Directory.CreateDirectory(Path.GetDirectoryName(publishedExe)!);
+                File.Copy(Path.Combine(Environment.SystemDirectory, "whoami.exe"), publishedExe);
+                break;
+        }
+
+        var harness = """
+            function node { Add-Content -LiteralPath $env:MARKER_PATH -Value ('NODE ' + ($args -join ' ')); $global:LASTEXITCODE = 0 }
+            function gh { Add-Content -LiteralPath $env:MARKER_PATH -Value ('GH ' + ($args -join ' ')); $global:LASTEXITCODE = 1; return $null }
+            function Invoke-RestMethod { Add-Content -LiteralPath $env:MARKER_PATH -Value 'REST'; throw 'offline' }
+            & $env:TARGET_SCRIPT -ResetEventState -SyncQueue -DispatchEvents -AutoHealBoard -Json
+            exit $LASTEXITCODE
+            """;
+
+        var result = sandbox.RunHarness(pwsh, scriptPath, harness, new Dictionary<string, string>
+        {
+            ["LOCALAPPDATA"] = localAppData,
+            ["MARKER_PATH"] = markerPath,
+            ["AGENTSFLOW_SWARM_BUS_V2_DB"] = Path.Combine(sandbox.Root, "probe", "swarm-bus-v2.db")
+        });
+
+        Assert.Equal(2, result.ExitCode);
+        Assert.Contains("\"FailClosed\": true", result.StdOut, StringComparison.Ordinal);
+        Assert.Contains("ERROR:", result.StdOut, StringComparison.Ordinal);
+
+        // -ResetEventState did NOT run: the existing dedup state is byte-for-byte untouched.
+        Assert.Equal(originalStateBytes, File.ReadAllBytes(statePath));
+
+        // Hygiene, gh board calls, REST and node never ran.
+        Assert.False(File.Exists(markerPath), File.Exists(markerPath) ? File.ReadAllText(markerPath) : string.Empty);
+
+        var alertLog = Path.Combine(stateDir, "watchdog-alerts.log");
+        Assert.True(File.Exists(alertLog));
+        Assert.Contains(expectedAlert, File.ReadAllText(alertLog), StringComparison.Ordinal);
     }
 
     [Fact]
