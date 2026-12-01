@@ -59,6 +59,8 @@ Project-specific build and validation rules live with the product code. `Claude 
 
 Read the [AGENTSflow agent workflow manifesto](manifest.md) for the active principles and use the [small-batch delivery guide](docs/delivery-workflow.md) for the hierarchy, risk classes (`H`/`M`/`L`), Tri-Family rounds and direct-to-`main` gates. The [Omni-Entry protocol](docs/omni-entry-virtual-masters.md) describes the `SwarmBus v2.2` lifecycle.
 
+For repository work, see the [agent instructions](AGENTS.md) and [architecture decision records](docs/adr/README.md), including the review round limits.
+
 - [Versioned agent and rule backups](agents/README.md) for Antigravity and Claude Code
 - [Allowed AI models](docs/allowed-models.md) — binding allowlist of permitted models across Codex, Claude Code, and Antigravity
 - [Hygiene & zero-token automation](docs/hygiene-and-automation.md) — lossless worktree/branch pruning (`Invoke-RepoHygiene.ps1`) and zero-token Kanban/PR watchdog (`Invoke-SwarmWatchdog.ps1`)

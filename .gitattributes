@@ -1,0 +1,18 @@
+# Match existing working-tree line endings and normalize text in Git.
+* text=auto eol=crlf
+*.sh text eol=lf
+
+# Keep binary artifacts byte-for-byte.
+*.db binary
+*.sqlite binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.dll binary
+*.exe binary
+*.woff2 binary

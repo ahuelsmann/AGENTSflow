@@ -1,0 +1,13 @@
+# Architecture decision records
+
+Reserve the next four-digit ADR number and add a record with its status, context, decision and consequences.
+Keep the filename and number stable. Mark any superseded record and its index entry `Superseded by ADR-XXXX`,
+link both to the replacement, and link back from the replacement to leave a traceable decision history.
+
+| Decision | Status |
+| --- | --- |
+| [ADR-0001: Sessionless Tri-Family and Smart-Council](0001-sessionless-tri-family-and-smart-council.md) | Accepted |
+| [ADR-0002: PR-free worktree slices and round breaker](0002-pr-free-worktree-slices-and-round-breaker.md) | Accepted |
+| [ADR-0003: .NET SwarmBus v2.2 as the single source of truth](0003-dotnet-swarmbus-v2-single-source-of-truth.md) | Accepted |
+
+See [AGENTS.md](../../AGENTS.md) for operating instructions and the [manifesto](../../manifest.md) for guiding principles.
