@@ -21,6 +21,9 @@
     <NuGetAuditMode>all</NuGetAuditMode>
     <WarningsAsErrors>$(WarningsAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsAsErrors>
 
+    <!-- Isolate nested git worktrees under artifacts/worktrees/<slug> from parent .globalconfig upward discovery. -->
+    <DiscoverGlobalAnalyzerConfigFiles>false</DiscoverGlobalAnalyzerConfigFiles>
+
     <!-- Fast Inner-Loop Defaults (overridden in Release below) -->
     <RunAnalyzersDuringBuild>false</RunAnalyzersDuringBuild>
     <RunAnalyzersDuringLiveAnalysis>true</RunAnalyzersDuringLiveAnalysis>
@@ -50,4 +53,8 @@
     <!-- Public/internal surface is not exhaustively XML-documented; keep Release strict without blocking on CS1591/CS1573. -->
     <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
   </PropertyGroup>
+
+  <ItemGroup>
+    <EditorConfigFiles Include="$(MSBuildThisFileDirectory).globalconfig" Condition="Exists('$(MSBuildThisFileDirectory).globalconfig')" />
+  </ItemGroup>
 </Project>
