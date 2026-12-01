@@ -1,0 +1,283 @@
+name: Quality
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Pull requests cancel superseded runs on the same branch. Main pushes and manual dispatches each get a
+  # run-specific group so an intermediate main push is never dropped before validation.
+  group: quality-${{ github.event_name == 'pull_request' && github.ref || format('{0}-{1}', github.event_name, github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  docs-and-scripts:
+    name: Docs, Scripts & Config (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Check whitespace, conflict markers, and line endings
+        shell: pwsh
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+
+          git rev-parse --verify HEAD~1 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            git diff --check HEAD~1..HEAD
+            if ($LASTEXITCODE -ne 0) {
+              throw 'git diff --check HEAD~1..HEAD detected whitespace errors or conflict markers.'
+            }
+          }
+
+          $conflictHits = @(git grep -n -I -E '^(<<<<<<< |>>>>>>> )')
+          if ($LASTEXITCODE -eq 0 -and $conflictHits.Count -gt 0) {
+            $conflictHits | ForEach-Object { Write-Host $_ }
+            throw 'Tracked files contain unresolved Git merge-conflict markers.'
+          }
+          if ($LASTEXITCODE -gt 1) {
+            throw "git grep failed with exit code $LASTEXITCODE."
+          }
+
+          $eolLines = @(git -c core.quotePath=false ls-files --cached --others --exclude-standard --eol)
+          if ($LASTEXITCODE -ne 0) {
+            throw "git ls-files --eol failed with exit code $LASTEXITCODE."
+          }
+
+          $failures = [System.Collections.Generic.List[string]]::new()
+          foreach ($entry in $eolLines) {
+            if ($entry -notmatch '^i/(?<index>\S*)\s+w/(?<working>\S*)\s+attr/(?<attributes>[^\t]*)\t(?<name>.+)$') {
+              throw "Unexpected git ls-files --eol entry: $entry"
+            }
+            $name = $Matches.name
+            $index = $Matches.index
+            $working = $Matches.working
+            $attributes = $Matches.attributes
+            if ($attributes -match '(^|\s)-text(\s|$)' -or $working -eq '-text' -or $index -eq '-text') {
+              continue
+            }
+            if (-not (Test-Path -LiteralPath $name -PathType Leaf)) {
+              continue
+            }
+            if ($index -notin @('', 'none', 'lf')) {
+              $failures.Add("$name (index eol '$index'; expected 'lf')")
+            }
+            $expected = if ($attributes -match '(^|\s)eol=(lf|crlf)(\s|$)') { $Matches[2] } else { 'crlf' }
+            if ($working -notin @('', 'none', $expected)) {
+              $failures.Add("$name (working-tree eol '$working'; expected '$expected')")
+            }
+          }
+
+          if ($failures.Count -gt 0) {
+            $failures | ForEach-Object { Write-Host "Line-ending violation: $_" }
+            throw "$($failures.Count) file(s) violated .gitattributes line-ending rules."
+          }
+
+      - name: Parse PowerShell scripts via AST
+        shell: pwsh
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+
+          foreach ($script in (git ls-files -- '*.ps1' '*.psm1' '*.psd1')) {
+            $parseErrors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile(
+              (Join-Path $PWD.Path $script), [ref]$null, [ref]$parseErrors)
+            if ($parseErrors) { throw "$script`n$($parseErrors -join "`n")" }
+          }
+
+      - name: Verify relative Markdown links and anchors
+        shell: pwsh
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+
+          $anchorCache = @{}
+          function Get-MarkdownAnchors([string]$FilePath) {
+            if ($anchorCache.ContainsKey($FilePath)) {
+              return $anchorCache[$FilePath]
+            }
+            $anchors = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+            $raw = [System.IO.File]::ReadAllText($FilePath)
+            $rendered = (ConvertFrom-Markdown -LiteralPath $FilePath).Html
+            foreach ($attr in [regex]::Matches($rendered, '(?i)\b(?:id|name)="([^"]+)"')) {
+              [void]$anchors.Add([System.Net.WebUtility]::HtmlDecode($attr.Groups[1].Value))
+            }
+            $withoutFences = [regex]::Replace($raw, '(?ms)^\s*(```|~~~).*?^\s*\1', '')
+            $slugCounts = @{}
+            foreach ($heading in [regex]::Matches($withoutFences, '(?m)^#{1,6}\s+(.+?)\s*#*\s*$')) {
+              $text = $heading.Groups[1].Value
+              $text = [regex]::Replace($text, '!\[([^\]]*)\]\([^)]*\)', '$1')
+              $text = [regex]::Replace($text, '\[([^\]]+)\]\([^)]*\)', '$1')
+              $text = $text.Replace('`', '')
+              $slug = [regex]::Replace($text.ToLowerInvariant(), '[^\p{L}\p{M}\p{N}\p{Pc}\- ]', '') -replace ' ', '-'
+              if ($slugCounts.ContainsKey($slug)) {
+                $slugCounts[$slug]++
+                [void]$anchors.Add("$slug-$($slugCounts[$slug])")
+              } else {
+                $slugCounts[$slug] = 0
+                [void]$anchors.Add($slug)
+              }
+            }
+            $anchorCache[$FilePath] = $anchors
+            return $anchors
+          }
+
+          foreach ($file in (git ls-files --cached --others --exclude-standard -- '*.md')) {
+            if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { continue }
+            $fullFile = (Get-Item -LiteralPath $file).FullName
+            $html = (ConvertFrom-Markdown -LiteralPath $file).Html
+            foreach ($match in [regex]::Matches($html, '(?i)\b(?:href|src)="([^"]+)"')) {
+              $url = [System.Net.WebUtility]::HtmlDecode($match.Groups[1].Value)
+              if ($url.StartsWith('#')) {
+                $fragment = [uri]::UnescapeDataString($url.Substring(1))
+                if ($fragment.Length -gt 0 -and -not (Get-MarkdownAnchors $fullFile).Contains($fragment)) {
+                  throw "Broken anchor link in ${file}: $url"
+                }
+                continue
+              }
+              if ($url -match '^(?:[a-z][a-z0-9+.-]*:|/|#|\?)') { continue }
+              $target = [uri]::UnescapeDataString(($url -split '[?#]', 2)[0])
+              $directory = Split-Path -Parent (Get-Item -LiteralPath $file).FullName
+              if (-not (Test-Path -LiteralPath (Join-Path $directory $target))) {
+                throw "Broken relative link in ${file}: $url"
+              }
+              $parts = $url -split '#', 2
+              $resolved = [System.IO.Path]::GetFullPath((Join-Path $directory $target))
+              if ($parts.Length -eq 2 -and $parts[1].Length -gt 0 -and $resolved.EndsWith('.md', [System.StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $resolved -PathType Leaf)) {
+                $fragment = [uri]::UnescapeDataString($parts[1])
+                if (-not (Get-MarkdownAnchors $resolved).Contains($fragment)) {
+                  throw "Broken relative anchor link in ${file}: $url"
+                }
+              }
+            }
+          }
+
+      - name: Validate JSON presets and schemas (UTF-8)
+        shell: pwsh
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+
+          $utf8Strict = [System.Text.UTF8Encoding]::new($false, $true)
+          $jsonFiles = @(git ls-files -- 'presets/*.json' 'schemas/*.json')
+          if ($jsonFiles.Count -eq 0) {
+            throw 'Expected tracked JSON files under presets/ and schemas/, but none matched.'
+          }
+          foreach ($jsonFile in $jsonFiles) {
+            $fullPath = Join-Path $PWD.Path $jsonFile
+            $bytes = [System.IO.File]::ReadAllBytes($fullPath)
+            if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
+              throw "UTF-8 BOM is not allowed in $jsonFile."
+            }
+            $content = $utf8Strict.GetString($bytes)
+            $document = [System.Text.Json.JsonDocument]::Parse($content)
+            $document.Dispose()
+          }
+
+  dotnet:
+    name: .NET Build & Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      DOTNET_CLI_UI_LANGUAGE: en
+      DOTNET_NOLOGO: '1'
+      DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Restore solution
+        shell: pwsh
+        run: dotnet restore dashboard/AGENTSflow.Dashboard.slnx
+
+      - name: Audit NuGet packages for vulnerabilities
+        shell: pwsh
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+
+          $output = dotnet list dashboard/AGENTSflow.Dashboard.slnx package --include-transitive --vulnerable | Out-String
+          Write-Host $output
+          if ($LASTEXITCODE -ne 0) {
+            throw "dotnet list package failed with exit code $LASTEXITCODE."
+          }
+          if ($output -match 'has the following vulnerable packages') {
+            throw 'Vulnerable NuGet packages were reported.'
+          }
+
+      - name: Build solution (Release)
+        shell: pwsh
+        run: >-
+          dotnet build dashboard/AGENTSflow.Dashboard.slnx
+          -c Release
+          --no-restore
+          -p:AnalysisMode=All
+          -p:EnforceCodeStyleInBuild=true
+          -p:TreatWarningsAsErrors=true
+          -p:NuGetAuditMode=all
+
+      - name: Test solution (Release)
+        shell: pwsh
+        run: dotnet test dashboard/AGENTSflow.Dashboard.slnx -c Release --no-build --verbosity normal
+
+  web:
+    name: Dashboard Web (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: dashboard/src/AGENTSflow.Dashboard.Web/package-lock.json
+
+      - name: Install dependencies
+        run: npm --prefix dashboard/src/AGENTSflow.Dashboard.Web ci
+
+      - name: Audit npm packages
+        run: npm --prefix dashboard/src/AGENTSflow.Dashboard.Web audit --audit-level=high
+
+      - name: Lint frontend
+        run: npm --prefix dashboard/src/AGENTSflow.Dashboard.Web run lint
+
+      - name: Run frontend unit tests
+        run: npm --prefix dashboard/src/AGENTSflow.Dashboard.Web test
+
+      - name: Build production bundle
+        run: npm --prefix dashboard/src/AGENTSflow.Dashboard.Web run build
