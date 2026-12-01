@@ -165,6 +165,118 @@ public static class PathWhitelistGuard
     }
 
     /// <summary>
+    /// Default upper bound (2 MiB) for files served through <see cref="IsAllowedContainedFilePath"/>.
+    /// </summary>
+    public const long DefaultMaxContainedFileBytes = 2 * 1024 * 1024;
+
+    /// <summary>
+    /// Returns true only when <paramref name="filePath"/> is an existing, non-credential regular file of at most
+    /// <paramref name="maxBytes"/> bytes that resolves strictly inside <paramref name="allowedRootPath"/>, and neither
+    /// the root, any intermediate directory segment, nor the file itself is a reparse point (symlink/junction).
+    /// Fails closed on any null/empty/NUL input or I/O error.
+    /// </summary>
+    public static bool IsAllowedContainedFilePath(
+        string? filePath,
+        string? allowedRootPath,
+        long maxBytes = DefaultMaxContainedFileBytes)
+    {
+        if (string.IsNullOrWhiteSpace(filePath) ||
+            string.IsNullOrWhiteSpace(allowedRootPath) ||
+            filePath.Contains('\0', StringComparison.Ordinal) ||
+            allowedRootPath.Contains('\0', StringComparison.Ordinal) ||
+            maxBytes < 0)
+        {
+            return false;
+        }
+
+        if (!IsAllowedFilePath(filePath))
+        {
+            return false;
+        }
+
+        string fullRoot;
+        string fullFile;
+        try
+        {
+            fullRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(allowedRootPath.Trim()));
+            fullFile = Path.GetFullPath(filePath.Trim());
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+
+        var rootWithSeparator = Path.EndsInDirectorySeparator(fullRoot)
+            ? fullRoot
+            : fullRoot + Path.DirectorySeparatorChar;
+        var comparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+
+        // Strict containment: the file must live below the root (never equal to it), on a separator boundary.
+        if (fullFile.Length <= rootWithSeparator.Length ||
+            !fullFile.StartsWith(rootWithSeparator, comparison))
+        {
+            return false;
+        }
+
+        var relative = fullFile[rootWithSeparator.Length..];
+
+        // Reject NTFS alternate data streams ("file.md:stream") and any residual traversal segments.
+        if (OperatingSystem.IsWindows() && relative.Contains(':', StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var segments = relative.Split(
+            [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
+            StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Length == 0 ||
+            segments.Any(s => string.Equals(s, "..", StringComparison.Ordinal) || string.Equals(s, ".", StringComparison.Ordinal)))
+        {
+            return false;
+        }
+
+        try
+        {
+            var rootInfo = new DirectoryInfo(fullRoot);
+            if (!rootInfo.Exists || IsReparsePointOrLink(rootInfo))
+            {
+                return false;
+            }
+
+            var current = fullRoot;
+            for (var i = 0; i < segments.Length - 1; i++)
+            {
+                current = Path.Combine(current, segments[i]);
+                var segmentInfo = new DirectoryInfo(current);
+                if (!segmentInfo.Exists || IsReparsePointOrLink(segmentInfo))
+                {
+                    return false;
+                }
+            }
+
+            var fileInfo = new FileInfo(fullFile);
+            if (!fileInfo.Exists || IsReparsePointOrLink(fileInfo))
+            {
+                return false;
+            }
+
+            return fileInfo.Length <= maxBytes;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Security.SecurityException)
+        {
+            return false;
+        }
+    }
+
+    private static bool IsReparsePointOrLink(FileSystemInfo info)
+    {
+        info.Refresh();
+        return (info.Attributes & FileAttributes.ReparsePoint) != 0 || info.LinkTarget is not null;
+    }
+
+    /// <summary>
     /// Throws an <see cref="UnauthorizedAccessException"/> if the file path is forbidden.
     /// </summary>
     public static void ThrowIfForbidden(string? path)

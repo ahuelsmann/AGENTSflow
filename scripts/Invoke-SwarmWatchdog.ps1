@@ -76,6 +76,41 @@ if ($ResetEventState) {
     '{}' | Set-Content -LiteralPath $StatePath -Encoding utf8NoBOM
 }
 
+# SwarmBus v2.2 single source of truth: the watchdog talks ONLY to the .NET SwarmBus CLI (swarm-bus-v2.db).
+# The legacy Node bus (bus/mobai-swarm-bus.mjs -> v1 swarm-bus.db) is never invoked, so a missing .NET CLI can
+# never silently split queue/meta/message state across two databases (split-brain guard, #71).
+$mcpPublishedExe = Join-Path $LocalAppRoot "AGENTSflow\bin\AGENTSflow.SwarmBus.Mcp\AGENTSflow.SwarmBus.Mcp.exe"
+# Pre-#69 published binary (same swarm-bus-v2.db), read-compatible only until Publish-SwarmBusMcp.ps1 has been re-run.
+$legacyMcpPublishedExe = Join-Path $LocalAppRoot "MOBAdev\bin\AiSwarmX.SwarmBus.Mcp\AiSwarmX.SwarmBus.Mcp.exe"
+$mcpBuildExe = Join-Path $RepoDevRoot "dashboard\src\AGENTSflow.SwarmBus.Mcp\bin\Release\net10.0\AGENTSflow.SwarmBus.Mcp.exe"
+$activeMcpExe = @($mcpPublishedExe, $legacyMcpPublishedExe, $mcpBuildExe) |
+    Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } |
+    Select-Object -First 1
+
+if ([string]::IsNullOrWhiteSpace($activeMcpExe)) {
+    $failClosedMessage = "SwarmBus v2.2 .NET CLI (AGENTSflow.SwarmBus.Mcp.exe) not found (checked '$mcpPublishedExe', '$legacyMcpPublishedExe', '$mcpBuildExe'). " +
+        "Refusing to fall back to the legacy Node bus (mobai-swarm-bus.mjs / swarm-bus.db). Run scripts\Publish-SwarmBusMcp.ps1 and retry."
+    try {
+        if (-not (Test-Path -LiteralPath $StateDir)) {
+            New-Item -ItemType Directory -Force -Path $StateDir | Out-Null
+        }
+        Add-Content -LiteralPath $AlertLogPath -Value "[$([DateTimeOffset]::UtcNow.ToString("O"))] [SwarmBusCliMissing] [Watchdog] $failClosedMessage" -Encoding utf8NoBOM
+    }
+    catch {
+        Write-Verbose "Watchdog alert log write failed: $_"
+    }
+
+    if ($Json) {
+        [pscustomobject]@{
+            GeneratedAtUtc = [DateTimeOffset]::UtcNow.ToString("O")
+            FailClosed     = $true
+            Error          = $failClosedMessage
+        } | ConvertTo-Json -Depth 3
+    }
+    [Console]::Error.WriteLine("ERROR: $failClosedMessage")
+    exit 2
+}
+
 # Load deduplication state (prune entries older than 24 hours)
 $dispatchedKeys = [hashtable]::new([System.StringComparer]::OrdinalIgnoreCase)
 $pruneCutoffUtc = [DateTimeOffset]::UtcNow.AddHours(-24)
@@ -417,33 +452,16 @@ catch {
 }
 
 $readyIssues = @($boardItems | Where-Object { $_.Kind -eq "Issue" -and $_.GitHubState -eq "OPEN" -and $_.KanbanStatus -eq "Ready" })
-$rf30OpenInProgress = @($boardItems | Where-Object { $_.Kind -eq "Issue" -and $_.Number -eq 452 -and $_.GitHubState -eq "OPEN" -and $_.KanbanStatus -eq "In progress" }).Count -gt 0
 
 # 5. Re-plan trigger check & fail-safe work_queue / meta.code_wip sync
-$busScript = Join-Path $RepoDevRoot "bus\mobai-swarm-bus.mjs"
-$nodeCmd = Get-Command node -ErrorAction SilentlyContinue
 $codexExe = Join-Path $env:USERPROFILE ".codex\.sandbox-bin\codex.exe"
-$mcpPublishedExe = Join-Path $env:LOCALAPPDATA "AGENTSflow\bin\AGENTSflow.SwarmBus.Mcp\AGENTSflow.SwarmBus.Mcp.exe"
-# Pre-#69 published binary, used until Publish-SwarmBusMcp.ps1 has been re-run.
-$legacyMcpPublishedExe = Join-Path $env:LOCALAPPDATA "MOBAdev\bin\AiSwarmX.SwarmBus.Mcp\AiSwarmX.SwarmBus.Mcp.exe"
-if (-not (Test-Path -LiteralPath $mcpPublishedExe) -and (Test-Path -LiteralPath $legacyMcpPublishedExe)) {
-    $mcpPublishedExe = $legacyMcpPublishedExe
-}
-$mcpBuildExe = Join-Path $RepoDevRoot "dashboard\src\AGENTSflow.SwarmBus.Mcp\bin\Release\net10.0\AGENTSflow.SwarmBus.Mcp.exe"
-$useDotNetBus = [string]::IsNullOrWhiteSpace($env:AGENTSFLOW_SWARM_BUS_DB) -and [string]::IsNullOrWhiteSpace($env:MOBADEV_SWARM_BUS_DB) -and (
-    (Test-Path -LiteralPath $mcpPublishedExe) -or (Test-Path -LiteralPath $mcpBuildExe)
-)
-$activeMcpExe = if (Test-Path -LiteralPath $mcpPublishedExe) { $mcpPublishedExe } else { $mcpBuildExe }
-$busCliAvailable = $useDotNetBus -or ($nodeCmd -and (Test-Path -LiteralPath $busScript))
+# $activeMcpExe was resolved (fail-closed) at startup; there is no Node/v1 fallback.
+$busCliAvailable = $true
 
 function Invoke-SwarmBusCli {
     param([string[]]$CliArgs)
 
-    if ($useDotNetBus) {
-        return (& $activeMcpExe --cli @CliArgs --workspace-id mobaflow 2>$null)
-    }
-
-    return (& $nodeCmd.Source --no-warnings $busScript --cli @CliArgs 2>$null)
+    return (& $activeMcpExe --cli @CliArgs --workspace-id mobaflow 2>$null)
 }
 
 function Get-ObjectPropertyValue {
@@ -875,7 +893,6 @@ if ($DispatchEvents) {
     ($dispatchedKeys | ConvertTo-Json -Depth 4) | Set-Content -LiteralPath $StatePath -Encoding utf8NoBOM
 }
 
-$quietWindowOpenForRf30 = ($openCodePrCount -eq 0) -and $rf30OpenInProgress
 $readyIntakeAvailable = ($openCodePrCount -lt 3) -and ($readyIssues.Count -gt 0)
 $readyColumnOverloaded = $readyIssues.Count -gt 3
 
@@ -889,9 +906,6 @@ else {
 $recommendedPrompt = if ($failedChecksPrs.Count -gt 0) {
     $failSummary = ($failedChecksPrs | ForEach-Object { "#$($_.Number) ($($_.Failed -join '/'))" }) -join ", "
     "Fixe fehlgeschlagene Checks auf $failSummary und prüfe parallele Promotion/WIP."
-}
-elseif ($quietWindowOpenForRf30) {
-    "Das Quiet Window (0 offene PRs) ist offen: bitte führe die verbliebenen Code-Slices von #452 (RF-30 Test-Projekt-Split & Root-Namespaces) im Disjoint-Lock-Workflow bis zum Merge auf main durch."
 }
 elseif ($fastPathCandidates.Count -gt 0) {
     $prNums = ($fastPathCandidates | ForEach-Object { "#$($_.Number)" }) -join ", "
@@ -922,7 +936,6 @@ $report = [pscustomobject]@{
     NewEventsDispatched       = @($newEventsDispatched)
     AlertLogPath              = $AlertLogPath
     Signals                   = [pscustomobject]@{
-        QuietWindowOpenForRf30     = $quietWindowOpenForRf30
         FastPathOrReviewCandidates = @($fastPathCandidates)
         ReadyIntakeAvailable       = $readyIntakeAvailable
         ReadyColumnOverloaded      = $readyColumnOverloaded
@@ -961,7 +974,7 @@ else {
         Write-Host "Event Dispatcher -> NewEventsDispatchedCount=$($report.NewEventsDispatchedCount) | AlertLog=$AlertLogPath"
         $newEventsDispatched | ForEach-Object { Write-Host "  -> [$($_.EventType)] [$($_.RoutedTo)] $($_.EventKey)" }
     }
-    Write-Host "Signals -> QuietWindowOpenForRf30=$($report.Signals.QuietWindowOpenForRf30) | ReadyIntakeAvailable=$($report.Signals.ReadyIntakeAvailable) | ReadyOverloaded=$($report.Signals.ReadyColumnOverloaded) | FastPathCandidates=$($fastPathCandidates.Count)"
+    Write-Host "Signals -> ReadyIntakeAvailable=$($report.Signals.ReadyIntakeAvailable) | ReadyOverloaded=$($report.Signals.ReadyColumnOverloaded) | FastPathCandidates=$($fastPathCandidates.Count)"
     Write-Host "Next Recommended Owner : $($report.RecommendedOwner)"
     Write-Host "Next Kickoff Prompt    : $($report.RecommendedPrompt)"
 }

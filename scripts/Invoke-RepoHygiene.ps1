@@ -2,9 +2,11 @@
 .SYNOPSIS
     Lossless Git worktree and local branch hygiene for MOBAflow and AGENTSflow (zero LLM tokens).
 .DESCRIPTION
-    Safely removes only clean, provably merged/redundant worktrees and local branches.
-    Dirty worktrees, unmerged work, standing 'claude/review-from-start', 'main', and branches
-    backing open PRs are always preserved. Never deletes remote GitHub branches.
+    Safely removes only clean worktrees and local branches whose EXACT current commit SHA is proven to be
+    integrated into origin/main (or github/main) via Git ancestry or patch-equivalence (git cherry).
+    Branch names, PR numbers and merged-PR metadata are never accepted as proof. Dirty worktrees, unmerged
+    work, standing 'claude/review-from-start', 'main', and branches backing open PRs are always preserved.
+    Never deletes remote GitHub branches.
 #>
 [CmdletBinding()]
 param(
@@ -94,12 +96,10 @@ function Parse-WorktreePorcelain {
     return $items
 }
 
-function Get-RepoPrTruth {
+function Get-RepoOpenPrBranches {
     param([string]$RepoSlug)
+    # Open PR head branches are only used to PROTECT refs; merged-PR metadata is never used as deletion proof.
     $openBranches = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-    $mergedBranches = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-    $mergedHeadOids = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-    $mergedPrNumbers = [System.Collections.Generic.HashSet[int]]::new()
 
     try {
         $openRaw = & gh pr list --repo $RepoSlug --state open --limit 50 --json number,headRefName 2>$null
@@ -112,25 +112,96 @@ function Get-RepoPrTruth {
     }
     catch { }
 
-    try {
-        $mergedRaw = & gh pr list --repo $RepoSlug --state merged --limit 300 --json number,headRefName,headRefOid 2>$null
-        if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($mergedRaw)) {
-            $mergedList = $mergedRaw | ConvertFrom-Json
-            foreach ($pr in @($mergedList)) {
-                if ($pr.headRefName) { [void]$mergedBranches.Add("$($pr.headRefName)") }
-                if ($pr.headRefOid) { [void]$mergedHeadOids.Add("$($pr.headRefOid)") }
-                if ($pr.number) { [void]$mergedPrNumbers.Add([int]$pr.number) }
-            }
+    return , $openBranches
+}
+
+function Test-FullCommitSha {
+    param([string]$Value)
+    return (-not [string]::IsNullOrWhiteSpace($Value)) -and ($Value -cmatch '^(?:[0-9a-f]{40}|[0-9a-f]{64})$')
+}
+
+function Resolve-RemoteMainRef {
+    param([string]$RepoPath)
+    # Pin the integration target once per run so every proof compares against the same immutable commit.
+    foreach ($candidate in @("origin/main", "github/main")) {
+        $res = Invoke-GitSafe -RepoPath $RepoPath -GitArgs @("rev-parse", "--verify", "--quiet", "refs/remotes/$candidate^{commit}")
+        $sha = "$($res.Lines | Select-Object -First 1)".Trim()
+        if ($res.ExitCode -eq 0 -and (Test-FullCommitSha $sha)) {
+            return [pscustomobject]@{ Name = $candidate; Sha = $sha }
         }
     }
-    catch { }
+    return $null
+}
 
-    return [pscustomobject]@{
-        OpenBranches    = $openBranches
-        MergedBranches  = $mergedBranches
-        MergedHeadOids  = $mergedHeadOids
-        MergedPrNumbers = $mergedPrNumbers
+function Test-CommitIntegratedIntoMain {
+    <#
+        Lossless proof that the EXACT commit SHA is integrated into the pinned remote main commit:
+          1. ancestry: git merge-base --is-ancestor <sha> <main>   (exit 0 = ancestor, 1 = not, other = error)
+          2. patch-equivalence: git cherry <main> <sha> lists only '-' commits (zero '+' lines)
+        Branch names, PR numbers and merged-PR metadata are never accepted as proof. Any git error fails closed.
+    #>
+    param(
+        [string]$RepoPath,
+        [string]$CommitSha,
+        $RemoteMain
+    )
+
+    if ($null -eq $RemoteMain) {
+        return [pscustomobject]@{ Integrated = $false; Reason = "no-remote-main-ref" }
     }
+    if (-not (Test-FullCommitSha $CommitSha)) {
+        return [pscustomobject]@{ Integrated = $false; Reason = "invalid-commit-sha" }
+    }
+
+    $ancestry = Invoke-GitSafe -RepoPath $RepoPath -GitArgs @("merge-base", "--is-ancestor", $CommitSha, $RemoteMain.Sha)
+    if ($ancestry.ExitCode -eq 0) {
+        return [pscustomobject]@{ Integrated = $true; Reason = "ancestor-of-$($RemoteMain.Name)" }
+    }
+    if ($ancestry.ExitCode -ne 1) {
+        return [pscustomobject]@{ Integrated = $false; Reason = "ancestry-check-failed" }
+    }
+
+    $cherry = Invoke-GitSafe -RepoPath $RepoPath -GitArgs @("cherry", $RemoteMain.Sha, $CommitSha)
+    if ($cherry.ExitCode -ne 0) {
+        return [pscustomobject]@{ Integrated = $false; Reason = "cherry-check-failed" }
+    }
+
+    $cherryLines = @($cherry.Lines | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    $unexpected = @($cherryLines | Where-Object { $_ -cnotmatch '^[+-] (?:[0-9a-f]{40}|[0-9a-f]{64})$' })
+    $unmerged = @($cherryLines | Where-Object { $_.StartsWith("+", [System.StringComparison]::Ordinal) })
+    if ($cherryLines.Count -gt 0 -and $unexpected.Count -eq 0 -and $unmerged.Count -eq 0) {
+        return [pscustomobject]@{ Integrated = $true; Reason = "patch-equivalent-to-$($RemoteMain.Name)" }
+    }
+
+    return [pscustomobject]@{ Integrated = $false; Reason = "unmerged-commits-differ-from-main" }
+}
+
+function Get-CurrentRefSha {
+    param([string]$RepoPath, [string]$Ref)
+    $res = Invoke-GitSafe -RepoPath $RepoPath -GitArgs @("rev-parse", "--verify", "--quiet", "$Ref^{commit}")
+    $sha = "$($res.Lines | Select-Object -First 1)".Trim()
+    if ($res.ExitCode -eq 0 -and (Test-FullCommitSha $sha)) {
+        return $sha
+    }
+    return $null
+}
+
+function Get-CheckedOutBranches {
+    param([string]$RepoPath)
+    $checkedOut = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    $wtList = Parse-WorktreePorcelain -Lines (Invoke-GitSafe -RepoPath $RepoPath -GitArgs @("worktree", "list", "--porcelain")).Lines
+    foreach ($w in $wtList) {
+        if ($w.Branch -and $w.Branch -ne "(detached)") {
+            [void]$checkedOut.Add($w.Branch)
+        }
+    }
+
+    $headBranchRes = Invoke-GitSafe -RepoPath $RepoPath -GitArgs @("rev-parse", "--abbrev-ref", "HEAD")
+    $headBranch = ($headBranchRes.Lines | Select-Object -First 1)
+    if ($headBranch -and $headBranch -ne "HEAD") {
+        [void]$checkedOut.Add($headBranch)
+    }
+    return , $checkedOut
 }
 
 $githubOnline = Test-GitHubReachable
@@ -140,8 +211,8 @@ if (-not $DryRun) {
     foreach ($repo in @($MobaFlowPath, $AgentsFlowPath)) {
         if (Test-Path $repo) {
             if ($githubOnline) {
-                $null = Invoke-GitSafe -RepoPath $repo -GitArgs @("fetch", "-4", "origin", "--prune")
-                if ($LASTEXITCODE -eq 0) {
+                $fetchRes = Invoke-GitSafe -RepoPath $repo -GitArgs @("fetch", "-4", "origin", "--prune")
+                if ($fetchRes.ExitCode -eq 0) {
                     $syncNotes.Add("Fetched & pruned origin in $repo")
                 }
             }
@@ -150,28 +221,18 @@ if (-not $DryRun) {
     }
 }
 
-$flowTruth = if ($githubOnline) {
-    Get-RepoPrTruth -RepoSlug "ahuelsmann/MOBAflow"
+$flowOpenBranches = if ($githubOnline) {
+    Get-RepoOpenPrBranches -RepoSlug "ahuelsmann/MOBAflow"
 }
 else {
-    [pscustomobject]@{
-        OpenBranches    = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-        MergedBranches  = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-        MergedHeadOids  = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-        MergedPrNumbers = [System.Collections.Generic.HashSet[int]]::new()
-    }
+    [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 }
 
-$devTruth = if ($githubOnline) {
-    Get-RepoPrTruth -RepoSlug "ahuelsmann/AGENTSflow"
+$devOpenBranches = if ($githubOnline) {
+    Get-RepoOpenPrBranches -RepoSlug "ahuelsmann/AGENTSflow"
 }
 else {
-    [pscustomobject]@{
-        OpenBranches    = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-        MergedBranches  = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-        MergedHeadOids  = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-        MergedPrNumbers = [System.Collections.Generic.HashSet[int]]::new()
-    }
+    [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 }
 
 # 1. Lossless Worktree Prune (MOBAflow)
@@ -182,6 +243,7 @@ $preservedActive = [System.Collections.Generic.List[object]]::new()
 
 if (Test-Path $MobaFlowPath) {
     $normFlowRoot = ($MobaFlowPath -replace '\\', '/').TrimEnd('/')
+    $flowRemoteMain = Resolve-RemoteMainRef -RepoPath $MobaFlowPath
     $wtPorcelain = Invoke-GitSafe -RepoPath $MobaFlowPath -GitArgs @("worktree", "list", "--porcelain")
     $worktrees = Parse-WorktreePorcelain -Lines $wtPorcelain.Lines
 
@@ -190,7 +252,7 @@ if (Test-Path $MobaFlowPath) {
         if ($normPath -ieq $normFlowRoot -or
             $wt.Branch -ieq "main" -or
             $wt.Branch -ieq "claude/review-from-start" -or
-            $flowTruth.OpenBranches.Contains($wt.Branch)) {
+            $flowOpenBranches.Contains($wt.Branch)) {
             $preservedActive.Add([pscustomobject]@{ Path = $wt.Path; Branch = $wt.Branch; Reason = "standing-or-open-pr" })
             continue
         }
@@ -212,45 +274,35 @@ if (Test-Path $MobaFlowPath) {
             continue
         }
 
-        # Hard Merged Verification (clean worktrees only)
-        $isMergedSafe = $false
-        $reason = ""
+        # Hard SHA-verified integration proof (clean worktrees only): the exact worktree HEAD commit must be
+        # an ancestor of, or patch-equivalent to, the pinned remote main commit.
+        $verifiedSha = "$($wt.Head)".Trim()
+        $proof = Test-CommitIntegratedIntoMain -RepoPath $MobaFlowPath -CommitSha $verifiedSha -RemoteMain $flowRemoteMain
+        if (-not $proof.Integrated) {
+            $preservedUnmerged.Add([pscustomobject]@{
+                Path   = $wt.Path
+                Branch = $wt.Branch
+                Reason = $proof.Reason
+            })
+            continue
+        }
 
-        $null = Invoke-GitSafe -RepoPath $MobaFlowPath -GitArgs @("merge-base", "--is-ancestor", $wt.Head, "origin/main")
-        if ($LASTEXITCODE -eq 0) {
-            $isMergedSafe = $true
-            $reason = "ancestor-of-origin/main"
-        }
-        elseif ($wt.Branch -ne "(detached)" -and
-            ($flowTruth.MergedBranches.Contains($wt.Branch) -or $flowTruth.MergedHeadOids.Contains($wt.Head))) {
-            $isMergedSafe = $true
-            $reason = "merged-pr-match"
-        }
-        elseif ($wt.Branch -match '^(?:pr|wt-?)(?<num>\d+)[a-z]?$' -and
-            $flowTruth.MergedPrNumbers.Contains([int]$Matches['num'])) {
-            $isMergedSafe = $true
-            $reason = "merged-pr-tag-#$($Matches['num'])"
-        }
-        else {
-            $mbRes = Invoke-GitSafe -RepoPath $MobaFlowPath -GitArgs @("merge-base", $wt.Head, "origin/main")
-            $mb = ($mbRes.Lines | Select-Object -First 1)
-            if ($mbRes.ExitCode -eq 0 -and -not [string]::IsNullOrWhiteSpace($mb)) {
-                $changedRes = Invoke-GitSafe -RepoPath $MobaFlowPath -GitArgs @("diff", "--name-only", "$mb..$($wt.Head)")
-                $changedFiles = @($changedRes.Lines | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
-                if ($changedFiles.Count -gt 0) {
-                    $diffArgs = @("diff", $wt.Head, "origin/main", "--") + $changedFiles
-                    $diffRes = Invoke-GitSafe -RepoPath $MobaFlowPath -GitArgs $diffArgs
-                    if ($diffRes.ExitCode -eq 0 -and @($diffRes.Lines | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }).Count -eq 0) {
-                        $isMergedSafe = $true
-                        $reason = "squash-content-identical-to-origin/main"
-                    }
-                }
+        $removedOk = $true
+        if (-not $DryRun) {
+            # Re-verify right before removal: HEAD must still be the verified SHA and the tree still clean.
+            $headNow = Get-CurrentRefSha -RepoPath $wt.Path -Ref "HEAD"
+            $statusNow = Invoke-GitSafe -RepoPath $wt.Path -GitArgs @("status", "--porcelain")
+            $dirtyNow = @($statusNow.Lines | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+            if ($headNow -cne $verifiedSha -or $statusNow.ExitCode -ne 0 -or $dirtyNow.Count -gt 0) {
+                $removedOk = $false
+                $preservedUnmerged.Add([pscustomobject]@{
+                    Path   = $wt.Path
+                    Branch = $wt.Branch
+                    Reason = "changed-since-verification"
+                })
             }
-        }
-
-        if ($isMergedSafe) {
-            $removedOk = $true
-            if (-not $DryRun) {
+            else {
+                # No --force: git itself refuses to remove a worktree with modified or untracked files.
                 $rmRes = Invoke-GitSafe -RepoPath $MobaFlowPath -GitArgs @("worktree", "remove", $wt.Path)
                 if ($rmRes.ExitCode -ne 0) {
                     $removedOk = $false
@@ -261,22 +313,15 @@ if (Test-Path $MobaFlowPath) {
                     })
                 }
             }
-
-            if ($removedOk) {
-                $removedWorktrees.Add([pscustomobject]@{
-                    Path   = $wt.Path
-                    Branch = $wt.Branch
-                    Head   = if ($wt.Head.Length -gt 8) { $wt.Head.Substring(0, 8) } else { $wt.Head }
-                    Reason = $reason
-                    DryRun = [bool]$DryRun
-                })
-            }
         }
-        else {
-            $preservedUnmerged.Add([pscustomobject]@{
+
+        if ($removedOk) {
+            $removedWorktrees.Add([pscustomobject]@{
                 Path   = $wt.Path
                 Branch = $wt.Branch
-                Reason = "unmerged-commits-differ-from-main"
+                Head   = if ($verifiedSha.Length -gt 8) { $verifiedSha.Substring(0, 8) } else { $verifiedSha }
+                Reason = $proof.Reason
+                DryRun = [bool]$DryRun
             })
         }
     }
@@ -287,8 +332,7 @@ function Prune-LocalBranches {
     param(
         [string]$RepoPath,
         [string]$RepoLabel,
-        $PrTruth,
-        [bool]$AllowPrNumberTagPattern
+        $OpenPrBranches
     )
 
     $deleted = [System.Collections.Generic.List[object]]::new()
@@ -298,78 +342,75 @@ function Prune-LocalBranches {
         return [pscustomobject]@{ Deleted = $deleted; Kept = $kept }
     }
 
-    $checkedOut = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-    $wtList = Parse-WorktreePorcelain -Lines (Invoke-GitSafe -RepoPath $RepoPath -GitArgs @("worktree", "list", "--porcelain")).Lines
-    foreach ($w in $wtList) {
-        if ($w.Branch -and $w.Branch -ne "(detached)") {
-            [void]$checkedOut.Add($w.Branch)
-        }
-    }
-
-    $headBranchRes = Invoke-GitSafe -RepoPath $RepoPath -GitArgs @("rev-parse", "--abbrev-ref", "HEAD")
-    $headBranch = ($headBranchRes.Lines | Select-Object -First 1)
-    if ($headBranch -and $headBranch -ne "HEAD") {
-        [void]$checkedOut.Add($headBranch)
-    }
+    $remoteMain = Resolve-RemoteMainRef -RepoPath $RepoPath
+    $checkedOut = Get-CheckedOutBranches -RepoPath $RepoPath
 
     $refsRes = Invoke-GitSafe -RepoPath $RepoPath -GitArgs @("for-each-ref", "--format=%(refname:short)|%(objectname)", "refs/heads")
+    if ($refsRes.ExitCode -ne 0) {
+        return [pscustomobject]@{ Deleted = $deleted; Kept = $kept }
+    }
+
     foreach ($rawLine in $refsRes.Lines) {
         if ([string]::IsNullOrWhiteSpace($rawLine)) { continue }
         $parts = $rawLine.Split('|', 2)
         $branchName = $parts[0].Trim()
-        $oid = if ($parts.Length -gt 1) { $parts[1].Trim() } else { "" }
+        $verifiedSha = if ($parts.Length -gt 1) { $parts[1].Trim() } else { "" }
         if ([string]::IsNullOrWhiteSpace($branchName)) { continue }
 
         if ($branchName -ieq "main" -or
             $branchName -ieq "claude/review-from-start" -or
-            $PrTruth.OpenBranches.Contains($branchName) -or
+            ($null -ne $OpenPrBranches -and $OpenPrBranches.Contains($branchName)) -or
             $checkedOut.Contains($branchName)) {
             $kept.Add([pscustomobject]@{ Repository = $RepoLabel; Branch = $branchName; Reason = "protected-or-checked-out" })
             continue
         }
 
-        $isMergedSafe = $false
-        $reason = ""
-        if (-not [string]::IsNullOrWhiteSpace($oid)) {
-            $null = Invoke-GitSafe -RepoPath $RepoPath -GitArgs @("merge-base", "--is-ancestor", $oid, "origin/main")
-            if ($LASTEXITCODE -eq 0) {
-                $isMergedSafe = $true
-                $reason = "ancestor-of-origin/main"
+        $proof = Test-CommitIntegratedIntoMain -RepoPath $RepoPath -CommitSha $verifiedSha -RemoteMain $remoteMain
+        if (-not $proof.Integrated) {
+            $reasonLabel = if ($proof.Reason -eq "unmerged-commits-differ-from-main") { "unmerged-local-branch" } else { $proof.Reason }
+            $kept.Add([pscustomobject]@{ Repository = $RepoLabel; Branch = $branchName; Reason = $reasonLabel })
+            continue
+        }
+
+        if (-not $DryRun) {
+            # Re-verify right before deletion: the branch must still resolve to the exact verified SHA and must not
+            # have been checked out by a concurrent worktree in the meantime.
+            $currentSha = Get-CurrentRefSha -RepoPath $RepoPath -Ref "refs/heads/$branchName"
+            if ($currentSha -cne $verifiedSha) {
+                $kept.Add([pscustomobject]@{ Repository = $RepoLabel; Branch = $branchName; Reason = "ref-moved-since-verification" })
+                continue
             }
-        }
-
-        if (-not $isMergedSafe -and ($PrTruth.MergedBranches.Contains($branchName) -or (-not [string]::IsNullOrWhiteSpace($oid) -and $PrTruth.MergedHeadOids.Contains($oid)))) {
-            $isMergedSafe = $true
-            $reason = "merged-pr-match"
-        }
-
-        if (-not $isMergedSafe -and $AllowPrNumberTagPattern -and
-            $branchName -match '^(?:pr|wt-?)(?<num>\d+)[a-z]?$' -and
-            $PrTruth.MergedPrNumbers.Contains([int]$Matches['num'])) {
-            $isMergedSafe = $true
-            $reason = "merged-pr-tag-#$($Matches['num'])"
-        }
-
-        if ($isMergedSafe) {
-            if (-not $DryRun) {
-                $delRes = Invoke-GitSafe -RepoPath $RepoPath -GitArgs @("branch", "-D", $branchName)
-                if ($delRes.ExitCode -ne 0) {
-                    $kept.Add([pscustomobject]@{ Repository = $RepoLabel; Branch = $branchName; Reason = "delete-failed: $($delRes.Lines -join ' ')" })
-                    continue
-                }
+            if ((Get-CheckedOutBranches -RepoPath $RepoPath).Contains($branchName)) {
+                $kept.Add([pscustomobject]@{ Repository = $RepoLabel; Branch = $branchName; Reason = "protected-or-checked-out" })
+                continue
             }
-            $deleted.Add([pscustomobject]@{ Repository = $RepoLabel; Branch = $branchName; Reason = $reason; DryRun = [bool]$DryRun })
+
+            # Atomic compare-and-delete (instead of 'git branch -D', which does not compare the old value): git
+            # refuses with a non-zero exit if refs/heads/<branch> no longer equals the verified SHA, so a commit
+            # landing between the re-verification above and the delete can never be lost.
+            $delRes = Invoke-GitSafe -RepoPath $RepoPath -GitArgs @("update-ref", "-d", "refs/heads/$branchName", $verifiedSha)
+            if ($delRes.ExitCode -ne 0) {
+                $kept.Add([pscustomobject]@{ Repository = $RepoLabel; Branch = $branchName; Reason = "delete-failed: $($delRes.Lines -join ' ')" })
+                continue
+            }
+
+            # Mirror 'git branch -D' housekeeping: drop the stale branch.<name>.* config (an absent section is fine).
+            $null = Invoke-GitSafe -RepoPath $RepoPath -GitArgs @("config", "--remove-section", "branch.$branchName")
         }
-        else {
-            $kept.Add([pscustomobject]@{ Repository = $RepoLabel; Branch = $branchName; Reason = "unmerged-local-branch" })
-        }
+        $deleted.Add([pscustomobject]@{
+            Repository = $RepoLabel
+            Branch     = $branchName
+            Head       = $verifiedSha.Substring(0, 8)
+            Reason     = $proof.Reason
+            DryRun     = [bool]$DryRun
+        })
     }
 
     return [pscustomobject]@{ Deleted = $deleted; Kept = $kept }
 }
 
-$flowBranchResult = Prune-LocalBranches -RepoPath $MobaFlowPath -RepoLabel "MOBAflow" -PrTruth $flowTruth -AllowPrNumberTagPattern $true
-$devBranchResult = Prune-LocalBranches -RepoPath $AgentsFlowPath -RepoLabel "AGENTSflow" -PrTruth $devTruth -AllowPrNumberTagPattern $false
+$flowBranchResult = Prune-LocalBranches -RepoPath $MobaFlowPath -RepoLabel "MOBAflow" -OpenPrBranches $flowOpenBranches
+$devBranchResult = Prune-LocalBranches -RepoPath $AgentsFlowPath -RepoLabel "AGENTSflow" -OpenPrBranches $devOpenBranches
 
 $allDeletedBranches = @($flowBranchResult.Deleted) + @($devBranchResult.Deleted)
 $allKeptBranches = @($flowBranchResult.Kept) + @($devBranchResult.Kept)

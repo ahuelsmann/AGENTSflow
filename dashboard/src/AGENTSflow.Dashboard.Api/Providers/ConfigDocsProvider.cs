@@ -7,7 +7,9 @@ namespace AGENTSflow.Dashboard.Api.Providers;
 
 /// <summary>
 /// Strictly allow-listed, read-only provider for AGENTSflow configuration files and MOBAflow instructions.
-/// Never accesses files outside predefined Markdown catalogs or files blocked by <see cref="PathWhitelistGuard"/>.
+/// Never accesses files outside predefined Markdown catalogs or files blocked by <see cref="PathWhitelistGuard"/>;
+/// every catalog entry and read is confined to the repository root via
+/// <see cref="PathWhitelistGuard.IsAllowedContainedFilePath"/> (no symlink/junction segments, bounded size).
 /// </summary>
 public sealed class ConfigDocsProvider
 {
@@ -59,17 +61,23 @@ public sealed class ConfigDocsProvider
         }
 
         var normalizedRelative = relativePath.Trim().Replace('\\', '/').TrimStart('/');
-        var (_, _, entries) = DiscoverAllowListedFiles(paths, normalizedScope);
+        var (_, repoRoot, entries) = DiscoverAllowListedFiles(paths, normalizedScope);
 
         var match = entries.FirstOrDefault(e =>
             string.Equals(e.Item.RelativePath, normalizedRelative, StringComparison.OrdinalIgnoreCase));
 
-        if (match is null || !PathWhitelistGuard.IsAllowedFilePath(match.FullPath) || !File.Exists(match.FullPath))
+        // Re-verify containment, reparse-freedom and size right before reading (the catalog snapshot may be stale).
+        if (match is null || !PathWhitelistGuard.IsAllowedContainedFilePath(match.FullPath, repoRoot))
         {
             return Task.FromResult<ConfigDocContentResponse?>(null);
         }
 
-        var raw = File.ReadAllText(match.FullPath, Encoding.UTF8);
+        var raw = ReadBoundedUtf8(match.FullPath, PathWhitelistGuard.DefaultMaxContainedFileBytes);
+        if (raw is null)
+        {
+            return Task.FromResult<ConfigDocContentResponse?>(null);
+        }
+
         var truncated = raw.Length > MaxContentCharacters;
         var content = truncated ? raw[..MaxContentCharacters] : raw;
         var normalizedLineEndings = content.Replace("\r\n", "\n", StringComparison.Ordinal);
@@ -88,6 +96,22 @@ public sealed class ConfigDocsProvider
             LastModifiedUtc: match.Item.LastModifiedUtc,
             Truncated: truncated,
             Content: normalizedLineEndings));
+    }
+
+    /// <summary>
+    /// Reads a UTF-8 file but returns <see langword="null"/> when the opened handle exceeds <paramref name="maxBytes"/>,
+    /// so a file grown between validation and read is never served unbounded.
+    /// </summary>
+    private static string? ReadBoundedUtf8(string fullPath, long maxBytes)
+    {
+        using var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (stream.Length > maxBytes)
+        {
+            return null;
+        }
+
+        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        return reader.ReadToEnd();
     }
 
     private static string NormalizeScope(string scope)
@@ -134,7 +158,7 @@ public sealed class ConfigDocsProvider
         string group)
     {
         var fullPath = Path.Combine(repoRoot, relativePath.Replace('/', Path.DirectorySeparatorChar));
-        TryAddResolvedFile(entries, scope, repo, relativePath, fullPath, group);
+        TryAddResolvedFile(entries, scope, repo, repoRoot, relativePath, fullPath, group);
     }
 
     private static void AddDirectoryMarkdown(
@@ -162,7 +186,7 @@ public sealed class ConfigDocsProvider
                 continue;
             }
 
-            TryAddResolvedFile(entries, scope, repo, $"{normalizedDir}/{fileName}", file, group);
+            TryAddResolvedFile(entries, scope, repo, repoRoot, $"{normalizedDir}/{fileName}", file, group);
         }
     }
 
@@ -189,7 +213,7 @@ public sealed class ConfigDocsProvider
             }
 
             var skillFile = Path.Combine(subDir, "SKILL.md");
-            TryAddResolvedFile(entries, scope, repo, $"skills/{skillName}/SKILL.md", skillFile, "Skills");
+            TryAddResolvedFile(entries, scope, repo, repoRoot, $"skills/{skillName}/SKILL.md", skillFile, "Skills");
         }
     }
 
@@ -197,11 +221,12 @@ public sealed class ConfigDocsProvider
         List<CatalogEntry> entries,
         string scope,
         string repo,
+        string repoRoot,
         string relativePath,
         string fullPath,
         string group)
     {
-        if (!File.Exists(fullPath) || !PathWhitelistGuard.IsAllowedFilePath(fullPath))
+        if (!PathWhitelistGuard.IsAllowedContainedFilePath(fullPath, repoRoot))
         {
             return;
         }
