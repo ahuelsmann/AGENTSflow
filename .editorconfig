@@ -10,12 +10,8 @@ trim_trailing_whitespace = true
 [*.{cs,ps1,psm1,psd1}]
 indent_size = 4
 
-[*.{ts,tsx,js,jsx,mjs,cjs,json,yaml,yml,md,csproj,slnx}]
+[*.{ts,tsx,js,jsx,mjs,cjs,json,yaml,yml,md,csproj,props,targets,xml,html,css,slnx}]
 indent_size = 2
-
-[*.md]
-# Markdown hard breaks can use two trailing spaces.
-trim_trailing_whitespace = false
 
 [*.sh]
 end_of_line = lf

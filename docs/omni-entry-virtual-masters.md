@@ -33,7 +33,7 @@ Issues are decomposed with `bus_subtasks` (`action`: `list` | `add` | `update` |
 
 ## 2. Iterative Tri-Family Rounds
 
-`Class H` and `Class M` issues and bugs involve **all 3 Frontier families** (`OpenAI` + `Claude` + `Gemini`) across Assessment/Architecture, Implementation, Context/UI/UX and Independent Review. Lifecycle: `Plan` -> `Implement` -> `Review · Round N`. `Sol`, `Opus` and `Gemini` contribute in **every phase**; any finding opens Round `N+1`, and the loop ends only when all 3 report `PASS`. `Class L` micro-changes may use the single-family fast-path. The dashboard project cards show the family strip (`OpenAI` · `Claude` · `Gemini`, or `Class L · Fast-Path`).
+`Class H` and `Class M` issues and bugs involve **all 3 Frontier families** (`OpenAI` + `Claude` + `Gemini`) across Assessment/Architecture, Implementation, Context/UI/UX and Independent Review. Lifecycle: `Plan` -> `Implement` -> `Review · Round N`. `Sol`, `Opus` and `Gemini` contribute in **every phase**; any finding opens Round `N+1` up to the Max-Round-Breaker (`3` rounds or `2` failed fix attempts on the same finding, see [ADR-0002](adr/0002-pr-free-worktree-slices-and-round-breaker.md)), and an unblocked slice lands only when all 3 report `PASS`. `Class L` micro-changes may use the single-family fast-path. The dashboard project cards show the family strip (`OpenAI` · `Claude` · `Gemini`, or `Class L · Fast-Path`).
 
 Agents publish the active round on the bus:
 
@@ -157,4 +157,4 @@ Parameters: `-Project All|MOBAflow|MONEYflow|AGENTSflow`, `-Tool Both|Claude|Cod
 - **No-Ghost-Work rule:** claim overlap-checked repo-relative path locks via `bus_start_work` or `bus_locks(action: "claim", workspace_id: "<project>", agent: "<self>", paths: [...])` **before** editing — also in PR-free repositories (`MONEYflow`, `AGENTSflow`).
 - **Direct-to-`main`:** verified slices merge directly into `main` after the gates and unanimous `PASS` (or the `Class L` fast-path). No mandatory GitHub PRs and no separate bot GitHub accounts; GitHub Issues stay the durable audit mailbox.
 - **Dashboard** (`http://127.0.0.1:5179`) is strictly read-only; all web dashboards use Microsoft Fluent Design 2.
-- Full gate list: [manifest section 6](../manifest.md#6-safety-locks--direct-to-main-gates) and the [delivery workflow](delivery-workflow.md).
+- Full gate list: [manifest](../manifest.md), [AGENTS.md](../AGENTS.md), and [delivery workflow section 6](delivery-workflow.md#6-safety-locks--direct-to-main-gates).

@@ -47,7 +47,7 @@ affected area.
 | --- | --- | --- |
 | H | Safety boundaries, persistence, runtime protocols, concurrency or migrations | Design Go and full Tri-Family rounds |
 | M | Features, UI behavior or modular refactors | Design Go and full Tri-Family rounds |
-| L | Documentation, instructions or small non-behavioral changes | Single-family fast path with an independent check |
+| L | Documentation, instructions, test/tooling-only dependency updates or `<=3`-file fixes without behavior change | Single-family fast path with an independent check |
 
 Class H/M and Release, OSS, Security and Legal gates require unanimous `PASS` from all three Frontier Families.
 A Class L slice subject to one of these gates follows the full gate.

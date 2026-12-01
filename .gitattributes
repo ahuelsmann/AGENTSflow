@@ -4,7 +4,10 @@
 
 # Keep binary artifacts byte-for-byte.
 *.db binary
+*.db-wal binary
+*.db-shm binary
 *.sqlite binary
+*.sqlite3 binary
 *.png binary
 *.jpg binary
 *.jpeg binary
@@ -15,4 +18,8 @@
 *.zip binary
 *.dll binary
 *.exe binary
+*.pfx binary
+*.snk binary
+*.woff binary
 *.woff2 binary
+*.ttf binary
