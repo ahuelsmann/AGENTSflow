@@ -43,12 +43,7 @@ dotnet_diagnostic.CA1873.severity = suggestion # Potentially expensive argument 
 # Reliability, async & disposal patterns
 dotnet_diagnostic.CA2000.severity = suggestion # Disposable ownership transfer across watchers, processes, and factory helpers
 dotnet_diagnostic.CA2007.severity = suggestion # ConfigureAwait(false) across application, host, and library awaits
-dotnet_diagnostic.CA2016.severity = suggestion # Forwarding CancellationToken to optional overloads in MCP adapters
 dotnet_diagnostic.CA2025.severity = suggestion # Passing IDisposable instances into background/unawaited tasks in MCP host
-
-# Security review baselines (parameterized SQLite & non-cryptographic jitter)
-dotnet_diagnostic.CA2100.severity = suggestion # SQLite CommandText assembled from internal schema constants with bound parameters
-dotnet_diagnostic.CA5394.severity = suggestion # Non-cryptographic Random used for retry/backoff jitter
 
 # =============================================================================
 # Test-Only Baseline Rules (xUnit naming, relative client paths, test fixtures)
@@ -57,4 +52,3 @@ dotnet_diagnostic.CA1305.severity = suggestion # Culture-sensitive formatting in
 dotnet_diagnostic.CA1707.severity = suggestion # Underscores in Method_Scenario_Expected xUnit test method names
 dotnet_diagnostic.CA1861.severity = suggestion # Inline constant arrays passed to test helper calls
 dotnet_diagnostic.CA2234.severity = suggestion # Relative string paths passed to HttpClient in WebApplicationFactory integration tests
-dotnet_diagnostic.CA5350.severity = suggestion # SHA-1 helper used in deterministic git/hash test fixtures
