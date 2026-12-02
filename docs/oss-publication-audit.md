@@ -12,8 +12,8 @@ This document records the pre-publication security, configuration, and Git-histo
 | --- | --- | --- |
 | **Open-source license** | **PASS** | Permissive [MIT License](../LICENSE) at repository root and `MIT` SPDX expression in `Directory.Build.props` |
 | **Cross-platform CI gate** | **PASS** | [`.github/workflows/quality.yml`](../.github/workflows/quality.yml) runs whitespace/EOL checks, PowerShell AST parsing, Markdown relative-link validation, JSON UTF-8/BOM validation, NuGet + npm vulnerability audits, and Release build/test gates across `ubuntu-latest` and `windows-latest` (`persist-credentials: false`, `contents: read`) |
-| **Runtime loopback & path containment** | **PASS** | Default dashboard bind URL is strictly `http://127.0.0.1:5179` across [`appsettings.json`](../src/AGENTSflow.Dashboard.Api/appsettings.json), [`presets/starter.swarm.json`](../presets/starter.swarm.json), [`presets/mobaflow.swarm.json`](../presets/mobaflow.swarm.json), and [`schemas/swarm.config.schema.json`](../schemas/swarm.config.schema.json); [`PathWhitelistGuard.cs`](../src/AGENTSflow.Dashboard.Api/Security/PathWhitelistGuard.cs) blocks credential, `.env`, private-key, and non-loopback paths |
-| **Credentials / tokens / private keys in current tree** | **PASS (`0` findings)** | `0` API keys, PATs, OAuth tokens, Slack tokens, AWS keys, or PEM/OpenSSH private keys across all tracked files (`git ls-files`) |
+| **Runtime loopback & path containment** | **PASS** | Shipped [`appsettings.json`](../src/AGENTSflow.Dashboard.Api/appsettings.json), [`presets/starter.swarm.json`](../presets/starter.swarm.json), and [`presets/mobaflow.swarm.json`](../presets/mobaflow.swarm.json) default strictly to `http://127.0.0.1:5179`; [`schemas/swarm.config.schema.json`](../schemas/swarm.config.schema.json) enforces loopback-only bind hosts (`127.0.0.1`, `localhost`, `[::1]`); [`PathWhitelistGuard.cs`](../src/AGENTSflow.Dashboard.Api/Security/PathWhitelistGuard.cs) blocks credential, `.env`, private-key, and non-loopback paths |
+| **Credentials / tokens / private keys in current tree** | **PASS (`0` findings)** | `0` API keys (`sk-`, `sk-proj-`, `sk-svcacct-`, `sk-admin-`, `sk-ant-`, `AIza`), GitHub tokens (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`), Slack tokens, AWS keys, or PEM/OpenSSH private keys across 100% of tracked files (`git ls-files`, zero exclusions) |
 | **Credentials / tokens / private keys in full Git history** | **PASS (`0` findings)** | `0` findings across all `145` reachable commits on `main` (`9f7a550` .. `ce34590`, `0` tags) and across all local/remote refs (`git log --all -p`) |
 | **Git-history & GitHub platform metadata review** | **ACTION REQUIRED BY HUMAN** | Historical commit headers contain `1` personal maintainer email address, early pre-`#57` commits contain local `<drive>:\Repo\...` checkout paths and sibling project names, and flipping an existing private GitHub repo to `PUBLIC` also exposes historical Issues (`#1`–`#71`), PRs, comments, and Actions logs |
 
@@ -27,10 +27,10 @@ Continuous OSS readiness is enforced on every build and pull request by three xU
 
 1. **[`OpenSourceReadinessArchitectureTests.cs`](../tests/AGENTSflow.Architecture.Tests/OpenSourceReadinessArchitectureTests.cs)** (`AGENTSflow.Architecture.Tests`):
    - **Tracked-file enumeration via `git ls-files -z`** with a deterministic filesystem fallback skipping `.git/`, `bin/`, `obj/`, `node_modules/`, `dist/`, and `artifacts/` so local or CI build outputs never cause false positives or mask tracked files across Linux and Windows.
-   - **Zero credential/secret literals** across all tracked files (`ghp_[A-Za-z0-9]{20,}`, `gho_[A-Za-z0-9]{20,}`, `github_pat_[A-Za-z0-9_]{20,}`, `sk-ant-[A-Za-z0-9_\-]{20,}`, `sk-[A-Za-z0-9]{24,}`, `AIza[0-9A-Za-z\-_]{35}`, `AKIA[0-9A-Z]{16}`, `-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----`, `xox[baprs]-[0-9A-Za-z-]{10,}`).
-   - **Zero personal home-directory paths** (`C:\Users\<user>`, `C:/Users/<user>`, `/Users/<user>/`, `/home/<user>/`) across all non-test tracked files.
+   - **Zero credential/secret literals** across all tracked files with zero exclusions (`(?<![A-Za-z0-9_])gh[pousr]_[A-Za-z0-9]{20,}`, `github_pat_[A-Za-z0-9_]{20,}`, `sk-ant-[A-Za-z0-9_\-]{20,}`, `(?<![A-Za-z0-9_\-])sk-(?:proj-[A-Za-z0-9_\-]{20,}|svcacct-[A-Za-z0-9_\-]{20,}|admin-[A-Za-z0-9_\-]{20,}|[A-Za-z0-9]{24,})`, `AIza[0-9A-Za-z\-_]{35}`, `AKIA[0-9A-Z]{16}`, `-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----`, `xox[baprs]-[0-9A-Za-z-]{10,}`).
+   - **Zero personal home-directory paths** (`C:\Users\<user>`, `C:/Users/<user>`, `/Users/<user>/`, `/home/<user>/`) across all non-test tracked files, with matched OS usernames automatically redacted (`<redacted>`) in failure output so CI logs never echo PII.
    - **Neutral OSS entrypoints:** [`presets/starter.swarm.json`](../presets/starter.swarm.json), [`CONTRIBUTING.md`](../CONTRIBUTING.md), [`SECURITY.md`](../SECURITY.md), [`CODE_OF_CONDUCT.md`](../CODE_OF_CONDUCT.md), [`.github/ISSUE_TEMPLATE/bug_report.yml`](../.github/ISSUE_TEMPLATE/bug_report.yml), [`.github/ISSUE_TEMPLATE/feature_request.yml`](../.github/ISSUE_TEMPLATE/feature_request.yml), and [`.github/workflows/quality.yml`](../.github/workflows/quality.yml) contain zero occurrences of maintainer-specific or sibling-project literals (`ahuelsmann`, `MOBAflow`, `MONEYflow`, `SentiX`, `C:\Repo`, `C:/Repo`).
-   - **Loopback-only default bind URLs:** [`appsettings.json`](../src/AGENTSflow.Dashboard.Api/appsettings.json) and `presets/*.swarm.json` default strictly to `127.0.0.1` (never `0.0.0.0` or `*`), and [`schemas/swarm.config.schema.json`](../schemas/swarm.config.schema.json) rejects non-loopback bind hosts.
+   - **Loopback-only default bind URLs:** [`appsettings.json`](../src/AGENTSflow.Dashboard.Api/appsettings.json) and `presets/*.swarm.json` default strictly to `127.0.0.1` (never `0.0.0.0`, `[::]`, `*`, or `+`), and [`schemas/swarm.config.schema.json`](../schemas/swarm.config.schema.json) restricts `bindUrl` to loopback hosts (`127.0.0.1`, `localhost`, `[::1]`) while rejecting non-loopback and wildcard bind hosts.
    - **Root [`.gitignore`](../.gitignore) safety invariants:** Enforces ignore rules and `git check-ignore` coverage for `swarm.config.json`, `*.db` (`*.db-shm`, `*.db-wal`), `artifacts/`, and `appsettings.Development.json`.
    - **Post-merge decoupling guard (`#57 Slice 3` + `Slice 4`):** Automatically activates whenever `examples/mobaflow/` is present, asserting that every tracked file under `agents/`, `skills/`, and `scripts/` contains zero occurrences of `ahuelsmann`, `C:\Repo`, or `C:/Repo`.
 2. **[`SwarmWorkspaceConfigTests.cs`](../tests/AGENTSflow.Dashboard.Api.Tests/SwarmWorkspaceConfigTests.cs) & [`PathWhitelistGuardTests.cs`](../tests/AGENTSflow.Dashboard.Api.Tests/PathWhitelistGuardTests.cs)** (`AGENTSflow.Dashboard.Api.Tests`):
@@ -73,7 +73,7 @@ Verification commands were executed against the repository history (`main` basel
 | **Option A** | **Direct Visibility Switch (`PRIVATE -> PUBLIC` as-is)** on the existing repository | Preserves all `145+` commit SHAs, issue numbers, and existing repository settings with zero migration steps | Exposes personal maintainer email in `git log`, historical pre-`#57` path diffs, **and all historical Issues (`#1`–`#71`), PRs, comments, and Actions logs** |
 | **Option B** | **`git filter-repo` History Rewrite + Direct Switch** on the existing repository | Scrubs commit author/committer email headers and historical `<drive>:\Repo` strings from Git commits | Rewrites and invalidates every historical commit SHA referenced in SwarmBus records/ADRs, requires force-pushing all refs, **and still exposes all historical GitHub Issues (`#1`–`#71`), PRs, and comments** |
 | **Option C (Recommended)** | **Clean Public Release Repository from Audited `main` Tree** | Publish the audited `main` tree (after all `#57` slices merge) as a clean initial `v1.0.0` (or `v4.3.0`) MIT commit to a fresh public GitHub repository; keep the existing private repository archived intact | Public commit graph starts cleanly at `v1.0.0` / `v4.3.0` while private engineering history, SwarmBus SHA references, and Issues `#1`–`#71` remain 100% preserved and private |
-| **Option D (Recommended Variant)** | **Archive-Rename Private Repo + Publish Clean Repo at Canonical Slug** | Rename the private repository (for example `AGENTSflow-archive`) to retain private Issues `#1`–`#71` and commit SHAs, then create the new public `AGENTSflow` repository at the canonical owner/repo URL from the audited `main` snapshot | Requires updating local `git remote` URLs on maintainer workstations once after creating the public repository (`gh` redirects/remotes updated cleanly) |
+| **Option D (Recommended Variant)** | **Archive-Rename Private Repo + Publish Clean Repo at Canonical Slug** | Rename the private repository (for example `AGENTSflow-archive`) to retain private Issues `#1`–`#71` and commit SHAs, then create the new public `AGENTSflow` repository at the canonical owner/repo URL from the audited `main` snapshot | **Remote push hazard if local clones are not re-pointed first:** GitHub permanently drops rename redirects the moment a new repository is created at the former canonical slug, and local `origin` remotes are **not** updated automatically — any existing local clone, worktree, or automation still pointing `origin` at the canonical slug would push private refs/history into the new public repository unless re-pointed before creation |
 
 ### Smart-Council Recommendation (`Option C` / `Option D`)
 
@@ -81,7 +81,8 @@ Verification commands were executed against the repository history (`main` basel
 
 1. **Zero PII & zero platform metadata leakage:** The public repository starts from the audited, fitness-tested `main` working tree using GitHub's `ID+handle@users.noreply.github.com` commit email, with zero historical Issues (`#1`–`#71`), PR comments, or workflow logs exposed.
 2. **Lossless internal audit trail:** Keeping the private repository archived preserves every historical commit SHA referenced in SwarmBus SQLite history, ADRs, and Kanban records without destructive `git filter-repo` history rewriting.
-3. **If `Option A` is ever chosen instead:** The maintainer must first manually review every historical Issue (`#1`–`#71`), Pull Request, comment, unmerged branch, and Actions workflow run on GitHub, and accept public visibility of historical commit author metadata.
+3. **Mandatory `Option D` pre-creation safeguard:** Before creating the new public repository at the canonical slug, **stop all push automations and run `git remote set-url origin` in every local clone and worktree to point to the archived private slug (`AGENTSflow-archive`)**. Because GitHub drops rename redirects as soon as the old slug is reused and never updates local `origin` URLs automatically, leaving any local clone or worktree pointed at the canonical slug risks pushing private history/branches into the public repository.
+4. **If `Option A` is ever chosen instead:** The maintainer must first manually review every historical Issue (`#1`–`#71`), Pull Request, comment, unmerged branch, and Actions workflow run on GitHub, and accept public visibility of historical commit author metadata.
 
 ---
 
@@ -90,7 +91,7 @@ Verification commands were executed against the repository history (`main` basel
 > [!CAUTION]
 > **Hard Governance Invariant:** No AI agent, automation script, watchdog, or CI workflow is ever permitted to execute `gh repo edit --visibility public` or push private repository refs to a public remote. Public publication is strictly an irreversible **Level-Human** action.
 
-Before publishing (whether via **Option C / D** clean release export or **Option A** visibility change), the human maintainer runs the following **5 verification steps** from a clean `main` checkout:
+Before publishing (whether via **Option C / D** clean release export or **Option A** visibility change), the human maintainer runs the following verification steps from a clean `main` checkout:
 
 ```powershell
 # 1. Confirm clean working tree on up-to-date main and verify Git author email privacy
@@ -112,9 +113,16 @@ npm --prefix src/AGENTSflow.Dashboard.Web test -- --run
 # 5. Re-verify zero tracked local config/DB files and confirm Slice-3 + Slice-4 decoupling guard is active
 Test-Path examples/mobaflow   # Must be True once #57 Slice 3 is merged on main
 git ls-files -- 'swarm.config.json' '*.db' '*.env*' '*appsettings.Development.json'   # Must output nothing
+
+# 6. (Option D prerequisite ONLY — execute BEFORE creating the new public repo at the canonical slug)
+# Stop all push automations, rename the private repo on GitHub to AGENTSflow-archive, and re-point EVERY
+# local clone and linked worktree so none still targets the canonical public slug:
+git remote set-url origin https://github.com/<owner>/AGENTSflow-archive.git
+git worktree list
+git remote -v
 ```
 
-Once all 5 checks report green and the maintainer has chosen the publication path (`Option C` / `D` recommended):
+Once all checks report green and the maintainer has chosen the publication path (`Option C` / `D` recommended):
 
 - Enable **GitHub Private Vulnerability Reporting** (`Settings -> Code security -> Private vulnerability reporting`) on the public repository so the workflow documented in [`SECURITY.md`](../SECURITY.md) is active on day one.
 - Protect `main` with required status checks (`Docs, Scripts & Config`, `.NET Build & Test`, `Dashboard Web`) from [`.github/workflows/quality.yml`](../.github/workflows/quality.yml).

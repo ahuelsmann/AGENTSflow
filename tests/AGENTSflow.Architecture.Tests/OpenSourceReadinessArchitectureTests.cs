@@ -16,7 +16,6 @@ namespace AGENTSflow.Architecture.Tests;
 /// </summary>
 public sealed partial class OpenSourceReadinessArchitectureTests
 {
-    private const string SelfTestRelativePath = "tests/AGENTSflow.Architecture.Tests/OpenSourceReadinessArchitectureTests.cs";
     private const string OssAuditDocRelativePath = "docs/oss-publication-audit.md";
 
     private static readonly HashSet<string> FallbackSkippedDirectories = new(StringComparer.OrdinalIgnoreCase)
@@ -78,8 +77,7 @@ public sealed partial class OpenSourceReadinessArchitectureTests
 
     private static readonly SecretRule[] SecretRules =
     [
-        new("GitHubClassicPat", GitHubClassicPatRegex()),
-        new("GitHubOAuthToken", GitHubOAuthTokenRegex()),
+        new("GitHubToken", GitHubTokenRegex()),
         new("GitHubFineGrainedPat", GitHubFineGrainedPatRegex()),
         new("AnthropicApiKey", AnthropicApiKeyRegex()),
         new("OpenAiStyleSecretKey", OpenAiSecretKeyRegex()),
@@ -99,12 +97,6 @@ public sealed partial class OpenSourceReadinessArchitectureTests
         var violations = new List<string>();
         foreach (var relativePath in trackedFiles)
         {
-            if (string.Equals(relativePath, SelfTestRelativePath, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(relativePath, OssAuditDocRelativePath, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
             if (!TryReadTrackedTextFile(repoRoot, relativePath, out var content))
             {
                 continue;
@@ -276,6 +268,8 @@ public sealed partial class OpenSourceReadinessArchitectureTests
         [
             "http://0.0.0.0:5179",
             "https://0.0.0.0:5179",
+            "http://[::]:5179",
+            "https://[::]:5179",
             "http://*:5179",
             "http://+:5179",
             "http://192.168.1.10:5179",
@@ -431,11 +425,17 @@ public sealed partial class OpenSourceReadinessArchitectureTests
         // Construct synthetic tokens dynamically so this test file contains zero literal secret substrings.
         var syntheticTokens = new (string ExpectedRule, string Sample)[]
         {
-            ("GitHubClassicPat", "ghp_" + new string('a', 24)),
-            ("GitHubOAuthToken", "gho_" + new string('B', 24)),
+            ("GitHubToken", "ghp_" + new string('a', 24)),
+            ("GitHubToken", "gho_" + new string('B', 24)),
+            ("GitHubToken", "ghu_" + new string('c', 24)),
+            ("GitHubToken", "ghs_" + new string('D', 24)),
+            ("GitHubToken", "ghr_" + new string('e', 24)),
             ("GitHubFineGrainedPat", "github_pat_" + new string('c', 26)),
             ("AnthropicApiKey", "sk-ant-" + new string('d', 24)),
             ("OpenAiStyleSecretKey", "sk-" + new string('E', 28)),
+            ("OpenAiStyleSecretKey", "sk-proj-" + new string('m', 12) + "_" + new string('N', 12)),
+            ("OpenAiStyleSecretKey", "sk-svcacct-" + new string('p', 12) + "-" + new string('Q', 12)),
+            ("OpenAiStyleSecretKey", "sk-admin-" + new string('r', 24)),
             ("GoogleApiKey", "AIza" + new string('F', 35)),
             ("AwsAccessKeyId", "AKIA" + new string('G', 16)),
             ("PrivateKeyPemHeader", "-----BEGIN " + "OPENSSH PRIVATE KEY-----"),
@@ -450,20 +450,29 @@ public sealed partial class OpenSourceReadinessArchitectureTests
         }
 
         var benignHits = new List<string>();
-        CollectSecretViolations("benign.json", "{\"executableOrEnv\": \"${AGENTSFLOW_CLAUDE_EXE}\"}", benignHits);
+        CollectSecretViolations(
+            "benign.json",
+            "{\"executableOrEnv\": \"${AGENTSFLOW_CLAUDE_EXE}\", \"slug\": \"task-something-something-long-enough\", \"css\": \"sk-custom-css-class-name-example\"}",
+            benignHits);
         Assert.Empty(benignHits);
 
         var windowsHomeHits = new List<string>();
         CollectHomeDirectoryViolations("doc.md", @"Path is C:\Users\alice\project", allowAngleBracketPlaceholder: false, windowsHomeHits);
-        Assert.Single(windowsHomeHits);
+        var windowsHit = Assert.Single(windowsHomeHits);
+        Assert.Contains(@"C:\Users\<redacted>", windowsHit, StringComparison.Ordinal);
+        Assert.DoesNotContain("alice", windowsHit, StringComparison.OrdinalIgnoreCase);
 
         var unixHomeHits = new List<string>();
         CollectHomeDirectoryViolations("doc.md", "export ROOT=/home/alice/repos", allowAngleBracketPlaceholder: false, unixHomeHits);
-        Assert.Single(unixHomeHits);
+        var unixHit = Assert.Single(unixHomeHits);
+        Assert.Contains("/home/<redacted>/", unixHit, StringComparison.Ordinal);
+        Assert.DoesNotContain("alice", unixHit, StringComparison.OrdinalIgnoreCase);
 
         var macHomeHits = new List<string>();
         CollectHomeDirectoryViolations("doc.md", "export ROOT=/Users/alice/repos", allowAngleBracketPlaceholder: false, macHomeHits);
-        Assert.Single(macHomeHits);
+        var macHit = Assert.Single(macHomeHits);
+        Assert.Contains("/Users/<redacted>/", macHit, StringComparison.Ordinal);
+        Assert.DoesNotContain("alice", macHit, StringComparison.OrdinalIgnoreCase);
 
         var auditPlaceholderHits = new List<string>();
         CollectHomeDirectoryViolations(
@@ -509,6 +518,7 @@ public sealed partial class OpenSourceReadinessArchitectureTests
     private static void AssertNoWildcardBindText(string relativePath, string rawContent)
     {
         Assert.DoesNotContain("0.0.0.0", rawContent, StringComparison.Ordinal);
+        Assert.DoesNotContain("//[::]:", rawContent, StringComparison.Ordinal);
         Assert.DoesNotContain("//*:", rawContent, StringComparison.Ordinal);
         Assert.DoesNotContain("//+:", rawContent, StringComparison.Ordinal);
     }
@@ -548,9 +558,10 @@ public sealed partial class OpenSourceReadinessArchitectureTests
                     continue;
                 }
 
+                var redactedPath = match.Groups["prefix"].Value + "<redacted>";
                 violations.Add(string.Create(
                     CultureInfo.InvariantCulture,
-                    $"{relativePath}:{i + 1} [WindowsHomePath: {match.Value}]"));
+                    $"{relativePath}:{i + 1} [WindowsHomePath: {redactedPath}]"));
             }
 
             foreach (Match match in PosixHomePathRegex().Matches(line))
@@ -560,9 +571,10 @@ public sealed partial class OpenSourceReadinessArchitectureTests
                     continue;
                 }
 
+                var redactedPath = match.Groups["prefix"].Value + "<redacted>/";
                 violations.Add(string.Create(
                     CultureInfo.InvariantCulture,
-                    $"{relativePath}:{i + 1} [PosixHomePath: {match.Value}]"));
+                    $"{relativePath}:{i + 1} [PosixHomePath: {redactedPath}]"));
             }
         }
     }
@@ -826,11 +838,8 @@ public sealed partial class OpenSourceReadinessArchitectureTests
         throw new DirectoryNotFoundException("Could not locate repository root containing AGENTSflow.slnx.");
     }
 
-    [GeneratedRegex(@"ghp_[A-Za-z0-9]{20,}", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 2000)]
-    private static partial Regex GitHubClassicPatRegex();
-
-    [GeneratedRegex(@"gho_[A-Za-z0-9]{20,}", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 2000)]
-    private static partial Regex GitHubOAuthTokenRegex();
+    [GeneratedRegex(@"(?<![A-Za-z0-9_])gh[pousr]_[A-Za-z0-9]{20,}", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 2000)]
+    private static partial Regex GitHubTokenRegex();
 
     [GeneratedRegex(@"github_pat_[A-Za-z0-9_]{20,}", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 2000)]
     private static partial Regex GitHubFineGrainedPatRegex();
@@ -838,7 +847,7 @@ public sealed partial class OpenSourceReadinessArchitectureTests
     [GeneratedRegex(@"sk-ant-[A-Za-z0-9_\-]{20,}", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 2000)]
     private static partial Regex AnthropicApiKeyRegex();
 
-    [GeneratedRegex(@"sk-[A-Za-z0-9]{24,}", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 2000)]
+    [GeneratedRegex(@"(?<![A-Za-z0-9_\-])sk-(?:proj-[A-Za-z0-9_\-]{20,}|svcacct-[A-Za-z0-9_\-]{20,}|admin-[A-Za-z0-9_\-]{20,}|[A-Za-z0-9]{24,})", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 2000)]
     private static partial Regex OpenAiSecretKeyRegex();
 
     [GeneratedRegex(@"AIza[0-9A-Za-z\-_]{35}", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 2000)]
@@ -853,10 +862,10 @@ public sealed partial class OpenSourceReadinessArchitectureTests
     [GeneratedRegex(@"xox[baprs]-[0-9A-Za-z-]{10,}", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 2000)]
     private static partial Regex SlackTokenRegex();
 
-    [GeneratedRegex(@"[A-Za-z]:[\\/]Users[\\/](?:<[^>]+>|[^\\/\s""'`<>]+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 2000)]
+    [GeneratedRegex(@"(?<prefix>[A-Za-z]:[\\/]Users[\\/])(?:<[^>]+>|[^\\/\s""'`<>]+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 2000)]
     private static partial Regex WindowsHomePathRegex();
 
-    [GeneratedRegex(@"(?<![A-Za-z0-9_\-.:/])/(?:Users|home)/(?:<[^>]+>|[^/\s""'`<>]+)/", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 2000)]
+    [GeneratedRegex(@"(?<![A-Za-z0-9_\-.:/])(?<prefix>/(?:Users|home)/)(?:<[^>]+>|[^/\s""'`<>]+)/", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 2000)]
     private static partial Regex PosixHomePathRegex();
 
     private sealed record SecretRule(string Name, Regex Pattern);
