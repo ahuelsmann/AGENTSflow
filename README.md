@@ -44,7 +44,7 @@ AGENTSflow is not tied to `MOBAflow`. Any team can point it at its own repositor
 
    Shell-local `$env:...` values only reach processes started from that shell. To run the dashboard detached with `pwsh -NoProfile -File .\dashboard\Start-Dashboard.ps1 -Background` (or from agents and scheduled tasks), persist the variables as User or Machine environment variables first, for example `[Environment]::SetEnvironmentVariable('SWARM_REPOS_ROOT', 'D:\src', 'User')`, and open a new shell.
 
-The config contract is defined by [`schemas/swarm.config.schema.json`](schemas/swarm.config.schema.json). [`presets/mobaflow.swarm.json`](presets/mobaflow.swarm.json) is the full multi-project reference preset; see [CONTRIBUTING.md](CONTRIBUTING.md) to propose changes and [SECURITY.md](SECURITY.md) to report vulnerabilities.
+The config contract is defined by [`schemas/swarm.config.schema.json`](schemas/swarm.config.schema.json). Use [`presets/starter.swarm.json`](presets/starter.swarm.json) for a neutral single-project starting point, or inspect [`presets/mobaflow.swarm.json`](presets/mobaflow.swarm.json) (paired with the `examples/mobaflow/` reference assets) for a full multi-project swarm setup. See [CONTRIBUTING.md](CONTRIBUTING.md) to propose changes, [SECURITY.md](SECURITY.md) to report vulnerabilities, and the [OSS pre-publication audit & checklist](docs/oss-publication-audit.md) before changing repository visibility.
 
 ## What belongs here
 

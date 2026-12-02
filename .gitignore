@@ -434,5 +434,8 @@ src/**/dist/
 src/**/.vite/
 src/AGENTSflow.Dashboard.Web/node_modules/
 
-# Personal swarm configuration (copy presets/starter.swarm.json and keep it local)
+# Personal swarm configuration and local SQLite state (copy presets/starter.swarm.json and keep it local)
 /swarm.config.json
+*.db
+*.db-shm
+*.db-wal
