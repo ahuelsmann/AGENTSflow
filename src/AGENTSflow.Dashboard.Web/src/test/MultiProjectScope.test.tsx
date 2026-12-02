@@ -452,16 +452,44 @@ describe('Pod focus and glossary copy', () => {
   });
 });
 
-describe('legacy workspace aliases (AGENTSflow #69)', () => {
-  it('maps pre-rename workspace ids to the renamed projects', async () => {
-    const { normalizeWorkspaceScope, canonicalWorkspaceId } = await import('../components/shared/projectScope');
+describe('legacy workspace aliases and dynamic custom scopes (AGENTSflow #69, #57)', () => {
+  it('maps pre-rename workspace ids, accepts custom workspace ids, and rejects invalid scope strings', async () => {
+    const { normalizeWorkspaceScope, canonicalWorkspaceId, scopeLabel, formatWorkspaceDisplayName } =
+      await import('../components/shared/projectScope');
     expect(normalizeWorkspaceScope('mobadev')).toBe('agentsflow');
     expect(normalizeWorkspaceScope(' AiSwarmX ')).toBe('agentsflow');
     expect(normalizeWorkspaceScope('SentiX')).toBe('moneyflow');
-    expect(normalizeWorkspaceScope('unknown')).toBeNull();
+    expect(normalizeWorkspaceScope('my-project')).toBe('my-project');
+    expect(normalizeWorkspaceScope(' My-Project ')).toBe('my-project');
+    expect(normalizeWorkspaceScope('analytics_hub_2')).toBe('analytics_hub_2');
+    expect(normalizeWorkspaceScope('../etc')).toBeNull();
+    expect(normalizeWorkspaceScope('-leading-dash')).toBeNull();
+    expect(normalizeWorkspaceScope('bad/scope')).toBeNull();
     expect(normalizeWorkspaceScope('')).toBeNull();
     expect(canonicalWorkspaceId('sentix')).toBe('moneyflow');
     expect(canonicalWorkspaceId('custom-repo')).toBe('custom-repo');
+
+    expect(scopeLabel('all')).toBe('All Projects');
+    expect(scopeLabel('mobaflow')).toBe('MOBAflow');
+    expect(scopeLabel('my-project')).toBe('my-project');
+    expect(
+      scopeLabel('my-project', [{ id: 'my-project', displayName: 'MyProject' }])
+    ).toBe('MyProject');
+    expect(formatWorkspaceDisplayName('sentix')).toBe('MONEYflow');
+    expect(formatWorkspaceDisplayName('my-project')).toBe('my-project');
+    expect(formatWorkspaceDisplayName('MyProject')).toBe('MyProject');
+    expect(formatWorkspaceDisplayName('')).toBe('default');
+  });
+
+  it('restores a custom starter workspace id from localStorage on startup', async () => {
+    window.localStorage.setItem('agentsflow-workspace', 'my-project');
+    const fetchMock = vi.fn().mockRejectedValue(new Error('offline'));
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<App />);
+    await screen.findByRole('alert');
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/snapshot?workspace=my-project');
   });
 
   it('restores a workspace stored under the legacy aiswarmx-workspace key', async () => {

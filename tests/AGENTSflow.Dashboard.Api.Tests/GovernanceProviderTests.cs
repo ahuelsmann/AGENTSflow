@@ -218,4 +218,207 @@ public sealed class GovernanceProviderTests
         Assert.Contains(result.Profiles, p => p.Profile == "P2" && p.Models.Contains("GPT-6.2 Sol", StringComparison.Ordinal));
         Assert.DoesNotContain(result.Profiles, p => p.Models.Contains("Legacy Model", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public async Task GetGovernanceAsync_GenericOssMode_ScansOnlyTopLevelTemplatesAndNormalizesCustomWorkspacePath()
+    {
+        using var fx = new TempDashboardFixture();
+        var myProjectPath = Path.Combine(fx.RootPath, "MyProject");
+        Directory.CreateDirectory(myProjectPath);
+
+        // Populate BOTH top-level generic templates AND examples/mobaflow overlay files on disk:
+        // generic OSS mode (MyProject workspace) MUST ignore examples/mobaflow completely.
+        var repoRulesDir = Path.Combine(fx.AgentsFlowPath, "agents", "antigravity", "rules");
+        var overlayRulesDir = Path.Combine(fx.AgentsFlowPath, "examples", "mobaflow", "agents", "antigravity", "rules");
+        var localRulesDir = Path.Combine(fx.GeminiConfigPath, "rules");
+        var genericSkillDir = Path.Combine(fx.AgentsFlowPath, "skills", "swarm-delivery-handoff");
+        var overlaySkillDir = Path.Combine(fx.AgentsFlowPath, "examples", "mobaflow", "skills", "mobaflow-delivery-handoff");
+
+        foreach (var dir in new[] { repoRulesDir, overlayRulesDir, localRulesDir, genericSkillDir, overlaySkillDir })
+        {
+            Directory.CreateDirectory(dir);
+        }
+
+        await File.WriteAllTextAsync(
+            Path.Combine(repoRulesDir, "agentsflow-agent-network.md"),
+            "Generic rule (`<repo-root>/MyProject`)\n");
+        await File.WriteAllTextAsync(
+            Path.Combine(localRulesDir, "agentsflow-agent-network.md"),
+            $"Generic rule (`{myProjectPath}`)\r\n");
+        await File.WriteAllTextAsync(
+            Path.Combine(overlayRulesDir, "mobaflow-agent-network.md"),
+            "MOBAflow overlay rule that must NOT load in starter mode\n");
+        await File.WriteAllTextAsync(
+            Path.Combine(genericSkillDir, "SKILL.md"),
+            "---\nname: swarm-delivery-handoff\ndescription: Generic handoff\n---\n");
+        await File.WriteAllTextAsync(
+            Path.Combine(overlaySkillDir, "SKILL.md"),
+            "---\nname: mobaflow-delivery-handoff\ndescription: MOBAflow handoff\n---\n");
+
+        var paths = new ResolvedDashboardPaths(
+            fx.AgentsFlowPath,
+            myProjectPath,
+            fx.ClaudeHomePath,
+            fx.CodexHomePath,
+            fx.AntigravityHomePath,
+            fx.GeminiConfigPath,
+            string.Empty,
+            Workspaces:
+            [
+                new ResolvedWorkspaceInfo("my-project", "MyProject", myProjectPath, "owner/my-repo")
+            ]);
+
+        Assert.False(GovernanceProvider.IsMobaFlowOverlayActive(paths));
+
+        var provider = new GovernanceProvider();
+        var result = await provider.GetGovernanceAsync(paths, CancellationToken.None);
+
+        Assert.Equal("degraded", result.Source.Status);
+        Assert.Equal("MyProject governance documents not found; showing AGENTSflow inventory only.", result.Source.Notice);
+        Assert.Equal(1, result.SyncedCount);
+        Assert.Equal(0, result.DriftCount);
+        Assert.Equal(0, result.MissingCount);
+
+        var rule = Assert.Single(result.Agents);
+        Assert.Equal("agentsflow-agent-network.md", rule.FileName);
+        Assert.Equal("synced", rule.SyncStatus);
+
+        var skill = Assert.Single(result.Skills);
+        Assert.Equal("swarm-delivery-handoff", skill.Name);
+        Assert.Equal("AGENTSflow", skill.SourceRepo);
+    }
+
+    [Fact]
+    public async Task GetGovernanceAsync_MobaFlowOverlayMode_ProducesZeroDriftAgainstExamplesMobaflow()
+    {
+        using var fx = new TempDashboardFixture();
+        var realRepoRoot = FindWorktreeRoot();
+
+        // Mirror every local file from examples/mobaflow + non-overlaid top-level agents into synthetic local ~/.gemini and ~/.claude
+        foreach (var (relDir, localDir) in new[]
+        {
+            (Path.Combine("agents", "claude", "agents"), Path.Combine(fx.ClaudeHomePath, "agents")),
+            (Path.Combine("agents", "antigravity", "agents"), Path.Combine(fx.GeminiConfigPath, "agents")),
+            (Path.Combine("agents", "antigravity", "rules"), Path.Combine(fx.GeminiConfigPath, "rules"))
+        })
+        {
+            Directory.CreateDirectory(localDir);
+            var baseDir = Path.Combine(realRepoRoot, relDir);
+            var overlayDir = Path.Combine(realRepoRoot, "examples", "mobaflow", relDir);
+
+            foreach (var file in Directory.EnumerateFiles(baseDir, "*.md"))
+            {
+                var name = Path.GetFileName(file);
+                if (string.Equals(name, "agentsflow-agent-network.md", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue; // Live MOBAflow installations keep mobaflow-agent-network.md, not the generic rule
+                }
+
+                File.Copy(file, Path.Combine(localDir, name), overwrite: true);
+            }
+
+            if (Directory.Exists(overlayDir))
+            {
+                foreach (var file in Directory.EnumerateFiles(overlayDir, "*.md"))
+                {
+                    var name = Path.GetFileName(file);
+                    var content = await File.ReadAllTextAsync(file);
+                    // Simulate local path expansion of <repo-root>/MOBAflow -> fx.MobaFlowPath
+                    content = content.Replace("<repo-root>/MOBAflow", fx.MobaFlowPath, StringComparison.Ordinal);
+                    await File.WriteAllTextAsync(Path.Combine(localDir, name), content);
+                }
+            }
+        }
+
+        var paths = new ResolvedDashboardPaths(
+            realRepoRoot,
+            fx.MobaFlowPath,
+            fx.ClaudeHomePath,
+            fx.CodexHomePath,
+            fx.AntigravityHomePath,
+            fx.GeminiConfigPath,
+            string.Empty,
+            Workspaces:
+            [
+                new ResolvedWorkspaceInfo("mobaflow", "MOBAflow", fx.MobaFlowPath, "ahuelsmann/MOBAflow")
+            ]);
+
+        Assert.True(GovernanceProvider.IsMobaFlowOverlayActive(paths));
+
+        var provider = new GovernanceProvider();
+        var result = await provider.GetGovernanceAsync(paths, CancellationToken.None);
+
+        Assert.Equal(0, result.DriftCount);
+        Assert.Equal(0, result.MissingCount);
+        Assert.True(result.SyncedCount > 0);
+        Assert.Contains(result.Agents, a => a.FileName == "mobaflow-agent-network.md" && a.SyncStatus == "synced");
+        Assert.Contains(result.Agents, a => a.FileName == "head-of-mobanews.md" && a.SyncStatus == "synced");
+        Assert.DoesNotContain(result.Agents, a => a.FileName == "agentsflow-agent-network.md");
+
+        Assert.Contains(result.Skills, s => s.Name == "swarm-delivery-handoff" && s.SourceRepo == "AGENTSflow");
+        Assert.Contains(result.Skills, s => s.Name == "mobaflow-delivery-handoff" && s.SourceRepo == "AGENTSflow (examples/mobaflow)");
+
+        var overlayRuleDiff = await provider.GetRuleDiffAsync(
+            paths, "Antigravity", "rule", "mobaflow-agent-network.md", CancellationToken.None);
+        Assert.NotNull(overlayRuleDiff);
+        Assert.Equal("synced", overlayRuleDiff.SyncStatus);
+        Assert.Equal(0, overlayRuleDiff.AddedLines);
+        Assert.Equal(0, overlayRuleDiff.RemovedLines);
+    }
+
+    [Fact]
+    public void TopLevelAgentsAndSkills_AreRepoAgnosticWithoutPersonalOrProductIdentifiers()
+    {
+        var repoRoot = FindWorktreeRoot();
+        string[] forbidden =
+        [
+            "ahuelsmann",
+            "MOBAflow",
+            "MONEYflow",
+            "SentiX",
+            "Civitas",
+            "Moba.slnx",
+            "MOBAnews",
+            "Z21",
+            @"C:\Repo",
+            "C:/Repo",
+            @"C:\Users",
+            "C:/Users"
+        ];
+
+        foreach (var folder in new[] { "agents", "skills" })
+        {
+            var rootDir = Path.Combine(repoRoot, folder);
+            var files = Directory.EnumerateFiles(rootDir, "*", SearchOption.AllDirectories).ToList();
+            Assert.NotEmpty(files);
+
+            foreach (var file in files)
+            {
+                var content = File.ReadAllText(file);
+                foreach (var token in forbidden)
+                {
+                    Assert.False(
+                        content.Contains(token, StringComparison.OrdinalIgnoreCase),
+                        $"Top-level template '{Path.GetRelativePath(repoRoot, file)}' must not contain '{token}'.");
+                }
+            }
+        }
+    }
+
+    private static string FindWorktreeRoot()
+    {
+        var current = new DirectoryInfo(AppContext.BaseDirectory);
+        while (current is not null)
+        {
+            if (File.Exists(Path.Combine(current.FullName, "AGENTSflow.slnx")) &&
+                Directory.Exists(Path.Combine(current.FullName, "agents")))
+            {
+                return current.FullName;
+            }
+
+            current = current.Parent;
+        }
+
+        throw new DirectoryNotFoundException("Could not locate repository root.");
+    }
 }

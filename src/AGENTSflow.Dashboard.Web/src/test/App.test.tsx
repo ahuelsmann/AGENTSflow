@@ -1220,6 +1220,7 @@ describe('AGENTSflow — Autonomous Dev Engine Dashboard', () => {
     expect(within(worktreesCard).getByText('codex/issue-398-fluent-design-accents')).toBeInTheDocument();
 
     const copyBtn = within(worktreesCard).getByRole('button', { name: 'Copy Safe Prune Cmd' });
+    expect(copyBtn).toHaveAttribute('title', 'pwsh -NoProfile -File ./scripts/Invoke-RepoHygiene.ps1');
     await user.click(copyBtn);
     expect(within(worktreesCard).getByRole('button', { name: 'Copied!' })).toBeInTheDocument();
   });

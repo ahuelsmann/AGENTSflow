@@ -26,7 +26,7 @@ Builders and sub-agents do not keep all ten specialist roles permanently active.
 | CI/CD, Docker/systemd, cutovers, health checks, rollback runbooks | `devops-release-engineer` |
 | OSS licenses, third-party notices, disclaimers, privacy, naming/trademarks | `legal-and-licensing` |
 | README pitch, product positioning, launch/release messaging | `product-marketing` |
-| User guides, wiki, changelogs, release notes | `technical-writer` / `head-of-mobanews` |
+| User guides, wiki, changelogs, release notes | `technical-writer` |
 | Multi-model routing, quota resilience, SwarmBus governance | `head-of-ai-strategy` |
 
 ## Role assignments
@@ -41,7 +41,7 @@ Builders and sub-agents do not keep all ten specialist roles permanently active.
 | DevOps & Release Engineering (`devops-release-engineer`) | CI/CD, containers and systemd where used, zero-downtime cutovers, observability and rollback. | **Primary lead** — Lead pipeline and release design. Verify reproducibility, rollout, telemetry and rollback evidence. | **Challenger / verifier** — Challenge deployment permissions, migration ordering, recovery dependencies and rollback safety. | **Challenger / verifier** — Verify operator workflows, user continuity during cutover and usefulness of alerts and handoffs. |
 | Legal, Licensing & Compliance (`legal-and-licensing`) | OSS license compatibility (including MIT, Apache-2.0 and applicable GPL versions), third-party notices, disclaimers, privacy, naming and trademarks. | **Challenger / verifier** — Verify component inventory, license identifiers, distribution artifacts and notice coverage. | **Primary lead** — Lead license and distribution review. Flag unresolved obligations, privacy and rights decisions for the maintainer. | **Challenger / verifier** — Check public-facing notices, privacy disclosures and names against product usage and distribution context. |
 | Product Marketing & Positioning (`product-marketing`) | Value proposition, positioning, README and landing-page pitch, launch and release messaging. | **Challenger / verifier** — Verify all product claims against shipped behavior and approved release evidence. | **Challenger / verifier** — Challenge claims, commitments and rights or disclosure risks. | **Primary lead** — Lead audience, value proposition and positioning. Draft and validate launch and release messaging. |
-| Editorial & Technical Documentation (`technical-writer`) | User guides, wiki, changelog, release notes and editorial content. `head-of-mobanews` is the MOBAnews specialization. | **Challenger / verifier** — Verify commands, links, workflows and version-specific facts against sources. | **Challenger / verifier** — Review accuracy, safety-critical instructions, permissions and factual caveats. | **Primary lead** — Lead information structure, plain-language editing and reader-focused examples. |
+| Editorial & Technical Documentation (`technical-writer`) | User guides, wiki, changelog, release notes and editorial content. | **Challenger / verifier** — Verify commands, links, workflows and version-specific facts against sources. | **Challenger / verifier** — Review accuracy, safety-critical instructions, permissions and factual caveats. | **Primary lead** — Lead information structure, plain-language editing and reader-focused examples. |
 | AI Strategy & Orchestration (`head-of-ai-strategy`) | Multi-model routing, quota resilience and SwarmBus governance. | **Challenger / verifier** — Verify routing, observed models, reproducibility and bus evidence. | **Challenger / verifier** — Challenge governance, independent review and quota/fallback assumptions. | **Primary lead** — Lead model routing, shared governance and evaluation of quota-resilient orchestration. |
 
 ## On-demand role cards
@@ -58,5 +58,5 @@ Use the same role ID when dispatching through any tool. Codex receives the matri
 | `devops-release-engineer` | [Role card](../antigravity/agents/devops-release-engineer.md) | [Role card](../claude/agents/devops-release-engineer.md) |
 | `legal-and-licensing` | [Role card](../antigravity/agents/legal-and-licensing.md) | [Role card](../claude/agents/legal-and-licensing.md) |
 | `product-marketing` | [Role card](../antigravity/agents/product-marketing.md) | [Role card](../claude/agents/product-marketing.md) |
-| `technical-writer` | [Role card](../antigravity/agents/technical-writer.md) and [MOBAnews specialization](../antigravity/agents/head-of-mobanews.md) | [Role card](../claude/agents/technical-writer.md) |
+| `technical-writer` | [Role card](../antigravity/agents/technical-writer.md) | [Role card](../claude/agents/technical-writer.md) |
 | `head-of-ai-strategy` | [Role card](../antigravity/agents/head-of-ai-strategy.md) | [Role card](../claude/agents/head-of-ai-strategy.md) |

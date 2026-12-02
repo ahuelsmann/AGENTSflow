@@ -26,7 +26,7 @@ public sealed class ConfigDocsProviderTests
 
         var agyRulesDir = Path.Combine(fx.AgentsFlowPath, "agents", "antigravity", "rules");
         Directory.CreateDirectory(agyRulesDir);
-        await File.WriteAllTextAsync(Path.Combine(agyRulesDir, "mobaflow-agent-network.md"), "# Network Rule\n");
+        await File.WriteAllTextAsync(Path.Combine(agyRulesDir, "agentsflow-agent-network.md"), "# Network Rule\n");
 
         await File.WriteAllTextAsync(Path.Combine(fx.MobaFlowPath, "AGENTS.md"), "# MOBAflow Agent Guide\n");
 
@@ -42,27 +42,27 @@ public sealed class ConfigDocsProviderTests
         var agentsflowCatalog = await provider.GetCatalogAsync(paths, "agentsflow", CancellationToken.None);
         Assert.Equal("ok", agentsflowCatalog.Source.Status);
         Assert.Equal("agentsflow", agentsflowCatalog.Scope);
-        Assert.Equal("ahuelsmann/AGENTSflow", agentsflowCatalog.Repository);
+        Assert.Equal("AGENTSflow", agentsflowCatalog.Repository);
         Assert.Contains(agentsflowCatalog.Files, f => f.RelativePath == "AGENTS.md" && f.Group == "Core");
         Assert.Contains(agentsflowCatalog.Files, f => f.RelativePath == "CONTRIBUTING.md" && f.Group == "Core");
         Assert.Contains(agentsflowCatalog.Files, f => f.RelativePath == "manifest.md" && f.Group == "Core");
         Assert.Contains(agentsflowCatalog.Files, f => f.RelativePath == "CHANGELOG.md" && f.Group == "Core");
         Assert.Contains(agentsflowCatalog.Files, f => f.RelativePath == ".github/instructions/architecture.instructions.md" && f.Group == "Instructions");
         Assert.Contains(agentsflowCatalog.Files, f => f.RelativePath == "docs/adr/0001-sessionless-tri-family.md" && f.Group == "ADRs");
-        Assert.Contains(agentsflowCatalog.Files, f => f.RelativePath == "agents/antigravity/rules/mobaflow-agent-network.md" && f.Group == "Antigravity Rules");
+        Assert.Contains(agentsflowCatalog.Files, f => f.RelativePath == "agents/antigravity/rules/agentsflow-agent-network.md" && f.Group == "Antigravity Rules");
         Assert.DoesNotContain(agentsflowCatalog.Files, f => f.FileName == "unlisted-notes.md");
         Assert.DoesNotContain(agentsflowCatalog.Files, f => f.FileName == ".env");
 
         var legacyAliasCatalog = await provider.GetCatalogAsync(paths, "mobadev", CancellationToken.None);
         Assert.Equal("ok", legacyAliasCatalog.Source.Status);
         Assert.Equal("agentsflow", legacyAliasCatalog.Scope);
-        Assert.Equal("ahuelsmann/AGENTSflow", legacyAliasCatalog.Repository);
+        Assert.Equal("AGENTSflow", legacyAliasCatalog.Repository);
         Assert.Contains(legacyAliasCatalog.Files, f => f.RelativePath == "AGENTS.md");
 
         var mobaflowFallbackCatalog = await provider.GetCatalogAsync(paths, "mobaflow", CancellationToken.None);
         Assert.Equal("ok", mobaflowFallbackCatalog.Source.Status);
         Assert.Equal("mobaflow", mobaflowFallbackCatalog.Scope);
-        Assert.Equal("ahuelsmann/MOBAflow", mobaflowFallbackCatalog.Repository);
+        Assert.Equal("MOBAflow", mobaflowFallbackCatalog.Repository);
         Assert.Contains(mobaflowFallbackCatalog.Files, f => f.RelativePath == "AGENTS.md");
 
         var adrDoc = await provider.GetDocumentContentAsync(paths, "agentsflow", "docs/adr/0001-sessionless-tri-family.md", CancellationToken.None);
@@ -78,7 +78,7 @@ public sealed class ConfigDocsProviderTests
         var legacyDoc = await provider.GetDocumentContentAsync(paths, "aiswarmx", "manifest.md", CancellationToken.None);
         Assert.NotNull(legacyDoc);
         Assert.Equal("agentsflow", legacyDoc.Scope);
-        Assert.Equal("ahuelsmann/AGENTSflow", legacyDoc.Repository);
+        Assert.Equal("AGENTSflow", legacyDoc.Repository);
 
         var unlisted = await provider.GetDocumentContentAsync(paths, "agentsflow", "unlisted-notes.md", CancellationToken.None);
         Assert.Null(unlisted);
@@ -196,5 +196,36 @@ public sealed class ConfigDocsProviderTests
         Assert.DoesNotContain(catalog.Files, f => f.RelativePath.StartsWith(".github/instructions/", StringComparison.Ordinal));
         Assert.Null(await provider.GetDocumentContentAsync(paths, "agentsflow", "docs/adr/0099-leak.md", CancellationToken.None));
         Assert.Null(await provider.GetDocumentContentAsync(paths, "agentsflow", ".github/instructions/leak.instructions.md", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task GetCatalogAndContent_DerivesNeutralRepositoryLabelsWhenGitHubRepositoryIsEmpty()
+    {
+        using var fx = new TempDashboardFixture();
+        var myProjectPath = Path.Combine(fx.RootPath, "MyProject");
+        Directory.CreateDirectory(myProjectPath);
+        await File.WriteAllTextAsync(Path.Combine(myProjectPath, "README.md"), "# MyProject\n");
+
+        var paths = new ResolvedDashboardPaths(
+            fx.AgentsFlowPath,
+            myProjectPath,
+            fx.ClaudeHomePath,
+            fx.CodexHomePath,
+            fx.AntigravityHomePath,
+            fx.GeminiConfigPath,
+            string.Empty,
+            Workspaces:
+            [
+                new ResolvedWorkspaceInfo("my-project", "MyProject", myProjectPath, string.Empty)
+            ]);
+
+        var provider = new ConfigDocsProvider();
+        var customCatalog = await provider.GetCatalogAsync(paths, "my-project", CancellationToken.None);
+        Assert.Equal("MyProject", customCatalog.Repository);
+        Assert.DoesNotContain("ahuelsmann", customCatalog.Repository, StringComparison.OrdinalIgnoreCase);
+
+        var agentsCatalog = await provider.GetCatalogAsync(paths, "agentsflow", CancellationToken.None);
+        Assert.Equal("AGENTSflow", agentsCatalog.Repository);
+        Assert.DoesNotContain("ahuelsmann", agentsCatalog.Repository, StringComparison.OrdinalIgnoreCase);
     }
 }

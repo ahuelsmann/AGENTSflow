@@ -2,8 +2,8 @@
 .SYNOPSIS
     Zero-token swarm hygiene, Kanban board health, and event-driven watchdog (no LLM tokens consumed).
 .DESCRIPTION
-    Optionally heals stale Closed/Merged items on GitHub Project #1, invokes lossless repo hygiene,
-    inspects live MOBAi head telemetry from the local Dashboard API (:5179) and MOBAflow open PRs/Kanban,
+    Optionally heals stale Closed/Merged items on the configured GitHub Project board, invokes lossless repo hygiene,
+    inspects live head telemetry from the local Dashboard API (:5179) and open PRs/Kanban for the active workspace,
     dispatches deduplicated CI/Sonar failure or all-green Ready events (to Codex CLI queue and local alert log),
     and prints concrete actionable signals plus the exact kickoff prompt when capacity is ready.
 #>
@@ -14,8 +14,10 @@ param(
     [switch]$DispatchEvents,
     [switch]$SyncQueue,
     [switch]$ResetEventState,
-    [string]$CodexThreadId = "01a14504-bd6c-7a50-b715-1a2f2ec76467",
+    [string]$CodexThreadId = $env:AGENTSFLOW_CODEX_THREAD_ID,
     [string]$DashboardApiUrl = "http://127.0.0.1:5179",
+    [string]$WorkspaceId = "",
+    [string]$SwarmConfigPath = "",
     [switch]$Json,
     [switch]$RegisterScheduledTask,
     [switch]$UnregisterScheduledTask,
@@ -25,7 +27,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Continue"
 
-$TaskName = "MOBAi-ZeroToken-HygieneWatchdog"
+$TaskName = "AGENTSflow-ZeroToken-HygieneWatchdog"
 $ScriptPath = $MyInvocation.MyCommand.Path
 $RepoDevRoot = Split-Path -Parent (Split-Path -Parent $ScriptPath)
 $HygieneScriptPath = Join-Path $PSScriptRoot "Invoke-RepoHygiene.ps1"
@@ -36,6 +38,154 @@ $StatePath = Join-Path $StateDir "watchdog-state.json"
 $LegacyStatePath = Join-Path (Join-Path $LocalAppRoot "MOBAdev") "watchdog-state.json"
 $AlertLogPath = Join-Path $StateDir "watchdog-alerts.log"
 $effectiveSyncQueue = [bool]($SyncQueue -or $DispatchEvents)
+
+function Resolve-WatchdogWorkspaceConfig {
+    param([string]$ExplicitConfigPath, [string]$ExplicitWorkspaceId, [string]$BaseRepoPath)
+    $candidates = [System.Collections.Generic.List[string]]::new()
+    if (-not [string]::IsNullOrWhiteSpace($ExplicitConfigPath)) {
+        $candidates.Add($ExplicitConfigPath.Trim())
+    }
+    if (-not [string]::IsNullOrWhiteSpace($env:AGENTSFLOW_SWARM_CONFIG)) {
+        $candidates.Add($env:AGENTSFLOW_SWARM_CONFIG.Trim())
+    }
+    if (-not [string]::IsNullOrWhiteSpace($BaseRepoPath)) {
+        $candidates.Add((Join-Path $BaseRepoPath "swarm.config.json"))
+        $candidates.Add((Join-Path $BaseRepoPath "presets\mobaflow.swarm.json"))
+    }
+
+    $cfg = $null
+    foreach ($candidate in $candidates) {
+        if (-not [string]::IsNullOrWhiteSpace($candidate) -and (Test-Path -LiteralPath $candidate -PathType Leaf)) {
+            try {
+                $cfg = Get-Content -LiteralPath $candidate -Raw -Encoding utf8 | ConvertFrom-Json
+                break
+            }
+            catch {
+                $cfg = $null
+            }
+        }
+    }
+
+    $requestedWs = if (-not [string]::IsNullOrWhiteSpace($ExplicitWorkspaceId)) {
+        $ExplicitWorkspaceId.Trim()
+    }
+    elseif (-not [string]::IsNullOrWhiteSpace($env:AGENTSFLOW_SWARM_WORKSPACE)) {
+        $env:AGENTSFLOW_SWARM_WORKSPACE.Trim()
+    }
+    elseif ($null -ne $cfg -and $cfg.PSObject.Properties["defaultWorkspaceId"] -and $cfg.defaultWorkspaceId) {
+        "$($cfg.defaultWorkspaceId)".Trim()
+    }
+    else {
+        ""
+    }
+
+    $aliasMap = @{ "mobadev" = "agentsflow"; "aiswarmx" = "agentsflow"; "sentix" = "moneyflow" }
+    $canonicalReq = if ($requestedWs) {
+        $lower = $requestedWs.ToLowerInvariant()
+        if ($aliasMap.ContainsKey($lower)) { $aliasMap[$lower] } else { $lower }
+    }
+    else {
+        ""
+    }
+
+    $selectedWs = $null
+    if ($null -ne $cfg -and $cfg.PSObject.Properties["workspaces"] -and $null -ne $cfg.workspaces) {
+        $wsList = @($cfg.workspaces)
+        if ($canonicalReq) {
+            $selectedWs = $wsList | Where-Object { "$($_.id)" -ieq $canonicalReq -or "$($_.displayName)" -ieq $requestedWs } | Select-Object -First 1
+        }
+        if ($null -eq $selectedWs -and $wsList.Count -gt 0) {
+            $selectedWs = $wsList[0]
+        }
+    }
+
+    $wsId = if ($null -ne $selectedWs -and $selectedWs.PSObject.Properties["id"] -and $selectedWs.id) {
+        "$($selectedWs.id)".Trim().ToLowerInvariant()
+    }
+    elseif ($canonicalReq) {
+        $canonicalReq
+    }
+    else {
+        "default"
+    }
+
+    $displayName = if ($null -ne $selectedWs -and $selectedWs.PSObject.Properties["displayName"] -and $selectedWs.displayName) {
+        "$($selectedWs.displayName)".Trim()
+    }
+    else {
+        $wsId
+    }
+
+    $repoSlug = if ($null -ne $selectedWs -and $selectedWs.PSObject.Properties["githubRepository"] -and $selectedWs.githubRepository) {
+        "$($selectedWs.githubRepository)".Trim()
+    }
+    else {
+        ""
+    }
+
+    $projOwner = if ($null -ne $selectedWs -and $selectedWs.PSObject.Properties["githubProjectOwner"] -and $selectedWs.githubProjectOwner) {
+        "$($selectedWs.githubProjectOwner)".Trim()
+    }
+    else {
+        ""
+    }
+
+    $projNum = if ($null -ne $selectedWs -and $selectedWs.PSObject.Properties["githubProjectNumber"] -and $selectedWs.githubProjectNumber) {
+        [int]$selectedWs.githubProjectNumber
+    }
+    else {
+        0
+    }
+
+    $wipLimit = if ($null -ne $selectedWs -and $selectedWs.PSObject.Properties["codeWipLimit"] -and $selectedWs.codeWipLimit) {
+        [int]$selectedWs.codeWipLimit
+    }
+    else {
+        3
+    }
+
+    $docPrefixes = @("docs/", "specs/", "plans/")
+    if ($null -ne $selectedWs -and $selectedWs.PSObject.Properties["lowRiskDocPrefixes"] -and $null -ne $selectedWs.lowRiskDocPrefixes) {
+        $configuredPrefixes = @($selectedWs.lowRiskDocPrefixes | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | ForEach-Object { ("$_" -replace '\\', '/').TrimStart('./') })
+        if ($configuredPrefixes.Count -gt 0) {
+            $docPrefixes = $configuredPrefixes
+        }
+    }
+
+    $codexThreadFromCfg = ""
+    if ($null -ne $cfg -and $cfg.PSObject.Properties["standingAgents"] -and $null -ne $cfg.standingAgents) {
+        $codexAgent = @($cfg.standingAgents) | Where-Object { $_.id -ieq "codex" } | Select-Object -First 1
+        if ($null -ne $codexAgent -and $codexAgent.PSObject.Properties["wakeAdapter"] -and $null -ne $codexAgent.wakeAdapter -and $codexAgent.wakeAdapter.PSObject.Properties["threadIdOrEnv"]) {
+            $rawThread = "$($codexAgent.wakeAdapter.threadIdOrEnv)".Trim()
+            if ($rawThread -and $rawThread -notmatch '\$\{') {
+                $codexThreadFromCfg = $rawThread
+            }
+        }
+    }
+
+    return [pscustomobject]@{
+        WorkspaceId   = $wsId
+        DisplayName   = $displayName
+        RepoSlug      = $repoSlug
+        ProjectOwner  = $projOwner
+        ProjectNumber = $projNum
+        CodeWipLimit  = $wipLimit
+        DocPrefixes   = $docPrefixes
+        CodexThreadId = $codexThreadFromCfg
+    }
+}
+
+$wsConfig = Resolve-WatchdogWorkspaceConfig -ExplicitConfigPath $SwarmConfigPath -ExplicitWorkspaceId $WorkspaceId -BaseRepoPath $RepoDevRoot
+$effectiveWorkspaceId = $wsConfig.WorkspaceId
+$workspaceDisplayName = $wsConfig.DisplayName
+$targetRepoSlug = $wsConfig.RepoSlug
+$projectOwner = $wsConfig.ProjectOwner
+$projectNumber = [int]$wsConfig.ProjectNumber
+$codeWipLimit = [int]$wsConfig.CodeWipLimit
+$lowRiskDocPrefixes = @($wsConfig.DocPrefixes)
+if ([string]::IsNullOrWhiteSpace($CodexThreadId) -and -not [string]::IsNullOrWhiteSpace($wsConfig.CodexThreadId)) {
+    $CodexThreadId = $wsConfig.CodexThreadId
+}
 
 function Get-TargetOwnerFromBranch {
     param([string]$BranchName)
@@ -56,7 +206,7 @@ if ($RegisterScheduledTask) {
     $action = New-ScheduledTaskAction -Execute "pwsh.exe" -Argument $argList -WorkingDirectory $RepoDevRoot
     $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes $IntervalMinutes)
     $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
-    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -Description "Zero-token MOBAflow/AGENTSflow hygiene, Kanban health, and event dispatcher" -Force | Out-Null
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -Description "Zero-token AGENTSflow swarm hygiene, Kanban health, and event dispatcher" -Force | Out-Null
     Write-Host "Registered Windows Scheduled Task '$TaskName' (every $IntervalMinutes minutes, -AutoHealBoard -DispatchEvents -SyncQueue)."
     return
 }
@@ -94,7 +244,7 @@ else {
     $probeError = $null
     try {
         $global:LASTEXITCODE = 0
-        $probeOutput = & $activeMcpExe --cli status --workspace-id mobaflow 2>$null
+        $probeOutput = & $activeMcpExe --cli status --workspace-id $effectiveWorkspaceId 2>$null
         $probeExitCode = $LASTEXITCODE
         $probeText = (@($probeOutput) | ForEach-Object { "$_" }) -join "`n"
         if (-not [string]::IsNullOrWhiteSpace($probeText)) {
@@ -202,10 +352,10 @@ try {
     $monResp = Invoke-RestMethod -Uri "$monitorsBaseUrl/api/monitors?refresh=true" -TimeoutSec 5 -ErrorAction Stop
     $monitorsOnline = $true
     foreach ($m in @($monResp.monitors)) {
-        if ($m.displayName -eq "MOBAi Claude Opus" -and $m.state -eq "rate_limited") {
+        $monId = if ($m.PSObject.Properties["id"] -and $m.id) { "$($m.id)" } else { "" }
+        if (($monId -eq "claude-monitor" -or $m.displayName -in @("AGENTSflow Claude Opus", "AiSwarmX Claude Opus", "MOBAi Claude Opus")) -and $m.state -eq "rate_limited") {
             $claudeRateLimited = $true
         }
-        $monId = if ($m.PSObject.Properties["id"] -and $m.id) { "$($m.id)" } else { "" }
         $lastAct = if ($m.PSObject.Properties["lastActivityUtc"] -and $m.lastActivityUtc) { "$($m.lastActivityUtc)" } else { $null }
         $monSummary = [pscustomobject]@{
             Id                  = $monId
@@ -215,7 +365,7 @@ try {
             LastActivityUtc     = $lastAct
             RateLimitResetLabel = $m.rateLimitResetLabel
         }
-        if ($monId -eq "codex-monitor" -or $m.displayName -eq "MOBAi ChatGPT Codex") {
+        if ($monId -eq "codex-monitor" -or $m.displayName -in @("AGENTSflow ChatGPT Codex", "AiSwarmX ChatGPT Codex", "MOBAi ChatGPT Codex")) {
             $codexMonitor = $monSummary
         }
         $monitorsSummary += $monSummary
@@ -223,18 +373,20 @@ try {
 }
 catch { }
 
-# 3. Query MOBAflow Open PRs
+# 3. Query Workspace Open PRs
 $openPrs = @()
 $openPrsReadSucceeded = $false
-try {
-    $prJson = & gh pr list --repo ahuelsmann/MOBAflow --state open --limit 50 --json number,title,url,headRefName,headRefOid,isDraft,mergeStateStatus,statusCheckRollup,body,files,closingIssuesReferences 2>$null
-    if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($prJson)) {
-        $openPrs = @($prJson | ConvertFrom-Json)
-        $openPrsReadSucceeded = $true
+if (-not [string]::IsNullOrWhiteSpace($targetRepoSlug)) {
+    try {
+        $prJson = & gh pr list --repo $targetRepoSlug --state open --limit 50 --json number,title,url,headRefName,headRefOid,isDraft,mergeStateStatus,statusCheckRollup,body,files,closingIssuesReferences 2>$null
+        if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($prJson)) {
+            $openPrs = @($prJson | ConvertFrom-Json)
+            $openPrsReadSucceeded = $true
+        }
     }
-}
-catch {
-    Write-Verbose "Watchdog open PR query failed: $_"
+    catch {
+        Write-Verbose "Watchdog open PR query failed: $_"
+    }
 }
 
 $openCodePrCount = 0
@@ -248,7 +400,15 @@ foreach ($pr in $openPrs) {
     $titleText = if ($pr.title) { "$($pr.title)" } else { "" }
     $headRef = if ($pr.PSObject.Properties["headRefName"] -and $pr.headRefName) { "$($pr.headRefName)" } else { "" }
     $headOid = if ($pr.PSObject.Properties["headRefOid"] -and $pr.headRefOid) { "$($pr.headRefOid)" } else { "" }
-    $prUrl = if ($pr.PSObject.Properties["url"] -and $pr.url) { "$($pr.url)" } else { "https://github.com/ahuelsmann/MOBAflow/pull/$($pr.number)" }
+    $prUrl = if ($pr.PSObject.Properties["url"] -and $pr.url) {
+        "$($pr.url)"
+    }
+    elseif (-not [string]::IsNullOrWhiteSpace($targetRepoSlug)) {
+        "https://github.com/$targetRepoSlug/pull/$($pr.number)"
+    }
+    else {
+        ""
+    }
     $headShort = if ($headOid.Length -gt 8) { $headOid.Substring(0, 8) } else { $headOid }
 
     $ownerInfo = Get-TargetOwnerFromBranch -BranchName $headRef
@@ -260,7 +420,20 @@ foreach ($pr in $openPrs) {
         $allDocsOnly = $true
         foreach ($f in $prFiles) {
             $fpath = if ($f.PSObject.Properties["path"] -and $f.path) { ("$($f.path)" -replace '\\', '/').TrimStart('./') } else { "" }
-            if ($fpath -notmatch '^(?i)(docs|specs|plans)/') {
+            $matchesLowRiskPrefix = $false
+            foreach ($prefix in $lowRiskDocPrefixes) {
+                if ($prefix.EndsWith('/')) {
+                    if ($fpath.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+                        $matchesLowRiskPrefix = $true
+                        break
+                    }
+                }
+                elseif ($fpath -ieq $prefix) {
+                    $matchesLowRiskPrefix = $true
+                    break
+                }
+            }
+            if (-not $matchesLowRiskPrefix) {
                 $allDocsOnly = $false
                 break
             }
@@ -369,121 +542,141 @@ foreach ($pr in $openPrs) {
     }
 }
 
-# 4. Query MOBAflow Kanban Project #1 (PVT_kwHOAPwF2s4BZ8_z) with full cursor pagination
-$projectId = "PVT_kwHOAPwF2s4BZ8_z"
-$statusFieldId = "PVTSSF_lAHOAPwF2s4BZ8_zzhU4AOM"
-$doneOptionId = "98236657"
+# 4. Query Configured Workspace Kanban Project with full cursor pagination
+$projectId = $null
+$statusFieldId = $null
+$doneOptionId = $null
 
 $boardItems = @()
 $projectFieldNames = @()
 $autoHealedItems = [System.Collections.Generic.List[object]]::new()
 $boardReadSucceeded = $false
 $boardReadError = $null
-$graphQuery = 'query($owner:String!,$num:Int!,$cursor:String){user(login:$owner){projectV2(number:$num){fields(first:20){nodes{... on ProjectV2SingleSelectField{name}}}items(first:100,after:$cursor,query:"-status:Done -status:Planned -status:Inbox"){pageInfo{hasNextPage endCursor}nodes{id fieldValues(first:20){nodes{... on ProjectV2ItemFieldSingleSelectValue{name field{... on ProjectV2SingleSelectField{name}}}}}content{__typename ... on Issue{number title state} ... on PullRequest{number title state}}}}}}}'
+$graphQuery = 'query($owner:String!,$num:Int!,$cursor:String){user(login:$owner){projectV2(number:$num){id fields(first:20){nodes{... on ProjectV2SingleSelectField{id name options{id name}}}}items(first:100,after:$cursor,query:"-status:Done -status:Planned -status:Inbox"){pageInfo{hasNextPage endCursor}nodes{id fieldValues(first:20){nodes{... on ProjectV2ItemFieldSingleSelectValue{name field{... on ProjectV2SingleSelectField{name}}}}}content{__typename ... on Issue{number title state} ... on PullRequest{number title state}}}}}}}'
 
-try {
-    $cursor = $null
-    $pageCount = 0
-    $maxPages = 50
-    while ($pageCount -lt $maxPages) {
-        $pageCount++
-        $gqlArgs = @("api", "graphql", "-f", "owner=ahuelsmann", "-F", "num=1", "-f", "query=$graphQuery")
-        if (-not [string]::IsNullOrWhiteSpace($cursor)) {
-            $gqlArgs += @("-f", "cursor=$cursor")
-        }
-        $gqlRaw = & gh @gqlArgs 2>$null
-        if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($gqlRaw)) {
-            $boardReadError = "gh api graphql exited with $LASTEXITCODE"
-            break
-        }
-
-        $gqlObj = ($gqlRaw -join "`n") | ConvertFrom-Json
-        if ($gqlObj.PSObject.Properties["errors"] -and @($gqlObj.errors).Count -gt 0) {
-            $boardReadError = "GraphQL returned API errors"
-            break
-        }
-
-        $userNode = if ($gqlObj.PSObject.Properties["data"] -and $gqlObj.data) { $gqlObj.data.user } else { $null }
-        $projectNode = if ($userNode) { $userNode.projectV2 } else { $null }
-        $itemsPage = if ($projectNode) { $projectNode.items } else { $null }
-        if ($null -eq $projectNode -or $null -eq $itemsPage) {
-            $boardReadError = "GraphQL response missing projectV2.items"
-            break
-        }
-
-        if ($projectFieldNames.Count -eq 0 -and $projectNode.fields -and $projectNode.fields.nodes) {
-            $projectFieldNames = @($projectNode.fields.nodes | Where-Object { $_ -and $_.PSObject.Properties["name"] -and $_.name } | ForEach-Object { "$($_.name)" })
-        }
-
-        $nodes = @($itemsPage.nodes)
-        foreach ($node in $nodes) {
-            if ($null -eq $node -or $null -eq $node.content) { continue }
-            $kanbanStatus = $null
-            $priority = $null
-            $riskClass = $null
-            if ($null -ne $node.fieldValues -and $null -ne $node.fieldValues.nodes) {
-                foreach ($fv in @($node.fieldValues.nodes)) {
-                    if ($null -eq $fv) { continue }
-                    $fieldProp = $fv.PSObject.Properties["field"]
-                    $nameProp = $fv.PSObject.Properties["name"]
-                    if ($null -eq $fieldProp -or $null -eq $fieldProp.Value -or $null -eq $nameProp) { continue }
-                    $fieldNameProp = $fieldProp.Value.PSObject.Properties["name"]
-                    if ($null -eq $fieldNameProp) { continue }
-                    if ($fieldNameProp.Value -eq "Status") { $kanbanStatus = "$($nameProp.Value)" }
-                    elseif ($fieldNameProp.Value -eq "Priority") { $priority = "$($nameProp.Value)" }
-                    elseif ($fieldNameProp.Value -eq "Risk class") { $riskClass = "$($nameProp.Value)" }
-                }
+if ([string]::IsNullOrWhiteSpace($projectOwner) -or $projectNumber -le 0) {
+    $boardReadError = "GitHub Project owner/number not configured"
+}
+else {
+    try {
+        $cursor = $null
+        $pageCount = 0
+        $maxPages = 50
+        while ($pageCount -lt $maxPages) {
+            $pageCount++
+            $gqlArgs = @("api", "graphql", "-f", "owner=$projectOwner", "-F", "num=$projectNumber", "-f", "query=$graphQuery")
+            if (-not [string]::IsNullOrWhiteSpace($cursor)) {
+                $gqlArgs += @("-f", "cursor=$cursor")
             }
-
-            $ghState = "$($node.content.state)"
-            $kind = "$($node.content.__typename)"
-            $num = [int]$node.content.number
-            $title = "$($node.content.title)"
-
-            if ($AutoHealBoard -and (($kind -eq "Issue" -and $ghState -eq "CLOSED") -or ($kind -eq "PullRequest" -and $ghState -in @("MERGED", "CLOSED")))) {
-                & gh project item-edit --project-id $projectId --id $node.id --field-id $statusFieldId --single-select-option-id $doneOptionId 2>$null | Out-Null
-                if ($LASTEXITCODE -eq 0) {
-                    $autoHealedItems.Add([pscustomobject]@{ Kind = $kind; Number = $num; PreviousStatus = $kanbanStatus; Title = $title })
-                    continue
-                }
-            }
-
-            $boardItems += [pscustomobject]@{
-                ItemId       = $node.id
-                Kind         = $kind
-                Number       = $num
-                Title        = $title
-                GitHubState  = $ghState
-                KanbanStatus = $kanbanStatus
-                Priority     = $priority
-                RiskClass    = $riskClass
-            }
-        }
-
-        $pageInfo = if ($itemsPage.PSObject.Properties["pageInfo"]) { $itemsPage.pageInfo } else { $null }
-        $hasNext = ($null -ne $pageInfo -and [bool]$pageInfo.hasNextPage)
-        if ($hasNext) {
-            $nextCursor = if ($pageInfo.PSObject.Properties["endCursor"] -and $pageInfo.endCursor) { "$($pageInfo.endCursor)" } else { "" }
-            if ([string]::IsNullOrWhiteSpace($nextCursor)) {
-                $boardReadError = "GraphQL pagination missing endCursor while hasNextPage=true"
+            $gqlRaw = & gh @gqlArgs 2>$null
+            if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($gqlRaw)) {
+                $boardReadError = "gh api graphql exited with $LASTEXITCODE"
                 break
             }
-            $cursor = $nextCursor
-        }
-        else {
-            $boardReadSucceeded = $true
-            break
-        }
-    }
 
-    if (-not $boardReadSucceeded -and -not $boardReadError) {
-        $boardReadError = "GraphQL pagination exceeded $maxPages pages"
+            $gqlObj = ($gqlRaw -join "`n") | ConvertFrom-Json
+            if ($gqlObj.PSObject.Properties["errors"] -and @($gqlObj.errors).Count -gt 0) {
+                $boardReadError = "GraphQL returned API errors"
+                break
+            }
+
+            $userNode = if ($gqlObj.PSObject.Properties["data"] -and $gqlObj.data) { $gqlObj.data.user } else { $null }
+            $projectNode = if ($userNode) { $userNode.projectV2 } else { $null }
+            $itemsPage = if ($projectNode) { $projectNode.items } else { $null }
+            if ($null -eq $projectNode -or $null -eq $itemsPage) {
+                $boardReadError = "GraphQL response missing projectV2.items"
+                break
+            }
+
+            if ($null -eq $projectId -and $projectNode.PSObject.Properties["id"] -and $projectNode.id) {
+                $projectId = "$($projectNode.id)"
+            }
+
+            if ($projectFieldNames.Count -eq 0 -and $projectNode.fields -and $projectNode.fields.nodes) {
+                $fieldNodes = @($projectNode.fields.nodes | Where-Object { $_ -and $_.PSObject.Properties["name"] -and $_.name })
+                $projectFieldNames = @($fieldNodes | ForEach-Object { "$($_.name)" })
+                $statusFieldNode = $fieldNodes | Where-Object { "$($_.name)" -eq "Status" } | Select-Object -First 1
+                if ($statusFieldNode -and $statusFieldNode.PSObject.Properties["id"] -and $statusFieldNode.id) {
+                    $statusFieldId = "$($statusFieldNode.id)"
+                    if ($statusFieldNode.PSObject.Properties["options"] -and $statusFieldNode.options) {
+                        $doneOpt = @($statusFieldNode.options) | Where-Object { $_ -and $_.PSObject.Properties["name"] -and "$($_.name)" -eq "Done" } | Select-Object -First 1
+                        if ($doneOpt -and $doneOpt.PSObject.Properties["id"] -and $doneOpt.id) {
+                            $doneOptionId = "$($doneOpt.id)"
+                        }
+                    }
+                }
+            }
+
+            $nodes = @($itemsPage.nodes)
+            foreach ($node in $nodes) {
+                if ($null -eq $node -or $null -eq $node.content) { continue }
+                $kanbanStatus = $null
+                $priority = $null
+                $riskClass = $null
+                if ($null -ne $node.fieldValues -and $null -ne $node.fieldValues.nodes) {
+                    foreach ($fv in @($node.fieldValues.nodes)) {
+                        if ($null -eq $fv) { continue }
+                        $fieldProp = $fv.PSObject.Properties["field"]
+                        $nameProp = $fv.PSObject.Properties["name"]
+                        if ($null -eq $fieldProp -or $null -eq $fieldProp.Value -or $null -eq $nameProp) { continue }
+                        $fieldNameProp = $fieldProp.Value.PSObject.Properties["name"]
+                        if ($null -eq $fieldNameProp) { continue }
+                        if ($fieldNameProp.Value -eq "Status") { $kanbanStatus = "$($nameProp.Value)" }
+                        elseif ($fieldNameProp.Value -eq "Priority") { $priority = "$($nameProp.Value)" }
+                        elseif ($fieldNameProp.Value -eq "Risk class") { $riskClass = "$($nameProp.Value)" }
+                    }
+                }
+
+                $ghState = "$($node.content.state)"
+                $kind = "$($node.content.__typename)"
+                $num = [int]$node.content.number
+                $title = "$($node.content.title)"
+
+                if ($AutoHealBoard -and $projectId -and $statusFieldId -and $doneOptionId -and (($kind -eq "Issue" -and $ghState -eq "CLOSED") -or ($kind -eq "PullRequest" -and $ghState -in @("MERGED", "CLOSED")))) {
+                    & gh project item-edit --project-id $projectId --id $node.id --field-id $statusFieldId --single-select-option-id $doneOptionId 2>$null | Out-Null
+                    if ($LASTEXITCODE -eq 0) {
+                        $autoHealedItems.Add([pscustomobject]@{ Kind = $kind; Number = $num; PreviousStatus = $kanbanStatus; Title = $title })
+                        continue
+                    }
+                }
+
+                $boardItems += [pscustomobject]@{
+                    ItemId       = $node.id
+                    Kind         = $kind
+                    Number       = $num
+                    Title        = $title
+                    GitHubState  = $ghState
+                    KanbanStatus = $kanbanStatus
+                    Priority     = $priority
+                    RiskClass    = $riskClass
+                }
+            }
+
+            $pageInfo = if ($itemsPage.PSObject.Properties["pageInfo"]) { $itemsPage.pageInfo } else { $null }
+            $hasNext = ($null -ne $pageInfo -and [bool]$pageInfo.hasNextPage)
+            if ($hasNext) {
+                $nextCursor = if ($pageInfo.PSObject.Properties["endCursor"] -and $pageInfo.endCursor) { "$($pageInfo.endCursor)" } else { "" }
+                if ([string]::IsNullOrWhiteSpace($nextCursor)) {
+                    $boardReadError = "GraphQL pagination missing endCursor while hasNextPage=true"
+                    break
+                }
+                $cursor = $nextCursor
+            }
+            else {
+                $boardReadSucceeded = $true
+                break
+            }
+        }
+
+        if (-not $boardReadSucceeded -and -not $boardReadError) {
+            $boardReadError = "GraphQL pagination exceeded $maxPages pages"
+        }
     }
-}
-catch {
-    $boardReadSucceeded = $false
-    $boardReadError = "$_"
-    Write-Warning "Watchdog GraphQL error: $_"
+    catch {
+        $boardReadSucceeded = $false
+        $boardReadError = "$_"
+        Write-Warning "Watchdog GraphQL error: $_"
+    }
 }
 
 $readyIssues = @($boardItems | Where-Object { $_.Kind -eq "Issue" -and $_.GitHubState -eq "OPEN" -and $_.KanbanStatus -eq "Ready" })
@@ -496,7 +689,7 @@ $busCliAvailable = $true
 function Invoke-SwarmBusCli {
     param([string[]]$CliArgs)
 
-    return (& $activeMcpExe --cli @CliArgs --workspace-id mobaflow 2>$null)
+    return (& $activeMcpExe --cli @CliArgs --workspace-id $effectiveWorkspaceId 2>$null)
 }
 
 function Get-ObjectPropertyValue {
@@ -651,9 +844,14 @@ if ($busCliAvailable) {
                             continue
                         }
 
-                        $ghIssueRaw = (& gh issue view $qNum --repo ahuelsmann/MOBAflow --json state,projectItems 2>$null)
+                        $ghIssueRaw = if (-not [string]::IsNullOrWhiteSpace($targetRepoSlug)) {
+                            (& gh issue view $qNum --repo $targetRepoSlug --json state,projectItems 2>$null)
+                        }
+                        else {
+                            $null
+                        }
                         $claimTransition = $null
-                        if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($ghIssueRaw)) {
+                        if (-not [string]::IsNullOrWhiteSpace($targetRepoSlug) -and $LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($ghIssueRaw)) {
                             $rawTrimmed = ($ghIssueRaw -join "`n").Trim()
                             if ($rawTrimmed -eq "CLOSED") {
                                 $claimTransition = "done"
@@ -700,8 +898,8 @@ if ($busCliAvailable) {
                     if ($boardMatch) {
                         $isClosed = ($boardMatch.GitHubState -eq "CLOSED" -or $boardMatch.KanbanStatus -eq "Done")
                     }
-                    else {
-                        $ghIssueState = (& gh issue view $qNum --repo ahuelsmann/MOBAflow --json state -q .state 2>$null)
+                    elseif (-not [string]::IsNullOrWhiteSpace($targetRepoSlug)) {
+                        $ghIssueState = (& gh issue view $qNum --repo $targetRepoSlug --json state -q .state 2>$null)
                         if ($LASTEXITCODE -eq 0 -and "$ghIssueState".Trim() -eq "CLOSED") {
                             $isClosed = $true
                         }
@@ -754,6 +952,7 @@ foreach ($qi in $queueItemsSnapshot) {
 }
 $effectiveCodeWip = $openCodePrCount + $activeClaimedCodeCount
 
+$softCodeQueueCap = [Math]::Max(1, $codeWipLimit - 1)
 $topEligibleQueueItem = $null
 foreach ($qi in $queueItemsSnapshot) {
     $isExpiredClaim = $false
@@ -765,58 +964,66 @@ foreach ($qi in $queueItemsSnapshot) {
     }
     if ($qi.status -ne "queued" -and -not $isExpiredClaim) { continue }
     $qiRisk = if ($qi.risk_class) { "$($qi.risk_class)".Trim().ToUpperInvariant() } else { "" }
-    if ($effectiveCodeWip -ge 2 -and $qiRisk -ne "L") { continue }
+    if ($effectiveCodeWip -ge $softCodeQueueCap -and $qiRisk -ne "L") { continue }
     $topEligibleQueueItem = $qi
     break
 }
 
 # 6. Detect PrMerged -> NextWorkAvailable & HeadIdleWake
 if ($null -ne $topEligibleQueueItem) {
-    try {
-        $mergedJson = & gh pr list --repo ahuelsmann/MOBAflow --state merged --limit 10 --json number,title,url,headRefName,mergeCommit,mergedAt 2>$null
-        if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($mergedJson)) {
-            $mergedPrs = @($mergedJson | ConvertFrom-Json)
-            $mergedCutoff = $nowUtc.AddHours(-2)
-            foreach ($mpr in $mergedPrs) {
-                $mergedTs = [DateTimeOffset]::MinValue
-                if (-not $mpr.mergedAt -or -not [DateTimeOffset]::TryParse("$($mpr.mergedAt)", [System.Globalization.CultureInfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::AssumeUniversal, [ref]$mergedTs)) {
-                    continue
+    if (-not [string]::IsNullOrWhiteSpace($targetRepoSlug)) {
+        try {
+            $mergedJson = & gh pr list --repo $targetRepoSlug --state merged --limit 10 --json number,title,url,headRefName,mergeCommit,mergedAt 2>$null
+            if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($mergedJson)) {
+                $mergedPrs = @($mergedJson | ConvertFrom-Json)
+                $mergedCutoff = $nowUtc.AddHours(-2)
+                foreach ($mpr in $mergedPrs) {
+                    $mergedTs = [DateTimeOffset]::MinValue
+                    if (-not $mpr.mergedAt -or -not [DateTimeOffset]::TryParse("$($mpr.mergedAt)", [System.Globalization.CultureInfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::AssumeUniversal, [ref]$mergedTs)) {
+                        continue
+                    }
+                    if ($mergedTs -lt $mergedCutoff) { continue }
+
+                    $mergeSha = if ($mpr.mergeCommit -and $mpr.mergeCommit.oid) { "$($mpr.mergeCommit.oid)" } else { "merged" }
+                    $mergeShaShort = if ($mergeSha.Length -gt 8) { $mergeSha.Substring(0, 8) } else { $mergeSha }
+                    $mHeadRef = if ($mpr.headRefName) { "$($mpr.headRefName)" } else { "" }
+                    $mOwner = Get-TargetOwnerFromBranch -BranchName $mHeadRef
+                    $mUrl = if ($mpr.url) { "$($mpr.url)" } else { "https://github.com/$targetRepoSlug/pull/$($mpr.number)" }
+                    $topRiskLabel = if ($topEligibleQueueItem.risk_class) { $topEligibleQueueItem.risk_class } else { "-" }
+
+                    $detectedEvents.Add([pscustomobject]@{
+                        EventKey     = "pr-merged-$($mpr.number):${mergeShaShort}"
+                        EventType    = "NextWorkAvailable"
+                        PrNumber     = [int]$mpr.number
+                        IssueNumber  = [int]$topEligibleQueueItem.issue_number
+                        TargetOwner  = $mOwner.Owner
+                        BusRecipient = $mOwner.BusId
+                        State        = "merged-$($mpr.number)-${mergeShaShort}"
+                        WakeViaBus   = $false
+                        Url          = $mUrl
+                        Message      = "[Watchdog NextWorkAvailable] PR #$($mpr.number) ($mHeadRef @ $mergeShaShort) merged. Top queued Ready item: #$($topEligibleQueueItem.issue_number) (P$($topEligibleQueueItem.priority), Risk=$topRiskLabel) $($topEligibleQueueItem.title) -> claim via bus_queue next."
+                    })
                 }
-                if ($mergedTs -lt $mergedCutoff) { continue }
-
-                $mergeSha = if ($mpr.mergeCommit -and $mpr.mergeCommit.oid) { "$($mpr.mergeCommit.oid)" } else { "merged" }
-                $mergeShaShort = if ($mergeSha.Length -gt 8) { $mergeSha.Substring(0, 8) } else { $mergeSha }
-                $mHeadRef = if ($mpr.headRefName) { "$($mpr.headRefName)" } else { "" }
-                $mOwner = Get-TargetOwnerFromBranch -BranchName $mHeadRef
-                $mUrl = if ($mpr.url) { "$($mpr.url)" } else { "https://github.com/ahuelsmann/MOBAflow/pull/$($mpr.number)" }
-                $topRiskLabel = if ($topEligibleQueueItem.risk_class) { $topEligibleQueueItem.risk_class } else { "-" }
-
-                $detectedEvents.Add([pscustomobject]@{
-                    EventKey     = "pr-merged-$($mpr.number):${mergeShaShort}"
-                    EventType    = "NextWorkAvailable"
-                    PrNumber     = [int]$mpr.number
-                    IssueNumber  = [int]$topEligibleQueueItem.issue_number
-                    TargetOwner  = $mOwner.Owner
-                    BusRecipient = $mOwner.BusId
-                    State        = "merged-$($mpr.number)-${mergeShaShort}"
-                    WakeViaBus   = $false
-                    Url          = $mUrl
-                    Message      = "[Watchdog NextWorkAvailable] PR #$($mpr.number) ($mHeadRef @ $mergeShaShort) merged. Top queued Ready item: #$($topEligibleQueueItem.issue_number) (P$($topEligibleQueueItem.priority), Risk=$topRiskLabel) $($topEligibleQueueItem.title) -> claim via bus_queue next."
-                })
             }
         }
-    }
-    catch {
-        Write-Verbose "Watchdog merged PR lookup failed: $_"
+        catch {
+            Write-Verbose "Watchdog merged PR lookup failed: $_"
+        }
     }
 
-    if ($openCodePrCount -lt 3 -and $monitorsOnline -and $null -ne $codexMonitor) {
+    if ($openCodePrCount -lt $codeWipLimit -and $monitorsOnline -and $null -ne $codexMonitor) {
         if ($codexMonitor.State -notin @("rate_limited", "busy") -and $codexMonitor.LastActivityUtc) {
             $lastActTs = [DateTimeOffset]::MinValue
             if ([DateTimeOffset]::TryParse("$($codexMonitor.LastActivityUtc)", [System.Globalization.CultureInfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::AssumeUniversal, [ref]$lastActTs)) {
                 $inactiveMin = ($nowUtc - $lastActTs).TotalMinutes
                 if ($inactiveMin -gt 30) {
                     $topRiskLabel = if ($topEligibleQueueItem.risk_class) { $topEligibleQueueItem.risk_class } else { "-" }
+                    $issueUrl = if (-not [string]::IsNullOrWhiteSpace($targetRepoSlug)) {
+                        "https://github.com/$targetRepoSlug/issues/$($topEligibleQueueItem.issue_number)"
+                    }
+                    else {
+                        ""
+                    }
                     $detectedEvents.Add([pscustomobject]@{
                         EventKey     = "head-idle-wake:codex:issue-$($topEligibleQueueItem.issue_number)"
                         EventType    = "HeadIdleWake"
@@ -826,8 +1033,8 @@ if ($null -ne $topEligibleQueueItem) {
                         BusRecipient = "codex"
                         State        = "idle-wake-$($topEligibleQueueItem.issue_number)"
                         WakeViaBus   = $true
-                        Url          = "https://github.com/ahuelsmann/MOBAflow/issues/$($topEligibleQueueItem.issue_number)"
-                        Message      = "[Watchdog HeadIdleWake] Codex inactive $([Math]::Floor($inactiveMin))m (state=$($codexMonitor.State), code_wip=$openCodePrCount/3) with eligible Ready item #$($topEligibleQueueItem.issue_number) (P$($topEligibleQueueItem.priority), Risk=$topRiskLabel) $($topEligibleQueueItem.title). Claim via bus_queue next."
+                        Url          = $issueUrl
+                        Message      = "[Watchdog HeadIdleWake] Codex inactive $([Math]::Floor($inactiveMin))m (state=$($codexMonitor.State), code_wip=$openCodePrCount/$codeWipLimit) with eligible Ready item #$($topEligibleQueueItem.issue_number) (P$($topEligibleQueueItem.priority), Risk=$topRiskLabel) $($topEligibleQueueItem.title). Claim via bus_queue next."
                     })
                 }
             }
@@ -928,14 +1135,14 @@ if ($DispatchEvents) {
     ($dispatchedKeys | ConvertTo-Json -Depth 4) | Set-Content -LiteralPath $StatePath -Encoding utf8NoBOM
 }
 
-$readyIntakeAvailable = ($openCodePrCount -lt 3) -and ($readyIssues.Count -gt 0)
-$readyColumnOverloaded = $readyIssues.Count -gt 3
+$readyIntakeAvailable = ($openCodePrCount -lt $codeWipLimit) -and ($readyIssues.Count -gt 0)
+$readyColumnOverloaded = $readyIssues.Count -gt $codeWipLimit
 
 $recommendedOwner = if ($claudeRateLimited) {
-    "MOBAi ChatGPT Codex + MOBAi Antigravity Gemini (Claude Code in Quota Pause -> 2/3 Quorum Failover)"
+    "AGENTSflow ChatGPT Codex + AGENTSflow Antigravity Gemini (Claude Code in Quota Pause -> 2/3 Quorum Failover)"
 }
 else {
-    "MOBAi Claude Opus (COO)"
+    "AGENTSflow Claude Opus (COO)"
 }
 
 $recommendedPrompt = if ($failedChecksPrs.Count -gt 0) {
@@ -947,7 +1154,7 @@ elseif ($fastPathCandidates.Count -gt 0) {
     "Prüfe die grünen PR-Kandidaten ($prNums) auf Disjoint main-Sync Fast-Path / Ready-Promotion und Auto-Merge."
 }
 elseif ($readyIntakeAvailable) {
-    "Prüfe die Ready-Spalte im MOBAflow GitHub Kanban Board und starte freie disjunkte Spuren gemäß AGENTS.md, master-coordination.instructions.md und AGENTSflow/manifest.md (N-Welten-Parallelbetrieb)."
+    "Prüfe die Ready-Spalte im $workspaceDisplayName GitHub Kanban Board und starte freie disjunkte Spuren gemäß AGENTS.md, master-coordination.instructions.md und AGENTSflow/manifest.md (N-Welten-Parallelbetrieb)."
 }
 else {
     "Keine Aktion erforderlich — Code WIP ausgelastet oder keine offenen Ready-Issues."
@@ -956,6 +1163,7 @@ else {
 $report = [pscustomobject]@{
     GeneratedAtUtc            = [DateTimeOffset]::UtcNow.ToString("O")
     ZeroTokensUsed            = $true
+    WorkspaceId               = $effectiveWorkspaceId
     DashboardOnline           = $monitorsOnline
     Monitors                  = @($monitorsSummary)
     Hygiene                   = $hygieneResult
@@ -983,8 +1191,8 @@ if ($Json) {
     $report | ConvertTo-Json -Depth 6
 }
 else {
-    Write-Host "=== MOBAi Zero-Token Swarm Watchdog ==="
-    Write-Host "Open PRs: $($report.OpenPrCount) (Code WIP: $($report.OpenCodePrCount) / 3) | Ready Issues: $($report.ReadyIssuesCount) (target 2-3) | Auto-healed board items: $($report.AutoHealedBoardItemsCount)"
+    Write-Host "=== AGENTSflow Zero-Token Swarm Watchdog ($workspaceDisplayName) ==="
+    Write-Host "Open PRs: $($report.OpenPrCount) (Code WIP: $($report.OpenCodePrCount) / $codeWipLimit) | Ready Issues: $($report.ReadyIssuesCount) (target 2-3) | Auto-healed board items: $($report.AutoHealedBoardItemsCount)"
     if ($effectiveSyncQueue) {
         Write-Host "Queue Sync -> SchemaValid=$($queueSyncResult.SchemaValid) | Upserted=$($queueSyncResult.UpsertedCount) | Removed=$($queueSyncResult.RemovedCount) | Done=$($queueSyncResult.DoneCount) | meta.code_wip=$($queueSyncResult.CodeWip)"
         if ($queueSyncResult.Warning) {

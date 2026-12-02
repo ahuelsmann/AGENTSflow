@@ -126,7 +126,7 @@ public sealed class ApiEndpointsIntegrationTests
         var catalog = await docsRes.Content.ReadFromJsonAsync<ConfigDocsCatalogResponse>();
         Assert.NotNull(catalog);
         Assert.Equal("agentsflow", catalog.Scope);
-        Assert.Equal("ahuelsmann/AGENTSflow", catalog.Repository);
+        Assert.Equal("AGENTSflow", catalog.Repository);
         Assert.Contains(catalog.Files, f => f.RelativePath == "manifest.md");
 
         var legacyDocsRes = await client.GetAsync("/api/docs?scope=agentsflow");
@@ -134,7 +134,7 @@ public sealed class ApiEndpointsIntegrationTests
         var legacyCatalog = await legacyDocsRes.Content.ReadFromJsonAsync<ConfigDocsCatalogResponse>();
         Assert.NotNull(legacyCatalog);
         Assert.Equal("agentsflow", legacyCatalog.Scope);
-        Assert.Equal("ahuelsmann/AGENTSflow", legacyCatalog.Repository);
+        Assert.Equal("AGENTSflow", legacyCatalog.Repository);
 
         var docContentRes = await client.GetAsync("/api/docs/content?scope=agentsflow&path=manifest.md");
         Assert.Equal(HttpStatusCode.OK, docContentRes.StatusCode);

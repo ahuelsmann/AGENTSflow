@@ -43,11 +43,69 @@ if (-not (Test-Path -LiteralPath $WorkingDirectory -PathType Container)) {
 }
 
 $resolvedWorkDir = (Resolve-Path -LiteralPath $WorkingDirectory).Path.TrimEnd('\', '/')
-$forbiddenRoot = "C:\Repo\ahuelsmann\MOBAflow"
+$agentsFlowRoot = Split-Path -Parent $PSScriptRoot
+
+function Get-ConfiguredWorkspaceRoots {
+    param([string]$BaseRepoPath)
+    $roots = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    if ([string]::IsNullOrWhiteSpace($BaseRepoPath)) {
+        return , $roots
+    }
+
+    $normalizedBase = ($BaseRepoPath -replace '/', '\').TrimEnd('\')
+    if (Test-Path -LiteralPath (Join-Path $normalizedBase '.git') -PathType Container) {
+        [void]$roots.Add($normalizedBase)
+    }
+
+    $reposRoot = if (-not [string]::IsNullOrWhiteSpace($env:SWARM_REPOS_ROOT)) {
+        $env:SWARM_REPOS_ROOT.TrimEnd('\', '/')
+    }
+    elseif ($normalizedBase -imatch '^(?<primary>.+)\\artifacts\\worktrees\\[^\\]+$') {
+        [void]$roots.Add($Matches['primary'])
+        Split-Path -Parent $Matches['primary']
+    }
+    else {
+        Split-Path -Parent $normalizedBase
+    }
+
+    $configCandidates = [System.Collections.Generic.List[string]]::new()
+    if (-not [string]::IsNullOrWhiteSpace($env:AGENTSFLOW_SWARM_CONFIG)) {
+        $configCandidates.Add($env:AGENTSFLOW_SWARM_CONFIG.Trim())
+    }
+    $configCandidates.Add((Join-Path $normalizedBase 'swarm.config.json'))
+    $configCandidates.Add((Join-Path $normalizedBase 'presets\mobaflow.swarm.json'))
+
+    foreach ($cfgPath in $configCandidates) {
+        if (-not [string]::IsNullOrWhiteSpace($cfgPath) -and (Test-Path -LiteralPath $cfgPath -PathType Leaf)) {
+            try {
+                $cfg = Get-Content -LiteralPath $cfgPath -Raw -Encoding utf8 | ConvertFrom-Json
+                foreach ($ws in @($cfg.workspaces)) {
+                    if ($null -eq $ws -or -not $ws.PSObject.Properties['repoPath'] -or [string]::IsNullOrWhiteSpace($ws.repoPath)) {
+                        continue
+                    }
+                    $expanded = "$($ws.repoPath)"
+                    if (-not [string]::IsNullOrWhiteSpace($reposRoot)) {
+                        $expanded = $expanded -ireplace '\$\{SWARM_REPOS_ROOT\}', $reposRoot
+                    }
+                    if ($expanded -notmatch '\$\{') {
+                        $cleanRoot = ([System.IO.Path]::GetFullPath($expanded)).TrimEnd('\', '/')
+                        [void]$roots.Add($cleanRoot)
+                    }
+                }
+            }
+            catch { }
+            break
+        }
+    }
+
+    return , $roots
+}
 
 if ($Mode -eq "ScopedFix") {
-    if ([string]::Equals($resolvedWorkDir, $forbiddenRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
-        throw "Refusing ScopedFix directly in '$forbiddenRoot' root. Point -WorkingDirectory to an isolated worktree under artifacts\worktrees\<slice>."
+    $isPrimaryGitCheckout = Test-Path -LiteralPath (Join-Path $resolvedWorkDir '.git') -PathType Container
+    $configuredRoots = Get-ConfiguredWorkspaceRoots -BaseRepoPath $agentsFlowRoot
+    if ($isPrimaryGitCheckout -or $configuredRoots.Contains($resolvedWorkDir)) {
+        throw "Refusing ScopedFix directly in primary checkout '$resolvedWorkDir'. Point -WorkingDirectory to an isolated worktree under artifacts\worktrees\<slice>."
     }
 
     try {

@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using AGENTSflow.Dashboard.Api.Configuration;
 using AGENTSflow.Dashboard.Api.Contracts;
 using AGENTSflow.Dashboard.Api.Security;
+using AGENTSflow.SwarmBus.Core.Contracts;
 
 namespace AGENTSflow.Dashboard.Api.Providers;
 
@@ -419,16 +420,38 @@ public sealed partial class ClaudeMonitorProvider
             return true;
         }
 
-        // Sibling product repositories (MONEYflow, Civitas) live next to the AGENTSflow and/or MOBAflow checkouts.
+        if (paths.Workspaces is { Count: > 0 })
+        {
+            foreach (var ws in paths.Workspaces)
+            {
+                if (!string.IsNullOrWhiteSpace(ws.RepoPath) &&
+                    MatchesEncodedPrefix(folderName, TryEncodeRootPrefix(ws.RepoPath)))
+                {
+                    if (WorkspaceIdAliases.IsAgentsFlow(ws.WorkspaceId))
+                    {
+                        isAgentsFlowFolder = true;
+                    }
+
+                    return true;
+                }
+            }
+        }
+
+        // Sibling product and configured workspace repositories live next to the AGENTSflow and/or primary workspace checkouts.
         // Check both parents: they may differ (e.g. AGENTSflow outside ${SWARM_REPOS_ROOT}), so a non-null
-        // AGENTSflow-derived sibling must not shadow the MOBAflow-derived one.
-        foreach (var siblingName in MonitoredSiblingRepoNames)
+        // AGENTSflow-derived sibling must not shadow the primary-workspace-derived one.
+        foreach (var siblingName in EnumerateMonitoredSiblingNames(paths))
         {
             foreach (var knownRepoPath in new[] { paths.AgentsFlowRepoPath, paths.MobaFlowRepoPath })
             {
                 var sibling = ResolveSiblingRepoPath(knownRepoPath, siblingName);
                 if (MatchesEncodedPrefix(folderName, TryEncodeRootPrefix(sibling)))
                 {
+                    if (WorkspaceIdAliases.IsAgentsFlow(siblingName))
+                    {
+                        isAgentsFlowFolder = true;
+                    }
+
                     return true;
                 }
             }
@@ -436,6 +459,49 @@ public sealed partial class ClaudeMonitorProvider
 
         return false;
     }
+
+    private static IEnumerable<string> EnumerateMonitoredSiblingNames(ResolvedDashboardPaths paths)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in MonitoredSiblingRepoNames)
+        {
+            if (seen.Add(name))
+            {
+                yield return name;
+            }
+        }
+
+        if (paths.Workspaces is not { Count: > 0 })
+        {
+            yield break;
+        }
+
+        foreach (var ws in paths.Workspaces)
+        {
+            if (!string.IsNullOrWhiteSpace(ws.RepoPath))
+            {
+                var leaf = Path.GetFileName(ws.RepoPath.Trim().TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+                if (IsSafeSiblingFolderName(leaf) && seen.Add(leaf))
+                {
+                    yield return leaf;
+                }
+            }
+
+            var repoSegment = ws.GitHubRepository?.Split('/', StringSplitOptions.RemoveEmptyEntries).LastOrDefault();
+            if (IsSafeSiblingFolderName(repoSegment) && seen.Add(repoSegment!))
+            {
+                yield return repoSegment!;
+            }
+        }
+    }
+
+    private static bool IsSafeSiblingFolderName(string? name) =>
+        !string.IsNullOrWhiteSpace(name) &&
+        !name.Contains("${", StringComparison.Ordinal) &&
+        !name.Contains("..", StringComparison.Ordinal) &&
+        !name.Contains('/', StringComparison.Ordinal) &&
+        !name.Contains('\\', StringComparison.Ordinal) &&
+        !name.Contains(':', StringComparison.Ordinal);
 
     private static string? TryEncodeRootPrefix(string? repoPath)
     {
@@ -1210,10 +1276,11 @@ public sealed partial class ClaudeMonitorProvider
                 continue;
             }
 
-            // Unnamed sessions belong to MOBA only when cwd is empty (legacy/tests) or inside a MOBA repo/worktree.
+            // Unnamed sessions belong to the swarm only when cwd is empty (legacy/tests) or inside a configured repo/worktree.
             if (string.IsNullOrWhiteSpace(session.Cwd) ||
                 IsPathUnder(session.Cwd, paths.MobaFlowRepoPath) ||
-                IsPathUnder(session.Cwd, paths.AgentsFlowRepoPath))
+                IsPathUnder(session.Cwd, paths.AgentsFlowRepoPath) ||
+                (paths.Workspaces?.Any(ws => IsPathUnder(session.Cwd, ws.RepoPath)) == true))
             {
                 filtered.Add(session);
             }

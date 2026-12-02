@@ -4,43 +4,118 @@ using System.Text.RegularExpressions;
 using AGENTSflow.Dashboard.Api.Configuration;
 using AGENTSflow.Dashboard.Api.Contracts;
 using AGENTSflow.Dashboard.Api.Security;
+using AGENTSflow.SwarmBus.Core.Contracts;
 
 namespace AGENTSflow.Dashboard.Api.Providers;
 
 public sealed partial class GovernanceProvider
 {
-    private static IReadOnlyList<(string Tool, string Kind, string RepoDir, string LocalDir)> GetSyncTargets(
-        ResolvedDashboardPaths paths) =>
+    private const string GenericNetworkRuleFileName = "agentsflow-agent-network.md";
+    private const string MobaFlowOverlayNetworkRuleFileName = "mobaflow-agent-network.md";
+
+    private sealed record SyncTarget(
+        string Tool,
+        string Kind,
+        string BaseRepoDir,
+        string OverlayRepoDir,
+        string LocalDir);
+
+    private static IReadOnlyList<SyncTarget> GetSyncTargets(ResolvedDashboardPaths paths) =>
     [
-        (
+        new SyncTarget(
             "Claude Code",
             "agent",
             Path.Combine(paths.AgentsFlowRepoPath, "agents", "claude", "agents"),
-            Path.Combine(paths.ClaudeHomePath, "agents")
-        ),
-        (
+            Path.Combine(paths.AgentsFlowRepoPath, "examples", "mobaflow", "agents", "claude", "agents"),
+            Path.Combine(paths.ClaudeHomePath, "agents")),
+        new SyncTarget(
             "Antigravity",
             "agent",
             Path.Combine(paths.AgentsFlowRepoPath, "agents", "antigravity", "agents"),
-            Path.Combine(paths.GeminiConfigPath, "agents")
-        ),
-        (
+            Path.Combine(paths.AgentsFlowRepoPath, "examples", "mobaflow", "agents", "antigravity", "agents"),
+            Path.Combine(paths.GeminiConfigPath, "agents")),
+        new SyncTarget(
             "Antigravity",
             "rule",
             Path.Combine(paths.AgentsFlowRepoPath, "agents", "antigravity", "rules"),
-            Path.Combine(paths.GeminiConfigPath, "rules")
-        )
+            Path.Combine(paths.AgentsFlowRepoPath, "examples", "mobaflow", "agents", "antigravity", "rules"),
+            Path.Combine(paths.GeminiConfigPath, "rules"))
     ];
+
+    internal static bool IsMobaFlowOverlayActive(ResolvedDashboardPaths paths)
+    {
+        if (string.IsNullOrWhiteSpace(paths.AgentsFlowRepoPath))
+        {
+            return false;
+        }
+
+        var overlayRoot = Path.Combine(paths.AgentsFlowRepoPath, "examples", "mobaflow");
+        if (!Directory.Exists(overlayRoot))
+        {
+            return false;
+        }
+
+        if (paths.Workspaces?.Any(static w =>
+                string.Equals(
+                    WorkspaceIdAliases.Normalize(w.WorkspaceId),
+                    WorkspaceIdAliases.MobaFlow,
+                    StringComparison.OrdinalIgnoreCase)) == true)
+        {
+            return true;
+        }
+
+        if (!string.IsNullOrWhiteSpace(paths.MobaFlowRepoPath))
+        {
+            var leaf = Path.GetFileName(paths.MobaFlowRepoPath.Trim().TrimEnd('\\', '/'));
+            if (string.Equals(leaf, "MOBAflow", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static Dictionary<string, string> ResolveTargetRepoFiles(
+        SyncTarget target,
+        bool overlayActive,
+        IReadOnlyDictionary<string, string> localFiles)
+    {
+        var repoFiles = ListMarkdownFiles(target.BaseRepoDir);
+        if (!overlayActive)
+        {
+            return repoFiles;
+        }
+
+        var overlayFiles = ListMarkdownFiles(target.OverlayRepoDir);
+        foreach (var (fileName, overlayPath) in overlayFiles)
+        {
+            repoFiles[fileName] = overlayPath;
+        }
+
+        // When mobaflow-agent-network.md is synced via examples/mobaflow while generic agentsflow-agent-network.md
+        // is not installed locally, suppress the generic template rule so live MOBAflow machines stay at 0 drift.
+        if (string.Equals(target.Kind, "rule", StringComparison.OrdinalIgnoreCase) &&
+            overlayFiles.ContainsKey(MobaFlowOverlayNetworkRuleFileName) &&
+            !localFiles.ContainsKey(GenericNetworkRuleFileName))
+        {
+            repoFiles.Remove(GenericNetworkRuleFileName);
+        }
+
+        return repoFiles;
+    }
 
     private static List<AgentSyncItem> ScanAgentSyncItems(ResolvedDashboardPaths paths)
     {
         var targets = GetSyncTargets(paths);
+        var overlayActive = IsMobaFlowOverlayActive(paths);
+        var repoPathsForNormalization = BuildNormalizationRepoPaths(paths);
         var items = new List<AgentSyncItem>();
 
-        foreach (var (tool, kind, repoDir, localDir) in targets)
+        foreach (var target in targets)
         {
-            var repoFiles = ListMarkdownFiles(repoDir);
-            var localFiles = ListMarkdownFiles(localDir);
+            var localFiles = ListMarkdownFiles(target.LocalDir);
+            var repoFiles = ResolveTargetRepoFiles(target, overlayActive, localFiles);
 
             var allFileNames = repoFiles.Keys
                 .Union(localFiles.Keys, StringComparer.OrdinalIgnoreCase)
@@ -54,13 +129,13 @@ public sealed partial class GovernanceProvider
                 var repoContent = repoPath is not null ? File.ReadAllText(repoPath, Encoding.UTF8) : null;
                 var localContent = localPath is not null ? File.ReadAllText(localPath, Encoding.UTF8) : null;
 
-                var repoHash = repoContent is not null ? ComputeNormalizedHash(repoContent, paths.MobaFlowRepoPath) : null;
-                var localHash = localContent is not null ? ComputeNormalizedHash(localContent, paths.MobaFlowRepoPath) : null;
+                var repoHash = repoContent is not null ? ComputeNormalizedHash(repoContent, repoPathsForNormalization) : null;
+                var localHash = localContent is not null ? ComputeNormalizedHash(localContent, repoPathsForNormalization) : null;
 
                 var (syncStatus, driftSummary) = (repoHash, localHash) switch
                 {
                     (not null, not null) when repoHash == localHash => ("synced", (string?)null),
-                    (not null, not null) => ("drift", DescribeDrift(repoContent!, localContent!, paths.MobaFlowRepoPath)),
+                    (not null, not null) => ("drift", DescribeDrift(repoContent!, localContent!, repoPathsForNormalization)),
                     (not null, null) => ("missing_local", "Not installed locally"),
                     (null, not null) => ("missing_repo", "Missing in AGENTSflow backup"),
                     _ => ("missing_local", "Source missing")
@@ -75,8 +150,8 @@ public sealed partial class GovernanceProvider
                 var profileHint = InferProfileHint(fileName, primaryText);
 
                 items.Add(new AgentSyncItem(
-                    Tool: tool,
-                    Kind: kind,
+                    Tool: target.Tool,
+                    Kind: target.Kind,
                     Name: displayName,
                     FileName: fileName,
                     Description: description,
@@ -91,15 +166,43 @@ public sealed partial class GovernanceProvider
         return items;
     }
 
-    private static List<SkillInfo> ScanSkills(string agentsFlowRepoPath)
+    private static List<SkillInfo> ScanSkills(ResolvedDashboardPaths paths)
     {
-        var skillsDir = Path.Combine(agentsFlowRepoPath, "skills");
-        if (!Directory.Exists(skillsDir))
+        var skills = new List<SkillInfo>();
+        if (string.IsNullOrWhiteSpace(paths.AgentsFlowRepoPath))
         {
-            return [];
+            return skills;
         }
 
-        var skills = new List<SkillInfo>();
+        AppendSkillsFromDirectory(
+            skills,
+            Path.Combine(paths.AgentsFlowRepoPath, "skills"),
+            sourceRepo: "AGENTSflow",
+            relativePrefix: "skills");
+
+        if (IsMobaFlowOverlayActive(paths))
+        {
+            AppendSkillsFromDirectory(
+                skills,
+                Path.Combine(paths.AgentsFlowRepoPath, "examples", "mobaflow", "skills"),
+                sourceRepo: "AGENTSflow (examples/mobaflow)",
+                relativePrefix: "examples/mobaflow/skills");
+        }
+
+        return skills;
+    }
+
+    private static void AppendSkillsFromDirectory(
+        List<SkillInfo> target,
+        string skillsDir,
+        string sourceRepo,
+        string relativePrefix)
+    {
+        if (!Directory.Exists(skillsDir))
+        {
+            return;
+        }
+
         foreach (var dir in Directory.EnumerateDirectories(skillsDir).OrderBy(static d => d, StringComparer.OrdinalIgnoreCase))
         {
             var skillFile = Path.Combine(dir, "SKILL.md");
@@ -112,14 +215,12 @@ public sealed partial class GovernanceProvider
             var (name, description) = ParseFrontmatter(content);
             var dirName = Path.GetFileName(dir);
 
-            skills.Add(new SkillInfo(
+            target.Add(new SkillInfo(
                 Name: !string.IsNullOrWhiteSpace(name) ? name : dirName,
                 Description: description ?? string.Empty,
-                SourceRepo: "AGENTSflow",
-                RelativePath: $"skills/{dirName}/SKILL.md"));
+                SourceRepo: sourceRepo,
+                RelativePath: $"{relativePrefix}/{dirName}/SKILL.md"));
         }
-
-        return skills;
     }
 
     private static Dictionary<string, string> ListMarkdownFiles(string directory)
@@ -142,34 +243,78 @@ public sealed partial class GovernanceProvider
         return map;
     }
 
-    internal static string ComputeNormalizedHash(string content, string mobaFlowRepoPath)
+    internal static IReadOnlyList<string> BuildNormalizationRepoPaths(ResolvedDashboardPaths paths)
     {
-        var normalized = NormalizeContentForComparison(content, mobaFlowRepoPath);
+        var candidates = new List<string>();
+        if (!string.IsNullOrWhiteSpace(paths.MobaFlowRepoPath))
+        {
+            candidates.Add(paths.MobaFlowRepoPath);
+        }
+
+        if (paths.Workspaces is { Count: > 0 })
+        {
+            foreach (var ws in paths.Workspaces)
+            {
+                if (!string.IsNullOrWhiteSpace(ws.RepoPath))
+                {
+                    candidates.Add(ws.RepoPath);
+                }
+            }
+        }
+
+        return candidates
+            .Select(static p => p.Trim().TrimEnd('\\', '/'))
+            .Where(static p => !string.IsNullOrWhiteSpace(p))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(static p => p.Length)
+            .ToList();
+    }
+
+    internal static string ComputeNormalizedHash(string content, string mobaFlowRepoPath) =>
+        ComputeNormalizedHash(
+            content,
+            string.IsNullOrWhiteSpace(mobaFlowRepoPath) ? [] : [mobaFlowRepoPath.Trim().TrimEnd('\\', '/')]);
+
+    internal static string ComputeNormalizedHash(string content, IReadOnlyList<string> workspaceRepoPaths)
+    {
+        var normalized = NormalizeContentForComparison(content, workspaceRepoPaths);
         var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(normalized));
         return Convert.ToHexStringLower(bytes)[..12];
     }
 
-    private static string NormalizeContentForComparison(string content, string mobaFlowRepoPath)
+    private static string NormalizeContentForComparison(string content, IReadOnlyList<string> workspaceRepoPaths)
     {
         var normalized = content.Replace("\r\n", "\n", StringComparison.Ordinal).Trim();
-        if (!string.IsNullOrWhiteSpace(mobaFlowRepoPath))
+        foreach (var repoPath in workspaceRepoPaths)
         {
-            var cleanPath = mobaFlowRepoPath.TrimEnd('\\', '/');
+            if (string.IsNullOrWhiteSpace(repoPath))
+            {
+                continue;
+            }
+
+            var cleanPath = repoPath.Trim().TrimEnd('\\', '/');
+            var folderLeaf = Path.GetFileName(cleanPath);
+            if (string.IsNullOrWhiteSpace(folderLeaf))
+            {
+                continue;
+            }
+
             var backslashVariant = cleanPath.Replace('/', '\\');
             var slashVariant = cleanPath.Replace('\\', '/');
+            var replacement = $"<repo-root>/{folderLeaf}";
 
             normalized = normalized
-                .Replace(backslashVariant, "<repo-root>/MOBAflow", StringComparison.OrdinalIgnoreCase)
-                .Replace(slashVariant, "<repo-root>/MOBAflow", StringComparison.OrdinalIgnoreCase);
+                .Replace(backslashVariant, replacement, StringComparison.OrdinalIgnoreCase)
+                .Replace(slashVariant, replacement, StringComparison.OrdinalIgnoreCase);
         }
 
         return normalized;
     }
 
-    private static string DescribeDrift(string repoContent, string localContent, string mobaFlowRepoPath)
+    private static string DescribeDrift(string repoContent, string localContent, IReadOnlyList<string> workspaceRepoPaths)
     {
-        var repoLines = NormalizeContentForComparison(repoContent, mobaFlowRepoPath).Split('\n');
-        var localLines = NormalizeContentForComparison(localContent, mobaFlowRepoPath).Split('\n');
+        var repoLines = NormalizeContentForComparison(repoContent, workspaceRepoPaths).Split('\n');
+        var localLines = NormalizeContentForComparison(localContent, workspaceRepoPaths).Split('\n');
 
         var repoOnly = repoLines.Except(localLines).Count();
         var localOnly = localLines.Except(repoLines).Count();

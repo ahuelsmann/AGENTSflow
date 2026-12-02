@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Lossless Git worktree and local branch hygiene for MOBAflow and AGENTSflow (zero LLM tokens).
+    Lossless Git worktree and local branch hygiene for configured swarm workspaces and AGENTSflow (zero LLM tokens).
 .DESCRIPTION
     Safely removes only clean worktrees and local branches whose EXACT current commit SHA is a Git ancestor of
     origin/main (or github/main). Patch-equivalence (git cherry) is never accepted: it ignores merge commits and
@@ -11,7 +11,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$MobaFlowPath = "C:\Repo\ahuelsmann\MOBAflow",
+    [string]$MobaFlowPath = "",
     [string]$AgentsFlowPath = (Split-Path -Parent $PSScriptRoot),
     [switch]$DryRun,
     [switch]$Json
@@ -19,6 +19,143 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Continue"
+
+function Resolve-InferredReposRoot {
+    param([string]$BaseRepoPath)
+    if (-not [string]::IsNullOrWhiteSpace($env:SWARM_REPOS_ROOT)) {
+        return $env:SWARM_REPOS_ROOT.TrimEnd('\', '/')
+    }
+    if ([string]::IsNullOrWhiteSpace($BaseRepoPath)) {
+        return ""
+    }
+    $normalized = ($BaseRepoPath -replace '/', '\').TrimEnd('\')
+    if ($normalized -imatch '^(?<primary>.+)\\artifacts\\worktrees\\[^\\]+$') {
+        return (Split-Path -Parent $Matches['primary'])
+    }
+    return (Split-Path -Parent $normalized)
+}
+
+function Resolve-SwarmConfigObject {
+    param([string]$BaseRepoPath)
+    $candidates = [System.Collections.Generic.List[string]]::new()
+    if (-not [string]::IsNullOrWhiteSpace($env:AGENTSFLOW_SWARM_CONFIG)) {
+        $candidates.Add($env:AGENTSFLOW_SWARM_CONFIG.Trim())
+    }
+    if (-not [string]::IsNullOrWhiteSpace($BaseRepoPath)) {
+        $candidates.Add((Join-Path $BaseRepoPath "swarm.config.json"))
+        $candidates.Add((Join-Path $BaseRepoPath "presets\mobaflow.swarm.json"))
+    }
+    foreach ($candidate in $candidates) {
+        if (-not [string]::IsNullOrWhiteSpace($candidate) -and (Test-Path -LiteralPath $candidate -PathType Leaf)) {
+            try {
+                return (Get-Content -LiteralPath $candidate -Raw -Encoding utf8 | ConvertFrom-Json)
+            }
+            catch {
+                return $null
+            }
+        }
+    }
+    return $null
+}
+
+function Expand-WorkspaceRepoPath {
+    param([string]$RawRepoPath, [string]$ReposRoot)
+    if ([string]::IsNullOrWhiteSpace($RawRepoPath)) {
+        return ""
+    }
+    $expanded = $RawRepoPath
+    if (-not [string]::IsNullOrWhiteSpace($ReposRoot)) {
+        $expanded = $expanded -ireplace '\$\{SWARM_REPOS_ROOT\}', $ReposRoot
+    }
+    if ($expanded -match '\$\{') {
+        return ""
+    }
+    return ($expanded -replace '/', [System.IO.Path]::DirectorySeparatorChar).TrimEnd('\', '/')
+}
+
+function Resolve-GitHubSlugFromRemote {
+    param([string]$RepoPath)
+    if ([string]::IsNullOrWhiteSpace($RepoPath) -or -not (Test-Path -LiteralPath $RepoPath -PathType Container)) {
+        return ""
+    }
+    try {
+        $remoteUrl = (& git -C $RepoPath remote get-url origin 2>$null | Select-Object -First 1)
+        if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($remoteUrl)) {
+            $trimmed = "$remoteUrl".Trim()
+            if ($trimmed -match 'github\.com[:/](?<slug>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$') {
+                return $Matches['slug']
+            }
+        }
+    }
+    catch { }
+    return ""
+}
+
+$swarmConfig = Resolve-SwarmConfigObject -BaseRepoPath $AgentsFlowPath
+$inferredReposRoot = Resolve-InferredReposRoot -BaseRepoPath $AgentsFlowPath
+$primaryRepoSlug = ""
+$agentsFlowRepoSlug = ""
+$primaryRepoLabel = ""
+
+if ($null -ne $swarmConfig -and $swarmConfig.PSObject.Properties["workspaces"] -and $null -ne $swarmConfig.workspaces) {
+    $workspaces = @($swarmConfig.workspaces)
+    $defaultWsId = if ($swarmConfig.PSObject.Properties["defaultWorkspaceId"] -and $swarmConfig.defaultWorkspaceId) { "$($swarmConfig.defaultWorkspaceId)" } else { "" }
+    $defaultWs = $workspaces | Where-Object { $_.id -ieq $defaultWsId } | Select-Object -First 1
+    if ($null -eq $defaultWs -and $workspaces.Count -gt 0) {
+        $defaultWs = $workspaces[0]
+    }
+
+    if ([string]::IsNullOrWhiteSpace($MobaFlowPath) -and $null -ne $defaultWs -and $defaultWs.PSObject.Properties["repoPath"]) {
+        $MobaFlowPath = Expand-WorkspaceRepoPath -RawRepoPath "$($defaultWs.repoPath)" -ReposRoot $inferredReposRoot
+    }
+
+    $matchedPrimaryWs = $null
+    if (-not [string]::IsNullOrWhiteSpace($MobaFlowPath)) {
+        $normTarget = ($MobaFlowPath -replace '/', '\').TrimEnd('\')
+        $targetLeaf = Split-Path -Leaf $normTarget
+        foreach ($ws in $workspaces) {
+            $wsExpanded = if ($ws.PSObject.Properties["repoPath"]) { Expand-WorkspaceRepoPath -RawRepoPath "$($ws.repoPath)" -ReposRoot $inferredReposRoot } else { "" }
+            $wsLeaf = if ($wsExpanded) { Split-Path -Leaf $wsExpanded } else { "" }
+            if (($wsExpanded -and $wsExpanded -ieq $normTarget) -or ($wsLeaf -and $wsLeaf -ieq $targetLeaf)) {
+                $matchedPrimaryWs = $ws
+                break
+            }
+        }
+    }
+    elseif ($null -ne $defaultWs) {
+        $matchedPrimaryWs = $defaultWs
+    }
+
+    if ($null -ne $matchedPrimaryWs) {
+        if ($matchedPrimaryWs.PSObject.Properties["githubRepository"] -and $matchedPrimaryWs.githubRepository) {
+            $primaryRepoSlug = "$($matchedPrimaryWs.githubRepository)".Trim()
+        }
+        if ($matchedPrimaryWs.PSObject.Properties["displayName"] -and $matchedPrimaryWs.displayName) {
+            $primaryRepoLabel = "$($matchedPrimaryWs.displayName)".Trim()
+        }
+    }
+
+    $agentsFlowWs = $workspaces | Where-Object { $_.id -in @("agentsflow", "mobadev", "aiswarmx") } | Select-Object -First 1
+    if ($null -ne $agentsFlowWs -and $agentsFlowWs.PSObject.Properties["githubRepository"] -and $agentsFlowWs.githubRepository) {
+        $agentsFlowRepoSlug = "$($agentsFlowWs.githubRepository)".Trim()
+    }
+}
+
+if ([string]::IsNullOrWhiteSpace($primaryRepoLabel)) {
+    $primaryRepoLabel = if (-not [string]::IsNullOrWhiteSpace($MobaFlowPath)) {
+        Split-Path -Leaf ($MobaFlowPath.TrimEnd('\', '/'))
+    }
+    else {
+        "Workspace"
+    }
+}
+
+if ([string]::IsNullOrWhiteSpace($primaryRepoSlug) -and -not [string]::IsNullOrWhiteSpace($MobaFlowPath)) {
+    $primaryRepoSlug = Resolve-GitHubSlugFromRemote -RepoPath $MobaFlowPath
+}
+if ([string]::IsNullOrWhiteSpace($agentsFlowRepoSlug) -and -not [string]::IsNullOrWhiteSpace($AgentsFlowPath)) {
+    $agentsFlowRepoSlug = Resolve-GitHubSlugFromRemote -RepoPath $AgentsFlowPath
+}
 
 function Test-GitHubReachable {
     try {
@@ -207,9 +344,20 @@ function Get-CheckedOutBranches {
 $githubOnline = Test-GitHubReachable
 $syncNotes = [System.Collections.Generic.List[string]]::new()
 
+$sameRepoTarget = (-not [string]::IsNullOrWhiteSpace($MobaFlowPath)) -and
+    (-not [string]::IsNullOrWhiteSpace($AgentsFlowPath)) -and
+    (($MobaFlowPath -replace '/', '\').TrimEnd('\') -ieq ($AgentsFlowPath -replace '/', '\').TrimEnd('\'))
+
 if (-not $DryRun) {
-    foreach ($repo in @($MobaFlowPath, $AgentsFlowPath)) {
-        if (Test-Path $repo) {
+    $reposToFetch = [System.Collections.Generic.List[string]]::new()
+    if (-not [string]::IsNullOrWhiteSpace($MobaFlowPath)) {
+        $reposToFetch.Add($MobaFlowPath)
+    }
+    if (-not $sameRepoTarget -and -not [string]::IsNullOrWhiteSpace($AgentsFlowPath)) {
+        $reposToFetch.Add($AgentsFlowPath)
+    }
+    foreach ($repo in $reposToFetch) {
+        if (Test-Path -LiteralPath $repo) {
             if ($githubOnline) {
                 $fetchRes = Invoke-GitSafe -RepoPath $repo -GitArgs @("fetch", "-4", "origin", "--prune")
                 if ($fetchRes.ExitCode -eq 0) {
@@ -221,27 +369,27 @@ if (-not $DryRun) {
     }
 }
 
-$flowOpenBranches = if ($githubOnline) {
-    Get-RepoOpenPrBranches -RepoSlug "ahuelsmann/MOBAflow"
+$flowOpenBranches = if ($githubOnline -and -not [string]::IsNullOrWhiteSpace($primaryRepoSlug)) {
+    Get-RepoOpenPrBranches -RepoSlug $primaryRepoSlug
 }
 else {
     [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 }
 
-$devOpenBranches = if ($githubOnline) {
-    Get-RepoOpenPrBranches -RepoSlug "ahuelsmann/AGENTSflow"
+$devOpenBranches = if ($githubOnline -and -not [string]::IsNullOrWhiteSpace($agentsFlowRepoSlug)) {
+    Get-RepoOpenPrBranches -RepoSlug $agentsFlowRepoSlug
 }
 else {
     [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 }
 
-# 1. Lossless Worktree Prune (MOBAflow)
+# 1. Lossless Worktree Prune (Primary Workspace)
 $removedWorktrees = [System.Collections.Generic.List[object]]::new()
 $preservedDirty = [System.Collections.Generic.List[object]]::new()
 $preservedUnmerged = [System.Collections.Generic.List[object]]::new()
 $preservedActive = [System.Collections.Generic.List[object]]::new()
 
-if (Test-Path $MobaFlowPath) {
+if (-not [string]::IsNullOrWhiteSpace($MobaFlowPath) -and (Test-Path -LiteralPath $MobaFlowPath)) {
     $normFlowRoot = ($MobaFlowPath -replace '\\', '/').TrimEnd('/')
     $flowRemoteMain = Resolve-RemoteMainRef -RepoPath $MobaFlowPath
     $wtPorcelain = Invoke-GitSafe -RepoPath $MobaFlowPath -GitArgs @("worktree", "list", "--porcelain")
@@ -341,7 +489,7 @@ if (Test-Path $MobaFlowPath) {
     }
 }
 
-# 2. Lossless Local Branch Prune (MOBAflow & AGENTSflow)
+# 2. Lossless Local Branch Prune (Primary Workspace & AGENTSflow)
 function Prune-LocalBranches {
     param(
         [string]$RepoPath,
@@ -352,7 +500,7 @@ function Prune-LocalBranches {
     $deleted = [System.Collections.Generic.List[object]]::new()
     $kept = [System.Collections.Generic.List[object]]::new()
 
-    if (-not (Test-Path $RepoPath)) {
+    if ([string]::IsNullOrWhiteSpace($RepoPath) -or -not (Test-Path -LiteralPath $RepoPath)) {
         return [pscustomobject]@{ Deleted = $deleted; Kept = $kept }
     }
 
@@ -438,8 +586,13 @@ function Prune-LocalBranches {
     return [pscustomobject]@{ Deleted = $deleted; Kept = $kept }
 }
 
-$flowBranchResult = Prune-LocalBranches -RepoPath $MobaFlowPath -RepoLabel "MOBAflow" -OpenPrBranches $flowOpenBranches
-$devBranchResult = Prune-LocalBranches -RepoPath $AgentsFlowPath -RepoLabel "AGENTSflow" -OpenPrBranches $devOpenBranches
+$flowBranchResult = Prune-LocalBranches -RepoPath $MobaFlowPath -RepoLabel $primaryRepoLabel -OpenPrBranches $flowOpenBranches
+$devBranchResult = if ($sameRepoTarget) {
+    [pscustomobject]@{ Deleted = @(); Kept = @() }
+}
+else {
+    Prune-LocalBranches -RepoPath $AgentsFlowPath -RepoLabel "AGENTSflow" -OpenPrBranches $devOpenBranches
+}
 
 $allDeletedBranches = @($flowBranchResult.Deleted) + @($devBranchResult.Deleted)
 $allKeptBranches = @($flowBranchResult.Kept) + @($devBranchResult.Kept)
@@ -467,7 +620,7 @@ if ($Json) {
 }
 else {
     $modeLabel = if ($DryRun) { "DRY-RUN" } else { "EXECUTED" }
-    Write-Host "=== MOBAi Repo Hygiene ($modeLabel) ==="
+    Write-Host "=== AGENTSflow Repo Hygiene ($modeLabel) ==="
     Write-Host "Worktrees removed : $($summary.RemovedWorktreesCount) | Preserved dirty: $($summary.PreservedDirtyCount) | Preserved unmerged: $($summary.PreservedUnmergedCount) | Active/main: $($summary.PreservedActiveCount)"
     Write-Host "Local branches del: $($summary.DeletedBranchesCount) | Preserved branches: $($summary.KeptBranchesCount)"
     if ($summary.PreservedDirtyCount -gt 0) {

@@ -19,7 +19,7 @@ public sealed partial class GovernanceProvider
         var profiles = ParseProfiles(paths.MobaFlowRepoPath);
         var (roles, riskClasses) = ParseMasterCoordination(paths.MobaFlowRepoPath);
         var agents = ScanAgentSyncItems(paths);
-        var skills = ScanSkills(paths.AgentsFlowRepoPath);
+        var skills = ScanSkills(paths);
 
         var syncedCount = agents.Count(static a => a.SyncStatus == "synced");
         var driftCount = agents.Count(static a => a.SyncStatus == "drift");
@@ -30,7 +30,8 @@ public sealed partial class GovernanceProvider
         if (profiles.Count == 0 && roles.Count == 0)
         {
             sourceStatus = "degraded";
-            notice = "MOBAflow governance documents not found; showing AGENTSflow inventory only.";
+            var workspaceLabel = WorktreeProvider.ResolvePrimaryWorkspaceLabel(paths);
+            notice = $"{workspaceLabel} governance documents not found; showing AGENTSflow inventory only.";
         }
 
         return Task.FromResult(new GovernanceResponse(

@@ -76,9 +76,9 @@ The [setup inventory](docs/setup-inventory.md) records current sources and remai
 
 The first three pilot skills are available:
 
-- [Delivery Handoff](skills/mobaflow-delivery-handoff/SKILL.md)
-- [Threat Modeling](skills/mobaflow-threat-modeling/SKILL.md)
-- [Practical Acceptance](skills/mobaflow-practical-acceptance/SKILL.md)
+- [Delivery Handoff](skills/swarm-delivery-handoff/SKILL.md)
+- [Threat Modeling](skills/swarm-threat-modeling/SKILL.md)
+- [Practical Acceptance](skills/swarm-practical-acceptance/SKILL.md)
 
 Skill activation is verified separately in each target tool.
 

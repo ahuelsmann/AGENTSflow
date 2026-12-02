@@ -25,7 +25,7 @@ Load the versioned skill explicitly when testing its availability. Record its so
 
 ## 3. Verify the required handoffs
 
-Use the next suitable assigned work item and the [Delivery Handoff skill](../skills/mobaflow-delivery-handoff/SKILL.md). Choose a bounded task with a real result and no need for deployment or device operation. The COO or designated coordinator uses the existing work record and names the sender, receiving role, owner, permitted actions, expected output, and version or comparison.
+Use the next suitable assigned work item and the [Delivery Handoff skill](../skills/swarm-delivery-handoff/SKILL.md). Choose a bounded task with a real result and no need for deployment or device operation. The COO or designated coordinator uses the existing work record and names the sender, receiving role, owner, permitted actions, expected output, and version or comparison.
 
 - Verify the Codex coordination route and the required Claude Code and Antigravity routes individually. For any route used, record app or CLI, the verified target role and workspace, and how the result returns to the COO or designated coordinator.
 - Record delivery, acceptance, execution, result, and any writer release as separate observations. Use the approved fallback when the primary route is unavailable, and record that the primary route remains unverified.

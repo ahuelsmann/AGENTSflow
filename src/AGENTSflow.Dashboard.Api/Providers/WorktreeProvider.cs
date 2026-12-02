@@ -4,7 +4,7 @@ using AGENTSflow.Dashboard.Api.Contracts;
 namespace AGENTSflow.Dashboard.Api.Providers;
 
 /// <summary>
-/// Reads git worktrees for MOBAflow strictly read-only and flags stale/merged worktrees above active ones.
+/// Reads git worktrees for the primary workspace strictly read-only and flags stale/merged worktrees above active ones.
 /// </summary>
 public sealed class WorktreeProvider
 {
@@ -21,10 +21,11 @@ public sealed class WorktreeProvider
         CancellationToken cancellationToken)
     {
         var now = DateTimeOffset.UtcNow;
+        var primaryLabel = ResolvePrimaryWorkspaceLabel(paths);
 
         if (string.IsNullOrWhiteSpace(paths.MobaFlowRepoPath) || !Directory.Exists(paths.MobaFlowRepoPath))
         {
-            return ([], new SourceHealth("unavailable", now, "MOBAflow repository path not found."));
+            return ([], new SourceHealth("unavailable", now, $"{primaryLabel} repository path not found."));
         }
 
         var result = await _commandRunner.RunAsync(
@@ -44,7 +45,7 @@ public sealed class WorktreeProvider
             .GroupBy(p => p.Branch, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First().Number, StringComparer.OrdinalIgnoreCase);
 
-        var parsed = ParsePorcelain(result.StdOut, paths.MobaFlowRepoPath, openPrByBranch);
+        var parsed = ParsePorcelain(result.StdOut, paths.MobaFlowRepoPath, primaryLabel, openPrByBranch);
         var checkedWorktrees = await PopulateDirtyFlagsAsync(parsed, cancellationToken).ConfigureAwait(false);
         var sorted = checkedWorktrees
             .OrderBy(w => w.Status switch
@@ -123,7 +124,7 @@ public sealed class WorktreeProvider
                 Path.GetFullPath(paths.AgentsFlowRepoPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
                 pathComparison);
 
-        var primaryLabel = sameRepo ? "AGENTSflow" : "MOBAflow";
+        var primaryLabel = sameRepo ? "AGENTSflow" : ResolvePrimaryWorkspaceLabel(paths);
         var flowLocalTask = ReadLocalBranchesAsync(paths.MobaFlowRepoPath, primaryLabel, openPrByBranch, cancellationToken);
         var flowRemoteTask = ReadRemoteOriginBranchesAsync(paths.MobaFlowRepoPath, primaryLabel, openPrByBranch, cancellationToken);
         var devLocalTask = sameRepo
@@ -283,6 +284,7 @@ public sealed class WorktreeProvider
     private static List<ParsedWorktree> ParsePorcelain(
         string stdOut,
         string mobaFlowRepoPath,
+        string primaryLabel,
         IReadOnlyDictionary<string, int> openPrByBranch)
     {
         var list = new List<ParsedWorktree>();
@@ -304,7 +306,7 @@ public sealed class WorktreeProvider
             var isMain = string.Equals(normalizedPath, normalizedRoot, StringComparison.OrdinalIgnoreCase) ||
                          string.Equals(currentBranch, "main", StringComparison.OrdinalIgnoreCase);
 
-            var folderName = ToSafeRelativeFolderName(normalizedPath, normalizedRoot, isMain);
+            var folderName = ToSafeRelativeFolderName(normalizedPath, normalizedRoot, isMain, primaryLabel);
 
             int? linkedPr = null;
             string status;
@@ -373,11 +375,11 @@ public sealed class WorktreeProvider
         return list;
     }
 
-    private static string ToSafeRelativeFolderName(string normalizedPath, string normalizedRoot, bool isMain)
+    private static string ToSafeRelativeFolderName(string normalizedPath, string normalizedRoot, bool isMain, string primaryLabel)
     {
         if (isMain)
         {
-            return "MOBAflow (main)";
+            return $"{primaryLabel} (main)";
         }
 
         if (!string.IsNullOrEmpty(normalizedRoot) &&
@@ -387,6 +389,45 @@ public sealed class WorktreeProvider
         }
 
         return Path.GetFileName(normalizedPath);
+    }
+
+    internal static string ResolvePrimaryWorkspaceLabel(ResolvedDashboardPaths paths)
+    {
+        if (string.IsNullOrWhiteSpace(paths.MobaFlowRepoPath))
+        {
+            return "Workspace";
+        }
+
+        var trimmedPrimary = NormalizeComparablePath(paths.MobaFlowRepoPath);
+        var pathComparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+        if (paths.Workspaces is { Count: > 0 } && !string.IsNullOrEmpty(trimmedPrimary))
+        {
+            foreach (var ws in paths.Workspaces)
+            {
+                if (!string.IsNullOrWhiteSpace(ws.RepoPath) &&
+                    !string.IsNullOrWhiteSpace(ws.DisplayName) &&
+                    string.Equals(NormalizeComparablePath(ws.RepoPath), trimmedPrimary, pathComparison))
+                {
+                    return ws.DisplayName.Trim();
+                }
+            }
+        }
+
+        var leaf = Path.GetFileName(paths.MobaFlowRepoPath.Trim().TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        return string.IsNullOrWhiteSpace(leaf) ? "Workspace" : leaf;
+    }
+
+    private static string NormalizeComparablePath(string path)
+    {
+        try
+        {
+            return Path.GetFullPath(path.Trim()).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return path.Trim().TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        }
     }
 
     private static string NormalizeSlashes(string path) => path.Replace('\\', '/');

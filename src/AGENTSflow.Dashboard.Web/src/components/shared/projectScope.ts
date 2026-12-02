@@ -24,6 +24,9 @@ const LEGACY_WORKSPACE_ALIASES: Readonly<Record<string, WorkspaceScope>> = {
   sentix: 'moneyflow'
 };
 
+/** Schema-aligned identifier pattern (`schemas/swarm.config.schema.json`) for configured workspace ids. */
+const WORKSPACE_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+
 export function normalizeWorkspaceScope(raw: string | null | undefined): WorkspaceScope | null {
   const value = raw?.trim().toLowerCase();
   if (!value) {
@@ -33,13 +36,7 @@ export function normalizeWorkspaceScope(raw: string | null | undefined): Workspa
   if (aliased) {
     return aliased;
   }
-  return value === 'all' ||
-    value === 'mobaflow' ||
-    value === 'moneyflow' ||
-    value === 'agentsflow' ||
-    value === 'civitas'
-    ? value
-    : null;
+  return value === 'all' || WORKSPACE_ID_PATTERN.test(value) ? value : null;
 }
 
 /** Maps a legacy workspace id to its canonical id; unknown ids are returned trimmed and lower-cased. */
@@ -48,16 +45,44 @@ export function canonicalWorkspaceId(raw: string): string {
   return LEGACY_WORKSPACE_ALIASES[value] ?? value;
 }
 
-export function scopeLabel(scope: WorkspaceScope): string {
-  return PROJECT_SCOPE_OPTIONS.find((o) => o.id === scope)?.label ?? 'All Projects';
+export function scopeLabel(
+  scope: WorkspaceScope,
+  availableWorkspaces?: readonly { id: string; displayName: string }[] | null
+): string {
+  if (!scope || scope === 'all') {
+    return 'All Projects';
+  }
+  const normalized = normalizeWorkspaceScope(scope) ?? scope.trim().toLowerCase();
+  if (normalized === 'all') {
+    return 'All Projects';
+  }
+  const dynamicMatch = availableWorkspaces?.find(
+    (ws) => (normalizeWorkspaceScope(ws.id) ?? ws.id.trim().toLowerCase()) === normalized
+  );
+  if (dynamicMatch?.displayName?.trim()) {
+    return dynamicMatch.displayName.trim();
+  }
+  const known = PROJECT_SCOPE_OPTIONS.find((o) => o.id === normalized);
+  if (known) {
+    return known.label;
+  }
+  return scope.trim();
 }
 
 export function formatWorkspaceDisplayName(raw: string | null | undefined): string {
-  const normalized = normalizeWorkspaceScope(raw);
-  if (normalized && normalized !== 'all') {
-    return scopeLabel(normalized);
+  const trimmed = raw?.trim();
+  if (!trimmed) {
+    return 'default';
   }
-  return raw?.trim() || 'default';
+  const normalized = normalizeWorkspaceScope(trimmed);
+  if (!normalized || normalized === 'all') {
+    return trimmed;
+  }
+  const known = PROJECT_SCOPE_OPTIONS.find((o) => o.id === normalized);
+  if (known) {
+    return known.label;
+  }
+  return trimmed;
 }
 
 /**

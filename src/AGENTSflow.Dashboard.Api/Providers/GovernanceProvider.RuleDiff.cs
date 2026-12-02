@@ -31,32 +31,48 @@ public sealed partial class GovernanceProvider
             string.Equals(t.Tool, tool, StringComparison.OrdinalIgnoreCase) &&
             string.Equals(t.Kind, kind, StringComparison.OrdinalIgnoreCase));
 
-        if (string.IsNullOrEmpty(target.Tool))
+        if (target is null)
         {
             return Task.FromResult<RuleDiffResponse?>(null);
         }
 
-        var repoPath = Path.Combine(target.RepoDir, fileName);
+        var overlayActive = IsMobaFlowOverlayActive(paths);
+        var baseRepoPath = Path.Combine(target.BaseRepoDir, fileName);
+        var overlayRepoPath = Path.Combine(target.OverlayRepoDir, fileName);
         var localPath = Path.Combine(target.LocalDir, fileName);
 
-        if (!PathWhitelistGuard.IsAllowedFilePath(repoPath) ||
+        if (!PathWhitelistGuard.IsAllowedFilePath(baseRepoPath) ||
+            (overlayActive && !PathWhitelistGuard.IsAllowedFilePath(overlayRepoPath)) ||
             !PathWhitelistGuard.IsAllowedFilePath(localPath))
         {
             throw new ArgumentException("File path is not permitted by whitelist.", nameof(fileName));
         }
 
-        var repoExists = File.Exists(repoPath);
         var localExists = File.Exists(localPath);
+        if (overlayActive &&
+            string.Equals(target.Kind, "rule", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(fileName, GenericNetworkRuleFileName, StringComparison.OrdinalIgnoreCase) &&
+            File.Exists(Path.Combine(target.OverlayRepoDir, MobaFlowOverlayNetworkRuleFileName)) &&
+            !localExists)
+        {
+            return Task.FromResult<RuleDiffResponse?>(null);
+        }
+
+        var repoPath = overlayActive && File.Exists(overlayRepoPath)
+            ? overlayRepoPath
+            : baseRepoPath;
+        var repoExists = File.Exists(repoPath);
         if (!repoExists && !localExists)
         {
             return Task.FromResult<RuleDiffResponse?>(null);
         }
 
+        var repoPathsForNormalization = BuildNormalizationRepoPaths(paths);
         var repoRaw = repoExists ? File.ReadAllText(repoPath, Encoding.UTF8) : null;
         var localRaw = localExists ? File.ReadAllText(localPath, Encoding.UTF8) : null;
 
-        var targetHash = repoRaw is not null ? ComputeNormalizedHash(repoRaw, paths.MobaFlowRepoPath) : null;
-        var actualHash = localRaw is not null ? ComputeNormalizedHash(localRaw, paths.MobaFlowRepoPath) : null;
+        var targetHash = repoRaw is not null ? ComputeNormalizedHash(repoRaw, repoPathsForNormalization) : null;
+        var actualHash = localRaw is not null ? ComputeNormalizedHash(localRaw, repoPathsForNormalization) : null;
 
         var syncStatus = (targetHash, actualHash) switch
         {
@@ -68,10 +84,10 @@ public sealed partial class GovernanceProvider
         };
 
         var targetLines = repoRaw is not null
-            ? NormalizeContentForComparison(repoRaw, paths.MobaFlowRepoPath).Split('\n')
+            ? NormalizeContentForComparison(repoRaw, repoPathsForNormalization).Split('\n')
             : [];
         var actualLines = localRaw is not null
-            ? NormalizeContentForComparison(localRaw, paths.MobaFlowRepoPath).Split('\n')
+            ? NormalizeContentForComparison(localRaw, repoPathsForNormalization).Split('\n')
             : [];
 
         const int contextLines = 2;

@@ -1549,6 +1549,101 @@ public sealed class PipelineAndWorktreeProviderTests
         Assert.NotEqual(keyInProgress, keyBusy);
     }
 
+    [Fact]
+    public async Task WorktreeProvider_AndSynthesizeSingleWorkspace_UseDynamicLabelsForNonMobaFlowCheckout()
+    {
+        using var fx = new TempDashboardFixture();
+        var myProjectPath = Path.Combine(fx.RootPath, "MyProject");
+        Directory.CreateDirectory(myProjectPath);
+
+        var porcelain = $"""
+            worktree {myProjectPath.Replace('\\', '/')}
+            HEAD 1111111122222222333333334444444455555555
+            branch refs/heads/main
+
+            worktree {myProjectPath.Replace('\\', '/')}/artifacts/worktrees/slice-1
+            HEAD 6666666677777777888888889999999900000000
+            branch refs/heads/feat/slice-1
+            """;
+
+        var runner = new FakeCommandRunner((fileName, args) =>
+        {
+            if (fileName == "git" && args.Contains("worktree"))
+            {
+                return new CommandResult(0, porcelain, string.Empty);
+            }
+
+            if (fileName == "git" && args.Contains("for-each-ref"))
+            {
+                var repoArg = args.Count > 1 ? args[1] : string.Empty;
+                var isRemote = args.Any(a => a.Contains("refs/remotes/origin", StringComparison.Ordinal));
+                if (string.Equals(repoArg, myProjectPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    return isRemote
+                        ? new CommandResult(0, "origin/HEAD\norigin/main\norigin/feat/stale-remote\n", string.Empty)
+                        : new CommandResult(0, "main|\nfeat/stale-local|[gone]\n", string.Empty);
+                }
+
+                return new CommandResult(0, string.Empty, string.Empty);
+            }
+
+            return new CommandResult(0, string.Empty, string.Empty);
+        });
+
+        var options = new DashboardOptions
+        {
+            AgentsFlowRepoPath = fx.AgentsFlowPath,
+            MobaFlowRepoPath = myProjectPath,
+            ClaudeHomePath = fx.ClaudeHomePath,
+            CodexHomePath = fx.CodexHomePath,
+            AntigravityHomePath = fx.AntigravityHomePath,
+            GeminiConfigPath = fx.GeminiConfigPath
+        };
+        var paths = options.ResolvePaths();
+        var provider = new WorktreeProvider(runner);
+
+        var (worktrees, health) = await provider.GetWorktreesAsync(paths, [], CancellationToken.None);
+        Assert.Equal("ok", health.Status);
+        Assert.Equal(2, worktrees.Count);
+        Assert.Equal("MyProject (main)", Assert.Single(worktrees, w => w.IsMain).FolderName);
+
+        var (branches, staleLocal, staleRemote) = await provider.GetBranchHygieneAsync(paths, [], CancellationToken.None);
+        Assert.Equal(1, staleLocal);
+        Assert.Equal(1, staleRemote);
+        Assert.All(branches, b => Assert.Equal("MyProject", b.Repository));
+
+        // Missing non-MOBAflow path surfaces dynamic workspace name; empty path surfaces "Workspace"
+        var missingPaths = paths with { MobaFlowRepoPath = Path.Combine(fx.RootPath, "MissingCustomRepo"), Workspaces = null };
+        var (_, missingHealth) = await provider.GetWorktreesAsync(missingPaths, [], CancellationToken.None);
+        Assert.Equal("MissingCustomRepo repository path not found.", missingHealth.Notice);
+
+        var emptyPaths = paths with { MobaFlowRepoPath = string.Empty, Workspaces = null };
+        var (_, emptyHealth) = await provider.GetWorktreesAsync(emptyPaths, [], CancellationToken.None);
+        Assert.Equal("Workspace repository path not found.", emptyHealth.Notice);
+
+        // SynthesizeSingleWorkspace falls back to neutral AGENTSflow when unconfigured
+        var unconfiguredOptions = new DashboardOptions { AgentsFlowRepoPath = fx.AgentsFlowPath };
+        var unconfiguredPaths = unconfiguredOptions.ResolvePaths();
+        var synthesized = MultiWorkspaceProvider.SynthesizeSingleWorkspace(unconfiguredOptions, unconfiguredPaths);
+        Assert.Equal("agentsflow", synthesized.WorkspaceId);
+        Assert.Equal("AGENTSflow", synthesized.DisplayName);
+        Assert.Equal(string.Empty, synthesized.GitHubRepository);
+        Assert.False(string.IsNullOrWhiteSpace(synthesized.PathNotice));
+        Assert.DoesNotContain("ahuelsmann", synthesized.DisplayName, StringComparison.OrdinalIgnoreCase);
+
+        // ClaudeMonitorProvider recognizes configured workspace folder names alongside sibling repos
+        var customProjectFolder = ClaudeMonitorProvider.EncodeProjectFolder(Path.Combine(fx.RootPath, "AnalyticsHub", "artifacts", "worktrees", "slice"));
+        var customPaths = paths with
+        {
+            Workspaces =
+            [
+                new ResolvedWorkspaceInfo("analytics-hub", "AnalyticsHub", Path.Combine(fx.RootPath, "AnalyticsHub"), "owner/analytics-hub")
+            ]
+        };
+        Assert.True(ClaudeMonitorProvider.IsMonitoredProjectFolder(customProjectFolder, customPaths, out var isAgentsFlow));
+        Assert.False(isAgentsFlow);
+    }
+
     private sealed class MutableOptionsMonitor<T>(T value) : Microsoft.Extensions.Options.IOptionsMonitor<T>
     {
         private T _current = value;

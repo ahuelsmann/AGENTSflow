@@ -60,26 +60,84 @@ public sealed partial class MultiWorkspaceProvider
         DashboardOptions options,
         ResolvedDashboardPaths paths)
     {
-        var githubRepo = MapGitHubRepository(
-            string.IsNullOrWhiteSpace(options.GitHubRepository)
-                ? "ahuelsmann/MOBAflow"
-                : options.GitHubRepository.Trim());
+        var hasGitHubRepo = !string.IsNullOrWhiteSpace(options.GitHubRepository);
+        var githubRepo = hasGitHubRepo
+            ? MapGitHubRepository(options.GitHubRepository.Trim())
+            : string.Empty;
 
-        var repoShortName = githubRepo.Split('/', StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? "MOBAflow";
-        var workspaceId = !string.IsNullOrWhiteSpace(options.WorkspaceId)
-            ? WorkspaceIdAliases.Normalize(options.WorkspaceId)
-            : InferWorkspaceIdFromRepoName(repoShortName);
+        var repoShortName = hasGitHubRepo
+            ? githubRepo.Split('/', StringSplitOptions.RemoveEmptyEntries).LastOrDefault()
+            : null;
+
+        var hasPrimaryRepoPath = !string.IsNullOrWhiteSpace(paths.MobaFlowRepoPath);
+        var primaryLeaf = ExtractFolderLeaf(paths.MobaFlowRepoPath);
+        var agentsFlowLeaf = ExtractFolderLeaf(paths.AgentsFlowRepoPath);
+
+        string workspaceId;
+        if (!string.IsNullOrWhiteSpace(options.WorkspaceId))
+        {
+            workspaceId = WorkspaceIdAliases.Normalize(options.WorkspaceId);
+        }
+        else if (!string.IsNullOrWhiteSpace(repoShortName))
+        {
+            workspaceId = InferWorkspaceIdFromRepoName(repoShortName);
+        }
+        else if (hasPrimaryRepoPath && !string.IsNullOrWhiteSpace(primaryLeaf))
+        {
+            workspaceId = InferWorkspaceIdFromRepoName(primaryLeaf);
+        }
+        else
+        {
+            workspaceId = WorkspaceIdAliases.AgentsFlow;
+        }
 
         var isAgentsFlow = WorkspaceIdAliases.IsAgentsFlow(workspaceId);
-        var displayName = isAgentsFlow ? "AGENTSflow" : repoShortName;
-        var candidatePath = !string.IsNullOrWhiteSpace(paths.MobaFlowRepoPath)
+        string displayName;
+        if (isAgentsFlow)
+        {
+            displayName = "AGENTSflow";
+        }
+        else if (!string.IsNullOrWhiteSpace(repoShortName))
+        {
+            displayName = repoShortName;
+        }
+        else if (hasPrimaryRepoPath && !string.IsNullOrWhiteSpace(primaryLeaf))
+        {
+            displayName = primaryLeaf;
+        }
+        else if (!string.IsNullOrWhiteSpace(options.WorkspaceId))
+        {
+            displayName = options.WorkspaceId.Trim();
+        }
+        else if (!string.IsNullOrWhiteSpace(agentsFlowLeaf))
+        {
+            displayName = agentsFlowLeaf;
+        }
+        else
+        {
+            displayName = "AGENTSflow";
+        }
+
+        var candidatePath = hasPrimaryRepoPath
             ? paths.MobaFlowRepoPath
             : paths.AgentsFlowRepoPath;
+
+        var unconfiguredNotice = !hasGitHubRepo
+            ? (hasPrimaryRepoPath
+                ? "GitHub repository not configured; derived workspace from local checkout path."
+                : "No workspace repository configured; falling back to local AGENTSflow checkout.")
+            : null;
 
         var allowedRoots = BuildAllowedRepoRoots(options, paths, config: null, inferredRoot: null);
         if (string.IsNullOrWhiteSpace(candidatePath))
         {
-            return new ResolvedWorkspace(workspaceId, displayName, string.Empty, githubRepo, IsDefault: true, PathNotice: null);
+            return new ResolvedWorkspace(
+                workspaceId,
+                displayName,
+                string.Empty,
+                githubRepo,
+                IsDefault: true,
+                PathNotice: "No workspace repository configured. Set Dashboard:SwarmConfigPath or Dashboard:GitHubRepository.");
         }
 
         if (!PathWhitelistGuard.IsAllowedDirectoryPath(candidatePath, allowedRoots))
@@ -91,10 +149,30 @@ public sealed partial class MultiWorkspaceProvider
                 string.Empty,
                 githubRepo,
                 IsDefault: true,
-                PathNotice: exists ? "Workspace repository path failed PathWhitelistGuard check." : null);
+                PathNotice: exists
+                    ? "Workspace repository path failed PathWhitelistGuard check."
+                    : unconfiguredNotice);
         }
 
-        return new ResolvedWorkspace(workspaceId, displayName, Path.GetFullPath(candidatePath), githubRepo, IsDefault: true, PathNotice: null);
+        return new ResolvedWorkspace(
+            workspaceId,
+            displayName,
+            Path.GetFullPath(candidatePath),
+            githubRepo,
+            IsDefault: true,
+            PathNotice: unconfiguredNotice);
+    }
+
+    private static string? ExtractFolderLeaf(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return null;
+        }
+
+        var trimmed = path.Trim().TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var leaf = Path.GetFileName(trimmed);
+        return string.IsNullOrWhiteSpace(leaf) ? null : leaf;
     }
 
     private static List<string> BuildAllowedRepoRoots(

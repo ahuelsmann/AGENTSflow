@@ -403,6 +403,145 @@ public sealed class SafetyScriptTests
         Assert.Contains("AiSwarmX.SwarmBus.Mcp.exe", script, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void ClaudeEphemeralWorker_BlocksPrimaryGitCheckoutAndAllowsIsolatedWorktree()
+    {
+        var pwsh = ResolvePwshPath();
+        if (pwsh is null || !GitAvailable())
+        {
+            return;
+        }
+
+        using var sandbox = new ScriptSandbox("ephemeral-guard");
+        var scriptPath = sandbox.CopyScript("Invoke-ClaudeEphemeralWorker.ps1");
+        var git = new GitRunner(sandbox.GitConfigPath);
+
+        var primaryRepo = Path.Combine(sandbox.Root, "CustomPrimary");
+        Directory.CreateDirectory(primaryRepo);
+        git.Run(primaryRepo, "init", "-b", "main");
+        git.Commit(primaryRepo, "README.md", "init");
+
+        var worktreePath = Path.Combine(primaryRepo, "artifacts", "worktrees", "slice-1");
+        git.Run(primaryRepo, "worktree", "add", "-b", "feat/slice-1", worktreePath, "main");
+
+        var blockHarness = """
+            try {
+                & $env:TARGET_SCRIPT -Prompt 'test' -Mode ScopedFix -WorkingDirectory $env:PRIMARY_DIR
+                Write-Output 'UNEXPECTED_ALLOWED'
+                exit 1
+            }
+            catch {
+                Write-Output ('BLOCKED:' + $_.Exception.Message)
+                exit 0
+            }
+            """;
+
+        var blocked = sandbox.RunHarness(pwsh, scriptPath, blockHarness, new Dictionary<string, string>
+        {
+            ["PRIMARY_DIR"] = primaryRepo
+        });
+        Assert.Equal(0, blocked.ExitCode);
+        Assert.Contains("BLOCKED:Refusing ScopedFix directly in primary checkout", blocked.StdOut, StringComparison.Ordinal);
+
+        // Inside the worktree (.git is a file, not a directory), the primary-checkout guard passes and invokes claude.
+        var mockBinDir = Path.Combine(sandbox.Root, "mockbin");
+        Directory.CreateDirectory(mockBinDir);
+        if (OperatingSystem.IsWindows())
+        {
+            File.WriteAllText(Path.Combine(mockBinDir, "claude.cmd"), "@echo off\r\necho MOCK_CLAUDE_OK\r\nexit /b 0\r\n");
+        }
+        else
+        {
+            var shPath = Path.Combine(mockBinDir, "claude");
+            File.WriteAllText(shPath, "#!/bin/sh\necho MOCK_CLAUDE_OK\nexit 0\n");
+            File.SetUnixFileMode(shPath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        var worktreeHarness = """
+            function Invoke-RestMethod { throw 'offline' }
+            $env:PATH = "$env:MOCK_BIN" + [System.IO.Path]::PathSeparator + $env:PATH
+            & $env:TARGET_SCRIPT -Prompt 'test' -Mode ScopedFix -WorkingDirectory $env:WT_DIR -Json
+            exit $LASTEXITCODE
+            """;
+
+        var allowed = sandbox.RunHarness(pwsh, scriptPath, worktreeHarness, new Dictionary<string, string>
+        {
+            ["WT_DIR"] = worktreePath,
+            ["MOCK_BIN"] = mockBinDir,
+            ["LOCALAPPDATA"] = Path.Combine(sandbox.Root, "localappdata"),
+            ["USERPROFILE"] = Path.Combine(sandbox.Root, "userprofile")
+        });
+        Assert.Equal(0, allowed.ExitCode);
+        Assert.Contains("MOCK_CLAUDE_OK", allowed.StdOut, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void StartProjectMasters_SupportsDynamicStarterWorkspacesAndRejectsUnknownProject()
+    {
+        var pwsh = ResolvePwshPath();
+        if (pwsh is null)
+        {
+            return;
+        }
+
+        using var sandbox = new ScriptSandbox("project-masters");
+        var scriptPath = sandbox.CopyScript("Start-ProjectMasters.ps1");
+        var reposRoot = Path.Combine(sandbox.Root, "repos");
+        var myProjectDir = Path.Combine(reposRoot, "MyProject");
+        Directory.CreateDirectory(myProjectDir);
+
+        var starterPath = Path.Combine(ScriptSandbox.FindRepoRoot(), "presets", "starter.swarm.json");
+        var localConfig = Path.Combine(sandbox.Root, "swarm.config.json");
+        File.Copy(starterPath, localConfig, overwrite: true);
+
+        var dryRunHarness = """
+            & $env:TARGET_SCRIPT -Project 'my-project' -Tool Claude -DryRun
+            exit $LASTEXITCODE
+            """;
+        var okResult = sandbox.RunHarness(pwsh, scriptPath, dryRunHarness, new Dictionary<string, string>
+        {
+            ["SWARM_REPOS_ROOT"] = reposRoot
+        });
+        Assert.Equal(0, okResult.ExitCode);
+        Assert.Contains("MyProject · Claude", okResult.StdOut, StringComparison.Ordinal);
+        Assert.Contains("[DryRun] 1 tab(s) planned", okResult.StdOut, StringComparison.Ordinal);
+
+        var badProjHarness = """
+            try {
+                & $env:TARGET_SCRIPT -Project 'non-existent' -DryRun
+                exit 1
+            }
+            catch {
+                Write-Output ('REJECTED:' + $_.Exception.Message)
+                exit 0
+            }
+            """;
+        var badResult = sandbox.RunHarness(pwsh, scriptPath, badProjHarness, new Dictionary<string, string>
+        {
+            ["SWARM_REPOS_ROOT"] = reposRoot
+        });
+        Assert.Equal(0, badResult.ExitCode);
+        Assert.Contains("REJECTED:Unknown project 'non-existent'", badResult.StdOut, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AllPowerShellScripts_ContainNoHardcodedPersonalHandlesOrLocalPaths()
+    {
+        var scriptsDir = Path.Combine(ScriptSandbox.FindRepoRoot(), "scripts");
+        string[] forbidden = ["ahuelsmann", @"C:\Repo", "C:/Repo", @"C:\Users", "C:/Users"];
+
+        foreach (var scriptFile in Directory.EnumerateFiles(scriptsDir, "*.ps1"))
+        {
+            var text = File.ReadAllText(scriptFile);
+            foreach (var token in forbidden)
+            {
+                Assert.False(
+                    text.Contains(token, StringComparison.OrdinalIgnoreCase),
+                    $"Script '{Path.GetFileName(scriptFile)}' must not contain '{token}'.");
+            }
+        }
+    }
+
     private static bool GitAvailable()
     {
         try

@@ -16,11 +16,11 @@ For each relevant role on Class `H`/`M` work and on release, OSS, security or le
 | Antigravity global rules | `agents/antigravity/rules/*.md` | `~/.gemini/config/rules/` |
 | Claude Code custom agents | `agents/claude/agents/*.md` | `~/.claude/agents/` |
 
-When copying `agents/antigravity/agents/head-of-ai-strategy.md` or `agents/antigravity/rules/mobaflow-agent-network.md` to a local machine, replace `<repo-root>` with your local checkout root if desired.
+When copying `agents/antigravity/agents/head-of-ai-strategy.md` or `agents/antigravity/rules/agentsflow-agent-network.md` to a local machine, replace `<repo-root>` with your local checkout root if desired.
 
 Kanban `Ready` intake: the maintainer moves an issue from `Planned` to `Ready` on the project board and addresses the Core Agents from any tool (`Level Human` monitor or plain Omni-Entry); `Claude Opus 5.5` (`COO`) claims the turn via `SwarmBus`. See the [delivery workflow](../docs/delivery-workflow.md).
 
-For the **Omni-Entry Protocol (`SwarmBus v2.2`)** — covering the 4 Sessionless Core Agents and Dynamic Sub-Agents across all workspaces (`mobaflow`, `moneyflow`, `agentsflow`), the `Lead-on-Input` turn lifecycle (`bus_project_sync`, `bus_sessions`, `bus_start_work` / `bus_locks` No-Ghost-Work rule, workspace-scoped `bus_send(..., wake: true)`), `WIP = 1` quick-capture (`bus_ideas`), subscription-aware quota routing (`ChatGPT Plus` · `Claude Pro` · `Google AI Ultra`), and the advisory cross-project bridge (`cross-project-insight`) — see [`docs/omni-entry-virtual-masters.md`](../docs/omni-entry-virtual-masters.md).
+For the **Omni-Entry Protocol (`SwarmBus v2.2`)** — covering the 4 Sessionless Core Agents and Dynamic Sub-Agents across all configured workspaces (`swarm.config.json`), the `Lead-on-Input` turn lifecycle (`bus_project_sync`, `bus_sessions`, `bus_start_work` / `bus_locks` No-Ghost-Work rule, workspace-scoped `bus_send(..., wake: true)`), `WIP = 1` quick-capture (`bus_ideas`), subscription-aware quota routing (`ChatGPT Plus` · `Claude Pro` · `Google AI Ultra`), and the advisory cross-project bridge (`cross-project-insight`) — see [`docs/omni-entry-virtual-masters.md`](../docs/omni-entry-virtual-masters.md).
 
 ## Antigravity frontmatter rule
 
@@ -34,7 +34,7 @@ Run on Windows PowerShell:
 & "$env:LOCALAPPDATA\agy\bin\agy.exe" agents
 ```
 
-Expected output lists the Antigravity entries in the [role card index](roles/README.md#on-demand-role-cards), including `head-of-mobanews`.
+Expected output lists the Antigravity entries in the [role card index](roles/README.md#on-demand-role-cards).
 
 ## Hierarchy, sub-tasks and Tri-Family governance (`AGENTSflow v4.2.0`, `SwarmBus v2.2`)
 

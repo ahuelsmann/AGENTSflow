@@ -1,18 +1,19 @@
 ﻿<#
 .SYNOPSIS
-    1-Click 3-Project session launcher: opens Windows Terminal tabs for the Project Masters.
+    1-Click N-Project session launcher: opens Windows Terminal tabs for configured Project Masters.
 .DESCRIPTION
-    Resolves repo roots from presets/mobaflow.swarm.json (workspace ids mobaflow, moneyflow, agentsflow),
-    validates them, and opens one titled Windows Terminal tab per project/tool, e.g.
-    "MOBAflow · Claude", "MOBAflow · Codex", "MONEYflow · Claude", ... "AGENTSflow · Codex".
-    Each tab starts `pwsh -NoExit` in the repo root. By default the CLI is NOT started
+    Resolves workspace checkouts dynamically from swarm.config.json (if present) or presets/mobaflow.swarm.json,
+    validates them, and opens one titled Windows Terminal tab per project/tool (for example "<DisplayName> · Claude",
+    "<DisplayName> · Codex"). Each tab starts `pwsh -NoExit` in the repo root. By default the CLI is NOT started
     (safe: you type `claude` / `codex` yourself). With -AutoLaunchCli the tab runs `claude` or `codex`.
-    The repos root comes from $env:SWARM_REPOS_ROOT, else the nearest ancestor of this repo that
-    contains a AGENTSflow directory. No secrets are read, stored, or passed.
+    The repos root comes from $env:SWARM_REPOS_ROOT, else the parent directory of the AGENTSflow checkout.
+    No secrets are read, stored, or passed.
 .PARAMETER Project
-    All (default), MOBAflow, MONEYflow or AGENTSflow.
+    All (default), or any workspace id / displayName defined in the active swarm configuration (case-insensitive).
 .PARAMETER Tool
     Both (default), Claude or Codex.
+.PARAMETER ConfigPath
+    Optional explicit path to a swarm configuration JSON file (overrides $env:AGENTSFLOW_SWARM_CONFIG and auto-discovery).
 .PARAMETER AutoLaunchCli
     Start the `claude` / `codex` CLI automatically in each tab (default: only open the shell).
 .PARAMETER DryRun
@@ -20,12 +21,13 @@
 .EXAMPLE
     pwsh -NoProfile -File scripts/Start-ProjectMasters.ps1 -DryRun
 .EXAMPLE
-    pwsh -NoProfile -File scripts/Start-ProjectMasters.ps1 -Project MONEYflow -Tool Claude -AutoLaunchCli
+    pwsh -NoProfile -File scripts/Start-ProjectMasters.ps1 -Project my-project -Tool Claude -AutoLaunchCli
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('All', 'MOBAflow', 'MONEYflow', 'AGENTSflow')][string]$Project = 'All',
+    [string]$Project = 'All',
     [ValidateSet('Both', 'Claude', 'Codex')][string]$Tool = 'Both',
+    [string]$ConfigPath = '',
     [switch]$AutoLaunchCli,
     [switch]$DryRun
 )
@@ -33,33 +35,74 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$ThisRepoRoot = Split-Path -Parent (Split-Path -Parent $PSCommandPath)
-$PresetPath = Join-Path $ThisRepoRoot 'presets/mobaflow.swarm.json'
-if (-not (Test-Path -LiteralPath $PresetPath -PathType Leaf)) { throw "Preset not found: $PresetPath" }
-$preset = Get-Content -LiteralPath $PresetPath -Raw | ConvertFrom-Json
+$AgentsFlowPath = Split-Path -Parent $PSScriptRoot
 
-# Display name -> preset workspace id
-$projectMap = [ordered]@{ MOBAflow = 'mobaflow'; MONEYflow = 'moneyflow'; AGENTSflow = 'agentsflow' }
+function Resolve-SwarmConfigFilePath([string]$ExplicitPath, [string]$BaseRepoPath) {
+    if (-not [string]::IsNullOrWhiteSpace($ExplicitPath)) {
+        return $ExplicitPath.Trim()
+    }
+    if (-not [string]::IsNullOrWhiteSpace($env:AGENTSFLOW_SWARM_CONFIG)) {
+        return $env:AGENTSFLOW_SWARM_CONFIG.Trim()
+    }
+    $localConfig = Join-Path $BaseRepoPath 'swarm.config.json'
+    if (Test-Path -LiteralPath $localConfig -PathType Leaf) {
+        return $localConfig
+    }
+    return (Join-Path $BaseRepoPath 'presets/mobaflow.swarm.json')
+}
+
+$EffectiveConfigPath = Resolve-SwarmConfigFilePath -ExplicitPath $ConfigPath -BaseRepoPath $AgentsFlowPath
+if (-not (Test-Path -LiteralPath $EffectiveConfigPath -PathType Leaf)) {
+    throw "Swarm configuration not found: $EffectiveConfigPath"
+}
+$swarmConfig = Get-Content -LiteralPath $EffectiveConfigPath -Raw -Encoding utf8 | ConvertFrom-Json
+$configuredWorkspaces = @($swarmConfig.workspaces | Where-Object { $null -ne $_ -and $_.PSObject.Properties['id'] -and -not [string]::IsNullOrWhiteSpace($_.id) })
+if ($configuredWorkspaces.Count -eq 0) {
+    throw "No workspaces defined in swarm configuration: $EffectiveConfigPath"
+}
+
+$aliasMap = @{ 'mobadev' = 'agentsflow'; 'aiswarmx' = 'agentsflow'; 'sentix' = 'moneyflow' }
+$selectedWorkspaces = if ($Project -ieq 'All') {
+    $configuredWorkspaces
+}
+else {
+    $trimmedProj = $Project.Trim()
+    $lowerProj = $trimmedProj.ToLowerInvariant()
+    $canonicalProj = if ($aliasMap.ContainsKey($lowerProj)) { $aliasMap[$lowerProj] } else { $lowerProj }
+    $matched = @($configuredWorkspaces | Where-Object {
+            "$($_.id)" -ieq $trimmedProj -or
+            "$($_.id)" -ieq $canonicalProj -or
+            ($_.PSObject.Properties['displayName'] -and "$($_.displayName)" -ieq $trimmedProj)
+        })
+    if ($matched.Count -eq 0) {
+        $validNames = (@('All') + @($configuredWorkspaces | ForEach-Object { "$($_.id)" })) -join ', '
+        throw "Unknown project '$Project'. Valid values for '$EffectiveConfigPath': $validNames"
+    }
+    $matched
+}
 
 function Resolve-ReposRoot {
     if ($env:SWARM_REPOS_ROOT -and (Test-Path -LiteralPath $env:SWARM_REPOS_ROOT -PathType Container)) {
         return (Resolve-Path -LiteralPath $env:SWARM_REPOS_ROOT).ProviderPath
     }
-    $dir = Get-Item -LiteralPath $ThisRepoRoot
-    while ($dir) {
-        # AGENTSflow, or a not-yet-renamed pre-#69 checkout folder (MOBAdev / AiSwarmX).
-        foreach ($folder in @('AGENTSflow', 'MOBAdev', 'AiSwarmX')) {
-            if (Test-Path -LiteralPath (Join-Path $dir.FullName $folder) -PathType Container) { return $dir.FullName }
+    $normalizedBase = ($AgentsFlowPath -replace '/', '\').TrimEnd('\')
+    if ($normalizedBase -imatch '^(?<primary>.+)\\artifacts\\worktrees\\[^\\]+$') {
+        $parentCandidate = Split-Path -Parent $Matches['primary']
+        if ($parentCandidate -and (Test-Path -LiteralPath $parentCandidate -PathType Container)) {
+            return (Resolve-Path -LiteralPath $parentCandidate).ProviderPath
         }
-        $dir = $dir.Parent
+    }
+    $directParent = Split-Path -Parent $normalizedBase
+    if ($directParent -and (Test-Path -LiteralPath $directParent -PathType Container)) {
+        return (Resolve-Path -LiteralPath $directParent).ProviderPath
     }
     return $null
 }
 
 function Resolve-SafeRepoPath([string]$RepoPath, [string]$ReposRoot) {
-    if (-not $ReposRoot) { return $null }
-    $p = $RepoPath.Replace('${SWARM_REPOS_ROOT}', $ReposRoot)
-    if ($p -match '\$\{|%|[";&|`<>]' -or $p -match '(^|[\/])\.\.([\/]|$)') { return $null }
+    if (-not $ReposRoot -or [string]::IsNullOrWhiteSpace($RepoPath)) { return $null }
+    $p = $RepoPath -ireplace '\$\{SWARM_REPOS_ROOT\}', $ReposRoot
+    if ($p -match '\$\{|%|[";&|`<>]' -or $p -match '(^|[\\/])\.\.([\\/]|$)') { return $null }
     if (-not [System.IO.Path]::IsPathRooted($p)) { return $null }
     if (-not (Test-Path -LiteralPath $p -PathType Container)) {
         # Fall back to a not-yet-renamed pre-#69 checkout folder (AGENTSflow -> MOBAdev/AiSwarmX, MONEYflow -> SentiX).
@@ -136,27 +179,33 @@ function Resolve-PhysicalPath([string]$Path) {
 $reposRoot = Resolve-ReposRoot
 if (-not $reposRoot) { Write-Warning 'Could not determine repos root (set SWARM_REPOS_ROOT).' }
 
-$projects = if ($Project -eq 'All') { $projectMap.Keys } else { @($Project) }
 $tools = if ($Tool -eq 'Both') { @('Claude', 'Codex') } else { @($Tool) }
 
 $tabs = New-Object System.Collections.Generic.List[string]
 $skipped = 0
-foreach ($name in $projects) {
-    $ws = @($preset.workspaces) | Where-Object { $_.id -eq $projectMap[$name] } | Select-Object -First 1
-    $dir = if ($ws) { Resolve-SafeRepoPath -RepoPath ([string]$ws.repoPath) -ReposRoot $reposRoot } else { $null }
+foreach ($ws in $selectedWorkspaces) {
+    $label = if ($ws.PSObject.Properties['displayName'] -and -not [string]::IsNullOrWhiteSpace($ws.displayName)) {
+        "$($ws.displayName)".Trim()
+    }
+    else {
+        "$($ws.id)".Trim()
+    }
+    $rawRepoPath = if ($ws.PSObject.Properties['repoPath']) { [string]$ws.repoPath } else { '' }
+    $dir = Resolve-SafeRepoPath -RepoPath $rawRepoPath -ReposRoot $reposRoot
     if (-not $dir) {
-        Write-Warning "Skipping ${name}: repo path missing, unsafe, or outside repos root."
+        Write-Warning "Skipping ${label}: repo path missing, unsafe, or outside repos root."
         $skipped++
         continue
     }
     foreach ($t in $tools) {
-        $title = "$name · $t"
+        $title = "$label · $t"
         $cmd = if ($AutoLaunchCli) { " -Command $($t.ToLowerInvariant())" } else { '' }
         $tabs.Add("new-tab --title `"$title`" --suppressApplicationTitle -d `"$dir`" pwsh -NoExit$cmd")
     }
 }
 
 $wtArgs = $tabs -join ' ; '
+Write-Host "Config     : $EffectiveConfigPath"
 Write-Host "Repos root : $reposRoot"
 Write-Host "Auto CLI   : $([bool]$AutoLaunchCli)"
 foreach ($t in $tabs) { Write-Host "  wt $t" }

@@ -173,23 +173,35 @@ public sealed class ConfigDocsProvider
                     continue;
                 }
 
-                var repository = ResolveRepositoryLabel(wsScope, ws.GitHubRepository, ws.DisplayName);
                 var repoRoot = !string.IsNullOrWhiteSpace(ws.RepoPath)
                     ? ws.RepoPath
                     : GetFallbackRepoRoot(wsScope, paths);
+                var repository = ResolveRepositoryLabel(wsScope, ws.GitHubRepository, ws.DisplayName, repoRoot);
                 targets.Add(new ScopeTarget(wsScope, repository, repoRoot));
             }
         }
 
         if (seen.Add(WorkspaceIdAliases.AgentsFlow))
         {
-            targets.Add(new ScopeTarget(WorkspaceIdAliases.AgentsFlow, "ahuelsmann/AGENTSflow", paths.AgentsFlowRepoPath));
+            targets.Add(new ScopeTarget(
+                WorkspaceIdAliases.AgentsFlow,
+                ResolveRepositoryLabel(WorkspaceIdAliases.AgentsFlow, null, "AGENTSflow", paths.AgentsFlowRepoPath),
+                paths.AgentsFlowRepoPath));
         }
 
-        if (!seen.Contains(WorkspaceIdAliases.MobaFlow) && CanFallbackToMobaFlowRepoPath(paths))
+        if (CanFallbackToMobaFlowRepoPath(paths))
         {
-            seen.Add(WorkspaceIdAliases.MobaFlow);
-            targets.Add(new ScopeTarget(WorkspaceIdAliases.MobaFlow, "ahuelsmann/MOBAflow", paths.MobaFlowRepoPath));
+            var fallbackLeaf = ExtractFolderLeaf(paths.MobaFlowRepoPath);
+            var fallbackScope = !string.IsNullOrWhiteSpace(fallbackLeaf)
+                ? WorkspaceIdAliases.Normalize(fallbackLeaf)
+                : WorkspaceIdAliases.MobaFlow;
+            if (!string.IsNullOrEmpty(fallbackScope) && seen.Add(fallbackScope))
+            {
+                targets.Add(new ScopeTarget(
+                    fallbackScope,
+                    ResolveRepositoryLabel(fallbackScope, null, fallbackLeaf, paths.MobaFlowRepoPath),
+                    paths.MobaFlowRepoPath));
+            }
         }
 
         return targets;
@@ -224,9 +236,9 @@ public sealed class ConfigDocsProvider
 
             var repoSlugLeaf = ws.GitHubRepository?.Split('/', StringSplitOptions.RemoveEmptyEntries).LastOrDefault();
             if (!string.IsNullOrEmpty(mobaLeaf) &&
-                !string.Equals(mobaLeaf, "MOBAflow", StringComparison.OrdinalIgnoreCase) &&
                 (string.Equals(mobaLeaf, ws.DisplayName, StringComparison.OrdinalIgnoreCase) ||
-                 string.Equals(mobaLeaf, repoSlugLeaf, StringComparison.OrdinalIgnoreCase)))
+                 string.Equals(mobaLeaf, repoSlugLeaf, StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(WorkspaceIdAliases.Normalize(mobaLeaf), WorkspaceIdAliases.Normalize(ws.WorkspaceId), StringComparison.OrdinalIgnoreCase)))
             {
                 return false;
             }
@@ -235,7 +247,11 @@ public sealed class ConfigDocsProvider
         return true;
     }
 
-    private static string ResolveRepositoryLabel(string canonicalScope, string? gitHubRepository, string? displayName)
+    private static string ResolveRepositoryLabel(
+        string canonicalScope,
+        string? gitHubRepository,
+        string? displayName,
+        string? repoRoot = null)
     {
         if (!string.IsNullOrWhiteSpace(gitHubRepository))
         {
@@ -244,12 +260,33 @@ public sealed class ConfigDocsProvider
 
         if (WorkspaceIdAliases.IsAgentsFlow(canonicalScope))
         {
-            return "ahuelsmann/AGENTSflow";
+            return "AGENTSflow";
         }
 
-        return string.Equals(canonicalScope, WorkspaceIdAliases.MobaFlow, StringComparison.OrdinalIgnoreCase)
-            ? "ahuelsmann/MOBAflow"
-            : (!string.IsNullOrWhiteSpace(displayName) ? displayName.Trim() : canonicalScope);
+        if (!string.IsNullOrWhiteSpace(displayName))
+        {
+            return displayName.Trim();
+        }
+
+        var folderLeaf = ExtractFolderLeaf(repoRoot);
+        if (!string.IsNullOrWhiteSpace(folderLeaf))
+        {
+            return folderLeaf;
+        }
+
+        return canonicalScope;
+    }
+
+    private static string? ExtractFolderLeaf(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return null;
+        }
+
+        var trimmed = path.Trim().TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var leaf = Path.GetFileName(trimmed);
+        return string.IsNullOrWhiteSpace(leaf) ? null : leaf;
     }
 
     private static string GetFallbackRepoRoot(string canonicalScope, ResolvedDashboardPaths paths) =>

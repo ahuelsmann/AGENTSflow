@@ -132,7 +132,7 @@ interface HygieneAndSyncPanelProps {
 const MAX_COLLAPSED_STALE_WORKTREES = 3;
 const MAX_COLLAPSED_STALE_BRANCHES = 4;
 const SAFE_PRUNE_COMMAND =
-  'pwsh -NoProfile -File C:/Repo/ahuelsmann/AGENTSflow/scripts/Invoke-RepoHygiene.ps1';
+  'pwsh -NoProfile -File ./scripts/Invoke-RepoHygiene.ps1';
 const TOOL_DISPLAY_ORDER = ['ChatGPT Codex', 'Claude Code', 'Antigravity'];
 
 function sortSessions<T extends { tool: string }>(sessions: readonly T[]): T[] {

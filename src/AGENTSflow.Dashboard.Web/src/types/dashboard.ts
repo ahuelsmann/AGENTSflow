@@ -251,8 +251,8 @@ export interface WorkspaceOptionInfo {
   codeWipLimit: number;
 }
 
-/** Project scope selected in the global header: all projects or one workspace id. */
-export type WorkspaceScope = 'all' | 'mobaflow' | 'moneyflow' | 'agentsflow' | 'civitas';
+/** Project scope selected in the global header: all projects or any configured workspace id. */
+export type WorkspaceScope = 'all' | 'mobaflow' | 'moneyflow' | 'agentsflow' | 'civitas' | (string & {});
 
 export interface PipelineResponse {
   generatedAtUtc: string;

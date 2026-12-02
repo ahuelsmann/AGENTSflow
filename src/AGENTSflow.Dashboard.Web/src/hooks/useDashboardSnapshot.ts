@@ -248,7 +248,7 @@ export function useDashboardSnapshot() {
     ? normalizeWorkspaceScope(snapshot.selectedWorkspaceId) ?? 'all'
     : null;
   const scope: ProjectScopeInfo | undefined = snapshotScopeId
-    ? { id: snapshotScopeId, label: scopeLabel(snapshotScopeId) }
+    ? { id: snapshotScopeId, label: scopeLabel(snapshotScopeId, snapshot?.availableWorkspaces) }
     : undefined;
 
   return {
