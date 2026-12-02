@@ -266,6 +266,7 @@ api.MapGet("/bus", async (DashboardSnapshotService service, bool? refresh, HttpR
 app.MapFlowDeckEndpoints(effectiveOptions);
 
 app.MapHub<SwarmDashboardHub>("/hubs/swarm").RequireCors("LocalSignalROnly");
+app.MapHub<FlowDeckHub>("/hubs/flowdeck").RequireCors("LocalSignalROnly");
 
 var startupWorkspaceIds = string.Join(
     ", ",

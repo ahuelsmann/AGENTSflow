@@ -18,7 +18,8 @@ public sealed class SwarmLiveBroadcastService(
     IHubContext<SwarmDashboardHub, ISwarmDashboardClient> hubContext,
     IOptionsMonitor<DashboardOptions> optionsMonitor,
     ILogger<SwarmLiveBroadcastService> logger,
-    IResolvedPathsProvider? pathsProvider = null) : BackgroundService
+    IResolvedPathsProvider? pathsProvider = null,
+    IHubContext<FlowDeckHub, IFlowDeckClient>? flowDeckHubContext = null) : BackgroundService
 {
     private static readonly TimeSpan DebounceDelay = TimeSpan.FromMilliseconds(200);
     private static readonly TimeSpan WatcherRetryInterval = TimeSpan.FromSeconds(5);
@@ -188,6 +189,12 @@ public sealed class SwarmLiveBroadcastService(
             if (freshBus is not null)
             {
                 await hubContext.Clients.All.SwarmBusUpdated(freshBus).ConfigureAwait(false);
+                if (flowDeckHubContext is not null)
+                {
+                    await flowDeckHubContext.Clients.All
+                        .FlowDeckUpdated(new FlowDeckLiveNotification("wal-change", DateTimeOffset.UtcNow))
+                        .ConfigureAwait(false);
+                }
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

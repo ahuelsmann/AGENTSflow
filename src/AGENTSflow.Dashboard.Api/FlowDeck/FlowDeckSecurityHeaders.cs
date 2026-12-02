@@ -1,6 +1,8 @@
 using System.Globalization;
 using AGENTSflow.Dashboard.Api.Configuration;
+using AGENTSflow.SwarmBus.Core.FlowDeck;
 using Microsoft.AspNetCore.Cors.Infrastructure;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
 namespace AGENTSflow.Dashboard.Api.FlowDeck;
@@ -34,6 +36,30 @@ public static class FlowDeckSecurityHeaders
 
         services.AddSingleton<FlowDeckTokenService>();
         services.AddSingleton<FlowDeckLogProvider>();
+        services.TryAddSingleton<IFlowDeckLiveNotifier, SignalRFlowDeckLiveNotifier>();
+        services.TryAddSingleton<FlowDeckStoreAccessor>();
+        services.TryAddSingleton<ClaudeStreamJsonTurnAdapterOptions>();
+        services.TryAddSingleton<CodexExecTurnAdapterOptions>();
+        services.AddSingleton<IAgentTurnAdapter>(sp =>
+            new ClaudeStreamJsonTurnAdapter(sp.GetRequiredService<ClaudeStreamJsonTurnAdapterOptions>()));
+        services.AddSingleton<IAgentTurnAdapter>(sp =>
+            new CodexExecTurnAdapter(sp.GetRequiredService<CodexExecTurnAdapterOptions>()));
+        services.AddSingleton<IAgentTurnAdapter>(sp =>
+            new AntigravityStatusTurnAdapter(sp.GetRequiredService<FlowDeckStoreAccessor>().GetActiveStore));
+        services.TryAddSingleton(sp =>
+        {
+            var storeAccessor = sp.GetRequiredService<FlowDeckStoreAccessor>();
+            var notifier = sp.GetRequiredService<IFlowDeckLiveNotifier>();
+            var adapters = sp.GetServices<IAgentTurnAdapter>().ToList();
+            return new FlowDeckTurnCoordinator(
+                storeAccessor.GetActiveStore,
+                targetAgentId => FlowDeckStoreAccessor.ResolveAdapterForAgent(targetAgentId, adapters),
+                new FlowDeckTurnCoordinatorOptions
+                {
+                    OnTurnNotificationAsync = (reason, workspaceId, threadId, turnId, ct) =>
+                        notifier.NotifyAsync(reason, workspaceId, threadId, turnId, ct),
+                });
+        });
 
         services.AddOptions<CorsOptions>()
             .Configure<IOptionsMonitor<DashboardOptions>, IHostEnvironment>((cors, dashboardOptions, environment) =>

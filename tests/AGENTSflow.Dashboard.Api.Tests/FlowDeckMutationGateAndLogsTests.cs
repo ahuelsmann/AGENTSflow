@@ -40,6 +40,8 @@ public sealed class FlowDeckMutationGateAndLogsTests
         Assert.NotNull(session);
         Assert.False(session.ActionsEnabled);
         Assert.Null(session.Token);
+        Assert.False(session.CanResolveApprovals);
+        Assert.False(session.CanDispatchTurns);
 
         // 3. /api/flowdeck/commands/ping is NOT mapped at all -> 404 Not Found
         using var pingReq = CreateCommandRequest(
@@ -186,6 +188,8 @@ public sealed class FlowDeckMutationGateAndLogsTests
         Assert.True(payload.ActionsEnabled);
         Assert.NotNull(payload.Token);
         Assert.Equal(43, payload.Token!.Length);
+        Assert.True(payload.CanResolveApprovals);
+        Assert.True(payload.CanDispatchTurns);
     }
 
     [Fact]

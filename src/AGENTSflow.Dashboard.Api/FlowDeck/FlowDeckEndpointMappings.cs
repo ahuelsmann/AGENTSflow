@@ -1,17 +1,19 @@
 using System.Text.Json;
 using AGENTSflow.Dashboard.Api.Configuration;
+using AGENTSflow.Dashboard.Api.Hubs;
+using AGENTSflow.SwarmBus.Core.ReadModel;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
 
 namespace AGENTSflow.Dashboard.Api.FlowDeck;
 
 /// <summary>
-/// Endpoint mappings for read-only FlowDeck session capability bootstrap, read-only log drill-down,
-/// and the conditionally mapped <c>ADR-0004</c> opt-in command surface (<c>/api/flowdeck/*</c>).
+/// Endpoint mappings for read-only FlowDeck session capability bootstrap, overview &amp; thread events projections,
+/// read-only log drill-down, and the conditionally mapped <c>ADR-0004</c> opt-in command surface (<c>/api/flowdeck/*</c>).
 /// </summary>
-public static class FlowDeckEndpointMappings
+public static partial class FlowDeckEndpointMappings
 {
-    private const int MaxCommandBodyBytes = 16 * 1024;
+    private const int MaxCommandBodyBytes = 64 * 1024;
     private const int MaxClientCommandIdLength = 256;
 
     private static readonly JsonSerializerOptions CommandJsonOptions = new(JsonSerializerDefaults.Web);
@@ -26,6 +28,8 @@ public static class FlowDeckEndpointMappings
         var flowDeck = app.MapGroup("/api/flowdeck");
 
         flowDeck.MapGet("/session", HandleSessionBootstrap);
+        flowDeck.MapGet("/overview", HandleOverviewAsync);
+        flowDeck.MapGet("/threads/{threadId}/events", HandleThreadEventsAsync);
 
         flowDeck.MapGet("/logs", static async (
             FlowDeckLogProvider logProvider,
@@ -57,14 +61,61 @@ public static class FlowDeckEndpointMappings
 
         if (effectiveOptions.FlowDeck is { EnableActions: true })
         {
-            var commands = flowDeck.MapGroup("/commands")
-                .RequireCors(FlowDeckSecurityHeaders.CommandsCorsPolicyName)
-                .AddEndpointFilter<FlowDeckMutationFilter>();
-
-            commands.MapPost("/ping", HandlePingCommandAsync);
+            MapOptInCommandEndpoints(flowDeck);
         }
 
         return app;
+    }
+
+    private static async Task<IResult> HandleOverviewAsync(
+        ISwarmBusReadModel readModel,
+        FlowDeckStoreAccessor storeAccessor,
+        string? workspace,
+        CancellationToken ct)
+    {
+        if (workspace is not null && workspace.Contains('\0', StringComparison.Ordinal))
+        {
+            return Results.BadRequest(new { error = "Invalid workspace scope." });
+        }
+
+        var normalizedWorkspace = string.Equals(workspace?.Trim(), "all", StringComparison.OrdinalIgnoreCase)
+            ? "*"
+            : workspace;
+
+        var dbPath = storeAccessor.GetActiveDatabasePath();
+        var snapshot = await readModel.GetFlowDeckSnapshotAsync(
+            dbPath,
+            normalizedWorkspace,
+            cancellationToken: ct);
+
+        return Results.Ok(FlowDeckDtoMapper.MapOverview(snapshot));
+    }
+
+    private static async Task<IResult> HandleThreadEventsAsync(
+        ISwarmBusReadModel readModel,
+        FlowDeckStoreAccessor storeAccessor,
+        string threadId,
+        long? afterSeq,
+        CancellationToken ct)
+    {
+        if (!FlowDeckHub.IsValidThreadId(threadId))
+        {
+            return Results.BadRequest(new { error = "Invalid threadId." });
+        }
+
+        if (afterSeq is < 0)
+        {
+            return Results.BadRequest(new { error = "afterSeq must be non-negative." });
+        }
+
+        var dbPath = storeAccessor.GetActiveDatabasePath();
+        var snapshot = await readModel.GetFlowDeckThreadEventsAsync(
+            dbPath,
+            threadId.Trim(),
+            afterSeq ?? 0,
+            cancellationToken: ct);
+
+        return Results.Ok(FlowDeckDtoMapper.MapThreadEvents(snapshot));
     }
 
     private static IResult HandleSessionBootstrap(
@@ -78,7 +129,11 @@ public static class FlowDeckEndpointMappings
         var options = optionsMonitor.CurrentValue;
         if (options.FlowDeck is not { EnableActions: true })
         {
-            return Results.Ok(new FlowDeckSessionResponse(ActionsEnabled: false, Token: null));
+            return Results.Ok(new FlowDeckSessionResponse(
+                ActionsEnabled: false,
+                Token: null,
+                CanResolveApprovals: false,
+                CanDispatchTurns: false));
         }
 
         var request = httpContext.Request;
@@ -116,66 +171,10 @@ public static class FlowDeckEndpointMappings
             }
         }
 
-        return Results.Ok(new FlowDeckSessionResponse(ActionsEnabled: true, Token: tokenService.Token));
-    }
-
-    private static async Task<IResult> HandlePingCommandAsync(
-        HttpContext httpContext,
-        TimeProvider timeProvider,
-        CancellationToken ct)
-    {
-        var payload = await TryReadJsonObjectAsync<PingCommandRequest>(httpContext.Request.Body, ct);
-        if (payload is null)
-        {
-            return Results.BadRequest(new { error = "Request body must be a valid non-null JSON object." });
-        }
-
-        if (payload.ClientCommandId is { } id &&
-            (id.Length > MaxClientCommandIdLength || id.Contains('\0', StringComparison.Ordinal)))
-        {
-            return Results.BadRequest(new { error = "Invalid clientCommandId." });
-        }
-
-        return Results.Ok(new PingCommandResponse(
-            Ok: true,
-            EchoedCommandId: payload.ClientCommandId,
-            ServerTimeUtc: timeProvider.GetUtcNow()));
-    }
-
-    private static async Task<T?> TryReadJsonObjectAsync<T>(Stream body, CancellationToken ct)
-        where T : class
-    {
-        var buffer = new byte[MaxCommandBodyBytes + 1];
-        var total = 0;
-        while (total < buffer.Length)
-        {
-            var read = await body.ReadAsync(buffer.AsMemory(total, buffer.Length - total), ct);
-            if (read == 0)
-            {
-                break;
-            }
-
-            total += read;
-        }
-
-        if (total == 0 || total > MaxCommandBodyBytes)
-        {
-            return null;
-        }
-
-        try
-        {
-            using var doc = JsonDocument.Parse(buffer.AsMemory(0, total));
-            if (doc.RootElement.ValueKind != JsonValueKind.Object)
-            {
-                return null;
-            }
-
-            return doc.RootElement.Deserialize<T>(CommandJsonOptions);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
+        return Results.Ok(new FlowDeckSessionResponse(
+            ActionsEnabled: true,
+            Token: tokenService.Token,
+            CanResolveApprovals: true,
+            CanDispatchTurns: true));
     }
 }
