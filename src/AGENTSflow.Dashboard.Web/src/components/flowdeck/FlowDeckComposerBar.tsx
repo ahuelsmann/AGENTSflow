@@ -60,12 +60,14 @@ const TARGET_AGENT_OPTIONS: readonly { value: FlowDeckTargetAgent; label: string
 export interface FlowDeckComposerBarProps {
   activeThread: FlowDeckThreadDto | null;
   actionsEnabled: boolean;
+  canDispatchTurns: boolean;
   onSubmitPrompt: (request: SubmitTurnPromptRequest) => Promise<void>;
 }
 
 export function FlowDeckComposerBar({
   activeThread,
   actionsEnabled,
+  canDispatchTurns,
   onSubmitPrompt
 }: FlowDeckComposerBarProps) {
   const styles = useStyles();
@@ -83,7 +85,7 @@ export function FlowDeckComposerBar({
   }, [activeThread?.threadId, activeThread?.issueNumber]);
 
   const canSend = Boolean(
-    actionsEnabled && activeThread && promptMarkdown.trim().length > 0 && !sending
+    canDispatchTurns && activeThread && promptMarkdown.trim().length > 0 && !sending
   );
 
   const submitNow = async () => {
@@ -145,7 +147,7 @@ export function FlowDeckComposerBar({
             size="small"
             aria-label="Target Agent"
             value={targetAgentId}
-            disabled={!actionsEnabled || sending}
+            disabled={!canDispatchTurns || sending}
             onChange={(_, data) => setTargetAgentId(data.value as FlowDeckTargetAgent)}
           >
             {TARGET_AGENT_OPTIONS.map((opt) => (
@@ -164,7 +166,7 @@ export function FlowDeckComposerBar({
             size="small"
             aria-label="Prompt Mode"
             value={mode}
-            disabled={!actionsEnabled || sending}
+            disabled={!canDispatchTurns || sending}
             onChange={(_, data) => setMode(data.value as FlowDeckPromptMode)}
           >
             <option value="review">Review</option>
@@ -184,7 +186,7 @@ export function FlowDeckComposerBar({
             aria-label="Issue Number"
             placeholder="Optional"
             value={issueInput}
-            disabled={!actionsEnabled || sending}
+            disabled={!canDispatchTurns || sending}
             onChange={(_, data) => setIssueInput(data.value)}
           />
         </div>
@@ -195,12 +197,14 @@ export function FlowDeckComposerBar({
         rows={3}
         aria-label="Prompt Markdown"
         placeholder={
-          actionsEnabled
+          canDispatchTurns
             ? 'Write an orchestrator review or planning prompt… (Ctrl+Enter to send)'
-            : 'Read-Only Telemetry Mode — enable Dashboard:FlowDeck:EnableActions=true to send prompts.'
+            : actionsEnabled
+              ? 'Turn prompt dispatch capability is not yet active on this backend slice.'
+              : 'Read-Only Telemetry Mode — enable Dashboard:FlowDeck:EnableActions=true to send prompts.'
         }
         value={promptMarkdown}
-        disabled={!actionsEnabled || sending}
+        disabled={!canDispatchTurns || sending}
         onChange={(_, data) => setPromptMarkdown(data.value)}
         onKeyDown={handleKeyDown}
       />

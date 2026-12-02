@@ -120,6 +120,8 @@ export interface FlowDeckConversationStreamProps {
   activeThread: FlowDeckThreadDto | null;
   streamItems: FlowDeckStreamItem[];
   actionsEnabled: boolean;
+  canResolveApprovals: boolean;
+  canDispatchTurns: boolean;
   onResolveApproval: (request: ResolveApprovalRequest) => Promise<void>;
   onSubmitPrompt: (request: SubmitTurnPromptRequest) => Promise<void>;
   nowMs: number;
@@ -130,6 +132,8 @@ export function FlowDeckConversationStream({
   activeThread,
   streamItems,
   actionsEnabled,
+  canResolveApprovals,
+  canDispatchTurns,
   onResolveApproval,
   onSubmitPrompt,
   nowMs,
@@ -192,7 +196,7 @@ export function FlowDeckConversationStream({
                   <FlowDeckApprovalCard
                     key={item.id}
                     approval={item.approval}
-                    actionsEnabled={actionsEnabled}
+                    canResolveApprovals={canResolveApprovals}
                     onResolve={onResolveApproval}
                     nowMs={nowMs}
                     isDark={isDark}
@@ -339,6 +343,7 @@ export function FlowDeckConversationStream({
         <FlowDeckComposerBar
           activeThread={activeThread}
           actionsEnabled={actionsEnabled}
+          canDispatchTurns={canDispatchTurns}
           onSubmitPrompt={onSubmitPrompt}
         />
       </Card>

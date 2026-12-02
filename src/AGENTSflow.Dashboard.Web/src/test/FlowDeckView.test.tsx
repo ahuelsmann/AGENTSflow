@@ -53,87 +53,20 @@ function createFlowDeckSnapshot(): DashboardSnapshot {
       activeLockCount: 1,
       source: { status: 'ok', updatedAtUtc: nowIso, fromCache: false },
       recentMessages: [
-        {
-          id: 901,
-          createdAtUtc: nowIso,
-          sender: 'claude-opus',
-          recipient: 'codex',
-          topic: 'slice-handoff',
-          body: 'Slice 1 schema ready for FlowDeck Web integration.',
-          issueNumber: 70,
-          prNumber: null,
-          priority: 'high',
-          status: 'unread',
-          workspaceId: 'agentsflow'
-        },
-        {
-          id: 902,
-          createdAtUtc: nowIso,
-          sender: 'antigravity-gemini',
-          recipient: 'all',
-          topic: 'ux-review',
-          body: 'Workspace-level UX check passed.',
-          issueNumber: null,
-          prNumber: null,
-          priority: 'normal',
-          status: 'acked',
-          workspaceId: 'agentsflow'
-        }
+        { id: 901, createdAtUtc: nowIso, sender: 'claude-opus', recipient: 'codex', topic: 'slice-handoff', body: 'Slice 1 schema ready for FlowDeck Web integration.', issueNumber: 70, prNumber: null, priority: 'high', status: 'unread', workspaceId: 'agentsflow' },
+        { id: 902, createdAtUtc: nowIso, sender: 'antigravity-gemini', recipient: 'all', topic: 'ux-review', body: 'Workspace-level UX check passed.', issueNumber: null, prNumber: null, priority: 'normal', status: 'acked', workspaceId: 'agentsflow' }
       ],
       activeLocks: [
-        {
-          id: 41,
-          agent: 'antigravity-gemini',
-          pathPattern: 'src/AGENTSflow.Dashboard.Web/src/**',
-          prNumber: 70,
-          claimedAtUtc: nowIso,
-          expiresAtUtc: new Date(Date.now() + 30 * 60_000).toISOString(),
-          workspaceId: 'agentsflow'
-        }
+        { id: 41, agent: 'antigravity-gemini', pathPattern: 'src/AGENTSflow.Dashboard.Web/src/**', prNumber: 70, claimedAtUtc: nowIso, expiresAtUtc: new Date(Date.now() + 30 * 60_000).toISOString(), workspaceId: 'agentsflow' }
       ],
       sessions: [
-        {
-          workspaceId: 'agentsflow',
-          agent: 'codex',
-          sessionId: 'sess-70',
-          tool: 'ChatGPT Codex',
-          model: 'gpt-6.2-sol',
-          state: 'busy',
-          effectiveState: 'busy',
-          activity: 'Implementing FlowDeck API endpoints',
-          issueNumber: 70,
-          branch: 'feat/70-flowdeck',
-          registeredAtUtc: nowIso,
-          updatedAtUtc: nowIso
-        }
+        { workspaceId: 'agentsflow', agent: 'codex', sessionId: 'sess-70', tool: 'ChatGPT Codex', model: 'gpt-6.2-sol', state: 'busy', effectiveState: 'busy', activity: 'Implementing FlowDeck API endpoints', issueNumber: 70, branch: 'feat/70-flowdeck', registeredAtUtc: nowIso, updatedAtUtc: nowIso }
       ],
       projects: [
-        {
-          workspaceId: 'agentsflow',
-          activeGoal: 'Ship #70 FlowDeck 3-Pane Cockpit',
-          currentSlice: 'Slice 4 Web UI',
-          leadAgent: 'claude-opus',
-          isLeadActive: true,
-          decisions: ['Loopback 127.0.0.1 only'],
-          updatedAtUtc: nowIso,
-          updatedBy: 'claude-opus'
-        }
+        { workspaceId: 'agentsflow', activeGoal: 'Ship #70 FlowDeck 3-Pane Cockpit', currentSlice: 'Slice 4 Web UI', leadAgent: 'claude-opus', isLeadActive: true, decisions: ['Loopback 127.0.0.1 only'], updatedAtUtc: nowIso, updatedBy: 'claude-opus' }
       ],
       subTasks: [
-        {
-          id: 12,
-          workspaceId: 'agentsflow',
-          issueNumber: 70,
-          title: 'Build FlowDeck 3-pane React UI',
-          executionMode: 'parallel',
-          status: 'in_progress',
-          assignedFamily: 'gemini',
-          assignedModel: 'Gemini 4 Carbon',
-          role: 'Frontend Lead',
-          ownerAgent: 'antigravity-gemini',
-          riskClass: 'M',
-          updatedAtUtc: nowIso
-        }
+        { id: 12, workspaceId: 'agentsflow', issueNumber: 70, title: 'Build FlowDeck 3-pane React UI', executionMode: 'parallel', status: 'in_progress', assignedFamily: 'gemini', assignedModel: 'Gemini 4 Carbon', role: 'Frontend Lead', ownerAgent: 'antigravity-gemini', riskClass: 'M', updatedAtUtc: nowIso }
       ]
     }
   });
@@ -199,13 +132,17 @@ describe('AGENTSflow — FlowDeck 3-Pane Orchestrator Cockpit (#70)', () => {
       within(navigatorPane).getByText(/AGENTSflow · Ship #70 FlowDeck 3-Pane Cockpit/i)
     ).toBeInTheDocument();
 
-    // Keyboard navigation moves selection between threads cleanly
+    // Keyboard navigation + roving tabIndex moves selection between threads cleanly
     const firstOption = threadOptions[0];
+    expect(firstOption).toHaveAttribute('tabindex', '0');
+    expect(threadOptions[1]).toHaveAttribute('tabindex', '-1');
     firstOption.focus();
     expect(firstOption).toHaveAttribute('aria-selected', 'true');
     fireEvent.keyDown(firstOption, { key: 'ArrowDown' });
     await waitFor(() => {
       expect(threadOptions[1]).toHaveAttribute('aria-selected', 'true');
+      expect(threadOptions[1]).toHaveAttribute('tabindex', '0');
+      expect(firstOption).toHaveAttribute('tabindex', '-1');
     });
 
     // Inspector shows live monitors, sub-tasks, and path locks
@@ -221,7 +158,9 @@ describe('AGENTSflow — FlowDeck 3-Pane Orchestrator Cockpit (#70)', () => {
 
     const sessionPayload: FlowDeckSessionDto = {
       actionsEnabled: true,
-      token: 'tok-123'
+      token: 'tok-123',
+      canResolveApprovals: true,
+      canDispatchTurns: true
     };
 
     const xssPayload =
@@ -319,8 +258,8 @@ describe('AGENTSflow — FlowDeck 3-Pane Orchestrator Cockpit (#70)', () => {
           sourceId: 'codex-session-70',
           tool: 'Codex',
           displayName: 'logs/codex-70.log',
-          workspaceId: 'agentsflow',
-          updatedAtUtc: nowIso
+          lastModifiedUtc: nowIso,
+          sizeBytes: 2048
         }
       ]
     };
@@ -501,6 +440,7 @@ describe('AGENTSflow — FlowDeck 3-Pane Orchestrator Cockpit (#70)', () => {
     const logOutput = await within(inspectorPane).findByLabelText('Session log tail output');
     expect(logOutput).toHaveTextContent('Starting FlowDeck orchestrator worker');
     expect(logOutput).toHaveTextContent('Rate limit check at 72% quota');
+    expect(within(inspectorPane).getByText('2.0 KB')).toBeInTheDocument();
     expect(within(inspectorPane).getByText('Tail Truncated')).toBeInTheDocument();
 
     const tailReq = recorded.find((r) =>
@@ -528,38 +468,25 @@ describe('AGENTSflow — FlowDeck 3-Pane Orchestrator Cockpit (#70)', () => {
         const url = typeof input === 'string' ? input : input.toString();
         const method = (init?.method ?? 'GET').toUpperCase();
         if (url === '/api/flowdeck/session') {
-          return { ok: true, status: 200, json: async () => ({ actionsEnabled: true, token: 'tok-ctrl' }) };
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              actionsEnabled: true,
+              token: 'tok-ctrl',
+              canResolveApprovals: true,
+              canDispatchTurns: true
+            })
+          };
         }
         if (url.startsWith('/api/flowdeck/overview')) {
           return {
             ok: true,
             status: 200,
             json: async () => ({
-              threads: [
-                {
-                  threadId: 'thr-ctrl',
-                  workspaceId: 'agentsflow',
-                  title: 'Ctrl+Enter Thread',
-                  issueNumber: null,
-                  status: 'active',
-                  updatedAtUtc: nowIso
-                }
-              ],
+              threads: [{ threadId: 'thr-ctrl', workspaceId: 'agentsflow', title: 'Ctrl+Enter Thread', issueNumber: null, status: 'active', updatedAtUtc: nowIso }],
               turns: [],
-              approvals: [
-                {
-                  approvalId: 'apr-gone',
-                  threadId: 'thr-ctrl',
-                  workspaceId: 'agentsflow',
-                  kind: 'round_breaker',
-                  summaryMarkdown: 'Round breaker check.',
-                  requestedBy: 'antigravity-gemini',
-                  subjectRef: '998877a',
-                  version: 2,
-                  status: 'pending',
-                  createdAtUtc: nowIso
-                }
-              ]
+              approvals: [{ approvalId: 'apr-gone', threadId: 'thr-ctrl', workspaceId: 'agentsflow', kind: 'round_breaker', summaryMarkdown: 'Round breaker check.', requestedBy: 'antigravity-gemini', subjectRef: '998877a', version: 2, status: 'pending', createdAtUtc: nowIso }]
             })
           };
         }
@@ -568,7 +495,7 @@ describe('AGENTSflow — FlowDeck 3-Pane Orchestrator Cockpit (#70)', () => {
             ok: true,
             status: 200,
             json: async () => ({
-              sources: [{ sourceId: 'ag-log', tool: 'Antigravity', displayName: 'logs/ag.log' }]
+              sources: [{ sourceId: 'ag-log', tool: 'Antigravity', displayName: 'logs/ag.log', lastModifiedUtc: nowIso, sizeBytes: 512 }]
             })
           };
         }
@@ -640,5 +567,50 @@ describe('AGENTSflow — FlowDeck 3-Pane Orchestrator Cockpit (#70)', () => {
         'Fetch #2 line'
       );
     });
+  });
+
+  it('keeps Approve/Reject and composer safely disabled when actionsEnabled is true without Slice 4/5 capabilities', async () => {
+    const user = userEvent.setup();
+    const nowIso = new Date().toISOString();
+    const snapshot = createFlowDeckSnapshot();
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+        const url = typeof input === 'string' ? input : input.toString();
+        if (url === '/api/flowdeck/session') {
+          // Slice 2 backend returns { actionsEnabled: true, token } before Slice 4/5 command capabilities mount
+          return { ok: true, status: 200, json: async () => ({ actionsEnabled: true, token: 'tok-slice2' }) };
+        }
+        if (url.startsWith('/api/flowdeck/overview')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              threads: [{ threadId: 'thr-s2', workspaceId: 'agentsflow', title: 'Slice 2 Thread', status: 'active', updatedAtUtc: nowIso }],
+              turns: [],
+              approvals: [{ approvalId: 'apr-s2', threadId: 'thr-s2', workspaceId: 'agentsflow', kind: 'plan_approval', summaryMarkdown: 'Pending gate.', requestedBy: 'claude-opus', subjectRef: '1122334', version: 1, status: 'pending', createdAtUtc: nowIso }]
+            })
+          };
+        }
+        if (url.startsWith('/api/flowdeck/')) {
+          return { ok: false, status: 404, json: async () => ({}) };
+        }
+        return { ok: true, status: 200, json: async () => snapshot };
+      })
+    );
+
+    render(<App />);
+    await screen.findByRole('region', { name: 'Live Monitor Status' });
+    await user.click(screen.getByRole('tab', { name: 'FlowDeck' }));
+
+    const streamPane = await screen.findByRole('region', { name: 'Orchestrator Conversation Stream' });
+    expect(await within(streamPane).findByText('Live Command Mode')).toBeInTheDocument();
+
+    const card = within(streamPane).getByRole('article', { name: 'Plan Approval card apr-s2' });
+    expect(within(card).getByRole('button', { name: 'Approve' })).toBeDisabled();
+    expect(within(card).getByRole('button', { name: 'Reject' })).toBeDisabled();
+    expect(within(streamPane).getByLabelText('Prompt Markdown')).toBeDisabled();
+    expect(within(streamPane).getByRole('button', { name: 'Send Prompt' })).toBeDisabled();
   });
 });

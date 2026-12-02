@@ -65,7 +65,9 @@ export function FlowDeckView({
   const styles = useStyles();
   const [session, setSession] = useState<FlowDeckSessionDto>({
     actionsEnabled: false,
-    token: null
+    token: null,
+    canResolveApprovals: false,
+    canDispatchTurns: false
   });
   const [overview, setOverview] = useState<FlowDeckOverviewDto>(() =>
     synthesizeOverviewFromSnapshot(snapshot, selectedWorkspace)
@@ -234,6 +236,12 @@ export function FlowDeckView({
           activeThread={activeThread}
           streamItems={streamItems}
           actionsEnabled={Boolean(session.actionsEnabled && session.token)}
+          canResolveApprovals={Boolean(
+            session.actionsEnabled && session.token && session.canResolveApprovals
+          )}
+          canDispatchTurns={Boolean(
+            session.actionsEnabled && session.token && session.canDispatchTurns
+          )}
           onResolveApproval={handleResolveApproval}
           onSubmitPrompt={handleSubmitPrompt}
           nowMs={nowMs}

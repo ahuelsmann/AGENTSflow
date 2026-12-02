@@ -215,6 +215,8 @@ export function FlowDeckThreadRail({
           <div className={styles.list} role="listbox" aria-label="Conversation threads">
             {threads.map((thread, idx) => {
               const isSelected = thread.threadId === selectedThreadId;
+              const hasAnySelected = threads.some((t) => t.threadId === selectedThreadId);
+              const tabStop = isSelected || (!hasAnySelected && idx === 0) ? 0 : -1;
               const isActive = thread.status === 'active';
               const unread = thread.unreadCount ?? 0;
               const pending = thread.pendingApprovalCount ?? 0;
@@ -227,6 +229,7 @@ export function FlowDeckThreadRail({
                   }}
                   type="button"
                   role="option"
+                  tabIndex={tabStop}
                   aria-selected={isSelected}
                   aria-current={isSelected ? 'true' : undefined}
                   className={mergeClasses(

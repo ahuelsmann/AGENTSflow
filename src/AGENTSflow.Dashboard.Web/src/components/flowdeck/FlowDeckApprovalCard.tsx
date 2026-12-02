@@ -92,7 +92,7 @@ function formatApprovalKind(kind: string): string {
 
 export interface FlowDeckApprovalCardProps {
   approval: FlowDeckApprovalDto;
-  actionsEnabled: boolean;
+  canResolveApprovals: boolean;
   onResolve: (request: ResolveApprovalRequest) => Promise<void>;
   nowMs: number;
   isDark: boolean;
@@ -100,7 +100,7 @@ export interface FlowDeckApprovalCardProps {
 
 export function FlowDeckApprovalCard({
   approval,
-  actionsEnabled,
+  canResolveApprovals,
   onResolve,
   nowMs,
   isDark
@@ -146,7 +146,7 @@ export function FlowDeckApprovalCard({
     }
   };
 
-  const canAct = actionsEnabled && isPending && submitting === null;
+  const canAct = canResolveApprovals && isPending && submitting === null;
 
   return (
     <article

@@ -142,7 +142,12 @@ export async function fetchFlowDeckSession(signal?: AbortSignal): Promise<FlowDe
   });
 
   if (response.status === 404) {
-    return { actionsEnabled: false, token: null };
+    return {
+      actionsEnabled: false,
+      token: null,
+      canResolveApprovals: false,
+      canDispatchTurns: false
+    };
   }
 
   if (!response.ok) {
@@ -150,9 +155,12 @@ export async function fetchFlowDeckSession(signal?: AbortSignal): Promise<FlowDe
   }
 
   const data = (await response.json()) as Partial<FlowDeckSessionDto>;
+  const actionsEnabled = Boolean(data.actionsEnabled);
   return {
-    actionsEnabled: Boolean(data.actionsEnabled),
-    token: data.token ?? null
+    actionsEnabled,
+    token: data.token ?? null,
+    canResolveApprovals: Boolean(actionsEnabled && (data.canResolveApprovals ?? false)),
+    canDispatchTurns: Boolean(actionsEnabled && (data.canDispatchTurns ?? false))
   };
 }
 
@@ -250,8 +258,8 @@ export async function fetchFlowDeckLogSources(
       sourceId: src.sourceId ?? src.id ?? 'log-unknown',
       tool: src.tool ?? 'Agent',
       displayName: src.displayName ?? src.sourceId ?? 'Session Log',
-      workspaceId: src.workspaceId ?? null,
-      updatedAtUtc: src.updatedAtUtc ?? null
+      lastModifiedUtc: src.lastModifiedUtc ?? null,
+      sizeBytes: typeof src.sizeBytes === 'number' ? src.sizeBytes : 0
     }))
   };
 }
@@ -310,8 +318,8 @@ export async function resolveFlowDeckApproval(
   session: FlowDeckSessionDto,
   request: ResolveApprovalRequest
 ): Promise<FlowDeckApprovalDto | null> {
-  if (!session.actionsEnabled || !session.token) {
-    throw new FlowDeckCommandError(403, 'FlowDeck actions are disabled in Read-Only Telemetry Mode.');
+  if (!session.actionsEnabled || !session.token || !session.canResolveApprovals) {
+    throw new FlowDeckCommandError(403, 'Approval resolution is not enabled on this session.');
   }
 
   const endpoint = `/api/flowdeck/commands/approvals/${encodeURIComponent(request.approvalId)}/resolve`;
@@ -360,8 +368,8 @@ export async function submitFlowDeckTurnPrompt(
   session: FlowDeckSessionDto,
   request: SubmitTurnPromptRequest
 ): Promise<FlowDeckTurnDto | null> {
-  if (!session.actionsEnabled || !session.token) {
-    throw new FlowDeckCommandError(403, 'FlowDeck actions are disabled in Read-Only Telemetry Mode.');
+  if (!session.actionsEnabled || !session.token || !session.canDispatchTurns) {
+    throw new FlowDeckCommandError(403, 'Turn prompt dispatch is not enabled on this session.');
   }
 
   const response = await fetch('/api/flowdeck/commands/turns', {

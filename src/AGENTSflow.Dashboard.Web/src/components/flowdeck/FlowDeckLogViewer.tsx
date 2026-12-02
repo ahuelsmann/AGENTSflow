@@ -9,8 +9,22 @@ import {
   tokens
 } from '@fluentui/react-components';
 import { ArrowClockwise16Regular, WindowConsole20Regular } from '@fluentui/react-icons';
+import { formatAbsoluteEn } from '../../api/dashboardClient';
 import { fetchFlowDeckLogTail } from '../../api/flowDeckApi';
 import type { FlowDeckLogSourceDto, FlowDeckLogTailDto } from '../../types/flowdeckTypes';
+
+function formatLogSizeBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) {
+    return '0 B';
+  }
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 const useStyles = makeStyles({
   section: {
@@ -126,6 +140,7 @@ export function FlowDeckLogViewer({ sources }: FlowDeckLogViewerProps) {
     return () => controller.abort();
   }, [selectedSourceId, loadTail]);
 
+  const selectedSource = sources.find((s) => s.sourceId === selectedSourceId) ?? null;
   const normalizedFilter = lineFilter.trim().toLowerCase();
   const allLines = tail?.lines ?? [];
   const filteredLines = normalizedFilter
@@ -194,11 +209,28 @@ export function FlowDeckLogViewer({ sources }: FlowDeckLogViewerProps) {
             <Text size={200} className="tabular" style={{ color: tokens.colorNeutralForeground2 }}>
               Showing {filteredLines.length} of {allLines.length} line{allLines.length === 1 ? '' : 's'}
             </Text>
-            {tail?.truncated ? (
-              <Badge appearance="outline" color="warning" size="small">
-                Tail Truncated
-              </Badge>
-            ) : null}
+            <span className={styles.headingGroup}>
+              {selectedSource ? (
+                <Badge
+                  appearance="outline"
+                  color="subtle"
+                  size="small"
+                  className="tabular"
+                  title={
+                    selectedSource.lastModifiedUtc
+                      ? `Last modified: ${formatAbsoluteEn(selectedSource.lastModifiedUtc)}`
+                      : undefined
+                  }
+                >
+                  {formatLogSizeBytes(selectedSource.sizeBytes)}
+                </Badge>
+              ) : null}
+              {tail?.truncated ? (
+                <Badge appearance="outline" color="warning" size="small">
+                  Tail Truncated
+                </Badge>
+              ) : null}
+            </span>
           </div>
 
           <pre className={`${styles.logBox} mono`} aria-label="Session log tail output">

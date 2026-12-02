@@ -3,6 +3,8 @@ import type { SwarmBusMessageInfo } from './dashboard';
 export interface FlowDeckSessionDto {
   actionsEnabled: boolean;
   token: string | null;
+  canResolveApprovals?: boolean;
+  canDispatchTurns?: boolean;
 }
 
 export type FlowDeckThreadStatus = 'active' | 'idle' | 'blocked' | 'resolved' | string;
@@ -100,8 +102,8 @@ export interface FlowDeckLogSourceDto {
   sourceId: string;
   tool: string;
   displayName: string;
-  workspaceId?: string | null;
-  updatedAtUtc?: string | null;
+  lastModifiedUtc: string | null;
+  sizeBytes: number;
 }
 
 export interface FlowDeckLogsCatalogResponse {
