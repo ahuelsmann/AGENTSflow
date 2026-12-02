@@ -1,6 +1,6 @@
 # AGENTSflow Multi-Model Agent Network (SwarmBus v2.2)
 
-Global Antigravity rule for all projects governed by `AGENTSflow` (`mobaflow`, `moneyflow`, `agentsflow`, and future workspaces). The authoritative text is [`manifest.md`](../../../manifest.md); this file is its operational digest. Replace `<repo-root>` with the local checkout root when installing.
+Global Antigravity rule for all projects governed by `AGENTSflow` (`mobaflow`, `moneyflow`, `agentsflow`, and future workspaces). The authoritative text is [`manifest.md`](../../../../../manifest.md); this file is its operational digest. Replace `<repo-root>` with the local checkout root when installing.
 
 ## 1. System Hierarchy (Level Human -> 4 Core Agents -> Sub-Agents)
 
@@ -12,7 +12,7 @@ Global Antigravity rule for all projects governed by `AGENTSflow` (`mobaflow`, `
 ## 2. Iterative Tri-Family Rounds
 
 - `Plan` -> `Implement` -> `Review · Round N`. For Class `H`/`M` issues and bugs `Sol`, `Opus` and `Gemini` contribute in every phase; any finding opens Round `N+1` until all 3 report `PASS`.
-- Apply the [Tri-Family Specialist Role Matrix](../../roles/README.md) to each relevant role on `H`/`M` deliverables and release, OSS, security and legal gates. Invoke OpenAI GPT-6.2 Sol, Anthropic Claude Opus 5.5 and Google Gemini 4 Carbon on demand as one primary lead and two independent cross-family challengers/verifiers per role. A gate stays pending until all three have verified the applicable roles.
+- Apply the [Tri-Family Specialist Role Matrix](../../../../../agents/roles/README.md) to each relevant role on `H`/`M` deliverables and release, OSS, security and legal gates. Invoke OpenAI GPT-6.2 Sol, Anthropic Claude Opus 5.5 and Google Gemini 4 Carbon on demand as one primary lead and two independent cross-family challengers/verifiers per role. A gate stays pending until all three have verified the applicable roles.
 - Publish with `bus_project_sync` (`lifecycle_phase`, `round_number`, `sol_status`, `opus_status`, `gemini_status`).
 - Class `L` micro-changes (docs, wiki, test/tooling-only, <=3-file non-behavioral) outside release, OSS, security and legal gates may use the single-family fast-path.
 - Class `H`/`M` need a short design note (goal, files, approach, risks, tests) before code. `Class M` slices with a fixed Spec Kit `plan.md` may start directly with TDD; `Class H` always keeps the design Go.

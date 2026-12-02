@@ -284,7 +284,10 @@ public sealed partial class GovernanceProvider
 
     private static string NormalizeContentForComparison(string content, IReadOnlyList<string> workspaceRepoPaths)
     {
-        var normalized = content.Replace("\r\n", "\n", StringComparison.Ordinal).Trim();
+        var normalized = content.Replace("\r\n", "\n", StringComparison.Ordinal)
+            .Replace("(../../../../../manifest.md)", "(../../../manifest.md)", StringComparison.Ordinal)
+            .Replace("(../../../../../agents/roles/README.md", "(../../roles/README.md", StringComparison.Ordinal)
+            .Trim();
         foreach (var repoPath in workspaceRepoPaths)
         {
             if (string.IsNullOrWhiteSpace(repoPath))
