@@ -6,4 +6,28 @@ namespace AGENTSflow.SwarmBus.Core.ReadModel;
 public interface ISwarmBusReadModel
 {
     Task<SwarmBusReadSnapshot> ReadSnapshotAsync(string? databasePath, CancellationToken cancellationToken = default);
+
+    FlowDeckReadSnapshot GetFlowDeckSnapshot(
+        string? workspaceFilter = null,
+        int threadLimit = 25,
+        int recentTurnLimit = 60);
+
+    Task<FlowDeckReadSnapshot> GetFlowDeckSnapshotAsync(
+        string? databasePath,
+        string? workspaceFilter = null,
+        int threadLimit = 25,
+        int recentTurnLimit = 60,
+        CancellationToken cancellationToken = default);
+
+    FlowDeckThreadEventsSnapshot GetFlowDeckThreadEvents(
+        string threadId,
+        long afterSeq = 0,
+        int limit = 200);
+
+    Task<FlowDeckThreadEventsSnapshot> GetFlowDeckThreadEventsAsync(
+        string? databasePath,
+        string threadId,
+        long afterSeq = 0,
+        int limit = 200,
+        CancellationToken cancellationToken = default);
 }

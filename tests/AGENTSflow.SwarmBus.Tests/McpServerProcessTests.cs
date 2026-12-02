@@ -40,7 +40,7 @@ public sealed class McpServerProcessTests
                 method = "notifications/initialized"
             });
 
-            // 3. tools/list -> 12 tools
+            // 3. tools/list -> 15 tools
             await SendJsonRpcAsync(process.StandardInput, new
             {
                 jsonrpc = "2.0",
@@ -50,7 +50,7 @@ public sealed class McpServerProcessTests
             using (var listDoc = await ReadJsonRpcResponseAsync(process.StandardOutput))
             {
                 var tools = listDoc.RootElement.GetProperty("result").GetProperty("tools");
-                Assert.Equal(13, tools.GetArrayLength());
+                Assert.Equal(15, tools.GetArrayLength());
                 var names = tools.EnumerateArray().Select(t => t.GetProperty("name").GetString()!).ToHashSet(StringComparer.Ordinal);
                 Assert.Contains("bus_send", names);
                 Assert.Contains("bus_inbox", names);
@@ -65,6 +65,8 @@ public sealed class McpServerProcessTests
                 Assert.Contains("bus_project_sync", names);
                 Assert.Contains("bus_ideas", names);
                 Assert.Contains("bus_subtasks", names);
+                Assert.Contains("flowdeck_event_append", names);
+                Assert.Contains("flowdeck_approval_request", names);
             }
 
             // 4. bus_start_work
@@ -511,7 +513,7 @@ public sealed class McpServerProcessTests
         Assert.StartsWith("  State  : ", lines[2]);
         Assert.Contains("projects |", lines[2]);
         Assert.Equal(
-            "  Tools  : 13 MCP tools registered (incl. bus_subtasks, bus_project_sync, bus_sessions, bus_ideas)",
+            "  Tools  : 15 MCP tools registered (incl. bus_subtasks, bus_project_sync, bus_sessions, bus_ideas)",
             lines[3]);
     }
 

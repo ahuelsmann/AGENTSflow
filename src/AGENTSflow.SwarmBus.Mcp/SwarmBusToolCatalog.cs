@@ -5,7 +5,7 @@ namespace AGENTSflow.SwarmBus.Mcp;
 /// <summary>
 /// MCP tool definitions and JSON schemas exposed by <c>agentsflow-swarm-bus-mcp</c>.
 /// </summary>
-internal static class SwarmBusToolCatalog
+internal static partial class SwarmBusToolCatalog
 {
     public static JsonArray BuildToolDefinitions() =>
     [
@@ -244,7 +244,9 @@ internal static class SwarmBusToolCatalog
                 ["owner_agent"] = StringProp("Optional owning agent identifier."),
                 ["risk_class"] = EnumProp(["H", "M", "L"], "M")
             },
-            ["action"])
+            ["action"]),
+
+        ..BuildFlowDeckToolDefinitions()
     ];
 
     private static JsonObject Tool(string name, string description, JsonObject properties, string[] required)

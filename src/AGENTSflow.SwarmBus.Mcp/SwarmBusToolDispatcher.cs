@@ -39,7 +39,9 @@ internal static partial class SwarmBusToolDispatcher
         "bus_sessions" or
         "bus_project_sync" or
         "bus_ideas" or
-        "bus_subtasks" => true,
+        "bus_subtasks" or
+        "flowdeck_event_append" or
+        "flowdeck_approval_request" => true,
         _ => false
     };
 
@@ -92,6 +94,12 @@ internal static partial class SwarmBusToolDispatcher
 
             case "bus_subtasks":
                 return await ExecuteSubTasksAsync(store, args, cancellationToken).ConfigureAwait(false);
+
+            case "flowdeck_event_append":
+                return await ExecuteFlowDeckEventAppendAsync(store, args, cancellationToken).ConfigureAwait(false);
+
+            case "flowdeck_approval_request":
+                return await ExecuteFlowDeckApprovalRequestAsync(store, args, cancellationToken).ConfigureAwait(false);
 
             default:
                 throw new ArgumentException($"Unknown tool: '{toolName}'.", nameof(toolName));

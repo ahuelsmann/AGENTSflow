@@ -56,6 +56,12 @@ public sealed partial class SqliteSwarmBusReadModel(TimeProvider? timeProvider =
 
     private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
 
+    /// <summary>
+    /// Optional default database path used by overloads that do not accept an explicit <c>databasePath</c>.
+    /// Falls back to <see cref="Store.SwarmBusStore.ResolveDefaultDbPath"/> when omitted.
+    /// </summary>
+    public string? DatabasePath { get; init; }
+
     public Task<SwarmBusReadSnapshot> ReadSnapshotAsync(
         string? databasePath,
         CancellationToken cancellationToken = default)

@@ -55,6 +55,7 @@ public sealed partial class SwarmBusStore
         EnsureMetaTable(connection);
         EnsureVirtualMasterSchema(connection);
         EnsureSubTaskSchema(connection);
+        EnsureFlowDeckSchema(connection);
     }
 
     private static void EnsureMessagesTable(SqliteConnection connection)
@@ -203,22 +204,53 @@ public sealed partial class SwarmBusStore
 
     private static HashSet<string> GetTableColumns(SqliteConnection connection, string tableName)
     {
-        var pragmaSql = tableName switch
+        using var cmd = connection.CreateCommand();
+        switch (tableName)
         {
-            TableMessages => "PRAGMA table_info(messages);",
-            TableLocks => "PRAGMA table_info(locks);",
-            TableReviewClaims => "PRAGMA table_info(review_claims);",
-            TableWorkQueue => "PRAGMA table_info(work_queue);",
-            TableMeta => "PRAGMA table_info(meta);",
-            TableAgentSessions => "PRAGMA table_info(agent_sessions);",
-            TableProjectState => "PRAGMA table_info(project_state);",
-            TableProjectIdeas => "PRAGMA table_info(project_ideas);",
-            _ => throw new ArgumentOutOfRangeException(nameof(tableName), $"Unsupported SwarmBus table '{tableName}'.")
-        };
+            case TableMessages:
+                cmd.CommandText = "PRAGMA table_info(messages);";
+                break;
+            case TableLocks:
+                cmd.CommandText = "PRAGMA table_info(locks);";
+                break;
+            case TableReviewClaims:
+                cmd.CommandText = "PRAGMA table_info(review_claims);";
+                break;
+            case TableWorkQueue:
+                cmd.CommandText = "PRAGMA table_info(work_queue);";
+                break;
+            case TableMeta:
+                cmd.CommandText = "PRAGMA table_info(meta);";
+                break;
+            case TableAgentSessions:
+                cmd.CommandText = "PRAGMA table_info(agent_sessions);";
+                break;
+            case TableProjectState:
+                cmd.CommandText = "PRAGMA table_info(project_state);";
+                break;
+            case TableProjectIdeas:
+                cmd.CommandText = "PRAGMA table_info(project_ideas);";
+                break;
+            case TableFlowDeckThreads:
+                cmd.CommandText = "PRAGMA table_info(flowdeck_threads);";
+                break;
+            case TableFlowDeckTurns:
+                cmd.CommandText = "PRAGMA table_info(flowdeck_turns);";
+                break;
+            case TableFlowDeckEvents:
+                cmd.CommandText = "PRAGMA table_info(flowdeck_events);";
+                break;
+            case TableFlowDeckApprovals:
+                cmd.CommandText = "PRAGMA table_info(flowdeck_approvals);";
+                break;
+            case TableFlowDeckCommands:
+                cmd.CommandText = "PRAGMA table_info(flowdeck_commands);";
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(tableName), $"Unsupported SwarmBus table '{tableName}'.");
+        }
 
         var cols = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        using var cmd = connection.CreateCommand();
-        cmd.CommandText = pragmaSql;
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
         {

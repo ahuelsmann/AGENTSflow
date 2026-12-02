@@ -7,7 +7,7 @@ namespace AGENTSflow.SwarmBus.Mcp;
 /// <summary>
 /// Zero-token CLI runner invoked via <c>--cli &lt;subcommand&gt; [flags]</c>.
 /// </summary>
-internal static class CliRunner
+internal static partial class CliRunner
 {
     public static async Task<int> RunAsync(
         SwarmBusStore store,
@@ -232,8 +232,13 @@ internal static class CliRunner
                 return ("bus_subtasks", args);
 
             default:
+                if (TryMapFlowDeckSubcommand(subcommand, flags, out var fdTool, out var fdArgs))
+                {
+                    return (fdTool, fdArgs);
+                }
+
                 throw new ArgumentException(
-                    $"Unknown CLI command '{subcommand}'. Expected: send, inbox, ack, locks, review-claim, queue, status, wait, start-work, sessions, project-sync, ideas, subtasks, import-legacy.");
+                    $"Unknown CLI command '{subcommand}'. Expected: send, inbox, ack, locks, review-claim, queue, status, wait, start-work, sessions, project-sync, ideas, subtasks, flowdeck-event-append, flowdeck-approval-request, import-legacy.");
         }
     }
 

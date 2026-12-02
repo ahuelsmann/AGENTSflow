@@ -83,6 +83,11 @@ public sealed partial class SwarmBusStore
     private const string TableAgentSessions = "agent_sessions";
     private const string TableProjectState = "project_state";
     private const string TableProjectIdeas = "project_ideas";
+    private const string TableFlowDeckThreads = "flowdeck_threads";
+    private const string TableFlowDeckTurns = "flowdeck_turns";
+    private const string TableFlowDeckEvents = "flowdeck_events";
+    private const string TableFlowDeckApprovals = "flowdeck_approvals";
+    private const string TableFlowDeckCommands = "flowdeck_commands";
 
     private const string ParamWorkspaceId = "@workspaceId";
     private const string ParamWorkspaceIdAlias1 = "@workspaceIdAlias1";
