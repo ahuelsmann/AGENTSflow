@@ -1,17 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-  FluentProvider,
-  Link,
-  MessageBar,
-  MessageBarBody,
-  Skeleton,
-  SkeletonItem,
-  makeStyles,
-  tokens
+  FluentProvider, Link, MessageBar, MessageBarBody, Skeleton, SkeletonItem, makeStyles, tokens
 } from '@fluentui/react-components';
 import { ArrowUp16Regular } from '@fluentui/react-icons';
-import { fetchSnapshot } from './api/dashboardClient';
-import { subscribeSwarmHub, type LiveConnectionState } from './api/swarmHubClient';
 import { ArchitectureDiagramsView } from './components/ArchitectureDiagramsView';
 import { ConfigDocsView } from './components/ConfigDocsView';
 import { GovernanceMatrixView } from './components/GovernanceMatrixView';
@@ -24,27 +15,9 @@ import { StatusHeader, type WarningTarget } from './components/StatusHeader';
 import { SwarmActivityPulseBar } from './components/SwarmActivityPulseBar';
 import { SwarmBusCard } from './components/SwarmBusCard';
 import { VirtualProjectMastersBoard } from './components/VirtualProjectMastersBoard';
-import {
-  WORKSPACE_STORAGE_KEY,
-  LEGACY_WORKSPACE_STORAGE_KEY,
-  normalizeWorkspaceScope,
-  scopeLabel,
-  type ProjectScopeInfo
-} from './components/shared/projectScope';
+import { preferredScrollBehavior, useDashboardSnapshot } from './hooks/useDashboardSnapshot';
 import { mobaDarkTheme, mobaLightTheme } from './theme/mobaFluentTheme';
-import type {
-  ConfigDocsScope,
-  DashboardSnapshot,
-  DashboardTab,
-  ThemePreference,
-  WarningBreakdown,
-  WorkspaceScope
-} from './types/dashboard';
-
-const POLL_INTERVAL_MS = 15_000;
-const THEME_STORAGE_KEY = 'agentsflow-theme';
-/** Pre-#69 theme keys (AiSwarmX, MOBAdev), read once as a fallback and migrated on the next write. */
-const LEGACY_THEME_STORAGE_KEYS = ['aiswarmx-theme', 'mobadev-theme'] as const;
+import type { ConfigDocsScope, DashboardTab } from './types/dashboard';
 
 const useStyles = makeStyles({
   appShell: {
@@ -64,9 +37,7 @@ const useStyles = makeStyles({
     display: 'grid',
     gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
     gap: '12px',
-    '@media (max-width: 959px)': {
-      gridTemplateColumns: 'minmax(0, 1fr)'
-    }
+    '@media (max-width: 959px)': { gridTemplateColumns: 'minmax(0, 1fr)' }
   },
   liveFooter: {
     display: 'flex',
@@ -85,242 +56,44 @@ const useStyles = makeStyles({
   }
 });
 
-function readInitialThemePreference(): ThemePreference {
-  try {
-    const stored =
-      window.localStorage.getItem(THEME_STORAGE_KEY) ??
-      LEGACY_THEME_STORAGE_KEYS.map((key) => window.localStorage.getItem(key)).find((value) => value !== null) ??
-      null;
-    if (stored === 'light' || stored === 'dark' || stored === 'system') {
-      return stored;
-    }
-  } catch {
-    // Ignore storage access errors in restricted environments.
-  }
-
-  return 'system';
-}
-
-function readInitialWorkspace(): WorkspaceScope {
-  try {
-    return (
-      normalizeWorkspaceScope(window.localStorage.getItem(WORKSPACE_STORAGE_KEY)) ??
-      normalizeWorkspaceScope(window.localStorage.getItem(LEGACY_WORKSPACE_STORAGE_KEY)) ??
-      'all'
-    );
-  } catch {
-    return 'all';
-  }
-}
-
-function resolveTheme(pref: ThemePreference): 'light' | 'dark' {
-  if (pref === 'light' || pref === 'dark') {
-    return pref;
-  }
-
-  if (typeof window.matchMedia === 'function') {
-    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  }
-
-  return 'dark';
-}
-
 export function App() {
   const styles = useStyles();
-  const [snapshot, setSnapshot] = useState<DashboardSnapshot | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [apiError, setApiError] = useState<string | null>(null);
+  const {
+    snapshot, loading, refreshing, apiError, themePreference, setThemePreference, isDark,
+    selectedWorkspace, handleWorkspaceChange, nowMs, liveConnectionState, loadSnapshot,
+    warningBreakdown, driftBadgeCount, hygieneWarningCount, scope
+  } = useDashboardSnapshot();
+
   const [activeTab, setActiveTab] = useState<DashboardTab>('live');
   const [onlyDrift, setOnlyDrift] = useState(false);
-  const [requestedDoc, setRequestedDoc] = useState<{
-    scope: ConfigDocsScope;
-    path: string;
-  } | null>(null);
-  const [themePreference, setThemePreference] = useState<ThemePreference>(readInitialThemePreference);
-  const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>(() =>
-    resolveTheme(readInitialThemePreference())
-  );
-  const [selectedWorkspace, setSelectedWorkspace] = useState<WorkspaceScope>(readInitialWorkspace);
-  const selectedWorkspaceRef = useRef<WorkspaceScope>(selectedWorkspace);
-  const [nowMs, setNowMs] = useState(() => Date.now());
-  const [liveConnectionState, setLiveConnectionState] = useState<LiveConnectionState>('polling');
+  const [requestedDoc, setRequestedDoc] = useState<{ scope: ConfigDocsScope; path: string } | null>(null);
   const shouldFocusCommunicationRef = useRef(false);
   const communicationSectionRef = useRef<HTMLElement | null>(null);
   const pendingScrollIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (activeTab !== 'communication' || !shouldFocusCommunicationRef.current || !snapshot) {
-      return;
-    }
+    if (activeTab !== 'communication' || !shouldFocusCommunicationRef.current || !snapshot) return;
     shouldFocusCommunicationRef.current = false;
     window.requestAnimationFrame(() => {
       if (communicationSectionRef.current) {
         communicationSectionRef.current.focus();
         return;
       }
-      const activeTabEl = document.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
-      activeTabEl?.focus();
+      document.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
     });
   }, [activeTab, snapshot]);
 
   useEffect(() => {
-    if (activeTab !== 'hygiene' || !pendingScrollIdRef.current || !snapshot) {
-      return;
-    }
+    if (activeTab !== 'hygiene' || !pendingScrollIdRef.current || !snapshot) return;
     const targetId = pendingScrollIdRef.current;
     pendingScrollIdRef.current = null;
-    const reducedMotion =
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const scrollBehavior: ScrollBehavior = reducedMotion ? 'auto' : 'smooth';
+    const scrollBehavior = preferredScrollBehavior();
     window.requestAnimationFrame(() => {
       const el = document.getElementById(targetId);
       el?.scrollIntoView?.({ behavior: scrollBehavior, block: 'start' });
       el?.focus?.({ preventScroll: true });
     });
   }, [activeTab, snapshot]);
-
-  const mergeIfFresher = (
-    prev: DashboardSnapshot | null,
-    incomingRaw: DashboardSnapshot
-  ): DashboardSnapshot => {
-    let incoming = incomingRaw;
-    // Live hub pushes carry the default (single-project) scope; keep the scoped pipeline/hygiene views.
-    if (
-      prev?.selectedWorkspaceId &&
-      (incoming.selectedWorkspaceId ?? 'mobaflow') !== prev.selectedWorkspaceId
-    ) {
-      incoming = {
-        ...incoming,
-        pipeline: prev.pipeline,
-        hygiene: {
-          ...incoming.hygiene,
-          worktrees: prev.hygiene.worktrees,
-          staleWorktreeCount: prev.hygiene.staleWorktreeCount,
-          branches: prev.hygiene.branches,
-          staleLocalBranchCount: prev.hygiene.staleLocalBranchCount,
-          staleRemoteBranchCount: prev.hygiene.staleRemoteBranchCount,
-          source: prev.hygiene.source
-        },
-        selectedWorkspaceId: prev.selectedWorkspaceId,
-        availableWorkspaces: prev.availableWorkspaces
-      };
-    }
-
-    const prevBusMs = prev?.swarmBus ? Date.parse(prev.swarmBus.generatedAtUtc) : Number.NaN;
-    const incomingBusMs = incoming.swarmBus ? Date.parse(incoming.swarmBus.generatedAtUtc) : Number.NaN;
-    if (
-      prev?.swarmBus &&
-      !Number.isNaN(prevBusMs) &&
-      (Number.isNaN(incomingBusMs) || prevBusMs > incomingBusMs)
-    ) {
-      return { ...incoming, swarmBus: prev.swarmBus };
-    }
-
-    return incoming;
-  };
-
-  useEffect(() => {
-    const apply = () => {
-      const next = resolveTheme(themePreference);
-      setResolvedTheme(next);
-      document.documentElement.dataset.theme = next;
-    };
-
-    apply();
-
-    try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, themePreference);
-    } catch {
-      // Ignore storage errors.
-    }
-
-    if (themePreference !== 'system' || typeof window.matchMedia !== 'function') {
-      return undefined;
-    }
-
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    const handleChange = () => apply();
-    mediaQuery.addEventListener('change', handleChange);
-    return () => mediaQuery.removeEventListener('change', handleChange);
-  }, [themePreference]);
-
-  const loadSnapshot = useCallback(async (forceRefresh = false, signal?: AbortSignal) => {
-    setRefreshing(true);
-    try {
-      const requested = selectedWorkspaceRef.current;
-      const data = await fetchSnapshot(forceRefresh, signal, requested);
-      if (selectedWorkspaceRef.current !== requested) {
-        return;
-      }
-      setSnapshot((prev) => mergeIfFresher(prev, data));
-      setApiError(null);
-      setNowMs(Date.now());
-    } catch (error) {
-      if (signal?.aborted) {
-        return;
-      }
-
-      const message = error instanceof Error ? error.message : 'Unknown error';
-      setApiError(`Local dashboard backend unreachable (${message}).`);
-    } finally {
-      if (!signal?.aborted) {
-        setLoading(false);
-        setRefreshing(false);
-      }
-    }
-  }, []);
-
-  const handleWorkspaceChange = useCallback(
-    (next: WorkspaceScope) => {
-      if (next === selectedWorkspaceRef.current) {
-        return;
-      }
-      selectedWorkspaceRef.current = next;
-      setSelectedWorkspace(next);
-      try {
-        window.localStorage.setItem(WORKSPACE_STORAGE_KEY, next);
-      } catch {
-        // Ignore storage errors.
-      }
-      void loadSnapshot(true);
-    },
-    [loadSnapshot]
-  );
-
-  useEffect(() => {
-    const controller = new AbortController();
-    void loadSnapshot(false, controller.signal);
-
-    const pollTimer = window.setInterval(() => {
-      void loadSnapshot(false);
-    }, POLL_INTERVAL_MS);
-
-    const clockTimer = window.setInterval(() => {
-      setNowMs(Date.now());
-    }, 1000);
-
-    const unsubscribeHub = subscribeSwarmHub({
-      onSwarmBusUpdated: (swarmBus) => {
-        setSnapshot((prev) => (prev ? { ...prev, swarmBus } : prev));
-        setNowMs(Date.now());
-      },
-      onSnapshotUpdated: (nextSnapshot) => {
-        setSnapshot((prev) => mergeIfFresher(prev, nextSnapshot));
-        setApiError(null);
-        setNowMs(Date.now());
-      },
-      onStateChange: setLiveConnectionState
-    });
-
-    return () => {
-      controller.abort();
-      unsubscribeHub();
-      window.clearInterval(pollTimer);
-      window.clearInterval(clockTimer);
-    };
-  }, [loadSnapshot]);
 
   const handleOpenMatrixSync = (filterOnlyDrift: boolean) => {
     setOnlyDrift(filterOnlyDrift);
@@ -333,11 +106,7 @@ export function App() {
       return;
     }
 
-    const reducedMotion =
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const scrollBehavior: ScrollBehavior = reducedMotion ? 'auto' : 'smooth';
-
+    const scrollBehavior = preferredScrollBehavior();
     if (target === 'monitors') {
       setActiveTab('live');
       window.scrollTo?.({ top: 0, behavior: scrollBehavior });
@@ -345,11 +114,7 @@ export function App() {
     }
 
     const id =
-      target === 'worktrees'
-        ? 'section-worktrees'
-        : target === 'branches'
-          ? 'section-branches'
-          : 'section-sessions';
+      target === 'worktrees' ? 'section-worktrees' : target === 'branches' ? 'section-branches' : 'section-sessions';
     pendingScrollIdRef.current = id;
     setActiveTab('hygiene');
     if (activeTab === 'hygiene' && snapshot) {
@@ -362,46 +127,10 @@ export function App() {
     }
   };
 
-  const handleOpenDoc = (scope: ConfigDocsScope, relativePath: string) => {
-    setRequestedDoc({ scope, path: relativePath });
+  const handleOpenDoc = (docScope: ConfigDocsScope, relativePath: string) => {
+    setRequestedDoc({ scope: docScope, path: relativePath });
     setActiveTab('agentsflow-docs');
   };
-
-  const handleScrollToTop = () => {
-    const reducedMotion =
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const scrollBehavior: ScrollBehavior = reducedMotion ? 'auto' : 'smooth';
-    window.scrollTo?.({ top: 0, behavior: scrollBehavior });
-  };
-
-  const driftBadgeCount = snapshot
-    ? snapshot.governance.driftCount + snapshot.governance.missingCount
-    : 0;
-
-  const warningBreakdown: WarningBreakdown = snapshot
-    ? {
-        rulesDrift: snapshot.governance.driftCount + snapshot.governance.missingCount,
-        staleWorktrees: snapshot.hygiene.staleWorktreeCount,
-        staleBranches:
-          (snapshot.hygiene.staleLocalBranchCount ?? 0) +
-          (snapshot.hygiene.staleRemoteBranchCount ?? 0),
-        extraSessions: snapshot.hygiene.sessions.filter((s) => s.status === 'warning').length,
-        quotaPauses: snapshot.monitors.monitors.filter((m) => m.state === 'rate_limited').length
-      }
-    : { rulesDrift: 0, staleWorktrees: 0, staleBranches: 0, extraSessions: 0, quotaPauses: 0 };
-
-  const hygieneWarningCount =
-    warningBreakdown.staleWorktrees +
-    warningBreakdown.staleBranches +
-    warningBreakdown.extraSessions;
-  const isDark = resolvedTheme === 'dark';
-  const snapshotScopeId = snapshot?.selectedWorkspaceId
-    ? normalizeWorkspaceScope(snapshot.selectedWorkspaceId) ?? 'all'
-    : null;
-  const scope: ProjectScopeInfo | undefined = snapshotScopeId
-    ? { id: snapshotScopeId, label: scopeLabel(snapshotScopeId) }
-    : undefined;
 
   return (
     <FluentProvider theme={isDark ? mobaDarkTheme : mobaLightTheme}>
@@ -436,15 +165,7 @@ export function App() {
             </MessageBar>
           )}
 
-          {loading &&
-            !snapshot &&
-            (activeTab === 'live' ||
-              activeTab === 'communication' ||
-              activeTab === 'hygiene' ||
-              activeTab === 'architecture' ||
-              activeTab === 'matrix') && (
-              <LoadingSkeleton styles={styles} />
-            )}
+          {loading && !snapshot && activeTab !== 'agentsflow-docs' && <LoadingSkeleton styles={styles} />}
 
           {snapshot && activeTab === 'live' && (
             <>
@@ -461,7 +182,6 @@ export function App() {
                   setActiveTab('communication');
                 }}
               />
-
               <VirtualProjectMastersBoard
                 multiWorkspace={snapshot.multiWorkspace}
                 nowMs={nowMs}
@@ -469,7 +189,6 @@ export function App() {
                 selectedWorkspace={selectedWorkspace}
                 onSelectWorkspace={handleWorkspaceChange}
               />
-
               <RecentShippedTimelineCard
                 multiWorkspace={snapshot.multiWorkspace}
                 nowMs={nowMs}
@@ -477,7 +196,6 @@ export function App() {
                 selectedWorkspace={selectedWorkspace}
                 onSelectWorkspace={handleWorkspaceChange}
               />
-
               <MonitorCards
                 monitors={snapshot.monitors.monitors}
                 monitorsSummary={snapshot.monitors.summary}
@@ -487,9 +205,7 @@ export function App() {
                 pullRequests={snapshot.pipeline.pullRequests}
                 onOpenMatrix={() => handleOpenMatrixSync(false)}
               />
-
               <MainLandingTickerCard pipeline={snapshot.pipeline} nowMs={nowMs} scope={scope} />
-
               <PipelineCard
                 pipeline={snapshot.pipeline}
                 monitors={snapshot.monitors.monitors}
@@ -497,14 +213,13 @@ export function App() {
                 isDark={isDark}
                 scope={scope}
               />
-
               <div className={styles.liveFooter}>
                 <Link
                   href="#live-top"
                   className={styles.backToTopLink}
                   onClick={(e) => {
                     e.preventDefault();
-                    handleScrollToTop();
+                    window.scrollTo?.({ top: 0, behavior: preferredScrollBehavior() });
                   }}
                 >
                   <ArrowUp16Regular aria-hidden="true" />
@@ -556,11 +271,7 @@ export function App() {
               key="agentsflow"
               scope="agentsflow"
               isDark={isDark}
-              requestedPath={
-                requestedDoc?.scope === 'agentsflow'
-                  ? requestedDoc.path
-                  : null
-              }
+              requestedPath={requestedDoc?.scope === 'agentsflow' ? requestedDoc.path : null}
               onConsumeRequestedPath={() => setRequestedDoc(null)}
             />
           )}

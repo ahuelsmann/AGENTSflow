@@ -1,0 +1,214 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { groupAndFilterConfigDocs } from '../components/ConfigDocsCatalogSidebar';
+import { formatRemainingUtc } from '../components/SwarmBusLocksSection';
+import {
+  formatIdleStateLabel,
+  resolveCardSubAgentChips,
+  resolveMonitorGridSlots,
+  resolveMonitorMandate
+} from '../components/monitorGridLayout';
+import {
+  PROJECT_GRID_COOKIE,
+  PROJECT_GRID_MAX_SLOT_COUNT,
+  clearProjectGridCookie,
+  podKey,
+  readProjectGridCookie,
+  slotsEqual,
+  writeProjectGridCookie
+} from '../components/projectBoardLayout';
+import {
+  computeWarningBreakdown,
+  mergeIfFresher,
+  resolveTheme
+} from '../hooks/useDashboardSnapshot';
+import type {
+  ConfigDocItem,
+  DashboardSnapshot,
+  MonitorInfo,
+  WorkspaceProjectPodInfo
+} from '../types/dashboard';
+
+function makeMonitor(id: string, overrides?: Partial<MonitorInfo>): MonitorInfo {
+  const nowIso = '2026-12-02T04:00:00.000Z';
+  return {
+    id,
+    displayName: id,
+    role: 'Role',
+    profile: 'P2',
+    tool: 'ChatGPT Codex',
+    state: 'idle',
+    model: 'GPT-6.2-sol',
+    lastActivityUtc: nowIso,
+    rateLimitResetLabel: null,
+    activeSessionCount: 1,
+    automationStatus: null,
+    source: { status: 'ok', updatedAtUtc: nowIso, fromCache: false },
+    ...overrides
+  };
+}
+
+describe('Extracted web modularization helpers (#71 Slice 10)', () => {
+  afterEach(() => {
+    clearProjectGridCookie();
+    window.localStorage.clear();
+  });
+
+  it('normalizes podKey and clamps persisted project grid slots to PROJECT_GRID_MAX_SLOT_COUNT', () => {
+    const pod = { workspaceId: 'AiSwarmX' } as WorkspaceProjectPodInfo;
+    expect(podKey(pod)).toBe('agentsflow');
+    expect(slotsEqual(['mobaflow', null], ['mobaflow', null])).toBe(true);
+    expect(slotsEqual(['mobaflow', null], ['moneyflow', null])).toBe(false);
+
+    const oversized = Array.from({ length: 40 }, (_, i) => (i === 0 ? 'mobadev' : null));
+    writeProjectGridCookie(oversized);
+    const restored = readProjectGridCookie();
+    expect(restored).not.toBeNull();
+    expect(restored).toHaveLength(PROJECT_GRID_MAX_SLOT_COUNT);
+    expect(restored?.[0]).toBe('agentsflow');
+
+    clearProjectGridCookie();
+    expect(window.localStorage.getItem(PROJECT_GRID_COOKIE)).toBeNull();
+  });
+
+  it('formats SwarmBus lock expiry countdowns deterministically across ranges', () => {
+    const nowMs = Date.parse('2026-12-02T04:00:00.000Z');
+    expect(formatRemainingUtc('not-a-date', nowMs)).toBe('active');
+    expect(formatRemainingUtc('2026-12-02T04:00:45.000Z', nowMs)).toBe('in <1m');
+    expect(formatRemainingUtc('2026-12-02T04:18:00.000Z', nowMs)).toBe('in 18m');
+    expect(formatRemainingUtc('2026-12-02T06:00:00.000Z', nowMs)).toBe('in 2h');
+    expect(formatRemainingUtc('2026-12-02T06:15:00.000Z', nowMs)).toBe('in 2h 15m');
+  });
+
+  it('resolves monitor grid slots, mandates, idle labels, and sub-agent chips cleanly', () => {
+    const monitors = [
+      makeMonitor('antigravity-monitor', { activeSubAgentsByModel: { 'Gemini 4 Hydrogen': 2 } }),
+      makeMonitor('codex-monitor', { activeSubAgentCount: 3 }),
+      makeMonitor('claude-monitor')
+    ];
+
+    const resolved = resolveMonitorGridSlots(monitors, [
+      'claude-monitor',
+      'claude-monitor',
+      'unknown-monitor',
+      null,
+      'codex-monitor',
+      null
+    ]);
+    expect(resolved.slotIds).toEqual([
+      'claude-monitor',
+      'antigravity-monitor',
+      null,
+      null,
+      'codex-monitor',
+      null
+    ]);
+
+    expect(resolveMonitorMandate(monitors[1])).toContain('ChatGPT Codex');
+    const codexChips = resolveCardSubAgentChips(monitors[1]);
+    expect(codexChips[0]).toMatchObject({ key: 'GPT-6.2-sol', count: 3 });
+
+    const agChips = resolveCardSubAgentChips(monitors[0]);
+    expect(agChips.find((c) => c.key === 'Gemini 4 Hydrogen')?.count).toBe(2);
+
+    const nowMs = Date.parse('2026-12-02T04:10:00.000Z');
+    expect(formatIdleStateLabel('2026-12-02T04:00:00.000Z', nowMs)).toBe('Idle · no activity for 10 min');
+    expect(formatIdleStateLabel(null, nowMs)).toBe('Idle · inactive');
+  });
+
+  it('preserves scoped views and fresher SwarmBus data in mergeIfFresher and computes warnings', () => {
+    const baseIso = '2026-12-02T04:05:00.000Z';
+    const olderIso = '2026-12-02T04:01:00.000Z';
+    const okSource = { status: 'ok' as const, updatedAtUtc: baseIso, fromCache: false };
+
+    const prev: DashboardSnapshot = {
+      generatedAtUtc: baseIso,
+      readOnly: true,
+      bindAddress: 'http://127.0.0.1:5179',
+      overallStatus: 'warnings',
+      warningCount: 4,
+      selectedWorkspaceId: 'moneyflow',
+      availableWorkspaces: null,
+      monitors: {
+        generatedAtUtc: baseIso,
+        source: okSource,
+        monitors: [makeMonitor('claude-monitor', { state: 'rate_limited' })]
+      },
+      governance: {
+        generatedAtUtc: baseIso,
+        profiles: [],
+        roles: [],
+        riskClasses: [],
+        agents: [],
+        skills: [],
+        syncedCount: 1,
+        driftCount: 2,
+        missingCount: 1,
+        source: okSource
+      },
+      pipeline: {
+        generatedAtUtc: baseIso,
+        repository: 'ahuelsmann/MONEYflow',
+        pullRequests: [],
+        recentlyMerged: [],
+        activeIssues: [],
+        projectBoardAvailable: true,
+        source: okSource
+      },
+      hygiene: {
+        generatedAtUtc: baseIso,
+        worktrees: [],
+        staleWorktreeCount: 1,
+        branches: [],
+        staleLocalBranchCount: 2,
+        staleRemoteBranchCount: 1,
+        sessions: [{ tool: 'Codex', monitorName: 'codex-monitor', targetCount: 1, actualCount: 2, status: 'warning' }],
+        source: okSource
+      },
+      swarmBus: {
+        generatedAtUtc: baseIso,
+        unreadCount: 5,
+        activeLockCount: 0,
+        activeLocks: [],
+        recentMessages: [],
+        source: okSource
+      }
+    };
+
+    const incoming = {
+      ...prev,
+      selectedWorkspaceId: 'mobaflow',
+      pipeline: { ...prev.pipeline, repository: 'ahuelsmann/MOBAflow' },
+      swarmBus: { ...prev.swarmBus!, generatedAtUtc: olderIso, unreadCount: 0 }
+    };
+
+    const merged = mergeIfFresher(prev, incoming);
+    expect(merged.selectedWorkspaceId).toBe('moneyflow');
+    expect(merged.pipeline.repository).toBe('ahuelsmann/MONEYflow');
+    expect(merged.swarmBus?.unreadCount).toBe(5);
+
+    expect(computeWarningBreakdown(prev)).toEqual({
+      rulesDrift: 3,
+      staleWorktrees: 1,
+      staleBranches: 3,
+      extraSessions: 1,
+      quotaPauses: 1
+    });
+    expect(computeWarningBreakdown(null).rulesDrift).toBe(0);
+    expect(resolveTheme('light')).toBe('light');
+    expect(resolveTheme('dark')).toBe('dark');
+  });
+
+  it('groups and filters ConfigDocs catalog items case-insensitively', () => {
+    const docs: ConfigDocItem[] = [
+      { scope: 'agentsflow', repository: 'ahuelsmann/AGENTSflow', group: 'Core Docs', fileName: 'AGENTS.md', relativePath: 'AGENTS.md', sizeBytes: 100, lastModifiedUtc: '' },
+      { scope: 'agentsflow', repository: 'ahuelsmann/AGENTSflow', group: 'Agent Profiles', fileName: 'coo.md', relativePath: 'agents/coo.md', sizeBytes: 80, lastModifiedUtc: '' },
+      { scope: 'agentsflow', repository: 'ahuelsmann/AGENTSflow', group: 'Core Docs', fileName: 'CHANGELOG.md', relativePath: 'CHANGELOG.md', sizeBytes: 200, lastModifiedUtc: '' }
+    ];
+
+    expect(groupAndFilterConfigDocs(docs, '')).toHaveLength(2);
+    const filtered = groupAndFilterConfigDocs(docs, 'AGENT');
+    expect(filtered).toHaveLength(2);
+    expect(filtered[0][1].map((d) => d.fileName)).toEqual(['AGENTS.md']);
+    expect(filtered[1][1].map((d) => d.fileName)).toEqual(['coo.md']);
+  });
+});
