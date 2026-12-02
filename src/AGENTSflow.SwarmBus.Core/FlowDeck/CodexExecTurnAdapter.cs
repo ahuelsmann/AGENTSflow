@@ -13,7 +13,7 @@ public sealed class CodexExecTurnAdapterOptions
 }
 
 /// <summary>
-/// Sessionless read-only <c>ChatGPT Codex</c> turn adapter (<c>codex exec --json --sandbox read-only -</c>),
+/// Sessionless read-only <c>ChatGPT Codex</c> turn adapter (<c>codex exec --json --sandbox read-only -m &lt;model&gt; -</c>),
 /// streaming prompt input over <c>stdin</c> to avoid Windows <c>argv</c> length limits, scrubbing API keys,
 /// enforcing worktree boundaries, tolerating malformed JSONL lines, and killing the entire process tree on cancel.
 /// </summary>
@@ -42,12 +42,14 @@ public sealed class CodexExecTurnAdapter : IAgentTurnAdapter
 
     public AgentTurnCapabilities Capabilities => StaticCapabilities;
 
-    public static IReadOnlyList<string> BuildCliArguments() =>
+    public static IReadOnlyList<string> BuildCliArguments(string allowlistedModel = "gpt-6.2-sol") =>
     [
         "exec",
         "--json",
         "--sandbox",
         "read-only",
+        "-m",
+        allowlistedModel,
         "-",
     ];
 
@@ -61,14 +63,14 @@ public sealed class CodexExecTurnAdapter : IAgentTurnAdapter
         cancellationToken.ThrowIfCancellationRequested();
 
         _ = FlowDeckModelAllowlist.NormalizeSlice5Mode(request.Mode);
-        _ = FlowDeckModelAllowlist.EnsureAllowedForCodexCli(request.Model);
+        var modelSpec = FlowDeckModelAllowlist.EnsureAllowedForCodexCli(request.Model);
 
         var safeWorkDir = request.RequireIsolatedWorktree
             ? FlowDeckWorktreeBoundaryGuard.EnsureIsolatedWorktree(request.WorkingDirectory, request.RepositoryRootPath).WorktreePath
             : FlowDeckWorktreeBoundaryGuard.EnsureSafeWorkingDirectory(request.WorkingDirectory, request.RepositoryRootPath);
 
         var executable = ResolveExecutablePath();
-        var args = BuildCliArguments();
+        var args = BuildCliArguments(modelSpec.CanonicalId);
         var startInfo = FlowDeckProcessEnvironmentScrubber.CreateSafeCliStartInfo(
             executable,
             safeWorkDir,

@@ -40,7 +40,8 @@ public sealed record FlowDeckTurnDispatchResult(
     FlowDeckThreadRecord Thread,
     FlowDeckTurnRecord HumanTurn,
     FlowDeckTurnRecord AgentTurn,
-    long? BusMessageId);
+    long? BusMessageId,
+    IReadOnlyList<FlowDeckTurnRecord>? BroadcastTurns = null);
 
 public sealed record FlowDeckTurnCancelResult(
     bool Found,
@@ -136,6 +137,13 @@ public sealed partial class FlowDeckTurnCoordinator : IAsyncDisposable, IDisposa
         var cleanCommandId = command.CommandId.Trim();
         var cleanTargetAgent = command.TargetAgentId.Trim();
         var normalizedMode = FlowDeckModelAllowlist.NormalizeSlice5Mode(command.Mode);
+
+        if (string.Equals(cleanTargetAgent, BroadcastTargetId, StringComparison.OrdinalIgnoreCase))
+        {
+            return await DispatchTriFamilyBroadcastAsync(command, cleanCommandId, normalizedMode, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         var modelSpec = FlowDeckModelAllowlist.ResolveOrDefault(command.Model, cleanTargetAgent);
 
         var adapter = _adapterResolver(cleanTargetAgent)

@@ -19,7 +19,15 @@ public sealed partial class FlowDeckTurnCoordinator
 
         if (_activeTurns.TryGetValue(cleanTurnId, out var active))
         {
-            await active.Cts.CancelAsync().ConfigureAwait(false);
+            try
+            {
+                await active.Cts.CancelAsync().ConfigureAwait(false);
+            }
+            catch (ObjectDisposedException)
+            {
+                // Turn completed and disposed its CTS concurrently in finally; await completion / read terminal row below.
+            }
+
             try
             {
                 var finalized = await active.Completion.Task

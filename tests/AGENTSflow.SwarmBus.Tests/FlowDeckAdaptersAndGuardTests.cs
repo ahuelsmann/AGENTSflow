@@ -296,7 +296,7 @@ public sealed class FlowDeckAdaptersAndGuardTests
                     PromptMarkdown: largePrompt,
                     WorkingDirectory: worktreePath,
                     RepositoryRootPath: repoRoot,
-                    Model: "gpt-6.2-sol",
+                    Model: "GPT-6.2 Astra",
                     RequireIsolatedWorktree: true),
                 (ev, _) =>
                 {
@@ -315,7 +315,7 @@ public sealed class FlowDeckAdaptersAndGuardTests
             using var codexDoc = JsonDocument.Parse(codexInit.PayloadJson);
             Assert.Empty(codexDoc.RootElement.GetProperty("leakedKeys").EnumerateArray());
             var codexArgs = codexDoc.RootElement.GetProperty("args").EnumerateArray().Select(static x => x.GetString()!).ToArray();
-            Assert.Equal(["exec", "--json", "--sandbox", "read-only", "-"], codexArgs);
+            Assert.Equal(["exec", "--json", "--sandbox", "read-only", "-m", "gpt-6.2-astra", "-"], codexArgs);
         }
         finally
         {

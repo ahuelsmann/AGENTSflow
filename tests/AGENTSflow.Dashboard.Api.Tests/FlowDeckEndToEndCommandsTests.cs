@@ -464,6 +464,111 @@ public sealed class FlowDeckEndToEndCommandsTests
         Assert.Equal("wal-change", walNotification.Reason);
     }
 
+    [Fact]
+    public async Task TriFamilyBroadcast_TargetAgentAll_FansOutThreeSessionlessTurns_AndDeduplicatesReplay()
+    {
+        using var fx = new TempDashboardFixture();
+        var dbPath = Path.Combine(fx.RootPath, "flowdeck-broadcast-all.db");
+
+        var fakeClaude = new FakeApiTurnAdapter("claude-stream-json", "claude", async (_, onEvent, ct) =>
+        {
+            await onEvent(new AgentTurnEvent("text_delta", "{\"text\":\"Opus architecture pass\"}", "Opus architecture pass"), ct);
+            return new AgentTurnResult("completed", 0, "Opus architecture pass");
+        });
+
+        var fakeCodex = new FakeApiTurnAdapter("codex-exec", "openai", async (_, onEvent, ct) =>
+        {
+            await onEvent(new AgentTurnEvent("text_delta", "{\"text\":\"Sol repo precision pass\"}", "Sol repo precision pass"), ct);
+            return new AgentTurnResult("completed", 0, "Sol repo precision pass");
+        });
+
+        await using var factory = CreateFactory(
+            fx,
+            dbPath,
+            enableActions: true,
+            extraServices: services =>
+            {
+                services.AddSingleton<IAgentTurnAdapter>(fakeClaude);
+                services.AddSingleton<IAgentTurnAdapter>(fakeCodex);
+            });
+
+        using var client = factory.CreateClient();
+        var token = await BootstrapTokenAsync(client);
+
+        var broadcastJson = JsonSerializer.Serialize(new
+        {
+            commandId = "cmd-tri-family-70",
+            workspaceId = "agentsflow",
+            threadId = "thr-tri-family-70",
+            targetAgentId = "all",
+            mode = "plan",
+            issueNumber = 70,
+            promptMarkdown = "Coordinate Tri-Family plan for #70",
+        });
+
+        // 1. Initial POST /turns with targetAgentId = "all" -> 202 Accepted returning primary claude-opus turn
+        DispatchTurnCommandResponse? initialBody;
+        using (var req = CreateCommandPost("/api/flowdeck/commands/turns", token, broadcastJson))
+        {
+            using var res = await client.SendAsync(req);
+            Assert.Equal(HttpStatusCode.Accepted, res.StatusCode);
+            initialBody = await res.Content.ReadFromJsonAsync<DispatchTurnCommandResponse>();
+            Assert.NotNull(initialBody);
+            Assert.True(initialBody.Ok);
+            Assert.False(initialBody.Deduplicated);
+            Assert.Equal("claude-opus", initialBody.Turn.Sender);
+            Assert.Equal("plan", initialBody.Turn.Mode);
+        }
+
+        // Wait for all 3 spawned agent turns on the thread to complete
+        var coordinator = factory.Services.GetRequiredService<FlowDeckTurnCoordinator>();
+        var overviewBeforeWait = await client.GetFromJsonAsync<FlowDeckOverviewResponse>("/api/flowdeck/overview?workspace=agentsflow");
+        Assert.NotNull(overviewBeforeWait);
+        var agentTurnIds = overviewBeforeWait.Turns
+            .Where(static t => t.ThreadId == "thr-tri-family-70" && t.Role == "agent")
+            .Select(static t => t.TurnId)
+            .ToList();
+        Assert.Equal(3, agentTurnIds.Count);
+
+        foreach (var id in agentTurnIds)
+        {
+            var finalized = await coordinator.WaitForTurnAsync(id, TimeSpan.FromSeconds(5));
+            Assert.NotNull(finalized);
+            Assert.Equal("completed", finalized!.Status);
+        }
+
+        // 2. Verify 1 shared human prompt turn + 3 distinct family turns (claude-opus, codex, antigravity-gemini)
+        var overview = await client.GetFromJsonAsync<FlowDeckOverviewResponse>("/api/flowdeck/overview?workspace=agentsflow");
+        Assert.NotNull(overview);
+        var threadTurns = overview.Turns.Where(static t => t.ThreadId == "thr-tri-family-70").ToList();
+        Assert.Equal(4, threadTurns.Count);
+        Assert.Single(threadTurns, static t => t.Role == "human" && t.Sender == "flowdeck-human" && t.Status == "completed");
+        Assert.Contains(threadTurns, static t => t.Role == "agent" && t.Sender == "claude-opus" && t.ContentMarkdown == "Opus architecture pass");
+        Assert.Contains(threadTurns, static t => t.Role == "agent" && t.Sender == "codex" && t.ContentMarkdown == "Sol repo precision pass");
+        Assert.Contains(threadTurns, static t => t.Role == "agent" && t.Sender == "antigravity-gemini" && t.Status == "completed");
+
+        // Verify single SwarmBus broadcast message (to: "all", topic: "flowdeck-plan")
+        var store = factory.Services.GetRequiredService<FlowDeckStoreAccessor>().GetActiveStore();
+        var inbox = await store.GetInboxAsync(agent: "codex", unreadOnly: true, workspaceId: "agentsflow");
+        var broadcastMsgs = inbox.Messages.Where(static m => m.Topic == "flowdeck-plan" && m.Recipient == "all").ToList();
+        Assert.Single(broadcastMsgs);
+
+        // 3. Duplicate commandId replay -> 200 OK with deduplicated = true and zero extra turns created
+        using (var replayReq = CreateCommandPost("/api/flowdeck/commands/turns", token, broadcastJson))
+        {
+            using var replayRes = await client.SendAsync(replayReq);
+            Assert.Equal(HttpStatusCode.OK, replayRes.StatusCode);
+            var replayBody = await replayRes.Content.ReadFromJsonAsync<DispatchTurnCommandResponse>();
+            Assert.NotNull(replayBody);
+            Assert.True(replayBody.Ok);
+            Assert.True(replayBody.Deduplicated);
+            Assert.Equal(initialBody!.Turn.TurnId, replayBody.Turn.TurnId);
+        }
+
+        var overviewAfterReplay = await client.GetFromJsonAsync<FlowDeckOverviewResponse>("/api/flowdeck/overview?workspace=agentsflow");
+        Assert.Equal(4, overviewAfterReplay!.Turns.Count(static t => t.ThreadId == "thr-tri-family-70"));
+    }
+
     private static WebApplicationFactory<Program> CreateFactory(
         TempDashboardFixture fx,
         string dbPath,
