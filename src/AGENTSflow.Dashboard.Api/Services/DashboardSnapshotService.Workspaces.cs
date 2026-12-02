@@ -55,7 +55,7 @@ public sealed partial class DashboardSnapshotService
 
         var canonical = CanonicalizeWorkspaceId(trimmed);
         var options = _optionsMonitor.CurrentValue;
-        var known = ResolveWorkspaceTargets(options, options.ResolvePaths());
+        var known = ResolveWorkspaceTargets(options, _pathsProvider.GetResolvedPaths());
         var match = known.FirstOrDefault(w =>
             string.Equals(CanonicalizeWorkspaceId(w.WorkspaceId), canonical, StringComparison.OrdinalIgnoreCase));
         if (match is null)
@@ -76,7 +76,7 @@ public sealed partial class DashboardSnapshotService
         try
         {
             var options = _optionsMonitor.CurrentValue;
-            return ResolveWorkspaceTargets(options, options.ResolvePaths()).Select(w => w.WorkspaceId).ToList();
+            return ResolveWorkspaceTargets(options, _pathsProvider.GetResolvedPaths()).Select(w => w.WorkspaceId).ToList();
         }
         catch (Exception)
         {
@@ -89,6 +89,11 @@ public sealed partial class DashboardSnapshotService
         string? workspace,
         CancellationToken cancellationToken)
     {
+        if (forceRefresh)
+        {
+            _pathsProvider.Invalidate();
+        }
+
         var selected = NormalizeWorkspace(workspace);
         var baseSnapshot = await GetSnapshotAsync(forceRefresh, cancellationToken).ConfigureAwait(false);
         if (selected is null)
@@ -97,7 +102,7 @@ public sealed partial class DashboardSnapshotService
         }
 
         var options = _optionsMonitor.CurrentValue;
-        var paths = options.ResolvePaths();
+        var paths = _pathsProvider.GetResolvedPaths();
         var targets = ResolveWorkspaceTargets(options, paths);
 
         var pipelineTask = GetWorkspacePipelineAsync(options, paths, targets, selected, forceRefresh, cancellationToken);
@@ -134,6 +139,11 @@ public sealed partial class DashboardSnapshotService
         string? workspace,
         CancellationToken cancellationToken)
     {
+        if (forceRefresh)
+        {
+            _pathsProvider.Invalidate();
+        }
+
         var selected = NormalizeWorkspace(workspace);
         if (selected is null)
         {
@@ -141,7 +151,7 @@ public sealed partial class DashboardSnapshotService
         }
 
         var options = _optionsMonitor.CurrentValue;
-        var paths = options.ResolvePaths();
+        var paths = _pathsProvider.GetResolvedPaths();
         var targets = ResolveWorkspaceTargets(options, paths);
         return await GetWorkspacePipelineAsync(options, paths, targets, selected, forceRefresh, cancellationToken)
             .ConfigureAwait(false);

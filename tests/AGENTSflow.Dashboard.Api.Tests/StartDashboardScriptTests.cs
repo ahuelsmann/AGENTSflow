@@ -215,6 +215,125 @@ public sealed class StartDashboardScriptTests
         Assert.Contains("AND failed to roll back 'AGENTSflow-Dashboard-AutoStart'", rollbackFailResult.StdOut, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void StartDashboard_BackgroundReadinessProbe_ProbesLiveFirstFallsBackOn404AndAllows60Iterations()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var fx = new TempDashboardScriptSandbox();
+        var pwsh = ResolvePwshPath();
+        if (pwsh is null)
+        {
+            return;
+        }
+
+        // Scenario A: Probes /api/health/live first with -TimeoutSec 4 and skips /api/health when live returns 200
+        var liveFirstResult = RunMockedScript(
+            pwsh,
+            fx.ScriptPath,
+            """
+            $probes = New-Object System.Collections.Generic.List[string]
+            $script:started = $false
+            function Get-ScheduledTask { [CmdletBinding()] param([string]$TaskName) if ($TaskName -eq 'AGENTSflow-Dashboard-AutoStart') { return @{ TaskName = $TaskName } }; return $null }
+            function Get-Process { param([string]$Name) return @() }
+            function Start-ScheduledTask { param([string]$TaskName) $script:started = $true }
+            function Start-Sleep { param([int]$Milliseconds) }
+            function Invoke-WebRequest { param([string]$Uri, [switch]$UseBasicParsing, [int]$TimeoutSec)
+              $probes.Add("${TimeoutSec}:$Uri")
+              if ($script:started -and $Uri.EndsWith('/api/health/live')) {
+                return [pscustomobject]@{ StatusCode = 200 }
+              }
+              throw 'connection refused'
+            }
+            & $env:TARGET_SCRIPT -Background
+            Write-Output ('PROBES:' + ($probes -join '|'))
+            """);
+
+        Assert.Equal(0, liveFirstResult.ExitCode);
+        Assert.Contains("PROBES:4:http://127.0.0.1:5179/api/health/live|4:http://127.0.0.1:5179/api/health/live", liveFirstResult.StdOut, StringComparison.Ordinal);
+        Assert.DoesNotContain("http://127.0.0.1:5179/api/health|", liveFirstResult.StdOut + "|", StringComparison.Ordinal);
+
+        // Scenario B: HTTP 404 on /api/health/live (pre-upgrade binary) falls back cleanly to /api/health
+        var fallback404Result = RunMockedScript(
+            pwsh,
+            fx.ScriptPath,
+            """
+            $probes = New-Object System.Collections.Generic.List[string]
+            function Get-ScheduledTask { [CmdletBinding()] param([string]$TaskName) return $null }
+            function Get-Process { param([string]$Name) return @() }
+            function Invoke-WebRequest { param([string]$Uri, [switch]$UseBasicParsing, [int]$TimeoutSec)
+              $probes.Add("${TimeoutSec}:$Uri")
+              if ($Uri.EndsWith('/api/health/live')) {
+                $ex = [System.Exception]::new('Response status code does not indicate success: 404 (Not Found).')
+                $ex | Add-Member -NotePropertyName Response -NotePropertyValue ([pscustomobject]@{ StatusCode = [System.Net.HttpStatusCode]::NotFound })
+                throw $ex
+              }
+              if ($Uri.EndsWith('/api/health')) {
+                return [pscustomobject]@{ StatusCode = 200 }
+              }
+              throw 'unexpected uri'
+            }
+            & $env:TARGET_SCRIPT -Background
+            Write-Output ('PROBES:' + ($probes -join '|'))
+            """);
+
+        Assert.Equal(0, fallback404Result.ExitCode);
+        Assert.Contains("PROBES:4:http://127.0.0.1:5179/api/health/live|4:http://127.0.0.1:5179/api/health", fallback404Result.StdOut, StringComparison.Ordinal);
+
+        // Scenario C: Slow cold start needing 36 iterations (> old 30 limit, <= new 60 limit) succeeds; 60 failures report 30s timeout
+        var slowStartResult = RunMockedScript(
+            pwsh,
+            fx.ScriptPath,
+            """
+            $state = @{ Started = $false; Attempts = 0 }
+            function Get-ScheduledTask { [CmdletBinding()] param([string]$TaskName) if ($TaskName -eq 'AGENTSflow-Dashboard-AutoStart') { return @{ TaskName = $TaskName } }; return $null }
+            function Get-Process { param([string]$Name) return @() }
+            function Start-ScheduledTask { param([string]$TaskName) $state.Started = $true }
+            function Start-Sleep { param([int]$Milliseconds) }
+            function Invoke-WebRequest { param([string]$Uri, [switch]$UseBasicParsing, [int]$TimeoutSec)
+              if (-not $state.Started) { throw 'not running yet' }
+              $state.Attempts = $state.Attempts + 1
+              if ($state.Attempts -ge 36) { return [pscustomobject]@{ StatusCode = 200 } }
+              throw 'warming up'
+            }
+            & $env:TARGET_SCRIPT -Background
+            Write-Output ('ATTEMPTS:' + $state.Attempts)
+            """);
+
+        Assert.Equal(0, slowStartResult.ExitCode);
+        Assert.Contains("ATTEMPTS:36", slowStartResult.StdOut, StringComparison.Ordinal);
+
+        var exhaustedResult = RunMockedScript(
+            pwsh,
+            fx.ScriptPath,
+            """
+            $state = @{ Started = $false; Attempts = 0 }
+            function Get-ScheduledTask { [CmdletBinding()] param([string]$TaskName) if ($TaskName -eq 'AGENTSflow-Dashboard-AutoStart') { return @{ TaskName = $TaskName } }; return $null }
+            function Get-Process { param([string]$Name) return @() }
+            function Start-ScheduledTask { param([string]$TaskName) $state.Started = $true }
+            function Start-Sleep { param([int]$Milliseconds) }
+            function Invoke-WebRequest { param([string]$Uri, [switch]$UseBasicParsing, [int]$TimeoutSec)
+              if ($state.Started) { $state.Attempts = $state.Attempts + 1 }
+              throw 'never ready'
+            }
+            try {
+              & $env:TARGET_SCRIPT -Background
+              Write-Output 'UNEXPECTED_SUCCESS'
+            }
+            catch {
+              Write-Output ('TIMEOUT_ERR:' + $_.Exception.Message)
+            }
+            Write-Output ('ATTEMPTS:' + $state.Attempts)
+            """);
+
+        Assert.DoesNotContain("UNEXPECTED_SUCCESS", exhaustedResult.StdOut, StringComparison.Ordinal);
+        Assert.Contains("did not become healthy at http://127.0.0.1:5179/api/health/live within 30s", exhaustedResult.StdOut, StringComparison.Ordinal);
+        Assert.Contains("ATTEMPTS:60", exhaustedResult.StdOut, StringComparison.Ordinal);
+    }
+
     private static string? ResolvePwshPath()
     {
         foreach (var candidate in new[] { "pwsh.exe", "pwsh" })

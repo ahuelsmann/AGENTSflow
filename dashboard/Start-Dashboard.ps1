@@ -44,20 +44,45 @@ if (-not (Test-Path (Join-Path $WebRoot 'package.json'))) {
 }
 $WebDistIndex = Join-Path $WebRoot 'dist\index.html'
 $BindUrl = "http://127.0.0.1:$Port"
+$LiveHealthUrl = "$BindUrl/api/health/live"
+$HealthUrl = "$BindUrl/api/health"
 
 if ($Port -lt 1024 -or $Port -gt 65535) {
     throw "Ungültiger Port $Port. Bitte einen Port zwischen 1024 und 65535 wählen."
 }
 
-function Test-DashboardHealth {
+function Get-HttpProbeStatusCode {
     param([string]$ProbeUrl)
     try {
-        $res = Invoke-WebRequest -Uri $ProbeUrl -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop
-        return ($res.StatusCode -ge 200 -and $res.StatusCode -lt 400)
+        $res = Invoke-WebRequest -Uri $ProbeUrl -UseBasicParsing -TimeoutSec 4 -ErrorAction Stop
+        return [int]$res.StatusCode
     }
     catch {
-        return $false
+        $ex = $_.Exception
+        if ($null -ne $ex -and $ex.PSObject.Properties['Response']) {
+            $resp = $ex.Response
+            if ($null -ne $resp -and $resp.PSObject.Properties['StatusCode']) {
+                return [int]$resp.StatusCode
+            }
+        }
+        return 0
     }
+}
+
+function Test-DashboardHealth {
+    param(
+        [string]$ProbeUrl,
+        [string]$FallbackProbeUrl = ''
+    )
+    $status = Get-HttpProbeStatusCode -ProbeUrl $ProbeUrl
+    if ($status -ge 200 -and $status -lt 400) {
+        return $true
+    }
+    if ($status -eq 404 -and -not [string]::IsNullOrWhiteSpace($FallbackProbeUrl)) {
+        $fallbackStatus = Get-HttpProbeStatusCode -ProbeUrl $FallbackProbeUrl
+        return ($fallbackStatus -ge 200 -and $fallbackStatus -lt 400)
+    }
+    return $false
 }
 
 function Ensure-DashboardBuilt {
@@ -200,24 +225,42 @@ if (-not (Test-Path $ApiProject)) {
 function Start-BrowserWhenReady {
     param(
         [string]$ProbeUrl,
+        [string]$FallbackProbeUrl = '',
         [string]$TargetUrl
     )
 
     return Start-Job -ScriptBlock {
-        param($Probe, $Target)
-        for ($i = 0; $i -lt 90; $i++) {
+        param($Probe, $FallbackProbe, $Target)
+        function Get-ProbeStatus {
+            param([string]$Url)
             try {
-                $res = Invoke-WebRequest -Uri $Probe -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop
-                if ($res.StatusCode -ge 200 -and $res.StatusCode -lt 400) {
-                    Start-Process $Target
-                    return
-                }
+                $res = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 4 -ErrorAction Stop
+                return [int]$res.StatusCode
             }
             catch {
-                Start-Sleep -Milliseconds 500
+                $ex = $_.Exception
+                if ($null -ne $ex -and $ex.PSObject.Properties['Response']) {
+                    $resp = $ex.Response
+                    if ($null -ne $resp -and $resp.PSObject.Properties['StatusCode']) {
+                        return [int]$resp.StatusCode
+                    }
+                }
+                return 0
             }
         }
-    } -ArgumentList $ProbeUrl, $TargetUrl
+
+        for ($i = 0; $i -lt 90; $i++) {
+            $status = Get-ProbeStatus -Url $Probe
+            if ($status -eq 404 -and -not [string]::IsNullOrWhiteSpace($FallbackProbe)) {
+                $status = Get-ProbeStatus -Url $FallbackProbe
+            }
+            if ($status -ge 200 -and $status -lt 400) {
+                Start-Process $Target
+                return
+            }
+            Start-Sleep -Milliseconds 500
+        }
+    } -ArgumentList $ProbeUrl, $FallbackProbeUrl, $TargetUrl
 }
 
 $env:Dashboard__BindUrl = $BindUrl
@@ -283,8 +326,7 @@ if ($Background) {
     Migrate-LegacyAutoStartIfPresent
     Stop-LegacyDashboardForTarget
 
-    $healthUrl = "$BindUrl/api/health"
-    if (Test-DashboardHealth -ProbeUrl $healthUrl) {
+    if (Test-DashboardHealth -ProbeUrl $LiveHealthUrl -FallbackProbeUrl $HealthUrl) {
         Write-Host "AGENTSflow Dashboard already running at $BindUrl" -ForegroundColor Green
         if ($OpenBrowser) {
             Start-Process $BindUrl
@@ -325,8 +367,8 @@ if ($Background) {
     }
 
     $healthy = $false
-    for ($i = 0; $i -lt 30; $i++) {
-        if (Test-DashboardHealth -ProbeUrl $healthUrl) {
+    for ($i = 0; $i -lt 60; $i++) {
+        if (Test-DashboardHealth -ProbeUrl $LiveHealthUrl -FallbackProbeUrl $HealthUrl) {
             $healthy = $true
             break
         }
@@ -334,7 +376,7 @@ if ($Background) {
     }
 
     if (-not $healthy) {
-        throw "AGENTSflow Dashboard did not become healthy at $healthUrl within 15s (via $launchedVia)."
+        throw "AGENTSflow Dashboard did not become healthy at $LiveHealthUrl within 30s (via $launchedVia)."
     }
 
     Write-Host "AGENTSflow Dashboard started detached ($launchedVia) at $BindUrl" -ForegroundColor Green
@@ -365,7 +407,7 @@ if ($DevMode) {
     $browserJob = $null
     try {
         if ($OpenBrowser) {
-            $browserJob = Start-BrowserWhenReady -ProbeUrl "$BindUrl/api/health" -TargetUrl 'http://127.0.0.1:5173'
+            $browserJob = Start-BrowserWhenReady -ProbeUrl $LiveHealthUrl -FallbackProbeUrl $HealthUrl -TargetUrl 'http://127.0.0.1:5173'
         }
         dotnet run --project $ApiProject --configuration Release --no-launch-profile
     }
@@ -401,7 +443,7 @@ Write-Host ''
 $browserJob = $null
 try {
     if ($OpenBrowser) {
-        $browserJob = Start-BrowserWhenReady -ProbeUrl "$BindUrl/api/health" -TargetUrl $BindUrl
+        $browserJob = Start-BrowserWhenReady -ProbeUrl $LiveHealthUrl -FallbackProbeUrl $HealthUrl -TargetUrl $BindUrl
     }
     dotnet run --project $ApiProject --configuration Release --no-launch-profile
 }

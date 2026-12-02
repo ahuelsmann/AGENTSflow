@@ -81,6 +81,7 @@ builder.Services.AddSingleton<ConfigDocsProvider>();
 builder.Services.AddSingleton<PipelineProvider>();
 builder.Services.AddSingleton<WorktreeProvider>();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<IResolvedPathsProvider, CachedResolvedPathsProvider>();
 builder.Services.AddSingleton<ISwarmBusReadModel, SqliteSwarmBusReadModel>();
 builder.Services.AddSingleton<SwarmBusProvider>();
 builder.Services.AddSingleton<MultiWorkspaceProvider>();
@@ -133,7 +134,7 @@ var effectiveOptions = app.Services
     .GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<DashboardOptions>>()
     .CurrentValue;
 LoopbackBindingGuard.EnsureLoopbackUrl(effectiveOptions.BindUrl);
-var resolvedPaths = effectiveOptions.ResolvePaths();
+var resolvedPaths = app.Services.GetRequiredService<IResolvedPathsProvider>().GetResolvedPaths();
 if (!string.IsNullOrWhiteSpace(resolvedPaths.StaticWebRootPath) &&
     Directory.Exists(resolvedPaths.StaticWebRootPath))
 {
@@ -143,6 +144,9 @@ if (!string.IsNullOrWhiteSpace(resolvedPaths.StaticWebRootPath) &&
 }
 
 var api = app.MapGroup("/api");
+
+api.MapGet("/health/live", (Microsoft.Extensions.Options.IOptionsMonitor<DashboardOptions> opts) =>
+    Results.Ok(new { status = "live", readOnly = true, bindAddress = opts.CurrentValue.BindUrl }));
 
 api.MapGet("/health", async (DashboardSnapshotService service, CancellationToken ct) =>
     Results.Ok(await service.GetHealthAsync(ct)));

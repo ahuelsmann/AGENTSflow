@@ -17,10 +17,13 @@ public sealed class SwarmLiveBroadcastService(
     DashboardSnapshotService snapshotService,
     IHubContext<SwarmDashboardHub, ISwarmDashboardClient> hubContext,
     IOptionsMonitor<DashboardOptions> optionsMonitor,
-    ILogger<SwarmLiveBroadcastService> logger) : BackgroundService
+    ILogger<SwarmLiveBroadcastService> logger,
+    IResolvedPathsProvider? pathsProvider = null) : BackgroundService
 {
     private static readonly TimeSpan DebounceDelay = TimeSpan.FromMilliseconds(200);
     private static readonly TimeSpan WatcherRetryInterval = TimeSpan.FromSeconds(5);
+    private readonly IResolvedPathsProvider _pathsProvider =
+        pathsProvider ?? new OptionsMonitorResolvedPathsProvider(optionsMonitor);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -51,7 +54,7 @@ public sealed class SwarmLiveBroadcastService(
 
         void EnsureWatcherConfigured()
         {
-            var configuredPath = optionsMonitor.CurrentValue.ResolvePaths().SwarmBusDbPath;
+            var configuredPath = _pathsProvider.GetResolvedPaths().SwarmBusDbPath;
             var normalizedDir = string.IsNullOrWhiteSpace(configuredPath) ? null : Path.GetDirectoryName(configuredPath);
             var fileName = string.IsNullOrWhiteSpace(configuredPath) ? null : Path.GetFileName(configuredPath);
             var targetKey = string.IsNullOrWhiteSpace(normalizedDir) || string.IsNullOrWhiteSpace(fileName)
@@ -125,7 +128,11 @@ public sealed class SwarmLiveBroadcastService(
             }
         }
 
-        using var optionsSubscription = optionsMonitor.OnChange(_ => EnsureWatcherConfigured());
+        using var optionsSubscription = optionsMonitor.OnChange(_ =>
+        {
+            _pathsProvider.Invalidate();
+            EnsureWatcherConfigured();
+        });
         EnsureWatcherConfigured();
 
         var lastTickerKey = string.Empty;

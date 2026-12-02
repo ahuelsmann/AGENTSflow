@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
@@ -14,6 +15,7 @@ public sealed partial class DashboardSnapshotService
     private const int ChangelogHeaderScanLineLimit = 200;
 
     private readonly IOptionsMonitor<DashboardOptions> _optionsMonitor;
+    private readonly IResolvedPathsProvider _pathsProvider;
     private readonly Providers.ClaudeMonitorProvider _claudeProvider;
     private readonly Providers.CodexMonitorProvider _codexProvider;
     private readonly Providers.AntigravityMonitorProvider _antigravityProvider;
@@ -25,6 +27,7 @@ public sealed partial class DashboardSnapshotService
     private readonly Providers.MultiWorkspaceProvider _multiWorkspaceProvider;
 
     private sealed record CachedHealthEntry(
+        ResolvedPathsOptionsStamp OptionsStamp,
         string WorkspaceKey,
         HealthResponse Response,
         DateTimeOffset ExpiresAtUtc);
@@ -36,6 +39,21 @@ public sealed partial class DashboardSnapshotService
         public Task RefreshTask { get; set; } = Task.CompletedTask;
     }
 
+    private sealed class InflightHealthProbe(ResolvedPathsOptionsStamp optionsStamp)
+    {
+        private string? _resolvedWorkspaceKey;
+
+        public ResolvedPathsOptionsStamp OptionsStamp { get; } = optionsStamp;
+
+        public string? ResolvedWorkspaceKey
+        {
+            get => Volatile.Read(ref _resolvedWorkspaceKey);
+            set => Volatile.Write(ref _resolvedWorkspaceKey, value);
+        }
+
+        public Task<HealthResponse> ProbeTask { get; set; } = null!;
+    }
+
     private static readonly TimeSpan DefaultColdHealthWaitBudget = TimeSpan.FromMilliseconds(1500);
     private static readonly TimeSpan DefaultBackgroundHealthRefreshTimeout = TimeSpan.FromSeconds(45);
 
@@ -43,6 +61,7 @@ public sealed partial class DashboardSnapshotService
     private readonly SemaphoreSlim _pipelineLock = new(1, 1);
     private readonly Lock _healthRefreshGate = new();
 
+    private InflightHealthProbe? _inflightHealthProbe;
     private InflightHealthRefresh? _inflightHealthRefresh;
     private CachedHealthEntry? _cachedHealthEntry;
 
@@ -74,7 +93,8 @@ public sealed partial class DashboardSnapshotService
         Providers.PipelineProvider pipelineProvider,
         Providers.WorktreeProvider worktreeProvider,
         Providers.SwarmBusProvider swarmBusProvider,
-        Providers.MultiWorkspaceProvider? multiWorkspaceProvider = null)
+        Providers.MultiWorkspaceProvider? multiWorkspaceProvider = null,
+        IResolvedPathsProvider? pathsProvider = null)
     {
         _optionsMonitor = optionsMonitor;
         _claudeProvider = claudeProvider;
@@ -86,6 +106,7 @@ public sealed partial class DashboardSnapshotService
         _worktreeProvider = worktreeProvider;
         _swarmBusProvider = swarmBusProvider;
         _multiWorkspaceProvider = multiWorkspaceProvider ?? new Providers.MultiWorkspaceProvider(new Providers.ProcessCommandRunner());
+        _pathsProvider = pathsProvider ?? new OptionsMonitorResolvedPathsProvider(optionsMonitor);
     }
 
     public async Task<HealthResponse> GetHealthAsync(CancellationToken cancellationToken)
@@ -93,8 +114,122 @@ public sealed partial class DashboardSnapshotService
         cancellationToken.ThrowIfCancellationRequested();
 
         var options = _optionsMonitor.CurrentValue;
-        var paths = options.ResolvePaths();
+        var stamp = ResolvedPathsOptionsStamp.Capture(options);
+        var now = DateTimeOffset.UtcNow;
+
+        var cached = Volatile.Read(ref _cachedHealthEntry);
+        if (cached is not null &&
+            now < cached.ExpiresAtUtc &&
+            TryGetFreshPathsWithoutIo(stamp, out var fastPaths))
+        {
+            var fastWorkspaceKey = GetCurrentHealthWorkspaceKey(options, fastPaths);
+            if (string.Equals(cached.WorkspaceKey, fastWorkspaceKey, StringComparison.OrdinalIgnoreCase))
+            {
+                return cached.Response;
+            }
+        }
+
+        var probe = EnsureHealthProbeStarted(stamp);
+        try
+        {
+            return await probe.ProbeTask.WaitAsync(ColdHealthWaitBudget, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            // Cold-start or workspace-switch wait budget elapsed; return "starting" (or matching warm entry)
+            // while background resolution and snapshot refresh continue.
+        }
+
+        var currentOptions = _optionsMonitor.CurrentValue;
+        var currentStamp = ResolvedPathsOptionsStamp.Capture(currentOptions);
+        cached = Volatile.Read(ref _cachedHealthEntry);
+        if (cached is not null)
+        {
+            if (probe.ResolvedWorkspaceKey is { } resolvedWorkspaceKey &&
+                probe.OptionsStamp == currentStamp)
+            {
+                if (string.Equals(cached.WorkspaceKey, resolvedWorkspaceKey, StringComparison.OrdinalIgnoreCase))
+                {
+                    return cached.Response;
+                }
+            }
+            else if (cached.OptionsStamp == currentStamp)
+            {
+                return cached.Response;
+            }
+        }
+
+        return CreateStartingHealthResponse(currentOptions);
+    }
+
+    private bool TryGetFreshPathsWithoutIo(
+        ResolvedPathsOptionsStamp stamp,
+        [NotNullWhen(true)] out ResolvedDashboardPaths? paths)
+    {
+        if (_pathsProvider is CachedResolvedPathsProvider cachedProvider)
+        {
+            return cachedProvider.TryGetFreshPathsWithoutIo(stamp, out paths);
+        }
+
+        paths = null;
+        return false;
+    }
+
+    private static HealthResponse CreateStartingHealthResponse(DashboardOptions options) =>
+        new(
+            Status: "starting",
+            DotNetVersion: RuntimeInformation.FrameworkDescription,
+            ReadOnly: true,
+            BindAddress: options.BindUrl,
+            GeneratedAtUtc: DateTimeOffset.UtcNow,
+            Sources: new Dictionary<string, SourceHealth>(StringComparer.OrdinalIgnoreCase));
+
+    private InflightHealthProbe EnsureHealthProbeStarted(ResolvedPathsOptionsStamp stamp)
+    {
+        lock (_healthRefreshGate)
+        {
+            if (_inflightHealthProbe is { } existing &&
+                !existing.ProbeTask.IsCompleted &&
+                existing.OptionsStamp == stamp)
+            {
+                return existing;
+            }
+
+            var probe = new InflightHealthProbe(stamp);
+            var probeTask = Task.Run(async () =>
+            {
+                try
+                {
+                    return await ProbeOrRefreshHealthCoreAsync(probe).ConfigureAwait(false);
+                }
+                catch
+                {
+                    return CreateStartingHealthResponse(_optionsMonitor.CurrentValue);
+                }
+                finally
+                {
+                    lock (_healthRefreshGate)
+                    {
+                        if (ReferenceEquals(_inflightHealthProbe, probe))
+                        {
+                            _inflightHealthProbe = null;
+                        }
+                    }
+                }
+            });
+
+            probe.ProbeTask = probeTask;
+            _inflightHealthProbe = probe;
+            return probe;
+        }
+    }
+
+    private async Task<HealthResponse> ProbeOrRefreshHealthCoreAsync(InflightHealthProbe probe)
+    {
+        var options = _optionsMonitor.CurrentValue;
+        var paths = _pathsProvider.GetResolvedPaths();
         var workspaceKey = GetCurrentHealthWorkspaceKey(options, paths);
+        probe.ResolvedWorkspaceKey = workspaceKey;
 
         var cached = Volatile.Read(ref _cachedHealthEntry);
         if (cached is not null &&
@@ -109,14 +244,7 @@ public sealed partial class DashboardSnapshotService
         }
 
         var refreshTask = EnsureBackgroundSnapshotRefreshStarted(workspaceKey);
-        try
-        {
-            await refreshTask.WaitAsync(ColdHealthWaitBudget, cancellationToken).ConfigureAwait(false);
-        }
-        catch (TimeoutException)
-        {
-            // Cold-start or workspace-switch wait budget elapsed; return "starting" while background refresh continues.
-        }
+        await refreshTask.ConfigureAwait(false);
 
         cached = Volatile.Read(ref _cachedHealthEntry);
         if (cached is not null &&
@@ -125,13 +253,7 @@ public sealed partial class DashboardSnapshotService
             return cached.Response;
         }
 
-        return new HealthResponse(
-            Status: "starting",
-            DotNetVersion: RuntimeInformation.FrameworkDescription,
-            ReadOnly: true,
-            BindAddress: options.BindUrl,
-            GeneratedAtUtc: DateTimeOffset.UtcNow,
-            Sources: new Dictionary<string, SourceHealth>(StringComparer.OrdinalIgnoreCase));
+        return CreateStartingHealthResponse(options);
     }
 
     internal void ExpireCachesForTesting()
@@ -142,6 +264,7 @@ public sealed partial class DashboardSnapshotService
             _pipelineCacheExpiresAt = DateTimeOffset.MinValue;
             _localCacheExpiresAt = DateTimeOffset.MinValue;
             ClearWorkspaceCaches();
+            _pathsProvider.Invalidate();
             var existing = Volatile.Read(ref _cachedHealthEntry);
             if (existing is not null)
             {
@@ -154,11 +277,35 @@ public sealed partial class DashboardSnapshotService
         }
     }
 
-    internal Task WaitForInflightHealthRefreshForTestingAsync()
+    internal async Task WaitForInflightHealthRefreshForTestingAsync()
     {
-        lock (_healthRefreshGate)
+        while (true)
         {
-            return _inflightHealthRefresh?.RefreshTask ?? Task.CompletedTask;
+            Task? probeTask;
+            Task? refreshTask;
+            lock (_healthRefreshGate)
+            {
+                probeTask = _inflightHealthProbe?.ProbeTask;
+                refreshTask = _inflightHealthRefresh?.RefreshTask;
+            }
+
+            var pending = new List<Task>(2);
+            if (probeTask is { IsCompleted: false })
+            {
+                pending.Add(probeTask);
+            }
+
+            if (refreshTask is { IsCompleted: false })
+            {
+                pending.Add(refreshTask);
+            }
+
+            if (pending.Count == 0)
+            {
+                return;
+            }
+
+            await Task.WhenAll(pending).ConfigureAwait(false);
         }
     }
 
@@ -252,7 +399,7 @@ public sealed partial class DashboardSnapshotService
         string fileName,
         CancellationToken cancellationToken)
     {
-        var paths = _optionsMonitor.CurrentValue.ResolvePaths();
+        var paths = _pathsProvider.GetResolvedPaths();
         return _governanceProvider.GetRuleDiffAsync(paths, tool, kind, fileName, cancellationToken);
     }
 
@@ -260,7 +407,7 @@ public sealed partial class DashboardSnapshotService
         string scope,
         CancellationToken cancellationToken)
     {
-        var paths = _optionsMonitor.CurrentValue.ResolvePaths();
+        var paths = _pathsProvider.GetResolvedPaths();
         return _configDocsProvider.GetCatalogAsync(paths, scope, cancellationToken);
     }
 
@@ -269,7 +416,7 @@ public sealed partial class DashboardSnapshotService
         string path,
         CancellationToken cancellationToken)
     {
-        var paths = _optionsMonitor.CurrentValue.ResolvePaths();
+        var paths = _pathsProvider.GetResolvedPaths();
         return _configDocsProvider.GetDocumentContentAsync(paths, scope, path, cancellationToken);
     }
 
@@ -331,7 +478,7 @@ public sealed partial class DashboardSnapshotService
         try
         {
             options = _optionsMonitor.CurrentValue;
-            paths = options.ResolvePaths();
+            paths = _pathsProvider.GetResolvedPaths();
             localCacheKey = BuildLocalCacheKey(paths, options);
             observedWorkspaceKey = GetCurrentHealthWorkspaceKey(options, paths);
             observedEpoch = _swarmBusCacheEpoch;
@@ -347,7 +494,7 @@ public sealed partial class DashboardSnapshotService
         try
         {
             var currentOptions = _optionsMonitor.CurrentValue;
-            var currentPaths = currentOptions.ResolvePaths();
+            var currentPaths = _pathsProvider.GetResolvedPaths();
             var currentKey = BuildLocalCacheKey(currentPaths, currentOptions);
             var currentWorkspaceKey = GetCurrentHealthWorkspaceKey(currentOptions, currentPaths);
             var sameWorkspace = string.Equals(currentKey, localCacheKey, StringComparison.OrdinalIgnoreCase)
@@ -387,8 +534,13 @@ public sealed partial class DashboardSnapshotService
 
     public async Task<DashboardSnapshot> GetSnapshotAsync(bool forceRefresh, CancellationToken cancellationToken)
     {
+        if (forceRefresh)
+        {
+            _pathsProvider.Invalidate();
+        }
+
         var options = _optionsMonitor.CurrentValue;
-        var paths = options.ResolvePaths();
+        var paths = _pathsProvider.GetResolvedPaths();
         var workspaceKey = GetCurrentHealthWorkspaceKey(options, paths);
         var now = DateTimeOffset.UtcNow;
 
@@ -500,14 +652,15 @@ public sealed partial class DashboardSnapshotService
                 MultiWorkspace: multiWorkspace);
 
             var currentOptions = _optionsMonitor.CurrentValue;
-            var currentPaths = currentOptions.ResolvePaths();
+            var currentStamp = ResolvedPathsOptionsStamp.Capture(currentOptions);
+            var currentPaths = _pathsProvider.GetResolvedPaths();
             var currentWorkspaceKey = GetCurrentHealthWorkspaceKey(currentOptions, currentPaths);
             if (string.Equals(currentWorkspaceKey, workspaceKey, StringComparison.OrdinalIgnoreCase))
             {
                 var healthExpiresAt = pipelineExpiresAt < localExpiresAt ? pipelineExpiresAt : localExpiresAt;
                 Volatile.Write(
                     ref _cachedHealthEntry,
-                    new CachedHealthEntry(workspaceKey, BuildHealthResponseFromSnapshot(snapshot), healthExpiresAt));
+                    new CachedHealthEntry(currentStamp, workspaceKey, BuildHealthResponseFromSnapshot(snapshot), healthExpiresAt));
             }
         }
         finally

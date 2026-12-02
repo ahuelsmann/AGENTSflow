@@ -803,6 +803,316 @@ public sealed class ApiEndpointsIntegrationTests
         Assert.Equal("swarmbus-fresh-v2", finalHealth.Sources["swarmBus"].Notice);
     }
 
+    [Fact]
+    public async Task HealthLiveEndpoint_ReturnsLiveWithZeroIoEvenWhenPathsAndCommandsAreBlocked()
+    {
+        using var fx = new TempDashboardFixture();
+        await File.WriteAllTextAsync(Path.Combine(fx.AgentsFlowPath, "manifest.md"), "# AGENTSflow\n");
+
+        var initialOptions = new DashboardOptions
+        {
+            BindUrl = "http://127.0.0.1:5179",
+            AgentsFlowRepoPath = fx.AgentsFlowPath,
+            MobaFlowRepoPath = fx.MobaFlowPath,
+            ClaudeHomePath = fx.ClaudeHomePath,
+            CodexHomePath = fx.CodexHomePath,
+            AntigravityHomePath = fx.AntigravityHomePath,
+            GeminiConfigPath = fx.GeminiConfigPath
+        };
+        var stallablePaths = new StallableResolvedPathsProvider(initialOptions);
+        var commandCount = 0;
+        var neverCompletingTcs = new TaskCompletionSource<CommandResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var runner = new AsyncDelegateCommandRunner(async (_, _, ct) =>
+        {
+            Interlocked.Increment(ref commandCount);
+            return await neverCompletingTcs.Task.WaitAsync(ct);
+        });
+
+        await using var factory = new WebApplicationFactory<Program>()
+            .WithWebHostBuilder(builder =>
+            {
+                builder.UseEnvironment("Testing");
+                builder.ConfigureAppConfiguration((_, config) =>
+                {
+                    config.AddInMemoryCollection(new Dictionary<string, string?>
+                    {
+                        ["Dashboard:BindUrl"] = "http://127.0.0.1:5179",
+                        ["Dashboard:AgentsFlowRepoPath"] = fx.AgentsFlowPath,
+                        ["Dashboard:MobaFlowRepoPath"] = fx.MobaFlowPath,
+                        ["Dashboard:ClaudeHomePath"] = fx.ClaudeHomePath,
+                        ["Dashboard:CodexHomePath"] = fx.CodexHomePath,
+                        ["Dashboard:AntigravityHomePath"] = fx.AntigravityHomePath,
+                        ["Dashboard:GeminiConfigPath"] = fx.GeminiConfigPath
+                    });
+                });
+                builder.ConfigureServices(services =>
+                {
+                    services.RemoveAll<IResolvedPathsProvider>();
+                    services.AddSingleton<IResolvedPathsProvider>(stallablePaths);
+                    services.RemoveAll<ICommandRunner>();
+                    services.AddSingleton<ICommandRunner>(runner);
+                });
+            });
+
+        using var client = factory.CreateClient();
+        stallablePaths.ArmStall();
+
+        try
+        {
+            var sw = Stopwatch.StartNew();
+            var liveRes = await client.GetAsync("/api/health/live");
+            sw.Stop();
+
+            Assert.Equal(HttpStatusCode.OK, liveRes.StatusCode);
+            Assert.True(sw.ElapsedMilliseconds < 250, $"Expected /api/health/live < 250ms, actual {sw.ElapsedMilliseconds}ms.");
+            Assert.Equal(0, stallablePaths.CallsWhileArmed);
+            Assert.Equal(0, Volatile.Read(ref commandCount));
+
+            var payload = await liveRes.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+            Assert.Equal("live", payload.GetProperty("status").GetString());
+            Assert.True(payload.GetProperty("readOnly").GetBoolean());
+            Assert.Equal("http://127.0.0.1:5179", payload.GetProperty("bindAddress").GetString());
+
+            using var badHostReq = new HttpRequestMessage(HttpMethod.Get, "/api/health/live");
+            badHostReq.Headers.Host = "evil.example:5179";
+            using var badHostRes = await client.SendAsync(badHostReq);
+            Assert.Equal(HttpStatusCode.Forbidden, badHostRes.StatusCode);
+
+            using var postRes = await client.PostAsJsonAsync("/api/health/live", new { });
+            Assert.Equal(HttpStatusCode.MethodNotAllowed, postRes.StatusCode);
+        }
+        finally
+        {
+            stallablePaths.ReleaseStall();
+            neverCompletingTcs.TrySetResult(new CommandResult(0, "[]", string.Empty));
+        }
+    }
+
+    [Fact]
+    public async Task HealthEndpoint_StalledColdPathResolution_ReturnsStartingWithinColdWaitBudgetAndRecovers()
+    {
+        using var fx = new TempDashboardFixture();
+        await File.WriteAllTextAsync(Path.Combine(fx.AgentsFlowPath, "manifest.md"), "# AGENTSflow\n");
+
+        var initialOptions = new DashboardOptions
+        {
+            BindUrl = "http://127.0.0.1:5179",
+            AgentsFlowRepoPath = fx.AgentsFlowPath,
+            MobaFlowRepoPath = fx.MobaFlowPath,
+            ClaudeHomePath = fx.ClaudeHomePath,
+            CodexHomePath = fx.CodexHomePath,
+            AntigravityHomePath = fx.AntigravityHomePath,
+            GeminiConfigPath = fx.GeminiConfigPath
+        };
+        var stallablePaths = new StallableResolvedPathsProvider(initialOptions);
+
+        var runner = new AsyncDelegateCommandRunner((fileName, args, _) =>
+        {
+            if (fileName == "gh" && (args.Contains("pr") || args.Contains("issue") || args.Contains("run")))
+            {
+                return Task.FromResult(new CommandResult(0, "[]", string.Empty));
+            }
+
+            if (fileName == "git" && args.Contains("worktree"))
+            {
+                return Task.FromResult(new CommandResult(
+                    0,
+                    $"worktree {fx.MobaFlowPath.Replace('\\', '/')}\nHEAD abcdef123456\nbranch refs/heads/main\n",
+                    string.Empty));
+            }
+
+            return Task.FromResult(new CommandResult(1, string.Empty, "missing scope"));
+        });
+
+        await using var factory = new WebApplicationFactory<Program>()
+            .WithWebHostBuilder(builder =>
+            {
+                builder.UseEnvironment("Testing");
+                builder.ConfigureAppConfiguration((_, config) =>
+                {
+                    config.AddInMemoryCollection(new Dictionary<string, string?>
+                    {
+                        ["Dashboard:BindUrl"] = "http://127.0.0.1:5179",
+                        ["Dashboard:AgentsFlowRepoPath"] = fx.AgentsFlowPath,
+                        ["Dashboard:MobaFlowRepoPath"] = fx.MobaFlowPath,
+                        ["Dashboard:ClaudeHomePath"] = fx.ClaudeHomePath,
+                        ["Dashboard:CodexHomePath"] = fx.CodexHomePath,
+                        ["Dashboard:AntigravityHomePath"] = fx.AntigravityHomePath,
+                        ["Dashboard:GeminiConfigPath"] = fx.GeminiConfigPath
+                    });
+                });
+                builder.ConfigureServices(services =>
+                {
+                    services.RemoveAll<IResolvedPathsProvider>();
+                    services.AddSingleton<IResolvedPathsProvider>(stallablePaths);
+                    services.RemoveAll<ICommandRunner>();
+                    services.AddSingleton<ICommandRunner>(runner);
+                });
+            });
+
+        using var client = factory.CreateClient();
+        var snapshotService = factory.Services.GetRequiredService<DashboardSnapshotService>();
+        snapshotService.ColdHealthWaitBudget = TimeSpan.FromMilliseconds(120);
+        stallablePaths.ArmStall();
+
+        try
+        {
+            var sw = Stopwatch.StartNew();
+            var coldRes = await client.GetAsync("/api/health");
+            sw.Stop();
+
+            Assert.Equal(HttpStatusCode.OK, coldRes.StatusCode);
+            Assert.True(sw.ElapsedMilliseconds < 800, $"Expected stalled cold-path /api/health < 800ms, actual {sw.ElapsedMilliseconds}ms.");
+            await stallablePaths.EnteredStall.WaitAsync(TimeSpan.FromSeconds(5));
+
+            var coldHealth = await coldRes.Content.ReadFromJsonAsync<HealthResponse>();
+            Assert.NotNull(coldHealth);
+            Assert.Equal("starting", coldHealth.Status);
+            Assert.True(coldHealth.ReadOnly);
+            Assert.Equal("http://127.0.0.1:5179", coldHealth.BindAddress);
+            Assert.Empty(coldHealth.Sources);
+        }
+        finally
+        {
+            stallablePaths.ReleaseStall();
+            await snapshotService.WaitForInflightHealthRefreshForTestingAsync();
+        }
+
+        var warmRes = await client.GetAsync("/api/health");
+        Assert.Equal(HttpStatusCode.OK, warmRes.StatusCode);
+        var warmHealth = await warmRes.Content.ReadFromJsonAsync<HealthResponse>();
+        Assert.NotNull(warmHealth);
+        Assert.NotEqual("starting", warmHealth.Status);
+        Assert.Contains("pipeline", warmHealth.Sources.Keys);
+        Assert.Contains("monitors", warmHealth.Sources.Keys);
+    }
+
+    [Fact]
+    public async Task CachedResolvedPathsProvider_CachesWithinTtlAndInvalidatesOnConfigOptionsOrExplicitInvalidate()
+    {
+        using var fx = new TempDashboardFixture();
+        var projectAPath = Path.Combine(fx.RootPath, "MyProject");
+        var projectBPath = Path.Combine(fx.RootPath, "AnalyticsHub");
+        Directory.CreateDirectory(projectAPath);
+        Directory.CreateDirectory(projectBPath);
+
+        var starterTemplate = await File.ReadAllTextAsync(Path.Combine(FindWorktreeRoot(), "presets", "starter.swarm.json"));
+        var repoRootForJson = fx.RootPath.Replace('\\', '/');
+        var singleWsJson = starterTemplate
+            .Replace("\r\n", "\n", StringComparison.Ordinal)
+            .Replace("${SWARM_REPOS_ROOT}", repoRootForJson, StringComparison.Ordinal);
+
+        var configDir = Path.Combine(fx.RootPath, "cfg");
+        Directory.CreateDirectory(configDir);
+        var configPath = Path.Combine(configDir, "dynamic.swarm.json");
+        await File.WriteAllTextAsync(configPath, singleWsJson);
+
+        DashboardOptions CreateOpts(string repo) => new()
+        {
+            BindUrl = "http://127.0.0.1:5179",
+            GitHubRepository = repo,
+            SwarmConfigPath = configPath,
+            AgentsFlowRepoPath = fx.AgentsFlowPath,
+            MobaFlowRepoPath = fx.MobaFlowPath,
+            ClaudeHomePath = fx.ClaudeHomePath,
+            CodexHomePath = fx.CodexHomePath,
+            AntigravityHomePath = fx.AntigravityHomePath,
+            GeminiConfigPath = fx.GeminiConfigPath
+        };
+
+        var monitor = new MutableOptionsMonitor<DashboardOptions>(CreateOpts("owner/my-repo"));
+        var clock = new ManualTimeProvider(new DateTimeOffset(2026, 12, 2, 8, 0, 0, TimeSpan.Zero));
+        using var provider = new CachedResolvedPathsProvider(monitor, clock, TimeSpan.FromSeconds(5));
+
+        var first = provider.GetResolvedPaths();
+        clock.Advance(TimeSpan.FromSeconds(4));
+        var second = provider.GetResolvedPaths();
+        Assert.Same(first, second);
+        Assert.Equal(["my-project"], first.Workspaces!.Select(w => w.WorkspaceId));
+
+        // 1. Advancing past 5s TTL recomputes a fresh instance
+        clock.Advance(TimeSpan.FromSeconds(2));
+        var afterTtl = provider.GetResolvedPaths();
+        Assert.NotSame(first, afterTtl);
+
+        // 2. Modifying active swarm config file on disk within TTL invalidates cache immediately
+        var twoWsJson = singleWsJson.Replace(
+            "      \"lowRiskDocPrefixes\": [\n        \"docs/\",\n        \"CHANGELOG.md\"\n      ]\n    }\n  ],",
+            $"      \"lowRiskDocPrefixes\": [\n        \"docs/\",\n        \"CHANGELOG.md\"\n      ]\n    }},\n    {{\n      \"id\": \"analytics-hub\",\n      \"displayName\": \"AnalyticsHub\",\n      \"repoPath\": \"{repoRootForJson}/AnalyticsHub\",\n      \"githubRepository\": \"owner/analytics-hub\",\n      \"githubProjectOwner\": \"owner\",\n      \"githubProjectNumber\": 2,\n      \"codeWipLimit\": 2,\n      \"lowRiskDocPrefixes\": [\n        \"docs/\"\n      ]\n    }}\n  ],",
+            StringComparison.Ordinal);
+        await File.WriteAllTextAsync(configPath, twoWsJson);
+        File.SetLastWriteTimeUtc(configPath, File.GetLastWriteTimeUtc(configPath).AddSeconds(2));
+
+        var afterConfigEdit = provider.GetResolvedPaths();
+        Assert.NotSame(afterTtl, afterConfigEdit);
+        Assert.Equal(["my-project", "analytics-hub"], afterConfigEdit.Workspaces!.Select(w => w.WorkspaceId));
+
+        // 3. Updating DashboardOptions within TTL invalidates cache immediately
+        monitor.Update(CreateOpts("owner/analytics-hub"));
+        var afterOptionsChange = provider.GetResolvedPaths();
+        Assert.NotSame(afterConfigEdit, afterOptionsChange);
+
+        // 4. Explicit Invalidate() within TTL forces recomputation
+        provider.Invalidate();
+        var afterExplicitInvalidate = provider.GetResolvedPaths();
+        Assert.NotSame(afterOptionsChange, afterExplicitInvalidate);
+    }
+
+    private sealed class ManualTimeProvider(DateTimeOffset initialUtcNow) : TimeProvider
+    {
+        private long _utcTicks = initialUtcNow.UtcTicks;
+
+        public override DateTimeOffset GetUtcNow() =>
+            new(Interlocked.Read(ref _utcTicks), TimeSpan.Zero);
+
+        public void Advance(TimeSpan delta) =>
+            Interlocked.Add(ref _utcTicks, delta.Ticks);
+    }
+
+    private sealed class StallableResolvedPathsProvider(DashboardOptions options) : IResolvedPathsProvider
+    {
+        private readonly ResolvedDashboardPaths _baseline = options.ResolvePaths();
+        private TaskCompletionSource _entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private TaskCompletionSource _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private bool _armed;
+        private int _callsWhileArmed;
+
+        public Task EnteredStall => Volatile.Read(ref _entered).Task;
+
+        public int CallsWhileArmed => Volatile.Read(ref _callsWhileArmed);
+
+        public void ArmStall()
+        {
+            Volatile.Write(ref _callsWhileArmed, 0);
+            Volatile.Write(ref _entered, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+            Volatile.Write(ref _release, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+            Volatile.Write(ref _armed, true);
+        }
+
+        public void ReleaseStall()
+        {
+            Volatile.Write(ref _armed, false);
+            Volatile.Read(ref _release).TrySetResult();
+        }
+
+        public ResolvedDashboardPaths GetResolvedPaths()
+        {
+            if (Volatile.Read(ref _armed))
+            {
+                Interlocked.Increment(ref _callsWhileArmed);
+                Volatile.Read(ref _entered).TrySetResult();
+                Volatile.Read(ref _release).Task.GetAwaiter().GetResult();
+            }
+
+            return _baseline;
+        }
+
+        public void Invalidate()
+        {
+        }
+    }
+
     private sealed class ControllableSwarmBusProvider(Func<SwarmBusResponse> factory) : SwarmBusProvider
     {
         public override Task<SwarmBusResponse> GetSwarmBusAsync(
