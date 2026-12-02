@@ -16,5 +16,7 @@ and transactions for concurrent changes, and fence lease-dependent writes agains
 ## Consequences
 
 Clients fail closed when the authoritative bus is unavailable. Legacy data enters through explicit import or migration.
-RF-01 schedules the removal of the legacy Node bus and the move to a typed Core read model in later slices.
+RF-01 Slice 5 removed the legacy Node v1 bus (`bus/mobai-swarm-bus.mjs`). The read-only Claude Code hook resolves
+only `swarm-bus-v2.db` by default and never falls back to the legacy `swarm-bus.db`; explicit environment overrides
+remain available. RF-01 schedules the move to a typed Core read model in a later slice.
 [RF-01 plan](https://github.com/ahuelsmann/AGENTSflow/issues/71)

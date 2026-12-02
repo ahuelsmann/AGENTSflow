@@ -400,3 +400,126 @@ test('Deprecated MOBADEV_* variables and pre-rename workspace ids (mobadev/aiswa
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+function createV2SchemaDb(dbPath) {
+  fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+  const db = new DatabaseSync(dbPath);
+  db.exec(`
+    CREATE TABLE messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      workspace_id TEXT NOT NULL DEFAULT 'default',
+      created_at_utc TEXT NOT NULL,
+      sender TEXT NOT NULL,
+      recipient TEXT NOT NULL,
+      topic TEXT NOT NULL,
+      body TEXT NOT NULL,
+      pr_number INTEGER,
+      issue_number INTEGER,
+      priority TEXT NOT NULL DEFAULT 'normal',
+      reply_to_id INTEGER,
+      status TEXT NOT NULL DEFAULT 'unread',
+      acked_by TEXT,
+      acked_at_utc TEXT
+    );
+    CREATE TABLE locks (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      workspace_id TEXT NOT NULL DEFAULT 'default',
+      agent TEXT NOT NULL,
+      path_pattern TEXT NOT NULL,
+      pr_number INTEGER,
+      claimed_at_utc TEXT NOT NULL,
+      expires_at_utc TEXT NOT NULL
+    );
+  `);
+  return db;
+}
+
+function insertUnread(db, workspaceId, topic) {
+  db.prepare(`
+    INSERT INTO messages (workspace_id, created_at_utc, sender, recipient, topic, body, status)
+    VALUES (?, ?, 'codex', 'claude-opus', ?, ?, 'unread')
+  `).run(workspaceId, new Date().toISOString(), topic, `${topic} body`);
+}
+
+// Blanks every explicit DB override (current and deprecated names) so only the LOCALAPPDATA default applies.
+const NO_DB_OVERRIDES = {
+  AGENTSFLOW_SWARM_BUS_HOOK_DB: '',
+  AGENTSFLOW_SWARM_BUS_V2_DB: '',
+  AGENTSFLOW_SWARM_BUS_DB: '',
+  MOBADEV_SWARM_BUS_HOOK_DB: '',
+  MOBADEV_SWARM_BUS_V2_DB: '',
+  MOBADEV_SWARM_BUS_DB: '',
+  AGENTSFLOW_WORKSPACE_ID: '',
+  MOBADEV_WORKSPACE_ID: ''
+};
+
+test('Default LOCALAPPDATA resolution ignores retired swarm-bus.db in AGENTSflow and MOBAdev until swarm-bus-v2.db exists', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agentsflow-hook-v2only-'));
+  const statePath = path.join(root, 'state', 'claude-hook-state.db');
+  fs.mkdirSync(path.dirname(statePath), { recursive: true });
+  const env = { ...NO_DB_OVERRIDES, LOCALAPPDATA: root };
+  const opened = [];
+  try {
+    for (const folder of ['AGENTSflow', 'MOBAdev']) {
+      const legacyDb = createV2SchemaDb(path.join(root, folder, 'swarm-bus.db'));
+      opened.push(legacyDb);
+      insertUnread(legacyDb, 'default', `legacy-v1-${folder.toLowerCase()}-topic`);
+    }
+
+    const silent = runHook('', statePath, { hook_event_name: 'SessionStart', session_id: 'v2only-sess' }, env);
+    assert.equal(silent.status, 0);
+    assert.equal(silent.stdout.trim(), '', 'legacy swarm-bus.db must never be read by default');
+
+    // A deprecated-folder v2 DB is honored while the current AGENTSflow folder has no swarm-bus-v2.db.
+    const legacyFolderV2 = createV2SchemaDb(path.join(root, 'MOBAdev', 'swarm-bus-v2.db'));
+    opened.push(legacyFolderV2);
+    insertUnread(legacyFolderV2, 'default', 'mobadev-folder-v2-topic');
+    const fromLegacyFolder = runHook('', statePath, { hook_event_name: 'SessionStart', session_id: 'v2only-sess-2' }, env);
+    assert.equal(fromLegacyFolder.status, 0);
+    const legacyFolderCtx = JSON.parse(fromLegacyFolder.stdout.trim()).hookSpecificOutput.additionalContext;
+    assert.match(legacyFolderCtx, /mobadev-folder-v2-topic/);
+    assert.doesNotMatch(legacyFolderCtx, /legacy-v1-/);
+
+    // Once AGENTSflow\swarm-bus-v2.db exists it wins over both legacy files.
+    const currentV2 = createV2SchemaDb(path.join(root, 'AGENTSflow', 'swarm-bus-v2.db'));
+    opened.push(currentV2);
+    insertUnread(currentV2, 'default', 'agentsflow-v2-topic');
+    const fromCurrent = runHook('', statePath, { hook_event_name: 'SessionStart', session_id: 'v2only-sess-3' }, env);
+    assert.equal(fromCurrent.status, 0);
+    const currentCtx = JSON.parse(fromCurrent.stdout.trim()).hookSpecificOutput.additionalContext;
+    assert.match(currentCtx, /agentsflow-v2-topic/);
+    assert.doesNotMatch(currentCtx, /mobadev-folder-v2-topic/);
+    assert.doesNotMatch(currentCtx, /legacy-v1-/);
+  } finally {
+    for (const db of opened) db.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('Nested Civitas worktree cwd resolves the civitas workspace_id', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentsflow-hook-civitas-'));
+  const dbPath = path.join(dir, 'swarm-bus-v2.db');
+  const statePath = path.join(dir, 'claude-hook-state.db');
+  const db = createV2SchemaDb(dbPath);
+  try {
+    insertUnread(db, 'civitas', 'civitas-topic');
+    insertUnread(db, 'agentsflow', 'agentsflow-topic');
+    insertUnread(db, 'mobaflow', 'mobaflow-topic');
+    insertUnread(db, 'default', 'shared-topic');
+
+    const out = runHook(dbPath, statePath, {
+      hook_event_name: 'SessionStart',
+      session_id: 'civitas-sess',
+      cwd: 'C:\\Repo\\ahuelsmann\\Civitas\\artifacts\\worktrees\\feat-civitas-slice'
+    }, { ...NO_DB_OVERRIDES, AGENTSFLOW_SWARM_BUS_V2_DB: dbPath });
+    assert.equal(out.status, 0);
+    const ctx = JSON.parse(out.stdout.trim()).hookSpecificOutput.additionalContext;
+    assert.match(ctx, /civitas-topic/);
+    assert.match(ctx, /shared-topic/);
+    assert.doesNotMatch(ctx, /agentsflow-topic/);
+    assert.doesNotMatch(ctx, /mobaflow-topic/);
+  } finally {
+    db.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

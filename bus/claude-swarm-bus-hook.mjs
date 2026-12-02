@@ -5,7 +5,8 @@
  *
  * Strictly read-only on the Swarm Bus SQLite DB (`AGENTSFLOW_SWARM_BUS_HOOK_DB` /
  * `AGENTSFLOW_SWARM_BUS_V2_DB` / `AGENTSFLOW_SWARM_BUS_DB` (deprecated `MOBADEV_*` names still honored) or
- * `%LOCALAPPDATA%\AGENTSflow\swarm-bus-v2.db` with fallback to an existing `%LOCALAPPDATA%\MOBAdev` data folder):
+ * `%LOCALAPPDATA%\AGENTSflow\swarm-bus-v2.db` with fallback to an existing `%LOCALAPPDATA%\MOBAdev` data folder;
+ * the retired Node v1 `swarm-bus.db` is never used as a default):
  * - `SessionStart` / `UserPromptSubmit`: injects unread messages + active foreign locks (0 bytes when empty).
  * - `PreToolUse` / `PostToolUse`: drains newly arrived unread messages (`id > last_surfaced_id`, ASC order
  *   so bursts > limit never skip messages) with 0 bytes otherwise.
@@ -55,11 +56,9 @@ function resolveDbPath() {
       return path.resolve(candidate);
     }
   }
-  const v2Path = resolveAppDataFile('swarm-bus-v2.db');
-  if (fs.existsSync(v2Path)) {
-    return v2Path;
-  }
-  return resolveAppDataFile('swarm-bus.db');
+  // .NET SwarmBus v2.2 is the single source of truth (ADR 0003, AGENTSflow #71). The retired Node v1
+  // `swarm-bus.db` is never a default target; until `swarm-bus-v2.db` exists the hook stays silent.
+  return resolveAppDataFile('swarm-bus-v2.db');
 }
 
 function resolveStateDbPath() {
@@ -118,6 +117,7 @@ function inferWorkspaceAliases(cwd, envWorkspaceId) {
   const normalized = String(cwd ?? '').replace(/\\/g, '/').toLowerCase();
   const segments = normalized.split('/').filter(Boolean);
   if (segments.includes('mobaflow')) return ['mobaflow', 'default', '*'];
+  if (segments.includes('civitas')) return ['civitas', 'default', '*'];
   if (AGENTSFLOW_ALIASES.some((alias) => segments.includes(alias))) return [...AGENTSFLOW_ALIASES, 'default', '*'];
   if (MONEYFLOW_ALIASES.some((alias) => segments.includes(alias))) return [...MONEYFLOW_ALIASES, 'default', '*'];
 
