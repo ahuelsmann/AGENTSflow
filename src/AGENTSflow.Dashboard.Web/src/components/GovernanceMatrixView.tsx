@@ -5,7 +5,6 @@ import {
   Card,
   MessageBar,
   MessageBarBody,
-  Spinner,
   Table,
   TableBody,
   TableCell,
@@ -14,7 +13,6 @@ import {
   TableRow,
   Text,
   ToggleButton,
-  makeStyles,
   tokens
 } from '@fluentui/react-components';
 import {
@@ -22,12 +20,9 @@ import {
   BranchRequest16Regular,
   CheckmarkCircle16Regular,
   ChevronDown16Regular,
-  ChevronRight16Regular,
-  Prohibited16Regular,
-  Warning16Regular
+  ChevronRight16Regular
 } from '@fluentui/react-icons';
 import { fetchRuleDiff } from '../api/dashboardClient';
-import { getToneStyles } from '../theme/mobaFluentTheme';
 import type {
   AgentSyncItem,
   ConfigDocsScope,
@@ -35,162 +30,10 @@ import type {
   RuleDiffResponse
 } from '../types/dashboard';
 import { GlossaryTooltip } from './GlossaryTooltip';
-import { ModelBadge, ProfileBadge, RoleBadge } from './RoleAndModelIcons';
-
-const useStyles = makeStyles({
-  stack: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '14px'
-  },
-  filterBar: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: '12px',
-    padding: '10px 14px',
-    borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: tokens.colorNeutralBackground1,
-    border: `1px solid ${tokens.colorNeutralStroke2}`
-  },
-  filterGroup: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: '6px'
-  },
-  card: {
-    padding: '16px',
-    gap: '12px',
-    backgroundColor: tokens.colorNeutralBackground1,
-    border: `1px solid ${tokens.colorNeutralStroke2}`
-  },
-  cardHeader: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: '8px'
-  },
-  titleGroup: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '8px',
-    flexWrap: 'wrap'
-  },
-  title: {
-    margin: 0,
-    fontSize: tokens.fontSizeBase400,
-    fontWeight: tokens.fontWeightSemibold,
-    color: tokens.colorNeutralForeground1
-  },
-  tableScroll: {
-    overflowX: 'auto'
-  },
-  split: {
-    display: 'grid',
-    gridTemplateColumns: 'minmax(0, 7fr) minmax(0, 5fr)',
-    gap: '14px',
-    '@media (max-width: 1099px)': {
-      gridTemplateColumns: 'minmax(0, 1fr)'
-    }
-  },
-  skillList: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '8px'
-  },
-  skillRow: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: '8px',
-    padding: '8px 10px',
-    borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: tokens.colorNeutralBackground2,
-    border: `1px solid ${tokens.colorNeutralStroke2}`
-  },
-  emptyState: {
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    justifyContent: 'center',
-    textAlign: 'center',
-    gap: '6px',
-    padding: '24px 16px',
-    color: tokens.colorNeutralForeground2
-  },
-  diffContainer: {
-    margin: '6px 0',
-    borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: tokens.colorNeutralBackground2,
-    border: `1px solid ${tokens.colorNeutralStroke2}`,
-    overflow: 'hidden'
-  },
-  diffHeader: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: '8px',
-    padding: '8px 12px',
-    borderBottom: `1px solid ${tokens.colorNeutralStroke2}`
-  },
-  diffScroll: {
-    maxHeight: '280px',
-    overflowY: 'auto',
-    fontSize: tokens.fontSizeBase200,
-    lineHeight: '20px'
-  },
-  diffLine: {
-    display: 'grid',
-    gridTemplateColumns: '40px 40px 18px minmax(0, 1fr)',
-    gap: '6px',
-    padding: '1px 10px',
-    whiteSpace: 'pre-wrap',
-    wordBreak: 'break-word'
-  },
-  strategyGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-    gap: '10px'
-  },
-  strategyTile: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '4px',
-    padding: '10px 12px',
-    borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: tokens.colorNeutralBackground2,
-    border: `1px solid ${tokens.colorNeutralStroke2}`
-  },
-  tableCell: {
-    paddingTop: '10px',
-    paddingBottom: '10px',
-    verticalAlign: 'top'
-  },
-  wrapPill: {
-    display: 'inline-block',
-    padding: '3px 8px',
-    borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: tokens.colorNeutralBackground2,
-    border: `1px solid ${tokens.colorNeutralStroke2}`,
-    fontSize: tokens.fontSizeBase200,
-    lineHeight: '17px',
-    color: tokens.colorNeutralForeground1,
-    whiteSpace: 'normal',
-    wordBreak: 'break-word',
-    maxWidth: '100%'
-  },
-  riskCellStack: {
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'flex-start',
-    gap: '4px'
-  }
-});
+import { useGovernanceMatrixStyles } from './governanceMatrixStyles';
+import { GovernanceProfilesAndRolesSection } from './GovernanceProfilesAndRolesSection';
+import { RuleDiffPreview, SyncBadge } from './GovernanceRuleDiffPreview';
+import { ProfileBadge, RoleBadge } from './RoleAndModelIcons';
 
 interface GovernanceMatrixViewProps {
   governance: GovernanceResponse;
@@ -234,7 +77,7 @@ export function GovernanceMatrixView({
   isDark,
   onOpenDoc
 }: GovernanceMatrixViewProps) {
-  const styles = useStyles();
+  const styles = useGovernanceMatrixStyles();
   const [profileFilter, setProfileFilter] = useState<string>('ALL');
   const [riskFilter, setRiskFilter] = useState<string>('ALL');
 
@@ -545,289 +388,14 @@ export function GovernanceMatrixView({
         )}
       </Card>
 
-      {/* Capability Profiles (P1-P4) & Model Mapping */}
-      <Card
-        className={styles.card}
-        appearance="filled"
-        aria-label="Capability Profiles and Model Mapping"
-      >
-        <div className={styles.cardHeader}>
-          <h2 className={styles.title}>Capability Profiles (P1–P4) &amp; Model Mapping</h2>
-        </div>
-
-        <div className={styles.tableScroll}>
-          <Table size="small" aria-label="Capability profiles table">
-            <TableHeader>
-              <TableRow>
-                <TableHeaderCell style={{ width: '10%' }}>Profile</TableHeaderCell>
-                <TableHeaderCell style={{ width: '22%' }}>Name</TableHeaderCell>
-                <TableHeaderCell style={{ width: '30%' }}>Active Models &amp; Clients</TableHeaderCell>
-                <TableHeaderCell style={{ width: '38%' }}>Strengths &amp; Typical Assignments</TableHeaderCell>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {governance.profiles.map((p) => (
-                <TableRow key={p.profile}>
-                  <TableCell className={styles.tableCell}>
-                    <GlossaryTooltip term={p.profile} showIcon>
-                      <ProfileBadge profile={p.profile} isDark={isDark} />
-                    </GlossaryTooltip>
-                  </TableCell>
-                  <TableCell className={styles.tableCell}>
-                    <Text weight="semibold">{p.name}</Text>
-                  </TableCell>
-                  <TableCell className={styles.tableCell}>
-                    <ModelBadge model={p.models} isDark={isDark} mono wrap />
-                  </TableCell>
-                  <TableCell className={styles.tableCell}>{p.strengths}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      </Card>
-
-      {/* Bottom Split: Roles vs. Risk Classes + Skills */}
-      <div className={styles.split}>
-        <Card className={styles.card} appearance="filled" aria-label="Roles and Responsibilities">
-          <div className={styles.cardHeader}>
-            <h2 className={styles.title}>Roles &amp; Responsibilities</h2>
-          </div>
-
-          <div className={styles.tableScroll}>
-            <Table size="small" aria-label="Roles matrix table">
-              <TableHeader>
-                <TableRow>
-                  <TableHeaderCell style={{ width: '26%' }}>Role</TableHeaderCell>
-                  <TableHeaderCell style={{ width: '22%' }}>Profile</TableHeaderCell>
-                  <TableHeaderCell style={{ width: '52%' }}>Responsibility</TableHeaderCell>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredRoles.map((role) => (
-                  <TableRow key={role.role}>
-                    <TableCell className={styles.tableCell}>
-                      <RoleBadge role={role.role} isDark={isDark} compact />
-                    </TableCell>
-                    <TableCell className={styles.tableCell}>
-                      <span className={styles.wrapPill}>{role.profiles}</span>
-                    </TableCell>
-                    <TableCell className={styles.tableCell}>{role.responsibility}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </Card>
-
-        <div className={styles.stack}>
-          <Card className={styles.card} appearance="filled" aria-label="Risk Classes H M L">
-            <div className={styles.cardHeader}>
-              <h2 className={styles.title}>Risk Classes (H / M / L)</h2>
-            </div>
-
-            <div className={styles.tableScroll}>
-              <Table size="small" aria-label="Risk classes table">
-                <TableHeader>
-                  <TableRow>
-                    <TableHeaderCell>Class</TableHeaderCell>
-                    <TableHeaderCell>Domain &amp; Repo Scope</TableHeaderCell>
-                    <TableHeaderCell>Team &amp; Review Rule</TableHeaderCell>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredRiskClasses.map((rc) => (
-                    <TableRow key={rc.code}>
-                      <TableCell className={styles.tableCell}>
-                        <div className={styles.riskCellStack}>
-                          <GlossaryTooltip term={rc.code} showIcon>
-                            <Badge
-                              appearance="outline"
-                              color={
-                                rc.code === 'H'
-                                  ? 'danger'
-                                  : rc.code === 'M'
-                                    ? 'warning'
-                                    : 'success'
-                              }
-                              shape="rounded"
-                            >
-                              Class {rc.code}
-                            </Badge>
-                          </GlossaryTooltip>
-                          <Text size={200} style={{ color: tokens.colorNeutralForeground2 }}>
-                            {rc.name}
-                          </Text>
-                        </div>
-                      </TableCell>
-                      <TableCell className={styles.tableCell}>{rc.areas}</TableCell>
-                      <TableCell className={styles.tableCell}>{rc.requiredDiversity}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          </Card>
-
-          <Card className={styles.card} appearance="filled" aria-label="Versioned Skills in AGENTSflow">
-            <div className={styles.cardHeader}>
-              <h2 className={styles.title}>Skills ({governance.skills.length})</h2>
-            </div>
-
-            <div className={styles.skillList}>
-              {governance.skills.map((skill) => (
-                <div key={skill.name} className={styles.skillRow}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-                    <Text weight="semibold" size={200}>
-                      {skill.name}
-                    </Text>
-                    <Text size={200} style={{ color: tokens.colorNeutralForeground2 }}>
-                      {skill.description}
-                    </Text>
-                  </div>
-                  <span className={`${styles.wrapPill} mono`}>{skill.relativePath}</span>
-                </div>
-              ))}
-            </div>
-          </Card>
-        </div>
-      </div>
-
+      <GovernanceProfilesAndRolesSection
+        profiles={governance.profiles}
+        filteredRoles={filteredRoles}
+        filteredRiskClasses={filteredRiskClasses}
+        skills={governance.skills}
+        isDark={isDark}
+        styles={styles}
+      />
     </div>
   );
-}
-
-function RuleDiffPreview({
-  diff,
-  loading,
-  error,
-  isDark,
-  styles
-}: {
-  diff?: RuleDiffResponse;
-  loading: boolean;
-  error?: string;
-  isDark: boolean;
-  styles: ReturnType<typeof useStyles>;
-}) {
-  const greenStyles = getToneStyles('green', isDark);
-  const redStyles = getToneStyles('red', isDark);
-
-  if (loading) {
-    return (
-      <div style={{ padding: '12px' }}>
-        <Spinner size="small" label="Loading read-only diff…" />
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <MessageBar intent="error" style={{ margin: '6px 0' }}>
-        <MessageBarBody>{error}</MessageBarBody>
-      </MessageBar>
-    );
-  }
-
-  if (!diff) {
-    return null;
-  }
-
-  return (
-    <div className={styles.diffContainer} aria-label={`Read-only diff for ${diff.fileName}`}>
-      <div className={styles.diffHeader}>
-        <Text size={200} weight="semibold">
-          Target (AGENTSflow) vs. Actual (Local)
-        </Text>
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <Badge appearance="tint" color="success" shape="rounded" size="small" className="tabular">
-            +{diff.addedLines} added
-          </Badge>
-          <Badge appearance="tint" color="danger" shape="rounded" size="small" className="tabular">
-            -{diff.removedLines} removed
-          </Badge>
-          {diff.truncated && (
-            <Badge appearance="outline" color="subtle" shape="rounded" size="small">
-              Truncated
-            </Badge>
-          )}
-        </div>
-      </div>
-
-      {diff.lines.length === 0 ? (
-        <div style={{ padding: '10px 12px', color: tokens.colorNeutralForeground2 }}>
-          No textual line differences detected.
-        </div>
-      ) : (
-        <div className={`${styles.diffScroll} mono`}>
-          {diff.lines.map((line, index) => {
-            const bg =
-              line.kind === 'added'
-                ? greenStyles.bg
-                : line.kind === 'removed'
-                  ? redStyles.bg
-                  : line.kind === 'hunk'
-                    ? tokens.colorNeutralBackground3
-                    : 'transparent';
-            const marker =
-              line.kind === 'added'
-                ? '+'
-                : line.kind === 'removed'
-                  ? '-'
-                  : line.kind === 'hunk'
-                    ? '@@'
-                    : ' ';
-            const fg =
-              line.kind === 'added'
-                ? greenStyles.fg
-                : line.kind === 'removed'
-                  ? redStyles.fg
-                  : line.kind === 'hunk'
-                    ? tokens.colorNeutralForeground2
-                    : tokens.colorNeutralForeground1;
-
-            return (
-              <div
-                key={`dl-${index}`}
-                className={styles.diffLine}
-                style={{ backgroundColor: bg, color: fg }}
-              >
-                <span className="tabular" style={{ color: tokens.colorNeutralForeground3 }}>
-                  {line.targetLineNumber ?? ''}
-                </span>
-                <span className="tabular" style={{ color: tokens.colorNeutralForeground3 }}>
-                  {line.actualLineNumber ?? ''}
-                </span>
-                <span>{marker}</span>
-                <span>{line.text}</span>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function SyncBadge({ status }: { status: string }) {
-  switch (status) {
-    case 'synced':
-      return (
-        <Badge appearance="tint" color="success" shape="rounded" icon={<CheckmarkCircle16Regular />}>
-          In Sync
-        </Badge>
-      );
-    case 'drift':
-      return (
-        <Badge appearance="tint" color="warning" shape="rounded" icon={<Warning16Regular />}>
-          Drift Detected
-        </Badge>
-      );
-    default:
-      return (
-        <Badge appearance="tint" color="subtle" shape="rounded" icon={<Prohibited16Regular />}>
-          Missing Source
-        </Badge>
-      );
-  }
 }

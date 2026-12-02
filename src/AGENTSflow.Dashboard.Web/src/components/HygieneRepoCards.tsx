@@ -1,0 +1,332 @@
+import { useState } from 'react';
+import {
+  Badge,
+  Button,
+  Card,
+  MessageBar,
+  MessageBarBody,
+  Text,
+  tokens
+} from '@fluentui/react-components';
+import {
+  ArrowRight16Regular,
+  BranchFork16Regular,
+  CheckmarkCircle16Regular,
+  ChevronDown16Regular,
+  ChevronUp16Regular,
+  Folder16Regular,
+  Warning16Regular
+} from '@fluentui/react-icons';
+import type { HygieneResponse } from '../types/dashboard';
+import { GlossaryTooltip } from './GlossaryTooltip';
+import { ContextChip } from './shared/ContextChip';
+import type { ProjectScopeInfo } from './shared/projectScope';
+
+export interface HygieneCardStyles {
+  card: string;
+  header: string;
+  titleGroup: string;
+  title: string;
+  summaryGrid: string;
+  statTile: string;
+  statValue: string;
+  statLabel: string;
+  list: string;
+  row: string;
+  rowMain: string;
+  rowTitle: string;
+  rowSub: string;
+}
+
+interface HygieneRepoCardsProps {
+  hygiene: HygieneResponse;
+  scope?: ProjectScopeInfo;
+  styles: HygieneCardStyles;
+}
+
+const MAX_COLLAPSED_STALE_WORKTREES = 3;
+const MAX_COLLAPSED_STALE_BRANCHES = 4;
+const SAFE_PRUNE_COMMAND =
+  'pwsh -NoProfile -File ./scripts/Invoke-RepoHygiene.ps1';
+
+export function HygieneRepoCards({ hygiene, scope, styles }: HygieneRepoCardsProps) {
+  const scopeText = scope?.label ?? 'MOBAflow';
+  const worktreesLabel = `Git Worktrees ${scopeText}`;
+  const branchesLabel = scope
+    ? `Branch Hygiene ${scope.label}`
+    : 'Branch Hygiene MOBAflow and AGENTSflow';
+  const onlyMainCopy =
+    scope && scope.id !== 'all'
+      ? `Only main branches present in ${scope.label}.`
+      : 'Only main branches present across MOBAflow, MONEYflow, and AGENTSflow.';
+
+  const [showAllStale, setShowAllStale] = useState(false);
+  const [showAllBranches, setShowAllBranches] = useState(false);
+  const [copiedPruneCmd, setCopiedPruneCmd] = useState(false);
+
+  const handleCopyPruneCommand = () => {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(SAFE_PRUNE_COMMAND);
+    }
+    setCopiedPruneCmd(true);
+    window.setTimeout(() => setCopiedPruneCmd(false), 2000);
+  };
+
+  const staleWorktrees = hygiene.worktrees.filter((w) => w.status === 'stale' && !w.isDirty);
+  const dirtyPreservedWorktrees = hygiene.worktrees.filter(
+    (w) => w.status === 'stale' && Boolean(w.isDirty)
+  );
+  const otherWorktrees = hygiene.worktrees.filter((w) => w.status !== 'stale');
+  const canCollapseStale = staleWorktrees.length > MAX_COLLAPSED_STALE_WORKTREES;
+  const visibleStaleWorktrees =
+    canCollapseStale && !showAllStale
+      ? staleWorktrees.slice(0, MAX_COLLAPSED_STALE_WORKTREES)
+      : staleWorktrees;
+  const visibleWorktrees = [...visibleStaleWorktrees, ...dirtyPreservedWorktrees, ...otherWorktrees];
+
+  const allBranches = hygiene.branches ?? [];
+  const staleBranches = allBranches.filter((b) => b.status === 'stale');
+  const activeBranches = allBranches.filter((b) => b.status !== 'stale');
+  const staleLocalCount =
+    hygiene.staleLocalBranchCount ??
+    staleBranches.filter((b) => b.scope === 'local').length;
+  const staleRemoteCount =
+    hygiene.staleRemoteBranchCount ??
+    staleBranches.filter((b) => b.scope === 'remote').length;
+  const staleBranchTotal = staleLocalCount + staleRemoteCount;
+  const canCollapseBranches = staleBranches.length > MAX_COLLAPSED_STALE_BRANCHES;
+  const visibleStaleBranches =
+    canCollapseBranches && !showAllBranches
+      ? staleBranches.slice(0, MAX_COLLAPSED_STALE_BRANCHES)
+      : staleBranches;
+  const visibleBranches = [...visibleStaleBranches, ...activeBranches];
+
+  return (
+    <>
+      {/* Git Worktrees (scoped) */}
+      <Card
+        id="section-worktrees"
+        tabIndex={-1}
+        className={styles.card}
+        appearance="filled"
+        aria-label={worktreesLabel}
+      >
+        <div className={styles.header}>
+          <div className={styles.titleGroup}>
+            <Folder16Regular aria-hidden="true" />
+            <h2 className={styles.title}>Git Worktrees · {scopeText}</h2>
+            <GlossaryTooltip term="Worktree" iconOnly />
+          </div>
+
+          {hygiene.staleWorktreeCount > 0 ? (
+            <Badge appearance="tint" color="warning" shape="rounded" icon={<Warning16Regular />}>
+              <span className="tabular">{hygiene.staleWorktreeCount} Stale</span>
+            </Badge>
+          ) : (
+            <Badge appearance="tint" color="success" shape="rounded">
+              <span className="tabular">{hygiene.worktrees.length} Clean</span>
+            </Badge>
+          )}
+        </div>
+
+        {hygiene.source.status !== 'ok' && hygiene.source.notice && (
+          <MessageBar intent="warning" layout="multiline">
+            <MessageBarBody>{hygiene.source.notice}</MessageBarBody>
+          </MessageBar>
+        )}
+
+        <div className={styles.list}>
+          {visibleWorktrees.map((wt) => (
+            <div
+              key={`${wt.workspaceId ?? 'default'}-${wt.folderName}-${wt.branch}`}
+              className={styles.row}
+            >
+              <div className={styles.rowMain}>
+                <Text
+                  weight="semibold"
+                  size={200}
+                  className={`${styles.rowTitle} mono`}
+                  title={wt.branch}
+                >
+                  {wt.projectDisplayName && (
+                    <ContextChip appearance="tint" size="small">
+                      {wt.projectDisplayName}
+                    </ContextChip>
+                  )}{' '}
+                  {wt.branch}
+                </Text>
+                <span className={`${styles.rowSub} mono`} title={wt.folderName}>
+                  {wt.folderName} · {wt.headShort}
+                </span>
+              </div>
+
+              {wt.status === 'stale' && wt.isDirty && (
+                <Badge appearance="tint" color="warning" shape="rounded">
+                  Dirty · Preserved
+                </Badge>
+              )}
+              {wt.status === 'stale' && !wt.isDirty && (
+                <Badge appearance="tint" color="warning" shape="rounded" icon={<Warning16Regular />}>
+                  Stale / Merged
+                </Badge>
+              )}
+              {wt.status === 'active' && (
+                <Badge appearance="outline" color="subtle" shape="rounded">
+                  <span className="tabular">
+                    Active{wt.linkedPrNumber ? ` (#${wt.linkedPrNumber})` : ''}
+                  </span>
+                </Badge>
+              )}
+              {wt.status === 'main' && (
+                <Badge appearance="tint" color="success" shape="rounded">
+                  Main
+                </Badge>
+              )}
+            </div>
+          ))}
+        </div>
+
+        {(canCollapseStale || hygiene.staleWorktreeCount > 0 || staleBranchTotal > 0) && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            {canCollapseStale && (
+              <Button
+                size="small"
+                appearance="subtle"
+                icon={showAllStale ? <ChevronUp16Regular /> : <ChevronDown16Regular />}
+                iconPosition="after"
+                onClick={() => setShowAllStale((prev) => !prev)}
+                style={{ justifyContent: 'space-between' }}
+              >
+                {showAllStale
+                  ? 'Show fewer stale worktrees'
+                  : `Show all ${staleWorktrees.length} stale worktrees`}
+              </Button>
+            )}
+            {(hygiene.staleWorktreeCount > 0 || staleBranchTotal > 0) && (
+              <Button
+                size="small"
+                appearance="subtle"
+                icon={copiedPruneCmd ? <CheckmarkCircle16Regular /> : <ArrowRight16Regular />}
+                iconPosition="after"
+                onClick={handleCopyPruneCommand}
+                title={SAFE_PRUNE_COMMAND}
+                style={{ justifyContent: 'space-between' }}
+              >
+                {copiedPruneCmd ? 'Copied!' : 'Copy Safe Prune Cmd'}
+              </Button>
+            )}
+          </div>
+        )}
+      </Card>
+
+      {/* Branch Hygiene (scoped) */}
+      <Card
+        id="section-branches"
+        tabIndex={-1}
+        className={styles.card}
+        appearance="filled"
+        aria-label={branchesLabel}
+      >
+        <div className={styles.header}>
+          <div className={styles.titleGroup}>
+            <BranchFork16Regular aria-hidden="true" />
+            <h2 className={styles.title}>Branch Hygiene · {scope?.label ?? 'All Projects'}</h2>
+            <GlossaryTooltip term="Branch Hygiene" iconOnly />
+          </div>
+
+          {staleBranchTotal > 0 ? (
+            <Badge appearance="tint" color="warning" shape="rounded" icon={<Warning16Regular />}>
+              <span className="tabular">{staleBranchTotal} Stale</span>
+            </Badge>
+          ) : (
+            <Badge appearance="tint" color="success" shape="rounded">
+              Clean
+            </Badge>
+          )}
+        </div>
+
+        <div className={styles.summaryGrid}>
+          <div className={styles.statTile}>
+            <span className={`${styles.statValue} tabular`}>{staleLocalCount}</span>
+            <span className={styles.statLabel}>Local Stale</span>
+          </div>
+          <div className={styles.statTile}>
+            <span className={`${styles.statValue} tabular`}>{staleRemoteCount}</span>
+            <span className={styles.statLabel}>Remote Stale</span>
+          </div>
+          <div className={styles.statTile}>
+            <span className={`${styles.statValue} tabular`}>{activeBranches.length}</span>
+            <span className={styles.statLabel}>Active</span>
+          </div>
+        </div>
+
+        {visibleBranches.length === 0 ? (
+          <Text size={200} style={{ color: tokens.colorNeutralForeground2 }}>
+            {onlyMainCopy}
+          </Text>
+        ) : (
+          <div className={styles.list}>
+            {visibleBranches.map((branch) => (
+              <div
+                key={`${branch.workspaceId ?? 'default'}-${branch.repository}-${branch.scope}-${branch.name}`}
+                className={styles.row}
+              >
+                <div className={styles.rowMain}>
+                  <Text
+                    weight="semibold"
+                    size={200}
+                    className={`${styles.rowTitle} mono`}
+                    title={branch.name}
+                  >
+                    {branch.projectDisplayName && (
+                      <ContextChip appearance="tint" size="small">
+                        {branch.projectDisplayName}
+                      </ContextChip>
+                    )}{' '}
+                    {branch.name}
+                  </Text>
+                  <span className={styles.rowSub}>
+                    {branch.repository} · {branch.scope}
+                    {branch.upstreamGone ? ' · upstream gone' : ''}
+                  </span>
+                </div>
+
+                {branch.status === 'stale' ? (
+                  <Badge
+                    appearance="tint"
+                    color="warning"
+                    shape="rounded"
+                    icon={<Warning16Regular />}
+                  >
+                    Stale
+                  </Badge>
+                ) : (
+                  <Badge appearance="outline" color="subtle" shape="rounded">
+                    <span className="tabular">
+                      Active{branch.linkedPrNumber ? ` (#${branch.linkedPrNumber})` : ''}
+                    </span>
+                  </Badge>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {canCollapseBranches && (
+          <Button
+            size="small"
+            appearance="subtle"
+            icon={showAllBranches ? <ChevronUp16Regular /> : <ChevronDown16Regular />}
+            iconPosition="after"
+            onClick={() => setShowAllBranches((prev) => !prev)}
+            style={{ justifyContent: 'space-between' }}
+          >
+            {showAllBranches
+              ? 'Show fewer stale branches'
+              : `Show all ${staleBranches.length} stale branches`}
+          </Button>
+        )}
+      </Card>
+    </>
+  );
+}
