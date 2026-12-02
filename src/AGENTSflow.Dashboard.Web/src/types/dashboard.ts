@@ -291,6 +291,7 @@ export interface DashboardSnapshot {
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type DashboardTab =
   | 'live'
+  | 'flowdeck'
   | 'communication'
   | 'hygiene'
   | 'architecture'

@@ -5,6 +5,7 @@ import {
 import { ArrowUp16Regular } from '@fluentui/react-icons';
 import { ArchitectureDiagramsView } from './components/ArchitectureDiagramsView';
 import { ConfigDocsView } from './components/ConfigDocsView';
+import { FlowDeckView } from './components/flowdeck/FlowDeckView';
 import { GovernanceMatrixView } from './components/GovernanceMatrixView';
 import { HygieneAndSyncPanel } from './components/HygieneAndSyncPanel';
 import { MainLandingTickerCard } from './components/MainLandingTickerCard';
@@ -227,6 +228,16 @@ export function App() {
                 </Link>
               </div>
             </>
+          )}
+
+          {snapshot && activeTab === 'flowdeck' && (
+            <FlowDeckView
+              snapshot={snapshot}
+              selectedWorkspace={selectedWorkspace}
+              scope={scope}
+              nowMs={nowMs}
+              isDark={isDark}
+            />
           )}
 
           {snapshot && activeTab === 'communication' && (

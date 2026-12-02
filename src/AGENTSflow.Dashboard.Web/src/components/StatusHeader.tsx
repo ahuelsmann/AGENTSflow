@@ -2,12 +2,9 @@ import { useState } from 'react';
 import {
   Badge,
   Button,
-  CounterBadge,
   Popover,
   PopoverSurface,
   PopoverTrigger,
-  Tab,
-  TabList,
   Text,
   ToggleButton,
   makeStyles,
@@ -28,6 +25,7 @@ import { formatAbsoluteEn, formatRelativeTimeEn } from '../api/dashboardClient';
 import type { DashboardTab, ThemePreference, WarningBreakdown, WorkspaceScope } from '../types/dashboard';
 import { ColorLegendPopover } from './ColorLegendPopover';
 import { GlossaryTooltip } from './GlossaryTooltip';
+import { StatusHeaderTabs } from './StatusHeaderTabs';
 import { ContextChip } from './shared/ContextChip';
 import { PROJECT_SCOPE_OPTIONS } from './shared/projectScope';
 
@@ -87,11 +85,6 @@ const useStyles = makeStyles({
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: '10px'
-  },
-  tabRow: {
-    display: 'flex',
-    alignItems: 'center',
-    overflowX: 'auto'
   },
   popoverContent: {
     display: 'flex',
@@ -418,40 +411,13 @@ export function StatusHeader({
           </div>
         )}
 
-        <nav className={styles.tabRow} aria-label="Dashboard views">
-          <TabList
-            selectedValue={activeTab}
-            onTabSelect={(_, data) => onTabChange(data.value as DashboardTab)}
-          >
-            <Tab value="live">Live Operations</Tab>
-            <Tab value="communication">
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <span>Communication</span>
-                {communicationUnreadCount > 0 && (
-                  <CounterBadge count={communicationUnreadCount} color="informative" size="small" />
-                )}
-              </span>
-            </Tab>
-            <Tab value="hygiene">
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <span>Hygiene</span>
-                {hygieneWarningCount > 0 && (
-                  <CounterBadge count={hygieneWarningCount} color="important" size="small" />
-                )}
-              </span>
-            </Tab>
-            <Tab value="architecture">Architecture</Tab>
-            <Tab value="matrix">
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <span>Matrix &amp; Rules</span>
-                {driftBadgeCount > 0 && (
-                  <CounterBadge count={driftBadgeCount} color="important" size="small" />
-                )}
-              </span>
-            </Tab>
-            <Tab value="agentsflow-docs">Configuration</Tab>
-          </TabList>
-        </nav>
+        <StatusHeaderTabs
+          activeTab={activeTab}
+          onTabChange={onTabChange}
+          communicationUnreadCount={communicationUnreadCount}
+          hygieneWarningCount={hygieneWarningCount}
+          driftBadgeCount={driftBadgeCount}
+        />
       </div>
     </header>
   );
