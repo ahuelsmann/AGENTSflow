@@ -7,7 +7,7 @@ using AGENTSflow.SwarmBus.Core.Contracts;
 namespace AGENTSflow.Dashboard.Api.Services;
 
 /// <summary>
-/// Multi-project (<c>workspace=all|mobaflow|moneyflow|agentsflow</c>) views over the pipeline and hygiene sources.
+/// Multi-project (<c>workspace=all|&lt;configured-workspace-id&gt;</c>) views over the pipeline and hygiene sources.
 /// Requests without a workspace keep the original single-project behavior untouched.
 /// </summary>
 public sealed partial class DashboardSnapshotService

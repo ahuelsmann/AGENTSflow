@@ -383,7 +383,7 @@ public sealed class DashboardOptions
             SwarmBusDbPath,
             defaultBusDb);
 
-        return new ResolvedDashboardPaths(
+        var basePaths = new ResolvedDashboardPaths(
             agentsFlowPath,
             mobaFlowPath,
             claudeHome,
@@ -392,6 +392,16 @@ public sealed class DashboardOptions
             geminiConfig,
             staticWebRoot,
             swarmBusDbPath);
+
+        var resolvedWorkspaces = Providers.MultiWorkspaceProvider.ResolveWorkspaces(this, basePaths)
+            .Select(static ws => new ResolvedWorkspaceInfo(
+                WorkspaceIdAliases.Normalize(ws.WorkspaceId),
+                ws.DisplayName,
+                ws.RepoPath,
+                ws.GitHubRepository))
+            .ToList();
+
+        return basePaths with { Workspaces = resolvedWorkspaces };
     }
 
     private static string ResolveOrDefault(string configuredPath, string fallbackPath)
@@ -580,6 +590,15 @@ public sealed class DashboardOptions
 }
 
 /// <summary>
+/// Resolved metadata and filesystem checkout path for an individual configured workspace.
+/// </summary>
+public sealed record ResolvedWorkspaceInfo(
+    string WorkspaceId,
+    string DisplayName,
+    string RepoPath,
+    string GitHubRepository);
+
+/// <summary>
 /// Resolved effective filesystem paths for the dashboard providers.
 /// </summary>
 public sealed record ResolvedDashboardPaths(
@@ -590,4 +609,5 @@ public sealed record ResolvedDashboardPaths(
     string AntigravityHomePath,
     string GeminiConfigPath,
     string StaticWebRootPath,
-    string SwarmBusDbPath = "");
+    string SwarmBusDbPath = "",
+    IReadOnlyList<ResolvedWorkspaceInfo>? Workspaces = null);

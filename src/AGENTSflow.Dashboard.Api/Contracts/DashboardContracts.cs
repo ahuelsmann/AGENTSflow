@@ -285,7 +285,8 @@ public sealed record ConfigDocsCatalogResponse(
     string Scope,
     string Repository,
     IReadOnlyList<ConfigDocItem> Files,
-    SourceHealth Source);
+    SourceHealth Source,
+    IReadOnlyList<string>? AvailableScopes = null);
 
 public sealed record ConfigDocContentResponse(
     string Scope,

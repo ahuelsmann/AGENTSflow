@@ -238,6 +238,97 @@ public sealed class MultiProjectWorkspaceQueryTests
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    [Fact]
+    public async Task StarterConfigAndCustomWorkspaces_SurfaceDynamicallyInSnapshotAndDocsEndpoints()
+    {
+        using var fx = new TempDashboardFixture();
+        var myProjectPath = Path.Combine(fx.RootPath, "MyProject");
+        var analyticsPath = Path.Combine(fx.RootPath, "AnalyticsHub");
+        Directory.CreateDirectory(myProjectPath);
+        Directory.CreateDirectory(analyticsPath);
+
+        await File.WriteAllTextAsync(Path.Combine(myProjectPath, "AGENTS.md"), "# MyProject Agents\n");
+        var adrDir = Path.Combine(myProjectPath, "docs", "adr");
+        Directory.CreateDirectory(adrDir);
+        await File.WriteAllTextAsync(Path.Combine(adrDir, "0001-starter.md"), "# Starter ADR\n");
+
+        var starterPath = Path.Combine(FindWorktreeRoot(), "presets", "starter.swarm.json");
+        var repoRootForJson = fx.RootPath.Replace('\\', '/');
+        var starterJson = File.ReadAllText(starterPath)
+            .Replace("\r\n", "\n", StringComparison.Ordinal)
+            .Replace("${SWARM_REPOS_ROOT}", repoRootForJson, StringComparison.Ordinal)
+            .Replace(
+                "      \"lowRiskDocPrefixes\": [\n        \"docs/\",\n        \"CHANGELOG.md\"\n      ]\n    }\n  ],",
+                $"      \"lowRiskDocPrefixes\": [\n        \"docs/\",\n        \"CHANGELOG.md\"\n      ]\n    }},\n    {{\n      \"id\": \"analytics-hub\",\n      \"displayName\": \"AnalyticsHub\",\n      \"repoPath\": \"{repoRootForJson}/AnalyticsHub\",\n      \"githubRepository\": \"owner/analytics-hub\",\n      \"githubProjectOwner\": \"owner\",\n      \"githubProjectNumber\": 2,\n      \"codeWipLimit\": 2,\n      \"lowRiskDocPrefixes\": [\n        \"docs/\"\n      ]\n    }}\n  ],",
+                StringComparison.Ordinal);
+
+        var configDir = Path.Combine(fx.RootPath, "cfg");
+        Directory.CreateDirectory(configDir);
+        var configPath = Path.Combine(configDir, "custom.swarm.json");
+        await File.WriteAllTextAsync(configPath, starterJson);
+
+        var runner = new PipelineAndWorktreeProviderTests.FakeCommandRunner((fileName, args) =>
+        {
+            if (fileName == "gh" && (args.Contains("pr") || args.Contains("issue") || args.Contains("run")))
+            {
+                return new CommandResult(0, "[]", string.Empty);
+            }
+
+            if (fileName == "git" && args.Contains("worktree"))
+            {
+                var dashC = args.ToList().IndexOf("-C");
+                var repoPath = dashC >= 0 ? args[dashC + 1].Replace('\\', '/') : string.Empty;
+                return new CommandResult(0, $"worktree {repoPath}\nHEAD aaaaaaaaaaaa\nbranch refs/heads/main\n", string.Empty);
+            }
+
+            return new CommandResult(1, string.Empty, "missing scope");
+        });
+
+        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Testing");
+            builder.ConfigureAppConfiguration((_, config) =>
+            {
+                config.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["Dashboard:SwarmConfigPath"] = configPath,
+                    ["Dashboard:AgentsFlowRepoPath"] = fx.AgentsFlowPath,
+                    ["Dashboard:ClaudeHomePath"] = fx.ClaudeHomePath,
+                    ["Dashboard:CodexHomePath"] = fx.CodexHomePath,
+                    ["Dashboard:AntigravityHomePath"] = fx.AntigravityHomePath,
+                    ["Dashboard:GeminiConfigPath"] = fx.GeminiConfigPath
+                });
+            });
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<ICommandRunner>();
+                services.AddSingleton<ICommandRunner>(runner);
+            });
+        });
+
+        using var client = factory.CreateClient();
+
+        var snapshot = await client.GetFromJsonAsync<DashboardSnapshot>("/api/snapshot?workspace=all");
+        Assert.NotNull(snapshot);
+        Assert.NotNull(snapshot.AvailableWorkspaces);
+        Assert.Equal(["my-project", "analytics-hub"], snapshot.AvailableWorkspaces.Select(w => w.Id));
+
+        var catalog = await client.GetFromJsonAsync<ConfigDocsCatalogResponse>("/api/docs?scope=my-project");
+        Assert.NotNull(catalog);
+        Assert.Equal("my-project", catalog.Scope);
+        Assert.Equal("owner/my-repo", catalog.Repository);
+        Assert.Contains(catalog.Files, f => f.RelativePath == "AGENTS.md" && f.Group == "Core");
+        Assert.Contains(catalog.Files, f => f.RelativePath == "docs/adr/0001-starter.md" && f.Group == "ADRs");
+
+        var content = await client.GetFromJsonAsync<ConfigDocContentResponse>("/api/docs/content?scope=my-project&path=AGENTS.md");
+        Assert.NotNull(content);
+        Assert.Contains("# MyProject Agents", content.Content, StringComparison.Ordinal);
+
+        // Unconfigured 'mobaflow' must not be synthesized when starter.swarm.json defines custom workspaces only.
+        var unconfiguredRes = await client.GetAsync("/api/docs?scope=mobaflow");
+        Assert.Equal(HttpStatusCode.BadRequest, unconfiguredRes.StatusCode);
+    }
+
     private static string FindWorktreeRoot()
     {
         var current = new DirectoryInfo(AppContext.BaseDirectory);
