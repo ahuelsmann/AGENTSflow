@@ -740,6 +740,47 @@ public sealed partial class SwarmWorkspaceConfigTests
         Assert.Equal(["ahuelsmann/MONEYflow"], moneyflowSelected.ResolveMonitoredRepositories());
     }
 
+    [Theory]
+    [InlineData("AGENTSflow.Dashboard.Web")]
+    [InlineData("AISwarmX.Dashboard.Web")]
+    public void DashboardOptions_ResolvePaths_PrefersPromotedSrcWebDistWhenRetiredDashboardDistAlsoExistsOnDisk(string retiredWebFolder)
+    {
+        using var fx = new TempDashboardFixture();
+        var retiredDist = Path.Combine(fx.AgentsFlowPath, "dashboard", "src", retiredWebFolder, "dist");
+        var promotedDist = Path.Combine(fx.AgentsFlowPath, "src", "AGENTSflow.Dashboard.Web", "dist");
+        var customDist = Path.Combine(fx.AgentsFlowPath, "custom-web", "dist");
+        Directory.CreateDirectory(retiredDist);
+        File.WriteAllText(Path.Combine(retiredDist, "index.html"), "<!-- stale -->");
+
+        // Before promoted src/.../dist is built, retired dist remains usable as fallback.
+        var beforePromotedBuild = new DashboardOptions
+        {
+            AgentsFlowRepoPath = fx.AgentsFlowPath,
+            StaticWebRootPath = retiredDist,
+        }.ResolvePaths();
+        Assert.Equal(Path.GetFullPath(retiredDist), beforePromotedBuild.StaticWebRootPath);
+
+        // Once promoted src/AGENTSflow.Dashboard.Web/dist exists on disk alongside the stale retired dist folder,
+        // ResolvePaths prefers the promoted dist so stale assets are never served from an un-migrated local swarm.config.json.
+        Directory.CreateDirectory(promotedDist);
+        File.WriteAllText(Path.Combine(promotedDist, "index.html"), "<!-- fresh -->");
+        var afterPromotedBuild = new DashboardOptions
+        {
+            AgentsFlowRepoPath = fx.AgentsFlowPath,
+            StaticWebRootPath = retiredDist,
+        }.ResolvePaths();
+        Assert.Equal(Path.GetFullPath(promotedDist), afterPromotedBuild.StaticWebRootPath);
+
+        // Explicit custom non-retired StaticWebRootPath continues to win unmodified.
+        Directory.CreateDirectory(customDist);
+        var customResolved = new DashboardOptions
+        {
+            AgentsFlowRepoPath = fx.AgentsFlowPath,
+            StaticWebRootPath = customDist,
+        }.ResolvePaths();
+        Assert.Equal(Path.GetFullPath(customDist), customResolved.StaticWebRootPath);
+    }
+
     private static void AssertObjectMatchesSchema(JsonElement instanceObj, JsonElement schemaObj)
     {
         Assert.False(schemaObj.GetProperty("additionalProperties").GetBoolean());

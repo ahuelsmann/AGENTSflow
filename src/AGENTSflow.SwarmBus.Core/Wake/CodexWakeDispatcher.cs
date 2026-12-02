@@ -96,9 +96,9 @@ public sealed class CodexWakeDispatcherOptions
     public string? DefaultThreadId { get; init; }
 
     /// <summary>
-    /// Timeout applied to the CLI fallback process invocation. Defaults to 15 seconds.
+    /// Timeout applied to the CLI fallback process invocation. Defaults to 6 seconds.
     /// </summary>
-    public TimeSpan CliTimeout { get; init; } = TimeSpan.FromSeconds(15);
+    public TimeSpan CliTimeout { get; init; } = TimeSpan.FromSeconds(6);
 
     /// <summary>
     /// Optional CLI process runner override for deterministic testing.
@@ -584,7 +584,7 @@ public sealed class CodexWakeDispatcher
                 Error: $"Codex executable not found: {codexExe}");
         }
 
-        var timeout = _options.CliTimeout <= TimeSpan.Zero ? TimeSpan.FromSeconds(15) : _options.CliTimeout;
+        var timeout = _options.CliTimeout <= TimeSpan.Zero ? TimeSpan.FromSeconds(6) : _options.CliTimeout;
         var request = new CodexCliRequest(codexExe, threadId, formattedMessage, timeout);
         var runner = _options.CliRunner ?? RunProcessCliAsync;
 

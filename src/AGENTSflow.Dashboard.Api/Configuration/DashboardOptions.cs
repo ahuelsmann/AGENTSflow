@@ -409,16 +409,30 @@ public sealed class DashboardOptions
         }
 
         var fullConfigured = Path.GetFullPath(configuredPath);
-        if (Directory.Exists(fullConfigured) || string.IsNullOrEmpty(agentsFlowPath) || !Directory.Exists(defaultStaticWebRoot))
+        if (string.IsNullOrEmpty(agentsFlowPath) || !Directory.Exists(defaultStaticWebRoot))
         {
             return fullConfigured;
         }
 
-        var legacyWebDist = Path.GetFullPath(Path.Combine(agentsFlowPath, "dashboard", "src", "AGENTSflow.Dashboard.Web", "dist"));
-        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        return string.Equals(fullConfigured, legacyWebDist, comparison)
-            ? defaultStaticWebRoot
-            : fullConfigured;
+        var retiredParent = Path.GetFullPath(Path.Combine(agentsFlowPath, "dashboard", "src"))
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var rootComparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        if (fullConfigured.StartsWith(retiredParent, rootComparison))
+        {
+            var relative = fullConfigured[retiredParent.Length..]
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var segments = relative.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
+            if (segments.Length == 2 &&
+                string.Equals(segments[1], "dist", StringComparison.OrdinalIgnoreCase) &&
+                (string.Equals(segments[0], "AGENTSflow.Dashboard.Web", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(segments[0], "AISwarmX.Dashboard.Web", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(segments[0], "MobaDev.Dashboard.Web", StringComparison.OrdinalIgnoreCase)))
+            {
+                return defaultStaticWebRoot;
+            }
+        }
+
+        return fullConfigured;
     }
 
     private static string ResolveAgentsFlowRepoPath(string configuredPath)

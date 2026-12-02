@@ -98,9 +98,12 @@ public sealed class LayeringAndSafetyArchitectureTests
         var repoRoot = FindRepositoryRoot();
         var slnxPath = Path.Combine(repoRoot, "AGENTSflow.slnx");
         Assert.True(File.Exists(slnxPath), $"Expected root solution at '{slnxPath}'.");
-        Assert.Empty(Directory.EnumerateFiles(Path.Combine(repoRoot, "dashboard"), "*.slnx"));
-        Assert.False(Directory.Exists(Path.Combine(repoRoot, "dashboard", "src")));
-        Assert.False(Directory.Exists(Path.Combine(repoRoot, "dashboard", "tests")));
+        var dashboardDir = Path.Combine(repoRoot, "dashboard");
+        if (Directory.Exists(dashboardDir))
+        {
+            Assert.Empty(Directory.EnumerateFiles(dashboardDir, "*.slnx", SearchOption.AllDirectories));
+            Assert.Empty(Directory.EnumerateFiles(dashboardDir, "*.csproj", SearchOption.AllDirectories));
+        }
 
         var doc = XDocument.Load(slnxPath);
         var projectPaths = doc
