@@ -31,9 +31,9 @@ AGENTSflow maintainers land verified slices directly on `main` after independent
 Run these from the repository root before asking for review:
 
 ```powershell
-dotnet test dashboard/AGENTSflow.Dashboard.slnx -c Debug
-npm --prefix dashboard/src/AGENTSflow.Dashboard.Web ci
-npm --prefix dashboard/src/AGENTSflow.Dashboard.Web test -- --run
+dotnet test AGENTSflow.slnx -c Debug
+npm --prefix src/AGENTSflow.Dashboard.Web ci
+npm --prefix src/AGENTSflow.Dashboard.Web test -- --run
 git diff --check
 ```
 

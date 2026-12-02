@@ -75,7 +75,7 @@ if ($UnregisterScheduledTask) {
 $mcpPublishedExe = Join-Path $LocalAppRoot "AGENTSflow\bin\AGENTSflow.SwarmBus.Mcp\AGENTSflow.SwarmBus.Mcp.exe"
 # Pre-#69 published binary (same swarm-bus-v2.db), read-compatible only until Publish-SwarmBusMcp.ps1 has been re-run.
 $legacyMcpPublishedExe = Join-Path $LocalAppRoot "MOBAdev\bin\AiSwarmX.SwarmBus.Mcp\AiSwarmX.SwarmBus.Mcp.exe"
-$mcpBuildExe = Join-Path $RepoDevRoot "dashboard\src\AGENTSflow.SwarmBus.Mcp\bin\Release\net10.0\AGENTSflow.SwarmBus.Mcp.exe"
+$mcpBuildExe = Join-Path $RepoDevRoot "src\AGENTSflow.SwarmBus.Mcp\bin\Release\net10.0\AGENTSflow.SwarmBus.Mcp.exe"
 $activeMcpExe = @($mcpPublishedExe, $legacyMcpPublishedExe, $mcpBuildExe) |
     Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } |
     Select-Object -First 1

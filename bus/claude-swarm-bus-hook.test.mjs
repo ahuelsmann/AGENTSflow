@@ -84,14 +84,14 @@ test('Missing DB, unknown event fallback, and SessionStart foreign locks injecti
     const futureIso = new Date(Date.now() + 3600_000).toISOString();
     db.prepare(`
       INSERT INTO locks (agent, path_pattern, pr_number, claimed_at_utc, expires_at_utc)
-      VALUES ('codex', 'dashboard/src', 56, ?, ?)
+      VALUES ('codex', 'src/AGENTSflow.Dashboard.Api', 56, ?, ?)
     `).run(nowIso, futureIso);
 
     const unknownEv = runHook(dbPath, statePath, { hook_event_name: 'SomeFutureEvent' });
     assert.equal(unknownEv.status, 0);
     const out = JSON.parse(unknownEv.stdout.trim());
     assert.equal(out.hookSpecificOutput.hookEventName, 'UserPromptSubmit');
-    assert.match(out.hookSpecificOutput.additionalContext, /dashboard\/src/);
+    assert.match(out.hookSpecificOutput.additionalContext, /src\/AGENTSflow\.Dashboard\.Api/);
 
     const countRow = db.prepare('SELECT COUNT(*) AS cnt FROM messages').get();
     assert.equal(countRow.cnt, 0);

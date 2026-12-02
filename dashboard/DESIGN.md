@@ -23,19 +23,23 @@ Das **AGENTSflow — Autonomous Dev Engine Dashboard** macht das Multi-Model-Age
 
 ```text
 AGENTSflow/
-└── dashboard/
-    ├── DESIGN.md                           # Dieses Konzept (Slice 1)
-    ├── Start-Dashboard.ps1                 # Lokales Startskript (inkl. -Background & -RegisterAutoStart)
-    ├── AGENTSflow.Dashboard.slnx              # Eigenständige Solution (entkoppelt von MOBAflow)
-    ├── src/
-    │   ├── AGENTSflow.Dashboard.Api/          # ASP.NET Core Minimal API (net10.0)
-    │   │   ├── Configuration/              # DashboardOptions (lokale Pfade via Env / Development.json)
-    │   │   ├── Contracts/                  # Typisierte Read-Only DTOs (JSON)
-    │   │   ├── Providers/                  # Isolierte Quellen-Adapter (Claude, Codex, Antigravity, Git/GH, Governance)
-    │   │   └── Services/                   # Snapshot-Aggregator, TTL-Cache, optional SSE-Stream
-    │   └── AGENTSflow.Dashboard.Web/          # React + TypeScript + Vite (statisch auslieferbar)
-    └── tests/
-        └── AGENTSflow.Dashboard.Api.Tests/    # Unit-Tests gegen synthetische Fixtures (Whitelist, Drift, Graceful Degradation)
+├── AGENTSflow.slnx                         # Eigenständige Solution (entkoppelt von MOBAflow)
+├── dashboard/
+│   ├── DESIGN.md                           # Dieses Konzept (Slice 1)
+│   └── Start-Dashboard.ps1                 # Lokales Startskript (inkl. -Background & -RegisterAutoStart)
+├── src/
+│   ├── AGENTSflow.SwarmBus.Core/           # SwarmBus-Verträge, SQLite-Store & Read-Model (net10.0)
+│   ├── AGENTSflow.SwarmBus.Mcp/            # MCP-stdio- & CLI-Host (net10.0)
+│   ├── AGENTSflow.Dashboard.Api/           # ASP.NET Core Minimal API (net10.0)
+│   │   ├── Configuration/                  # DashboardOptions (lokale Pfade via Env / Development.json)
+│   │   ├── Contracts/                      # Typisierte Read-Only DTOs (JSON)
+│   │   ├── Providers/                      # Isolierte Quellen-Adapter (Claude, Codex, Antigravity, Git/GH, Governance)
+│   │   └── Services/                       # Snapshot-Aggregator, TTL-Cache, SignalR-Live-Broadcast
+│   └── AGENTSflow.Dashboard.Web/           # React + TypeScript + Vite (statisch auslieferbar)
+└── tests/
+    ├── AGENTSflow.Architecture.Tests/      # Schichtungs- & Sicherheits-Architekturtests
+    ├── AGENTSflow.Dashboard.Api.Tests/     # Unit-Tests gegen synthetische Fixtures (Whitelist, Drift, Graceful Degradation)
+    └── AGENTSflow.SwarmBus.Tests/          # SwarmBus- & MCP-Tests
 ```
 
 ### Laufzeit- & Aktualisierungsmodell

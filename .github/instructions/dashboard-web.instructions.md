@@ -1,6 +1,6 @@
 ---
 description: 'React, Fluent Design 2, accessibility and dashboard tests.'
-applyTo: 'dashboard/src/AGENTSflow.Dashboard.Web/**,src/AGENTSflow.Dashboard.Web/**'
+applyTo: 'src/AGENTSflow.Dashboard.Web/**'
 ---
 
 # Dashboard Web

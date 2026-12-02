@@ -1,6 +1,6 @@
 ---
 description: 'SQLite concurrency, workspace identity and fenced coordination.'
-applyTo: 'dashboard/src/AGENTSflow.SwarmBus.*/**,dashboard/tests/AGENTSflow.SwarmBus.Tests/**,src/AGENTSflow.SwarmBus.*/**,tests/AGENTSflow.SwarmBus.Tests/**'
+applyTo: 'src/AGENTSflow.SwarmBus.*/**,tests/AGENTSflow.SwarmBus.Tests/**'
 ---
 
 # SwarmBus

@@ -81,23 +81,21 @@ See the [delivery workflow](docs/delivery-workflow.md) and [round-breaker decisi
 
 ## Repository map
 
-Use the [dashboard solution](dashboard/AGENTSflow.Dashboard.slnx) and project files to identify the current build graph.
+Use the [root solution](AGENTSflow.slnx) and project files to identify the current build graph.
 
 | Area | Responsibility |
 | --- | --- |
-| [`dashboard/src/AGENTSflow.SwarmBus.Core`](dashboard/src/AGENTSflow.SwarmBus.Core) | Bus contracts, SQLite store, workspace identity and coordination rules |
-| [`dashboard/src/AGENTSflow.SwarmBus.Mcp`](dashboard/src/AGENTSflow.SwarmBus.Mcp) | MCP stdio and CLI adapters for Core |
-| [`dashboard/src/AGENTSflow.Dashboard.Api`](dashboard/src/AGENTSflow.Dashboard.Api) | Loopback ASP.NET Core API, SignalR and read-only projections |
-| [`dashboard/src/AGENTSflow.Dashboard.Web`](dashboard/src/AGENTSflow.Dashboard.Web) | React, Fluent UI v9, Vite and frontend tests |
-| [`dashboard/tests/*`](dashboard/tests) | SwarmBus and dashboard .NET tests |
+| [`src/AGENTSflow.SwarmBus.Core`](src/AGENTSflow.SwarmBus.Core) | Bus contracts, SQLite store, typed read model, workspace identity and coordination rules |
+| [`src/AGENTSflow.SwarmBus.Mcp`](src/AGENTSflow.SwarmBus.Mcp) | MCP stdio and CLI adapters for Core |
+| [`src/AGENTSflow.Dashboard.Api`](src/AGENTSflow.Dashboard.Api) | Loopback ASP.NET Core API, SignalR and read-only projections |
+| [`src/AGENTSflow.Dashboard.Web`](src/AGENTSflow.Dashboard.Web) | React, Fluent UI v9, Vite and frontend tests |
+| [`tests/*`](tests) | Architecture, SwarmBus and dashboard .NET tests |
+| [`dashboard/`](dashboard) | Dashboard design concept (`DESIGN.md`) and detached startup script (`Start-Dashboard.ps1`) |
 | [`agents/`](agents) | Tool-specific agent definitions and the specialist role matrix |
 | [`presets/`](presets) | Starter and reference workspace configuration |
 | [`schemas/`](schemas) | Workspace configuration schema |
 | [`scripts/`](scripts) | Local publishing, orchestration, hygiene and watchdog entry points |
 | [`docs/`](docs) | Workflow, setup and [architecture decision records](docs/adr/README.md) |
-
-RF-01 plans a later move to top-level `src/` and `tests/`. Use the paths above until that slice lands.
-[RF-01 plan](https://github.com/ahuelsmann/AGENTSflow/issues/71)
 
 ## Architecture and security
 
@@ -132,12 +130,12 @@ Release analyzer gates. Select checks by change and stop if a build fails before
 ### .NET and web commands
 
 ```powershell
-dotnet build dashboard/AGENTSflow.Dashboard.slnx -c Debug
-dotnet test dashboard/AGENTSflow.Dashboard.slnx -c Debug --no-build
-dotnet build dashboard/AGENTSflow.Dashboard.slnx -c Release
-dotnet test dashboard/AGENTSflow.Dashboard.slnx -c Release --no-build
+dotnet build AGENTSflow.slnx -c Debug
+dotnet test AGENTSflow.slnx -c Debug --no-build
+dotnet build AGENTSflow.slnx -c Release
+dotnet test AGENTSflow.slnx -c Release --no-build
 
-$web = 'dashboard/src/AGENTSflow.Dashboard.Web'
+$web = 'src/AGENTSflow.Dashboard.Web'
 npm --prefix $web ci
 npm --prefix $web run lint
 npm --prefix $web test

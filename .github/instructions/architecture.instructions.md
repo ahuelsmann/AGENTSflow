@@ -1,6 +1,6 @@
 ---
 description: 'Project layering, trust boundaries and filesystem safety.'
-applyTo: 'dashboard/src/**,src/**'
+applyTo: 'src/**'
 ---
 
 # Architecture

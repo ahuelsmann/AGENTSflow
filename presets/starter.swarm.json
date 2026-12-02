@@ -108,7 +108,7 @@
   },
   "dashboard": {
     "bindUrl": "http://127.0.0.1:5179",
-    "staticWebRootPath": "dashboard/src/AGENTSflow.Dashboard.Web/dist",
+    "staticWebRootPath": "src/AGENTSflow.Dashboard.Web/dist",
     "localCacheTtlSeconds": 8,
     "githubCacheTtlSeconds": 45
   }

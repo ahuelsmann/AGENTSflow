@@ -1,6 +1,6 @@
 ---
 description: 'Deterministic .NET, frontend and PowerShell validation.'
-applyTo: 'dashboard/tests/**,tests/**,dashboard/src/AGENTSflow.Dashboard.Web/src/test/**,src/AGENTSflow.Dashboard.Web/src/test/**,scripts/*.ps1'
+applyTo: 'tests/**,src/AGENTSflow.Dashboard.Web/src/test/**,scripts/*.ps1'
 ---
 
 # Testing

@@ -8,11 +8,6 @@
 is_global = true
 
 # =============================================================================
-# XML Documentation (Release sets GenerateDocumentationFile=true)
-# =============================================================================
-dotnet_diagnostic.CS1574.severity = suggestion # Unresolved XML cref on pre-existing Core doc comment (tighten in RF-01 Slice 7)
-
-# =============================================================================
 # Production & Shared Baseline Rules (tightened incrementally in RF-01 Slices 7-9)
 # =============================================================================
 

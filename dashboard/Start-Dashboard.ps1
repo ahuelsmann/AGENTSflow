@@ -19,16 +19,29 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $DashboardRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+$RepoRoot = Split-Path -Parent $DashboardRoot
 $ScriptPath = $MyInvocation.MyCommand.Path
 $AutoStartTaskName = 'AGENTSflow-Dashboard-AutoStart'
 # Legacy task names from earlier product names (AiSwarmX, MOBAdev), migrated to $AutoStartTaskName.
 $LegacyAutoStartTaskNames = @('AiSwarmX-Dashboard-AutoStart', 'MOBAdev-Dashboard-AutoStart')
 # Legacy API process/folder names from earlier product names, stopped only when verified on the target port.
 $LegacyApiNames = @('AiSwarmX.Dashboard.Api', 'MobaDev.Dashboard.Api')
-$ApiDir = Join-Path $DashboardRoot 'src\AGENTSflow.Dashboard.Api'
+$ApiDir = Join-Path $RepoRoot 'src\AGENTSflow.Dashboard.Api'
+if (-not (Test-Path (Join-Path $ApiDir 'AGENTSflow.Dashboard.Api.csproj'))) {
+    $fallbackApiDir = Join-Path $DashboardRoot 'src\AGENTSflow.Dashboard.Api'
+    if (Test-Path (Join-Path $fallbackApiDir 'AGENTSflow.Dashboard.Api.csproj')) {
+        $ApiDir = $fallbackApiDir
+    }
+}
 $ApiProject = Join-Path $ApiDir 'AGENTSflow.Dashboard.Api.csproj'
 $ApiExe = Join-Path $ApiDir 'bin\Release\net10.0\AGENTSflow.Dashboard.Api.exe'
-$WebRoot = Join-Path $DashboardRoot 'src\AGENTSflow.Dashboard.Web'
+$WebRoot = Join-Path $RepoRoot 'src\AGENTSflow.Dashboard.Web'
+if (-not (Test-Path (Join-Path $WebRoot 'package.json'))) {
+    $fallbackWebRoot = Join-Path $DashboardRoot 'src\AGENTSflow.Dashboard.Web'
+    if (Test-Path (Join-Path $fallbackWebRoot 'package.json')) {
+        $WebRoot = $fallbackWebRoot
+    }
+}
 $WebDistIndex = Join-Path $WebRoot 'dist\index.html'
 $BindUrl = "http://127.0.0.1:$Port"
 
@@ -218,8 +231,11 @@ function Stop-LegacyDashboardForTarget {
 function Stop-LegacyDashboardProcess {
     param([string]$LegacyApiName)
 
-    $legacyApiRoot = [System.IO.Path]::GetFullPath((Join-Path $DashboardRoot "src\$LegacyApiName"))
-    $legacyApiDirPrefix = $legacyApiRoot.TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
+    $candidateRoots = @(
+        [System.IO.Path]::GetFullPath((Join-Path $RepoRoot "src\$LegacyApiName")),
+        [System.IO.Path]::GetFullPath((Join-Path $DashboardRoot "src\$LegacyApiName"))
+    ) | Select-Object -Unique
+    $legacyApiDirPrefixes = @($candidateRoots | ForEach-Object { $_.TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar })
     $legacyProcs = @(Get-Process -Name $LegacyApiName -ErrorAction SilentlyContinue)
     if ($legacyProcs.Count -eq 0) {
         return
@@ -247,7 +263,14 @@ function Stop-LegacyDashboardProcess {
         }
 
         $fullProcPath = [System.IO.Path]::GetFullPath($procPath)
-        if (-not $fullProcPath.StartsWith($legacyApiDirPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+        $matchesCheckout = $false
+        foreach ($prefix in $legacyApiDirPrefixes) {
+            if ($fullProcPath.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+                $matchesCheckout = $true
+                break
+            }
+        }
+        if (-not $matchesCheckout) {
             continue
         }
 

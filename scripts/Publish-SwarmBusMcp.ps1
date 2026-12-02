@@ -7,7 +7,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$projectPath = Join-Path $repoRoot "dashboard\src\AGENTSflow.SwarmBus.Mcp\AGENTSflow.SwarmBus.Mcp.csproj"
+$projectPath = Join-Path $repoRoot "src\AGENTSflow.SwarmBus.Mcp\AGENTSflow.SwarmBus.Mcp.csproj"
 if (-not (Test-Path -LiteralPath $projectPath)) {
     throw "AGENTSflow.SwarmBus.Mcp project not found at '$projectPath'."
 }

@@ -234,7 +234,7 @@ jobs:
 
       - name: Restore solution
         shell: pwsh
-        run: dotnet restore dashboard/AGENTSflow.Dashboard.slnx
+        run: dotnet restore AGENTSflow.slnx
 
       - name: Audit NuGet packages for vulnerabilities
         shell: pwsh
@@ -242,7 +242,7 @@ jobs:
           Set-StrictMode -Version Latest
           $ErrorActionPreference = 'Stop'
 
-          $output = dotnet list dashboard/AGENTSflow.Dashboard.slnx package --include-transitive --vulnerable | Out-String
+          $output = dotnet list AGENTSflow.slnx package --include-transitive --vulnerable | Out-String
           Write-Host $output
           if ($LASTEXITCODE -ne 0) {
             throw "dotnet list package failed with exit code $LASTEXITCODE."
@@ -254,7 +254,7 @@ jobs:
       - name: Build solution (Release)
         shell: pwsh
         run: >-
-          dotnet build dashboard/AGENTSflow.Dashboard.slnx
+          dotnet build AGENTSflow.slnx
           -c Release
           --no-restore
           -p:AnalysisMode=All
@@ -264,7 +264,7 @@ jobs:
 
       - name: Test solution (Release)
         shell: pwsh
-        run: dotnet test dashboard/AGENTSflow.Dashboard.slnx -c Release --no-build --verbosity normal
+        run: dotnet test AGENTSflow.slnx -c Release --no-build --verbosity normal
 
   web:
     name: Dashboard Web (ubuntu-latest)
@@ -282,19 +282,19 @@ jobs:
         with:
           node-version: '22'
           cache: 'npm'
-          cache-dependency-path: dashboard/src/AGENTSflow.Dashboard.Web/package-lock.json
+          cache-dependency-path: src/AGENTSflow.Dashboard.Web/package-lock.json
 
       - name: Install dependencies
-        run: npm --prefix dashboard/src/AGENTSflow.Dashboard.Web ci
+        run: npm --prefix src/AGENTSflow.Dashboard.Web ci
 
       - name: Audit npm packages
-        run: npm --prefix dashboard/src/AGENTSflow.Dashboard.Web audit --audit-level=high
+        run: npm --prefix src/AGENTSflow.Dashboard.Web audit --audit-level=high
 
       - name: Lint frontend
-        run: npm --prefix dashboard/src/AGENTSflow.Dashboard.Web run lint
+        run: npm --prefix src/AGENTSflow.Dashboard.Web run lint
 
       - name: Run frontend unit tests
-        run: npm --prefix dashboard/src/AGENTSflow.Dashboard.Web test
+        run: npm --prefix src/AGENTSflow.Dashboard.Web test
 
       - name: Build production bundle
-        run: npm --prefix dashboard/src/AGENTSflow.Dashboard.Web run build
+        run: npm --prefix src/AGENTSflow.Dashboard.Web run build

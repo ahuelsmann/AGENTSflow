@@ -428,10 +428,11 @@ FodyWeavers.xsd
 #*.lscache
 
 # AGENTSflow Agent Network Dashboard (local config & frontend build output)
-dashboard/**/appsettings.Development.json
-dashboard/**/appsettings.Local.json
-dashboard/**/dist/
-dashboard/**/.vite/
+src/**/appsettings.Development.json
+src/**/appsettings.Local.json
+src/**/dist/
+src/**/.vite/
+src/AGENTSflow.Dashboard.Web/node_modules/
 
 # Personal swarm configuration (copy presets/starter.swarm.json and keep it local)
 /swarm.config.json

@@ -1,0 +1,191 @@
+using System.Reflection;
+using System.Xml.Linq;
+using AGENTSflow.SwarmBus.Core.Contracts;
+using AGENTSflow.SwarmBus.Mcp;
+using Xunit;
+
+namespace AGENTSflow.Architecture.Tests;
+
+/// <summary>
+/// Structural architecture fitness tests enforcing RF-01 layering boundaries across
+/// <c>AGENTSflow.SwarmBus.Core</c>, <c>AGENTSflow.SwarmBus.Mcp</c>, and <c>AGENTSflow.Dashboard.Api</c>.
+/// </summary>
+public sealed class LayeringAndSafetyArchitectureTests
+{
+    private static readonly string[] CoreForbiddenPrefixes =
+    [
+        "Microsoft.AspNetCore",
+        "AGENTSflow.Dashboard",
+        "AGENTSflow.SwarmBus.Mcp",
+    ];
+
+    private static readonly string[] McpForbiddenPrefixes =
+    [
+        "Microsoft.AspNetCore",
+        "AGENTSflow.Dashboard",
+    ];
+
+    [Fact]
+    public void SwarmBusCore_HasZeroAssemblyReferencesToAspNetCoreDashboardOrMcp()
+    {
+        var coreAssembly = typeof(WorkspaceIdAliases).Assembly;
+        var referencedNames = coreAssembly
+            .GetReferencedAssemblies()
+            .Select(static a => a.Name ?? string.Empty)
+            .ToList();
+
+        Assert.NotEmpty(referencedNames);
+        AssertNoMatchingPrefix(referencedNames, CoreForbiddenPrefixes, "AGENTSflow.SwarmBus.Core assembly references");
+    }
+
+    [Fact]
+    public void SwarmBusCore_Csproj_HasZeroReferencesToAspNetCoreDashboardOrMcp()
+    {
+        var repoRoot = FindRepositoryRoot();
+        var csprojPath = Path.Combine(repoRoot, "src", "AGENTSflow.SwarmBus.Core", "AGENTSflow.SwarmBus.Core.csproj");
+
+        var (sdk, references) = ReadCsprojReferences(csprojPath);
+        Assert.Equal("Microsoft.NET.Sdk", sdk);
+        Assert.Contains("Microsoft.Data.Sqlite", references, StringComparer.OrdinalIgnoreCase);
+        AssertNoMatchingPrefix(references, CoreForbiddenPrefixes, "AGENTSflow.SwarmBus.Core.csproj references");
+    }
+
+    [Fact]
+    public void SwarmBusMcp_HasZeroAssemblyAndCsprojReferencesToAspNetCoreOrDashboard()
+    {
+        var mcpAssembly = typeof(SwarmBusToolCatalog).Assembly;
+        var referencedAssemblies = mcpAssembly
+            .GetReferencedAssemblies()
+            .Select(static a => a.Name ?? string.Empty)
+            .ToList();
+
+        Assert.Contains("AGENTSflow.SwarmBus.Core", referencedAssemblies, StringComparer.OrdinalIgnoreCase);
+        AssertNoMatchingPrefix(referencedAssemblies, McpForbiddenPrefixes, "AGENTSflow.SwarmBus.Mcp assembly references");
+
+        var repoRoot = FindRepositoryRoot();
+        var csprojPath = Path.Combine(repoRoot, "src", "AGENTSflow.SwarmBus.Mcp", "AGENTSflow.SwarmBus.Mcp.csproj");
+        var (sdk, csprojReferences) = ReadCsprojReferences(csprojPath);
+
+        Assert.Equal("Microsoft.NET.Sdk", sdk);
+        Assert.Contains("AGENTSflow.SwarmBus.Core", csprojReferences, StringComparer.OrdinalIgnoreCase);
+        AssertNoMatchingPrefix(csprojReferences, McpForbiddenPrefixes, "AGENTSflow.SwarmBus.Mcp.csproj references");
+    }
+
+    [Fact]
+    public void WorkspaceIdAliases_IsDeclaredExclusivelyInSwarmBusCore()
+    {
+        Assembly[] productionAssemblies =
+        [
+            typeof(WorkspaceIdAliases).Assembly,
+            typeof(SwarmBusToolCatalog).Assembly,
+            typeof(global::Program).Assembly,
+        ];
+
+        var matchingTypes = productionAssemblies
+            .SelectMany(static a => a.GetTypes())
+            .Where(static t => string.Equals(t.Name, nameof(WorkspaceIdAliases), StringComparison.Ordinal))
+            .ToList();
+
+        var single = Assert.Single(matchingTypes);
+        Assert.Equal(typeof(WorkspaceIdAliases), single);
+        Assert.Equal("AGENTSflow.SwarmBus.Core", single.Assembly.GetName().Name);
+        Assert.Equal("AGENTSflow.SwarmBus.Core.Contracts.WorkspaceIdAliases", single.FullName);
+    }
+
+    [Fact]
+    public void TopLevelSolution_ReferencesAllSixProjectsAndRetiresNestedDashboardSolution()
+    {
+        var repoRoot = FindRepositoryRoot();
+        var slnxPath = Path.Combine(repoRoot, "AGENTSflow.slnx");
+        Assert.True(File.Exists(slnxPath), $"Expected root solution at '{slnxPath}'.");
+        Assert.Empty(Directory.EnumerateFiles(Path.Combine(repoRoot, "dashboard"), "*.slnx"));
+        Assert.False(Directory.Exists(Path.Combine(repoRoot, "dashboard", "src")));
+        Assert.False(Directory.Exists(Path.Combine(repoRoot, "dashboard", "tests")));
+
+        var doc = XDocument.Load(slnxPath);
+        var projectPaths = doc
+            .Descendants("Project")
+            .Select(static p => p.Attribute("Path")?.Value ?? string.Empty)
+            .Where(static p => !string.IsNullOrWhiteSpace(p))
+            .OrderBy(static p => p, StringComparer.Ordinal)
+            .ToList();
+
+        string[] expectedProjects =
+        [
+            "src/AGENTSflow.Dashboard.Api/AGENTSflow.Dashboard.Api.csproj",
+            "src/AGENTSflow.SwarmBus.Core/AGENTSflow.SwarmBus.Core.csproj",
+            "src/AGENTSflow.SwarmBus.Mcp/AGENTSflow.SwarmBus.Mcp.csproj",
+            "tests/AGENTSflow.Architecture.Tests/AGENTSflow.Architecture.Tests.csproj",
+            "tests/AGENTSflow.Dashboard.Api.Tests/AGENTSflow.Dashboard.Api.Tests.csproj",
+            "tests/AGENTSflow.SwarmBus.Tests/AGENTSflow.SwarmBus.Tests.csproj",
+        ];
+
+        Assert.Equal(expectedProjects, projectPaths);
+        foreach (var relative in projectPaths)
+        {
+            var fullProjectPath = Path.Combine(repoRoot, relative.Replace('/', Path.DirectorySeparatorChar));
+            Assert.True(File.Exists(fullProjectPath), $"Solution project missing on disk: '{fullProjectPath}'.");
+        }
+    }
+
+    private static (string Sdk, List<string> References) ReadCsprojReferences(string csprojPath)
+    {
+        Assert.True(File.Exists(csprojPath), $"Expected project file at '{csprojPath}'.");
+        var doc = XDocument.Load(csprojPath);
+        var root = doc.Root ?? throw new InvalidOperationException($"Missing root <Project> in '{csprojPath}'.");
+        var sdk = root.Attribute("Sdk")?.Value ?? string.Empty;
+
+        var references = new List<string>();
+        foreach (var elementName in new[] { "PackageReference", "FrameworkReference" })
+        {
+            foreach (var elem in root.Descendants(elementName))
+            {
+                var include = elem.Attribute("Include")?.Value;
+                if (!string.IsNullOrWhiteSpace(include))
+                {
+                    references.Add(include.Trim());
+                }
+            }
+        }
+
+        foreach (var elem in root.Descendants("ProjectReference"))
+        {
+            var include = elem.Attribute("Include")?.Value;
+            if (!string.IsNullOrWhiteSpace(include))
+            {
+                var normalized = include.Trim().Replace('\\', '/');
+                references.Add(Path.GetFileNameWithoutExtension(normalized));
+            }
+        }
+
+        return (sdk, references);
+    }
+
+    private static void AssertNoMatchingPrefix(List<string> actualItems, string[] forbiddenPrefixes, string context)
+    {
+        var violations = actualItems
+            .Where(item => forbiddenPrefixes.Any(prefix => item.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+
+        Assert.True(
+            violations.Count == 0,
+            $"Forbidden reference(s) detected in {context}: {string.Join(", ", violations)}");
+    }
+
+    private static string FindRepositoryRoot()
+    {
+        var current = new DirectoryInfo(AppContext.BaseDirectory);
+        while (current is not null)
+        {
+            if (File.Exists(Path.Combine(current.FullName, "AGENTSflow.slnx")) &&
+                File.Exists(Path.Combine(current.FullName, "Directory.Build.props")))
+            {
+                return current.FullName;
+            }
+
+            current = current.Parent;
+        }
+
+        throw new DirectoryNotFoundException("Could not locate repository root containing AGENTSflow.slnx.");
+    }
+}
