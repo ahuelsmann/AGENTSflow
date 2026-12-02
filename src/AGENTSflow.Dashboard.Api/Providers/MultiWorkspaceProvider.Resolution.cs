@@ -155,10 +155,17 @@ public sealed partial class MultiWorkspaceProvider
 
         if (!string.IsNullOrWhiteSpace(explicitPath))
         {
-            var fullExplicit = Path.GetFullPath(explicitPath);
-            return File.Exists(fullExplicit) && PathWhitelistGuard.IsAllowedFilePath(fullExplicit)
-                ? fullExplicit
-                : null;
+            try
+            {
+                var fullExplicit = Path.GetFullPath(explicitPath);
+                return File.Exists(fullExplicit) && PathWhitelistGuard.IsAllowedFilePath(fullExplicit)
+                    ? fullExplicit
+                    : null;
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                return null;
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(paths.AgentsFlowRepoPath))
