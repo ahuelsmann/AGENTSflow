@@ -119,6 +119,7 @@ RF-01 plans a later move to top-level `src/` and `tests/`. Use the paths above u
 Run these commands from the repository root. Read `global.json`, `Directory.Build.props`, `Directory.Packages.props`,
 and the relevant solution, project and package manifests for the active toolchain, central package versions and
 Release analyzer gates. Select checks by change and stop if a build fails before running its `--no-build` tests.
+[Quality workflow](.github/workflows/quality.yml)
 
 | Change | Evidence |
 | --- | --- |
