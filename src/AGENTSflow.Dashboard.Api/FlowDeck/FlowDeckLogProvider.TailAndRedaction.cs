@@ -28,9 +28,7 @@ public sealed partial class FlowDeckLogProvider
         var normalizedSourceId = sourceId.Trim();
         var effectiveMaxLines = Math.Clamp(maxLines ?? DefaultMaxLines, MinMaxLines, MaxAllowedLines);
 
-        var catalog = DiscoverCatalog(paths, cancellationToken);
-        var match = catalog.FirstOrDefault(e =>
-            string.Equals(e.Metadata.SourceId, normalizedSourceId, StringComparison.Ordinal));
+        var match = ResolveCatalogEntry(paths, normalizedSourceId, cancellationToken);
         if (match is null)
         {
             return Task.FromResult<FlowDeckLogTailResponse?>(null);

@@ -443,6 +443,15 @@ public sealed class FlowDeckMutationGateAndLogsTests
         var agyLog = Path.Combine(agyLogsDir, "transcript.jsonl");
         await File.WriteAllTextAsync(agyLog, "{\"step\":1}\n{\"step\":2}\n");
 
+        // Create 100 noisy .system_generated/steps/* directories to verify bounded traversal skips steps/
+        var agyStepsRoot = Path.Combine(fx.AntigravityHomePath, "brain", "conv9876543210", ".system_generated", "steps");
+        for (var s = 0; s < 100; s++)
+        {
+            var stepDir = Path.Combine(agyStepsRoot, s.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            Directory.CreateDirectory(stepDir);
+            await File.WriteAllTextAsync(Path.Combine(stepDir, "output.log"), "internal-step\n");
+        }
+
         var workersLog = Path.Combine(workersDir, "claude-workers.log");
         var oversizedPrefix = new string('x', FlowDeckLogProvider.MaxTailBytes + 4096) + "\n";
         await File.WriteAllTextAsync(workersLog, oversizedPrefix + "worker-tail-penultimate\nworker-tail-final\n");

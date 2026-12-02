@@ -21,10 +21,28 @@ public sealed partial class FlowDeckLogProvider
     public const int MaxTailBytes = 64 * 1024;
 
     private const long MaxLogFileBytes = 512L * 1024 * 1024;
-    private const int MaxDirectoryDepth = 6;
+    private const int MaxDirectoryDepth = 4;
+    private const int MaxVisitedDirectoriesPerRoot = 60;
+    private const int MaxSubdirectoriesPerLevel = 25;
+
+    private static readonly HashSet<string> SkippedSubdirectoryNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "steps",
+        "tasks",
+        ".user_uploaded",
+        "browser_sandbox",
+        "node_modules",
+        "artifacts",
+        "scratch",
+    };
+
+    private sealed record CachedLookupSnapshot(
+        string PathsKey,
+        IReadOnlyDictionary<string, DiscoveredLogEntry> BySourceId);
 
     private readonly TimeProvider _timeProvider;
     private readonly string? _localAppDataOverride;
+    private CachedLookupSnapshot? _lastLookup;
 
     public FlowDeckLogProvider(TimeProvider? timeProvider = null)
         : this(timeProvider, localAppDataOverride: null)
@@ -45,7 +63,7 @@ public sealed partial class FlowDeckLogProvider
         cancellationToken.ThrowIfCancellationRequested();
 
         var now = _timeProvider.GetUtcNow();
-        var discovered = DiscoverCatalog(paths, cancellationToken)
+        var discovered = RefreshCatalogAndIndex(paths, cancellationToken)
             .Take(MaxCatalogEntries)
             .Select(static entry => entry.Metadata)
             .ToList();
@@ -55,6 +73,47 @@ public sealed partial class FlowDeckLogProvider
             Sources: discovered,
             Source: new SourceHealth("ok", now)));
     }
+
+    private DiscoveredLogEntry? ResolveCatalogEntry(
+        ResolvedDashboardPaths paths,
+        string normalizedSourceId,
+        CancellationToken cancellationToken)
+    {
+        var key = BuildPathsKey(paths);
+        var snapshot = Volatile.Read(ref _lastLookup);
+        if (snapshot is not null &&
+            string.Equals(snapshot.PathsKey, key, StringComparison.Ordinal) &&
+            snapshot.BySourceId.TryGetValue(normalizedSourceId, out var cachedMatch))
+        {
+            return cachedMatch;
+        }
+
+        _ = RefreshCatalogAndIndex(paths, cancellationToken);
+        var refreshed = Volatile.Read(ref _lastLookup);
+        return refreshed is not null &&
+               string.Equals(refreshed.PathsKey, key, StringComparison.Ordinal) &&
+               refreshed.BySourceId.TryGetValue(normalizedSourceId, out var freshMatch)
+            ? freshMatch
+            : null;
+    }
+
+    private List<DiscoveredLogEntry> RefreshCatalogAndIndex(
+        ResolvedDashboardPaths paths,
+        CancellationToken cancellationToken)
+    {
+        var fresh = DiscoverCatalog(paths, cancellationToken);
+        var byId = new Dictionary<string, DiscoveredLogEntry>(fresh.Count, StringComparer.Ordinal);
+        foreach (var entry in fresh)
+        {
+            byId.TryAdd(entry.Metadata.SourceId, entry);
+        }
+
+        Volatile.Write(ref _lastLookup, new CachedLookupSnapshot(BuildPathsKey(paths), byId));
+        return fresh;
+    }
+
+    private string BuildPathsKey(ResolvedDashboardPaths paths) =>
+        $"{paths.ClaudeHomePath}|{paths.CodexHomePath}|{paths.AntigravityHomePath}|{_localAppDataOverride}";
 
     private List<DiscoveredLogEntry> DiscoverCatalog(
         ResolvedDashboardPaths paths,
@@ -122,11 +181,13 @@ public sealed partial class FlowDeckLogProvider
         var fullRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(rootPath));
         var pending = new Stack<(string Dir, int Depth)>();
         pending.Push((fullRoot, 0));
+        var visitedDirs = 0;
 
-        while (pending.Count > 0)
+        while (pending.Count > 0 && visitedDirs < MaxVisitedDirectoriesPerRoot)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var (currentDir, depth) = pending.Pop();
+            visitedDirs++;
 
             IEnumerable<string> files;
             try
@@ -151,18 +212,25 @@ public sealed partial class FlowDeckLogProvider
                 continue;
             }
 
-            IEnumerable<string> subDirs;
+            List<DirectoryInfo> subDirs;
             try
             {
-                subDirs = Directory.EnumerateDirectories(currentDir);
+                subDirs = new DirectoryInfo(currentDir)
+                    .EnumerateDirectories()
+                    .Where(static d => !SkippedSubdirectoryNames.Contains(d.Name))
+                    .OrderByDescending(static d => d.LastWriteTimeUtc)
+                    .Take(MaxSubdirectoriesPerLevel)
+                    .ToList();
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 continue;
             }
 
-            foreach (var subDir in subDirs)
+            // Push oldest-first so LIFO stack pops newest directories first within the visit cap.
+            for (var i = subDirs.Count - 1; i >= 0; i--)
             {
+                var subDir = subDirs[i].FullName;
                 if (PathWhitelistGuard.IsAllowedContainedDirectoryPath(subDir, fullRoot))
                 {
                     pending.Push((subDir, depth + 1));
