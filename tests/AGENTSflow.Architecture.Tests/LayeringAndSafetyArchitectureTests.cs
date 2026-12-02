@@ -131,6 +131,79 @@ public sealed class LayeringAndSafetyArchitectureTests
         }
     }
 
+    [Fact]
+    public void ProductionSourceFiles_NeverExceed500Lines_AndWebTestSuitesNeverExceed700Lines()
+    {
+        const int MaxProductionSourceLines = 500;
+        const int MaxWebTestSuiteLines = 700;
+
+        var repoRoot = FindRepositoryRoot();
+        var srcRoot = Path.Combine(repoRoot, "src");
+        Assert.True(Directory.Exists(srcRoot), $"Expected top-level src directory at '{srcRoot}'.");
+
+        var skippedDirectories = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "bin",
+            "obj",
+            "node_modules",
+            "dist",
+            ".vite",
+            "coverage",
+        };
+
+        var sourceExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ".cs",
+            ".ts",
+            ".tsx",
+        };
+
+        var violations = new List<string>();
+        var inspectedCount = 0;
+        var pending = new Stack<string>();
+        pending.Push(srcRoot);
+
+        while (pending.Count > 0)
+        {
+            var currentDir = pending.Pop();
+            foreach (var subDir in Directory.EnumerateDirectories(currentDir))
+            {
+                if (!skippedDirectories.Contains(Path.GetFileName(subDir)))
+                {
+                    pending.Push(subDir);
+                }
+            }
+
+            foreach (var file in Directory.EnumerateFiles(currentDir))
+            {
+                if (!sourceExtensions.Contains(Path.GetExtension(file)))
+                {
+                    continue;
+                }
+
+                inspectedCount++;
+                var relative = Path.GetRelativePath(repoRoot, file).Replace('\\', '/');
+                var isWebTest = relative.StartsWith("src/AGENTSflow.Dashboard.Web/src/test/", StringComparison.OrdinalIgnoreCase) ||
+                                relative.EndsWith(".test.ts", StringComparison.OrdinalIgnoreCase) ||
+                                relative.EndsWith(".test.tsx", StringComparison.OrdinalIgnoreCase);
+
+                var ceiling = isWebTest ? MaxWebTestSuiteLines : MaxProductionSourceLines;
+                var lineCount = File.ReadAllLines(file).Length;
+                if (lineCount > ceiling)
+                {
+                    violations.Add(FormattableString.Invariant($"{relative} ({lineCount} lines > {ceiling})"));
+                }
+            }
+        }
+
+        Assert.True(inspectedCount >= 120, $"Expected to inspect at least 120 source files under src/, found {inspectedCount}.");
+        Assert.True(
+            violations.Count == 0,
+            "Source file(s) under src/ exceeded the RF-01 line-count ceiling:" +
+            Environment.NewLine +
+            string.Join(Environment.NewLine, violations.OrderBy(static v => v, StringComparer.Ordinal)));
+    }
+
     private static (string Sdk, List<string> References) ReadCsprojReferences(string csprojPath)
     {
         Assert.True(File.Exists(csprojPath), $"Expected project file at '{csprojPath}'.");
