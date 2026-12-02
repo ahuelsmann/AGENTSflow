@@ -101,8 +101,10 @@ Use the [root solution](AGENTSflow.slnx) and project files to identify the curre
 
 - Keep Core free of ASP.NET Core. The MCP and API projects depend on Core. Keep HTTP, SignalR, MCP and CLI
   translation at their respective host boundaries.
-- Keep dashboard listeners bound to IPv4 loopback (`127.0.0.1`) and dashboard operations read-only. Keep mutation
-  authority with .NET SwarmBus v2.2. [SwarmBus decision](docs/adr/0003-dotnet-swarmbus-v2-single-source-of-truth.md)
+- Keep dashboard listeners bound to IPv4 loopback (`127.0.0.1`) and `/api/*` telemetry plus SignalR hubs strictly
+  read-only; `/api/flowdeck/commands/*` is unmapped by default (`Dashboard:FlowDeck:EnableActions=false`) and gated
+  behind `ADR-0004` opt-in + `FlowDeckMutationFilter`. Keep mutation authority with .NET SwarmBus v2.2.
+  [SwarmBus decision](docs/adr/0003-dotnet-swarmbus-v2-single-source-of-truth.md) · [FlowDeck mutation gate](docs/adr/0004-flowdeck-opt-in-mutation-gate.md)
 - Protect filesystem reads with `PathWhitelistGuard`. Require physical containment in an approved root and reject
   symlinks or reparse points along every path segment. Fail closed on ambiguous paths or inspection failures.
 - Use `async`/`await` for asynchronous I/O and pass cancellation through the call chain. Avoid sync-over-async

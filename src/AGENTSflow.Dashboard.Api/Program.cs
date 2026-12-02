@@ -1,5 +1,6 @@
 using System.Text.Json;
 using AGENTSflow.Dashboard.Api.Configuration;
+using AGENTSflow.Dashboard.Api.FlowDeck;
 using AGENTSflow.Dashboard.Api.Hubs;
 using AGENTSflow.Dashboard.Api.Providers;
 using AGENTSflow.Dashboard.Api.Security;
@@ -86,9 +87,12 @@ builder.Services.AddSingleton<ISwarmBusReadModel, SqliteSwarmBusReadModel>();
 builder.Services.AddSingleton<SwarmBusProvider>();
 builder.Services.AddSingleton<MultiWorkspaceProvider>();
 builder.Services.AddSingleton<DashboardSnapshotService>();
+builder.Services.AddFlowDeckServices();
 builder.Services.AddHostedService<SwarmLiveBroadcastService>();
 
 var app = builder.Build();
+
+app.UseFlowDeckSecurityHeaders();
 
 var allowedLoopbackOrigins = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 {
@@ -258,6 +262,8 @@ api.MapGet("/bus", async (DashboardSnapshotService service, bool? refresh, HttpR
             statusCode: StatusCodes.Status503ServiceUnavailable);
     }
 });
+
+app.MapFlowDeckEndpoints(effectiveOptions);
 
 app.MapHub<SwarmDashboardHub>("/hubs/swarm").RequireCors("LocalSignalROnly");
 

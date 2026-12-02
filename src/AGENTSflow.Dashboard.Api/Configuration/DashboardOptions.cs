@@ -1,3 +1,4 @@
+using AGENTSflow.Dashboard.Api.FlowDeck;
 using AGENTSflow.SwarmBus.Core.Contracts;
 using Microsoft.Extensions.Configuration;
 
@@ -29,6 +30,7 @@ public sealed partial class DashboardOptions
     public string SwarmBusDbPath { get; set; } = string.Empty;
     public string SwarmConfigPath { get; set; } = string.Empty;
     public string WorkspaceId { get; set; } = string.Empty;
+    public FlowDeckOptions FlowDeck { get; set; } = new();
 
     /// <summary>
     /// Resolves effective <see cref="DashboardOptions"/> by optionally loading a <see cref="SwarmConfig"/>
@@ -42,25 +44,26 @@ public sealed partial class DashboardOptions
     {
         var effectiveConfigPath = ResolveOptionOrEnvironment(SwarmConfigPath, "AGENTSFLOW_SWARM_CONFIG", environmentVariables);
         var effectiveWorkspaceId = ResolveOptionOrEnvironment(WorkspaceId, "AGENTSFLOW_SWARM_WORKSPACE", environmentVariables);
+        var effectiveEnableActions = ResolveFlowDeckEnableActions(environmentVariables, explicitOverrideKeys);
 
         var agentsFlowRoot = ResolveAgentsFlowRepoPath(AgentsFlowRepoPath);
         var resolvedConfigPath = TryResolveSwarmConfigFilePath(effectiveConfigPath, agentsFlowRoot, out var isFallbackPreset);
 
         if (string.IsNullOrWhiteSpace(resolvedConfigPath))
         {
-            return CloneWithResolvedMetadata(effectiveConfigPath, effectiveWorkspaceId);
+            return CloneWithResolvedMetadata(effectiveConfigPath, effectiveWorkspaceId, effectiveEnableActions);
         }
 
         if (isFallbackPreset && !ShouldApplyFallbackPreset(explicitOverrideKeys))
         {
-            return CloneWithResolvedMetadata(effectiveConfigPath, effectiveWorkspaceId);
+            return CloneWithResolvedMetadata(effectiveConfigPath, effectiveWorkspaceId, effectiveEnableActions);
         }
 
         var swarmConfig = SwarmWorkspaceConfigLoader.LoadFromFile(resolvedConfigPath, environmentVariables);
         var fromSwarm = swarmConfig.ToDashboardOptions(
             string.IsNullOrWhiteSpace(effectiveWorkspaceId) ? null : effectiveWorkspaceId);
 
-        return MergeWithSwarmOptions(fromSwarm, effectiveConfigPath, effectiveWorkspaceId, explicitOverrideKeys);
+        return MergeWithSwarmOptions(fromSwarm, effectiveConfigPath, effectiveWorkspaceId, effectiveEnableActions, explicitOverrideKeys);
     }
 
     /// <summary>
@@ -127,14 +130,19 @@ public sealed partial class DashboardOptions
         SwarmBusDbPath = source.SwarmBusDbPath;
         SwarmConfigPath = source.SwarmConfigPath;
         WorkspaceId = source.WorkspaceId;
+        FlowDeck = new FlowDeckOptions { EnableActions = source.FlowDeck?.EnableActions ?? false };
     }
 
-    private DashboardOptions CloneWithResolvedMetadata(string effectiveConfigPath, string effectiveWorkspaceId)
+    private DashboardOptions CloneWithResolvedMetadata(
+        string effectiveConfigPath,
+        string effectiveWorkspaceId,
+        bool effectiveEnableActions)
     {
         var copy = new DashboardOptions();
         copy.CopyFrom(this);
         copy.SwarmConfigPath = effectiveConfigPath;
         copy.WorkspaceId = effectiveWorkspaceId;
+        copy.FlowDeck = new FlowDeckOptions { EnableActions = effectiveEnableActions };
         return copy;
     }
 
@@ -166,6 +174,7 @@ public sealed partial class DashboardOptions
         DashboardOptions fromSwarm,
         string effectiveConfigPath,
         string effectiveWorkspaceId,
+        bool effectiveEnableActions,
         IReadOnlySet<string>? explicitOverrideKeys)
     {
         var defaults = new DashboardOptions();
@@ -190,8 +199,33 @@ public sealed partial class DashboardOptions
             StaticWebRootPath = ChoosePathOverride(StaticWebRootPath, fromSwarm.StaticWebRootPath),
             SwarmBusDbPath = ChoosePathOverride(SwarmBusDbPath, fromSwarm.SwarmBusDbPath),
             SwarmConfigPath = effectiveConfigPath,
-            WorkspaceId = effectiveWorkspaceId
+            WorkspaceId = effectiveWorkspaceId,
+            FlowDeck = new FlowDeckOptions { EnableActions = effectiveEnableActions }
         };
+    }
+
+    private bool ResolveFlowDeckEnableActions(
+        IReadOnlyDictionary<string, string?>? environmentVariables,
+        IReadOnlySet<string>? explicitOverrideKeys)
+    {
+        var configuredValue = FlowDeck?.EnableActions ?? false;
+        if (HasExplicitOverride(explicitOverrideKeys, FlowDeckOptions.EnableActionsConfigKey))
+        {
+            return configuredValue;
+        }
+
+        if (explicitOverrideKeys is null && configuredValue)
+        {
+            return true;
+        }
+
+        var envRaw = ResolveOptionOrEnvironment(
+            string.Empty,
+            FlowDeckOptions.EnableActionsEnvironmentVariable,
+            environmentVariables);
+        return !string.IsNullOrWhiteSpace(envRaw)
+            ? FlowDeckOptions.ParseEnableActionsEnvironmentValue(envRaw)
+            : configuredValue;
     }
 
     private static bool IsBaselineAppSettingsProvider(IConfigurationProvider provider)
@@ -204,21 +238,33 @@ public sealed partial class DashboardOptions
     {
         foreach (var childKey in provider.GetChildKeys([], SectionName).Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            if (provider.TryGet($"{SectionName}:{childKey}", out var value) && !string.IsNullOrWhiteSpace(value))
+            var qualifiedChild = $"{SectionName}:{childKey}";
+            if (provider.TryGet(qualifiedChild, out var value) && !string.IsNullOrWhiteSpace(value))
             {
                 target.Add(childKey);
+            }
+
+            foreach (var subKey in provider.GetChildKeys([], qualifiedChild).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                if (provider.TryGet($"{qualifiedChild}:{subKey}", out var subValue) && !string.IsNullOrWhiteSpace(subValue))
+                {
+                    target.Add($"{childKey}:{subKey}");
+                }
             }
         }
     }
 
-    private static void CollectSectionKeys(IConfigurationSection section, HashSet<string> target)
+    private static void CollectSectionKeys(IConfigurationSection section, HashSet<string> target, string prefix = "")
     {
         foreach (var child in section.GetChildren())
         {
+            var key = string.IsNullOrEmpty(prefix) ? child.Key : $"{prefix}:{child.Key}";
             if (!string.IsNullOrWhiteSpace(child.Value))
             {
-                target.Add(child.Key);
+                target.Add(key);
             }
+
+            CollectSectionKeys(child, target, key);
         }
     }
 

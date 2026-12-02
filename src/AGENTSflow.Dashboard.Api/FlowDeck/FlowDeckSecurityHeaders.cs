@@ -1,0 +1,133 @@
+using System.Globalization;
+using AGENTSflow.Dashboard.Api.Configuration;
+using Microsoft.AspNetCore.Cors.Infrastructure;
+using Microsoft.Extensions.Options;
+
+namespace AGENTSflow.Dashboard.Api.FlowDeck;
+
+/// <summary>
+/// Emits strict browser defense-in-depth headers (CSP, <c>nosniff</c>, <c>DENY</c>, <c>no-referrer</c>)
+/// and centralizes loopback origin/host rules for FlowDeck (<c>ADR-0004</c>).
+/// </summary>
+public static class FlowDeckSecurityHeaders
+{
+    public const string CommandsCorsPolicyName = "FlowDeckCommands";
+    public const string RequestedWithHeaderName = "X-Requested-With";
+    public const string RequestedWithExpectedValue = "FlowDeck";
+    public const string TokenHeaderName = "X-FlowDeck-Token";
+    public const string SecFetchSiteHeaderName = "Sec-Fetch-Site";
+
+    public const string ContentSecurityPolicy =
+        "default-src 'self'; " +
+        "script-src 'self'; " +
+        "style-src 'self' 'unsafe-inline'; " +
+        "img-src 'self' data:; " +
+        "font-src 'self' data:; " +
+        "connect-src 'self' ws://127.0.0.1:* ws://localhost:* http://127.0.0.1:* http://localhost:*; " +
+        "object-src 'none'; " +
+        "base-uri 'self'; " +
+        "frame-ancestors 'none'";
+
+    public static IServiceCollection AddFlowDeckServices(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        services.AddSingleton<FlowDeckTokenService>();
+        services.AddSingleton<FlowDeckLogProvider>();
+
+        services.AddOptions<CorsOptions>()
+            .Configure<IOptionsMonitor<DashboardOptions>, IHostEnvironment>((cors, dashboardOptions, environment) =>
+            {
+                var allowedOrigins = GetAllowedLoopbackOrigins(dashboardOptions.CurrentValue, environment);
+                cors.AddPolicy(CommandsCorsPolicyName, policy =>
+                {
+                    policy
+                        .WithOrigins([.. allowedOrigins])
+                        .WithMethods(HttpMethods.Post)
+                        .WithHeaders("Content-Type", TokenHeaderName, RequestedWithHeaderName);
+                });
+            });
+
+        return services;
+    }
+
+    public static IApplicationBuilder UseFlowDeckSecurityHeaders(this IApplicationBuilder app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        return app.Use(static async (context, next) =>
+        {
+            ApplySecurityHeaders(context.Response.Headers);
+            context.Response.OnStarting(static state =>
+            {
+                ApplySecurityHeaders(((HttpContext)state).Response.Headers);
+                return Task.CompletedTask;
+            }, context);
+
+            await next();
+        });
+    }
+
+    public static bool IsStrictIpv4LoopbackHost(HostString hostString)
+    {
+        if (!hostString.HasValue)
+        {
+            return false;
+        }
+
+        var host = hostString.Host;
+        return string.Equals(host, "127.0.0.1", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static IReadOnlySet<string> GetAllowedLoopbackOrigins(
+        DashboardOptions options,
+        IHostEnvironment environment)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(environment);
+
+        var scheme = "http";
+        var port = 5179;
+        var includeBareDefaultPort = false;
+
+        if (!string.IsNullOrWhiteSpace(options.BindUrl) &&
+            Uri.TryCreate(options.BindUrl.Trim(), UriKind.Absolute, out var bindUri) &&
+            (string.Equals(bindUri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(bindUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)))
+        {
+            scheme = bindUri.Scheme.ToLowerInvariant();
+            port = bindUri.Port;
+            includeBareDefaultPort = bindUri.IsDefaultPort;
+        }
+
+        var portText = port.ToString(CultureInfo.InvariantCulture);
+        var origins = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            $"{scheme}://127.0.0.1:{portText}",
+            $"{scheme}://localhost:{portText}",
+        };
+
+        if (includeBareDefaultPort)
+        {
+            origins.Add($"{scheme}://127.0.0.1");
+            origins.Add($"{scheme}://localhost");
+        }
+
+        if (environment.IsDevelopment())
+        {
+            origins.Add("http://127.0.0.1:5173");
+            origins.Add("http://localhost:5173");
+        }
+
+        return origins;
+    }
+
+    private static void ApplySecurityHeaders(IHeaderDictionary headers)
+    {
+        headers.TryAdd("X-Content-Type-Options", "nosniff");
+        headers.TryAdd("X-Frame-Options", "DENY");
+        headers.TryAdd("Referrer-Policy", "no-referrer");
+        headers.TryAdd("Content-Security-Policy", ContentSecurityPolicy);
+    }
+}

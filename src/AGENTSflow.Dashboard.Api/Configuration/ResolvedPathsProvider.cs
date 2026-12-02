@@ -52,10 +52,12 @@ internal sealed record ResolvedPathsOptionsStamp(
     string SwarmBusDbPath,
     string SwarmConfigPath,
     string WorkspaceId,
+    bool FlowDeckEnableActions,
     string CurrentDirectory,
     string EnvSwarmConfig,
     string EnvSwarmWorkspace,
-    string EnvSwarmReposRoot)
+    string EnvSwarmReposRoot,
+    string EnvFlowDeckEnableActions)
 {
     public static ResolvedPathsOptionsStamp Capture(DashboardOptions options)
     {
@@ -84,10 +86,12 @@ internal sealed record ResolvedPathsOptionsStamp(
             SwarmBusDbPath: options.SwarmBusDbPath ?? string.Empty,
             SwarmConfigPath: options.SwarmConfigPath ?? string.Empty,
             WorkspaceId: options.WorkspaceId ?? string.Empty,
+            FlowDeckEnableActions: options.FlowDeck?.EnableActions ?? false,
             CurrentDirectory: Directory.GetCurrentDirectory(),
             EnvSwarmConfig: AgentsFlowEnvironment.GetVariable("AGENTSFLOW_SWARM_CONFIG") ?? string.Empty,
             EnvSwarmWorkspace: AgentsFlowEnvironment.GetVariable("AGENTSFLOW_SWARM_WORKSPACE") ?? string.Empty,
-            EnvSwarmReposRoot: Environment.GetEnvironmentVariable("SWARM_REPOS_ROOT") ?? string.Empty);
+            EnvSwarmReposRoot: Environment.GetEnvironmentVariable("SWARM_REPOS_ROOT") ?? string.Empty,
+            EnvFlowDeckEnableActions: AgentsFlowEnvironment.GetVariable("AGENTSFLOW_FLOWDECK_ENABLE_ACTIONS") ?? string.Empty);
     }
 }
 
