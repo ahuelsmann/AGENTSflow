@@ -54,6 +54,12 @@ internal static partial class SwarmBusToolDispatcher
                     $"FlowDeck turn '{existingTurn.Id}' belongs to thread '{existingTurn.ThreadId}', not '{ensuredThread.Thread.Id}'.");
             }
 
+            if (string.Equals(existingTurn.Role, "human", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException(
+                    $"flowdeck_event_append cannot append to or modify human-authored turn '{existingTurn.Id}' over MCP.");
+            }
+
             turn = existingTurn;
         }
         else
@@ -82,6 +88,12 @@ internal static partial class SwarmBusToolDispatcher
                 ct).ConfigureAwait(false);
 
             turn = started.Turn!;
+            if (string.Equals(turn.Role, "human", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException(
+                    $"flowdeck_event_append cannot append to or modify human-authored turn '{turn.Id}' over MCP.");
+            }
+
             turnDeduplicated = started.Deduplicated;
         }
 

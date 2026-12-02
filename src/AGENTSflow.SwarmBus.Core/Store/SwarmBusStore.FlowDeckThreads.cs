@@ -177,17 +177,30 @@ public sealed partial class SwarmBusStore
 
     private FlowDeckTurnMutationResult StartTurnInTx(SqliteConnection connection, FlowDeckTurnStartRequest v)
     {
+        var workspaceExplicit = !string.IsNullOrWhiteSpace(v.WorkspaceId);
+        var normalizedWs = PathPatternMatcher.NormalizeWorkspaceId(v.WorkspaceId);
+
         if (v.CommandId is not null)
         {
             var existingByCmd = ReadTurnByCommandIdInTx(connection, v.CommandId);
             if (existingByCmd is not null)
             {
+                if (!string.Equals(existingByCmd.ThreadId, v.ThreadId, StringComparison.Ordinal))
+                {
+                    throw new InvalidOperationException(
+                        $"FlowDeck command '{v.CommandId}' is already bound to thread '{existingByCmd.ThreadId}', not '{v.ThreadId}'.");
+                }
+
+                if (workspaceExplicit && !WorkspaceIdAliases.AreEquivalent(existingByCmd.WorkspaceId, normalizedWs))
+                {
+                    throw new InvalidOperationException(
+                        $"FlowDeck command '{v.CommandId}' is already bound to workspace '{existingByCmd.WorkspaceId}', not '{normalizedWs}'.");
+                }
+
                 return new FlowDeckTurnMutationResult(true, Deduplicated: true, existingByCmd);
             }
         }
 
-        var workspaceExplicit = !string.IsNullOrWhiteSpace(v.WorkspaceId);
-        var normalizedWs = PathPatternMatcher.NormalizeWorkspaceId(v.WorkspaceId);
         var thread = ReadThreadByIdInTx(connection, v.ThreadId);
         if (thread is null)
         {

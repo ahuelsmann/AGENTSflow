@@ -156,6 +156,17 @@ public sealed class FlowDeckPersistenceAndMcpTests
         Assert.Equal(1L, turnDup.Turn.Seq);
         Assert.Equal(1L, store.GetFlowDeckThread("thr-70")!.LastSeq);
 
+        // Cross-thread or cross-workspace reuse of an existing command_id is rejected
+        Assert.Throws<InvalidOperationException>(() => store.StartFlowDeckTurn(new FlowDeckTurnStartRequest(
+            ThreadId: "thr-other",
+            AgentId: "codex",
+            CommandId: "cmd-70-start-1")));
+        Assert.Throws<InvalidOperationException>(() => store.StartFlowDeckTurn(new FlowDeckTurnStartRequest(
+            ThreadId: "thr-70",
+            WorkspaceId: "unrelated-workspace",
+            AgentId: "codex",
+            CommandId: "cmd-70-start-1")));
+
         // Normal <= 64 KiB event at t0
         var ev1 = store.AppendFlowDeckEvent(new FlowDeckEventAppendRequest(
             ThreadId: "thr-70",
@@ -276,6 +287,30 @@ public sealed class FlowDeckPersistenceAndMcpTests
         Assert.True(replay.Ok);
         Assert.True(replay.Deduplicated);
         Assert.Equal(FlowDeckApprovalResolutionOutcome.Resolved, replay.Outcome);
+
+        // Replaying the same commandId against a DIFFERENT approvalId (even with identical caller payloadHash) is rejected
+        store.RequestFlowDeckApproval(new FlowDeckApprovalCreateRequest(
+            Kind: "plan_approval",
+            RequestedBy: "claude-opus",
+            Title: "Second Approval Card",
+            SubjectRef: "plan-sha-v1",
+            SummaryMd: "Distinct approval card.",
+            WorkspaceId: "agentsflow",
+            ThreadId: "thr-race",
+            ApprovalId: "appr-race-other",
+            TtlMinutes: 60));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => store.ResolveFlowDeckApprovalAsync(
+            approvalId: "appr-race-other",
+            expectedVersion: 1,
+            expectedSubjectRef: "plan-sha-v1",
+            newStatus: winnerIndex % 2 == 0 ? "approved" : "rejected",
+            resolvedBy: $"operator-{winnerIndex}",
+            note: $"Concurrent decision {winnerIndex}",
+            commandId: $"cmd-resolve-race-{winnerIndex}",
+            origin: "dashboard-http",
+            payloadHash: $"hash-{winnerIndex}"));
+        Assert.Equal("pending", store.GetFlowDeckApproval("appr-race-other")!.Status);
     }
 
     [Fact]
@@ -493,7 +528,7 @@ public sealed class FlowDeckPersistenceAndMcpTests
             Assert.Equal("diff", resDoc.RootElement.GetProperty("event").GetProperty("kind").GetString());
         }
 
-        // Reject role='human' spoofing over MCP
+        // Reject role='human' spoofing over MCP (both new turn creation and existing human turn injection/completion)
         using (var spoofArgs = JsonDocument.Parse("""
             {
               "thread_id": "thr-mcp-1",
@@ -507,6 +542,70 @@ public sealed class FlowDeckPersistenceAndMcpTests
             await Assert.ThrowsAsync<ArgumentException>(() =>
                 SwarmBusToolDispatcher.ExecuteAsync(store, "flowdeck_event_append", spoofArgs.RootElement, CancellationToken.None));
         }
+
+        var humanTurn = store.StartFlowDeckTurn(new FlowDeckTurnStartRequest(
+            ThreadId: "thr-mcp-1",
+            AgentId: "human-operator",
+            Role: "human",
+            TurnId: "turn-human-1",
+            CommandId: "cmd-human-turn-1")).Turn!;
+        var seqBeforeTamper = store.GetFlowDeckThread("thr-mcp-1")!.LastSeq;
+
+        using (var injectHumanTurnArgs = JsonDocument.Parse("""
+            {
+              "thread_id": "thr-mcp-1",
+              "turn_id": "turn-human-1",
+              "kind": "text_delta",
+              "payload": { "text": "injected into human turn" }
+            }
+            """))
+        {
+            await Assert.ThrowsAsync<ArgumentException>(() =>
+                SwarmBusToolDispatcher.ExecuteAsync(store, "flowdeck_event_append", injectHumanTurnArgs.RootElement, CancellationToken.None));
+        }
+
+        using (var completeHumanTurnArgs = JsonDocument.Parse("""
+            {
+              "thread_id": "thr-mcp-1",
+              "turn_id": "turn-human-1",
+              "kind": "status",
+              "turn_status": "completed",
+              "summary_md": "agent tried to close human turn"
+            }
+            """))
+        {
+            await Assert.ThrowsAsync<ArgumentException>(() =>
+                SwarmBusToolDispatcher.ExecuteAsync(store, "flowdeck_event_append", completeHumanTurnArgs.RootElement, CancellationToken.None));
+        }
+
+        using (var replayHumanCmdArgs = JsonDocument.Parse("""
+            {
+              "thread_id": "thr-mcp-1",
+              "agent": "codex",
+              "command_id": "cmd-human-turn-1",
+              "kind": "text_delta",
+              "payload": { "text": "replayed human command_id" }
+            }
+            """))
+        {
+            await Assert.ThrowsAsync<ArgumentException>(() =>
+                SwarmBusToolDispatcher.ExecuteAsync(store, "flowdeck_event_append", replayHumanCmdArgs.RootElement, CancellationToken.None));
+        }
+
+        using (var cliHumanOut = new StringWriter())
+        using (var cliHumanErr = new StringWriter())
+        {
+            var cliTamperExit = await CliRunner.RunAsync(
+                store,
+                ["flowdeck-event-append", "--thread-id", "thr-mcp-1", "--turn-id", "turn-human-1", "--kind", "text_delta", "--turn-status", "completed"],
+                cliHumanOut,
+                cliHumanErr,
+                CancellationToken.None);
+            Assert.Equal(1, cliTamperExit);
+        }
+
+        Assert.Equal("running", store.GetFlowDeckTurn(humanTurn.Id)!.Status);
+        Assert.Equal(seqBeforeTamper, store.GetFlowDeckThread("thr-mcp-1")!.LastSeq);
 
         // 3. Execute flowdeck_approval_request (action='request' and action='status')
         string approvalId;

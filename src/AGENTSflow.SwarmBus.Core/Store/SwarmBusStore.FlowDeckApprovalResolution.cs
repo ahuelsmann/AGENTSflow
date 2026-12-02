@@ -91,17 +91,26 @@ public sealed partial class SwarmBusStore
         string? note,
         string commandId,
         string origin,
-        string payloadHash) =>
-        new(
-            ApprovalId: RequireNonEmpty(approvalId, "ResolveFlowDeckApproval requires non-empty \"approvalId\".", nameof(approvalId)),
+        string payloadHash)
+    {
+        var cleanApprovalId = RequireNonEmpty(approvalId, "ResolveFlowDeckApproval requires non-empty \"approvalId\".", nameof(approvalId));
+        var cleanSubjectRef = RequireNonEmpty(expectedSubjectRef, "ResolveFlowDeckApproval requires non-empty \"expectedSubjectRef\".", nameof(expectedSubjectRef));
+        var cleanNewStatus = NormalizeFlowDeckRequiredEnum(newStatus, FlowDeckConstants.ValidApprovalResolutionDecisions, nameof(newStatus));
+        var cleanCallerHash = RequireNonEmpty(payloadHash, "ResolveFlowDeckApproval requires non-empty \"payloadHash\".", nameof(payloadHash));
+        var boundReplayHash = ComputeSha256Hex(
+            $"{cleanApprovalId}|{expectedVersion}|{cleanSubjectRef}|{cleanNewStatus}|{cleanCallerHash}");
+
+        return new FlowDeckApprovalResolveRequest(
+            ApprovalId: cleanApprovalId,
             ExpectedVersion: expectedVersion,
-            ExpectedSubjectRef: RequireNonEmpty(expectedSubjectRef, "ResolveFlowDeckApproval requires non-empty \"expectedSubjectRef\".", nameof(expectedSubjectRef)),
-            NewStatus: NormalizeFlowDeckRequiredEnum(newStatus, FlowDeckConstants.ValidApprovalResolutionDecisions, nameof(newStatus)),
+            ExpectedSubjectRef: cleanSubjectRef,
+            NewStatus: cleanNewStatus,
             ResolvedBy: RequireNonEmpty(resolvedBy, "ResolveFlowDeckApproval requires non-empty \"resolvedBy\".", nameof(resolvedBy)),
             Note: NormalizeOptionalText(note),
             CommandId: RequireNonEmpty(commandId, "ResolveFlowDeckApproval requires non-empty \"commandId\".", nameof(commandId)),
             Origin: RequireNonEmpty(origin, "ResolveFlowDeckApproval requires non-empty \"origin\".", nameof(origin)),
-            PayloadHash: RequireNonEmpty(payloadHash, "ResolveFlowDeckApproval requires non-empty \"payloadHash\".", nameof(payloadHash)));
+            PayloadHash: boundReplayHash);
+    }
 
     private FlowDeckApprovalResolutionResult ResolveApprovalInTx(SqliteConnection connection, FlowDeckApprovalResolveRequest v)
     {
