@@ -86,7 +86,7 @@ public sealed class SafetyScriptTests
               }
               return '[]'
             }
-            & $env:TARGET_SCRIPT -MobaFlowPath $env:FLOW_PATH -AgentsFlowPath $env:AGENTS_PATH -Json
+            & $env:TARGET_SCRIPT -MobaFlowPath $env:FLOW_PATH -AgentsFlowPath $env:AGENTS_PATH -WorktreeGraceHours 0 -Json
             exit 0
             """;
 
@@ -193,7 +193,7 @@ public sealed class SafetyScriptTests
         var harness = """
             function Resolve-DnsName { return [pscustomobject]@{ Name = 'github.com' } }
             function gh { $global:LASTEXITCODE = 0; return '[]' }
-            & $env:TARGET_SCRIPT -MobaFlowPath $env:FLOW_PATH -AgentsFlowPath $env:AGENTS_PATH -Json
+            & $env:TARGET_SCRIPT -MobaFlowPath $env:FLOW_PATH -AgentsFlowPath $env:AGENTS_PATH -WorktreeGraceHours 0 -Json
             exit 0
             """;
 
@@ -227,6 +227,128 @@ public sealed class SafetyScriptTests
     }
 
     [Fact]
+    public void RepoHygiene_PreservesFreshWorktreeAtMainTipWithoutOwnCommits()
+    {
+        using var sandbox = new ScriptSandbox("hygiene-fresh");
+        var result = RunFreshWorktreeScenario(sandbox, out var flow, out var git, out var worktrees, graceHours: 0, ageWorktrees: true);
+        if (result is null)
+        {
+            return;
+        }
+
+        Assert.Equal(0, result.Value.ExitCode);
+        // Fresh: created from origin/main, nothing committed -> preserved even without any grace period and with old mtimes.
+        Assert.True(Directory.Exists(worktrees.Fresh), result.Value.StdOut);
+        Assert.Contains("fresh/work", git.Run(flow, "for-each-ref", "--format=%(refname:short)", "refs/heads"), StringComparison.Ordinal);
+        Assert.Contains("fresh-at-main-tip", result.Value.StdOut, StringComparison.Ordinal);
+        // Old, clean worktree with its own commits that are merged into main is still removed.
+        Assert.False(Directory.Exists(worktrees.Delivered), result.Value.StdOut);
+    }
+
+    [Fact]
+    public void RepoHygiene_PreservesRecentlyActiveIntegratedWorktreeWithinGracePeriod()
+    {
+        using var sandbox = new ScriptSandbox("hygiene-fresh");
+        var result = RunFreshWorktreeScenario(sandbox, out _, out _, out var worktrees, graceHours: 6, ageWorktrees: false);
+        if (result is null)
+        {
+            return;
+        }
+
+        Assert.Equal(0, result.Value.ExitCode);
+        Assert.True(Directory.Exists(worktrees.Delivered), result.Value.StdOut);
+        Assert.Contains("recently-active-within-6h", result.Value.StdOut, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RepoHygiene_RemovesOldCleanIntegratedWorktreeWithOwnMergedCommitsAfterGracePeriod()
+    {
+        using var sandbox = new ScriptSandbox("hygiene-fresh");
+        var result = RunFreshWorktreeScenario(sandbox, out _, out _, out var worktrees, graceHours: 6, ageWorktrees: true);
+        if (result is null)
+        {
+            return;
+        }
+
+        Assert.Equal(0, result.Value.ExitCode);
+        Assert.False(Directory.Exists(worktrees.Delivered), result.Value.StdOut);
+        Assert.True(Directory.Exists(worktrees.Fresh), result.Value.StdOut);
+    }
+
+    private static (int ExitCode, string StdOut)? RunFreshWorktreeScenario(
+        ScriptSandbox sandbox,
+        out string flow,
+        out GitRunner git,
+        out (string Fresh, string Delivered) worktrees,
+        double graceHours,
+        bool ageWorktrees)
+    {
+        flow = string.Empty;
+        git = null!;
+        worktrees = default;
+        var pwsh = ResolvePwshPath();
+        if (pwsh is null || !GitAvailable())
+        {
+            return null;
+        }
+
+        var scriptPath = sandbox.CopyScript("Invoke-RepoHygiene.ps1");
+        git = new GitRunner(sandbox.GitConfigPath);
+        var remote = Path.Combine(sandbox.Root, "remote.git");
+        flow = Path.Combine(sandbox.Root, "MOBAflow");
+        Directory.CreateDirectory(remote);
+        Directory.CreateDirectory(flow);
+        git.Run(remote, "init", "--bare", "-b", "main");
+        git.Run(flow, "init", "-b", "main");
+        git.Commit(flow, "base.txt", "base");
+        git.Run(flow, "remote", "add", "origin", remote);
+        git.Run(flow, "push", "origin", "main");
+
+        // Delivered: own commit, fast-forwarded into main (HEAD == main tip, but the branch has commits of its own).
+        var delivered = Path.Combine(sandbox.Root, "wt-delivered");
+        git.Run(flow, "worktree", "add", "-b", "delivered/work", delivered, "main");
+        git.Commit(delivered, "delivered.txt", "delivered");
+        git.Run(flow, "merge", "--ff-only", "delivered/work");
+        git.Run(flow, "push", "origin", "main");
+
+        // Fresh: created from the (new) main tip, nothing committed yet.
+        var fresh = Path.Combine(sandbox.Root, "wt-fresh");
+        git.Run(flow, "worktree", "add", "-b", "fresh/work", fresh, "main");
+
+        if (ageWorktrees)
+        {
+            var old = DateTime.UtcNow.AddDays(-3);
+            foreach (var root in new[] { delivered, fresh, Path.Combine(flow, ".git", "worktrees") })
+            {
+                foreach (var entry in Directory.EnumerateFileSystemEntries(root, "*", SearchOption.AllDirectories)
+                             .Where(e => !e.Contains($"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}objects", StringComparison.Ordinal)))
+                {
+                    if (Directory.Exists(entry)) Directory.SetLastWriteTimeUtc(entry, old);
+                    else File.SetLastWriteTimeUtc(entry, old);
+                }
+
+                Directory.SetLastWriteTimeUtc(root, old);
+            }
+        }
+
+        worktrees = (fresh, delivered);
+        var harness = """
+            function Resolve-DnsName { return [pscustomobject]@{ Name = 'github.com' } }
+            function gh { $global:LASTEXITCODE = 0; return '[]' }
+            & $env:TARGET_SCRIPT -MobaFlowPath $env:FLOW_PATH -AgentsFlowPath $env:AGENTS_PATH -WorktreeGraceHours $env:GRACE_HOURS -Json
+            exit 0
+            """;
+        return sandbox.RunHarness(pwsh, scriptPath, harness, new Dictionary<string, string>
+        {
+            ["FLOW_PATH"] = flow,
+            ["AGENTS_PATH"] = Path.Combine(sandbox.Root, "AGENTSflow-absent"),
+            ["GRACE_HOURS"] = graceHours.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["GIT_CONFIG_GLOBAL"] = sandbox.GitConfigPath,
+            ["GIT_CONFIG_NOSYSTEM"] = "1"
+        });
+    }
+
+    [Fact]
     public void RepoHygiene_PreservesEverythingWhenNoRemoteMainExists()
     {
         var pwsh = ResolvePwshPath();
@@ -247,7 +369,7 @@ public sealed class SafetyScriptTests
         var harness = """
             function Resolve-DnsName { return $null }
             function gh { $global:LASTEXITCODE = 1; return $null }
-            & $env:TARGET_SCRIPT -MobaFlowPath $env:FLOW_PATH -AgentsFlowPath $env:AGENTS_PATH -Json
+            & $env:TARGET_SCRIPT -MobaFlowPath $env:FLOW_PATH -AgentsFlowPath $env:AGENTS_PATH -WorktreeGraceHours 0 -Json
             exit 0
             """;
 

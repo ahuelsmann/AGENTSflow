@@ -8,13 +8,20 @@
     merged-PR metadata are never accepted as proof. Dirty or detached worktrees, unmerged work, standing
     'claude/review-from-start', 'main', and branches backing open PRs are always preserved. Local branches are
     deleted only with 'git branch -d' (never -D). Never deletes remote GitHub branches.
+    Fresh worktrees (HEAD equals the remote main tip and the branch has no commits of its own yet) and worktrees
+    active within -WorktreeGraceHours (default 6) are always preserved, because a just-created worktree trivially
+    passes the integration proof. SwarmBus locks/sessions are not consulted (this script has no bus access).
 #>
 [CmdletBinding()]
 param(
     [string]$MobaFlowPath = "",
     [string]$AgentsFlowPath = (Split-Path -Parent $PSScriptRoot),
     [switch]$DryRun,
-    [switch]$Json
+    [switch]$Json,
+    # Worktrees whose directory, index or gitdir HEAD/logs changed within this many hours are never pruned
+    # (agents that just created or touched a worktree). 0 disables the grace period (tests only).
+    [ValidateRange(0, 8760)]
+    [double]$WorktreeGraceHours = 6
 )
 
 Set-StrictMode -Version Latest
@@ -341,6 +348,41 @@ function Get-CheckedOutBranches {
     return , $checkedOut
 }
 
+function Get-WorktreeLastActivityUtc {
+    <# Newest write time of the worktree directory, its gitdir index, HEAD and logs/HEAD (missing items ignored). #>
+    param([string]$WorktreePath)
+    $candidates = [System.Collections.Generic.List[string]]::new()
+    $candidates.Add($WorktreePath)
+    $gitDirRes = Invoke-GitSafe -RepoPath $WorktreePath -GitArgs @("rev-parse", "--absolute-git-dir")
+    $gitDir = "$($gitDirRes.Lines | Select-Object -First 1)".Trim()
+    if ($gitDirRes.ExitCode -eq 0 -and -not [string]::IsNullOrWhiteSpace($gitDir)) {
+        foreach ($rel in @("index", "HEAD", "logs", "logs/HEAD")) {
+            $candidates.Add((Join-Path $gitDir $rel))
+        }
+    }
+    $newest = $null
+    foreach ($c in $candidates) {
+        if (Test-Path -LiteralPath $c) {
+            $t = (Get-Item -LiteralPath $c -Force).LastWriteTimeUtc
+            if ($null -eq $newest -or $t -gt $newest) { $newest = $t }
+        }
+    }
+    return $newest
+}
+
+function Test-BranchHasOwnCommits {
+    <# Fail-closed on reflog evidence: only a reflog consisting solely of 'branch: Created from' entries proves no own commits. #>
+    param([string]$RepoPath, [string]$Branch)
+    $res = Invoke-GitSafe -RepoPath $RepoPath -GitArgs @("reflog", "show", "--format=%gs", "refs/heads/$Branch", "--")
+    if ($res.ExitCode -ne 0) { return $true }
+    $entries = @($res.Lines | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    if ($entries.Count -eq 0) { return $true }
+    foreach ($e in $entries) {
+        if ("$e".Trim() -notmatch '^branch: Created from ') { return $true }
+    }
+    return $false
+}
+
 $githubOnline = Test-GitHubReachable
 $syncNotes = [System.Collections.Generic.List[string]]::new()
 
@@ -415,6 +457,31 @@ if (-not [string]::IsNullOrWhiteSpace($MobaFlowPath) -and (Test-Path -LiteralPat
         if (-not (Test-Path $wt.Path)) {
             $preservedUnmerged.Add([pscustomobject]@{ Path = $wt.Path; Branch = $wt.Branch; Reason = "missing-on-disk" })
             continue
+        }
+
+        # These guards run BEFORE any 'git status' in the worktree: status may refresh (rewrite) the index, which
+        # would otherwise make the worktree look recently active because of this script itself.
+        # Fresh worktree guard: HEAD equals the pinned remote main tip and the branch has no commits of its own,
+        # i.e. an agent just created it and has not delivered anything. It trivially passes the integration proof
+        # below, so it must be skipped explicitly.
+        if ($null -ne $flowRemoteMain -and "$($wt.Head)".Trim() -ceq $flowRemoteMain.Sha -and
+            -not (Test-BranchHasOwnCommits -RepoPath $MobaFlowPath -Branch $wt.Branch)) {
+            $preservedActive.Add([pscustomobject]@{ Path = $wt.Path; Branch = $wt.Branch; Reason = "fresh-at-main-tip" })
+            continue
+        }
+
+        # Recent-activity grace: directory, index or gitdir HEAD/logs touched within the grace period.
+        if ($WorktreeGraceHours -gt 0) {
+            $lastActivity = Get-WorktreeLastActivityUtc -WorktreePath $wt.Path
+            if ($null -eq $lastActivity -or
+                ([DateTime]::UtcNow - $lastActivity).TotalHours -lt $WorktreeGraceHours) {
+                $preservedActive.Add([pscustomobject]@{
+                    Path   = $wt.Path
+                    Branch = $wt.Branch
+                    Reason = "recently-active-within-$($WorktreeGraceHours)h"
+                })
+                continue
+            }
         }
 
         # Hard Dirty Guard
@@ -609,6 +676,7 @@ $summary = [pscustomobject]@{
     PreservedUnmergedCount = $preservedUnmerged.Count
     PreservedUnmerged      = @($preservedUnmerged)
     PreservedActiveCount   = $preservedActive.Count
+    PreservedActive        = @($preservedActive)
     DeletedBranchesCount   = $allDeletedBranches.Count
     DeletedBranches        = @($allDeletedBranches)
     KeptBranchesCount      = $allKeptBranches.Count
@@ -626,6 +694,10 @@ else {
     if ($summary.PreservedDirtyCount -gt 0) {
         Write-Host "`nPreserved Dirty Worktrees (untouched):"
         $summary.PreservedDirty | ForEach-Object { Write-Host "  [DIRTY=$($_.DirtyCount)] $($_.Path) ($($_.Branch))" }
+    }
+    if ($summary.PreservedActiveCount -gt 0) {
+        Write-Host "`nPreserved Active Worktrees (untouched):"
+        $summary.PreservedActive | ForEach-Object { Write-Host "  [$($_.Reason)] $($_.Path) ($($_.Branch))" }
     }
     if ($summary.RemovedWorktreesCount -gt 0) {
         Write-Host "`nWorktrees ($(if ($DryRun) { 'would remove' } else { 'removed' })):"

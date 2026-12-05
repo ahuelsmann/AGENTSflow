@@ -7,6 +7,9 @@ Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onwar
 
 ## [Unreleased]
 
+### Fixed
+- **Repo hygiene no longer prunes fresh worktrees:** `scripts/Invoke-RepoHygiene.ps1` preserves worktrees that sit at the remote main tip without commits of their own (`fresh-at-main-tip`) and worktrees active within the new `-WorktreeGraceHours` (default 6, `recently-active-within-<n>h`); the JSON summary now lists `PreservedActive` with reasons.
+
 ### Changed
 - **Rename AiSwarmX -> AGENTSflow (#69):** the product family is now **MOBAflow · AGENTSflow · MONEYflow**. Solution, projects, assemblies and namespaces are `AGENTSflow.Dashboard.*` / `AGENTSflow.SwarmBus.*` (`dashboard/AGENTSflow.Dashboard.slnx`), the MCP server reports `agentsflow-swarm-bus-mcp`, the React package is `agentsflow-dashboard-web`, and UI, docs, agents, `schemas/swarm.config.schema.json` (`$id` `https://github.com/ahuelsmann/AGENTSflow/...`) and presets use the new names. `presets/mobaflow.swarm.json` now declares the workspaces `agentsflow` (`ahuelsmann/AGENTSflow`, `AGENTSflow Kanban` #5) and `moneyflow` (`ahuelsmann/MONEYflow`, `MONEYflow Kanban` #4); Kanban status lookups prefer the configured board, then the exact `<Product> Kanban` title, independent of board order. The sibling rename is tracked in [MONEYflow #2](https://github.com/ahuelsmann/MONEYflow/issues/2).
 - **Environment & data:** variables are `AGENTSFLOW_*` (`AGENTSFLOW_SWARM_CONFIG`, `AGENTSFLOW_SWARM_WORKSPACE`, `AGENTSFLOW_SWARM_BUS_DB`, `AGENTSFLOW_SWARM_BUS_V2_DB`, `AGENTSFLOW_CODEX_*`, `AGENTSFLOW_CLAUDE_*`, ...) and per-user data lives in `%LOCALAPPDATA%\AGENTSflow`; the scheduled task is `AGENTSflow-Dashboard-AutoStart`.
