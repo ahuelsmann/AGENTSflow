@@ -371,7 +371,7 @@ function Get-WorktreeLastActivityUtc {
 }
 
 function Test-BranchHasOwnCommits {
-    <# Fail-closed on reflog evidence: only a reflog consisting solely of 'branch: Created from' entries proves no own commits. #>
+    <# Conservative on reflog evidence: only a reflog consisting solely of 'branch: Created from' entries proves no own commits; a missing or empty reflog counts as 'has own commits', so such a worktree is protected only by the grace period (the dirty guard and SHA proof still apply). #>
     param([string]$RepoPath, [string]$Branch)
     $res = Invoke-GitSafe -RepoPath $RepoPath -GitArgs @("reflog", "show", "--format=%gs", "refs/heads/$Branch", "--")
     if ($res.ExitCode -ne 0) { return $true }
