@@ -196,8 +196,8 @@ public sealed partial class AntigravityMonitorProvider
             int i => i != 0,
             short s => s != 0,
             byte bt => bt != 0,
-            double d => d != 0,
-            float f => f != 0,
+            double d => double.IsFinite(d) && d != 0,
+            float f => float.IsFinite(f) && f != 0,
             decimal m => m != 0m,
             string str => ParseBoolString(str),
             _ => false,
@@ -213,6 +213,7 @@ public sealed partial class AntigravityMonitorProvider
         }
 
         return double.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out var numeric) &&
+               double.IsFinite(numeric) &&
                numeric != 0;
     }
 }

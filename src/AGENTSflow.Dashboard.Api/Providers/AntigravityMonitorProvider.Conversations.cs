@@ -26,48 +26,36 @@ public sealed partial class AntigravityMonitorProvider
             ORDER BY last_modified_time DESC
             """;
 
-        var rawRows = new List<RawConversationRow>();
         var knownConversationIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var parentById = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        using var reader = command.ExecuteReader();
-        while (reader.Read())
-        {
-            var id = ReadOptionalString(reader, 0);
-            var title = ReadOptionalString(reader, 1);
-            var status = ReadOptionalString(reader, 2);
-            var lastModifiedRaw = ReadOptionalString(reader, 3);
-            var source = ReadOptionalString(reader, 4);
-            var notFullyIdle = ReadOptionalBool(reader, 5);
-            var killed = ReadOptionalBool(reader, 6);
-            var parentConversationId = ReadOptionalString(reader, 7);
-
-            rawRows.Add(new RawConversationRow(
-                id,
-                title,
-                status,
-                lastModifiedRaw,
-                source,
-                notFullyIdle,
-                killed,
-                parentConversationId));
-
-            if (!string.IsNullOrWhiteSpace(id))
-            {
-                knownConversationIds.Add(id);
-                if (!string.IsNullOrWhiteSpace(parentConversationId))
-                {
-                    parentById[id] = parentConversationId;
-                }
-            }
-        }
-
         var activeConversationIds = new List<string>();
         var foreignRootIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var humanMonitorIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var extraInScopeRoots = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         var mobaDesktopConversations = new List<AntigravityConversationRecord>();
-        foreach (var row in rawRows)
+
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
         {
+            var row = new RawConversationRow(
+                ReadOptionalString(reader, 0),
+                ReadOptionalString(reader, 1),
+                ReadOptionalString(reader, 2),
+                ReadOptionalString(reader, 3),
+                ReadOptionalString(reader, 4),
+                ReadOptionalBool(reader, 5),
+                ReadOptionalBool(reader, 6),
+                ReadOptionalString(reader, 7));
+
+            if (!string.IsNullOrWhiteSpace(row.Id))
+            {
+                knownConversationIds.Add(row.Id);
+                if (!string.IsNullOrWhiteSpace(row.ParentConversationId))
+                {
+                    parentById[row.Id] = row.ParentConversationId;
+                }
+            }
+
             ClassifyConversationRow(
                 row,
                 now,
