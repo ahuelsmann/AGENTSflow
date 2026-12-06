@@ -36,7 +36,7 @@ const GLOSSARY_ENTRIES: Record<string, string> = {
   'Round Table':
     'Visual team map around a ticket or PR: framed cards outside the ring show each agent’s role, tool, and AI model; numbered clockwise arrows show workflow handoffs; dashed lines show steering oversight.',
   'Color Semantics':
-    'Two-axis color rule so identity and status never collide. Axis 1 (Who): P2 ChatGPT/Codex = Teal, P1 Claude/Opus = Orange, P3 Antigravity/Gemini = Light Blue, P4 Fast Delivery = Magenta-Orchid, Triad = Purple. Axis 2 (Health): Green = ready/pass, Amber = active/pending/attention, Red = blocked/conflict/Class H, Neutral = idle/context. Fluent Blue is for clickable controls only.',
+    'Two-axis color rule so identity and status never collide. Axis 1 (Who): P2 ChatGPT/Codex = Teal, P1 Claude/Opus = Orange, P3 Antigravity/Gemini = Light Blue, P4 Fast Delivery = Magenta-Orchid, Triad = Purple. Axis 2 (Health): Green = active/ready/pass, Amber = quota pause/pending/drift/warning, Red = blocked/conflict/Class H, Neutral = idle/context. Fluent Blue is for clickable controls only.',
   'Branch Hygiene':
     'Scans your local PC (Local Stale) and GitHub (Remote Stale) for leftover Git feature branches whose work is already merged or deleted, keeping both repositories tidy.',
   'Merge Gates':
@@ -62,10 +62,74 @@ export function GlossaryTooltip({
     return iconOnly ? null : <>{children ?? term}</>;
   }
 
+  if (iconOnly) {
+    return (
+      <Tooltip content={description} relationship="description" withArrow positioning="above">
+        <button
+          type="button"
+          aria-label={`${term}: ${description}`}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 2,
+            margin: 0,
+            border: 'none',
+            background: 'transparent',
+            cursor: 'help',
+            color: tokens.colorNeutralForeground2,
+            borderRadius: tokens.borderRadiusSmall
+          }}
+        >
+          <QuestionCircle16Regular
+            style={{ width: 14, height: 14, flexShrink: 0 }}
+            aria-hidden="true"
+          />
+        </button>
+      </Tooltip>
+    );
+  }
+
+  if (showIcon) {
+    return (
+      <span
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 4
+        }}
+      >
+        {children ?? <span>{term}</span>}
+        <Tooltip content={description} relationship="description" withArrow positioning="above">
+          <button
+            type="button"
+            aria-label={`${term}: ${description}`}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 1,
+              margin: 0,
+              border: 'none',
+              background: 'transparent',
+              cursor: 'help',
+              color: tokens.colorNeutralForeground2,
+              borderRadius: tokens.borderRadiusSmall
+            }}
+          >
+            <QuestionCircle16Regular
+              style={{ width: 14, height: 14, flexShrink: 0 }}
+              aria-hidden="true"
+            />
+          </button>
+        </Tooltip>
+      </span>
+    );
+  }
+
   return (
     <Tooltip content={description} relationship="description" withArrow positioning="above">
       <span
-        tabIndex={0}
         aria-label={`${term}: ${description}`}
         style={{
           display: 'inline-flex',
@@ -73,17 +137,10 @@ export function GlossaryTooltip({
           gap: 4,
           cursor: 'help',
           color: tokens.colorNeutralForeground2,
-          outlineOffset: 2,
           borderRadius: tokens.borderRadiusSmall
         }}
       >
-        {!iconOnly && (children ?? <span>{term}</span>)}
-        {(showIcon || iconOnly) && (
-          <QuestionCircle16Regular
-            style={{ width: 14, height: 14, flexShrink: 0 }}
-            aria-hidden="true"
-          />
-        )}
+        {children ?? <span>{term}</span>}
       </span>
     </Tooltip>
   );

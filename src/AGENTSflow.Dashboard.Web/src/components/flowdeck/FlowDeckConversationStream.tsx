@@ -41,7 +41,11 @@ const useStyles = makeStyles({
     backgroundColor: tokens.colorNeutralBackground1,
     border: `1px solid ${tokens.colorNeutralStroke2}`,
     height: '100%',
-    minHeight: '520px'
+    minHeight: 0,
+    '@media (max-width: 1199px)': {
+      minHeight: '460px',
+      maxHeight: '620px'
+    }
   },
   header: {
     display: 'flex',
@@ -66,11 +70,11 @@ const useStyles = makeStyles({
   },
   stream: {
     flex: '1 1 auto',
+    minHeight: 0,
     display: 'flex',
     flexDirection: 'column',
     gap: '10px',
     overflowY: 'auto',
-    maxHeight: '560px',
     paddingRight: '4px'
   },
   itemCard: {

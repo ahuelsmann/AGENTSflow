@@ -582,18 +582,26 @@ describe('VirtualProjectMastersBoard & RecentShippedTimelineCard', () => {
     expect(within(bridge).getByText('Cross-Project Bridge (1)')).toBeInTheDocument();
   });
 
-  it('renders 24h Shipped Velocity timeline with singular/plural labels, descriptive commit aria-labels, and project filter', async () => {
-    const user = userEvent.setup();
+  it('renders 24h Shipped Velocity timeline with singular/plural labels, descriptive commit aria-labels, and follows header scope', () => {
     const summary = makeSummary();
 
-    render(
+    const { rerender } = render(
       <FluentProvider theme={mobaDarkTheme}>
-        <RecentShippedTimelineCard multiWorkspace={summary} nowMs={Date.now()} isDark />
+        <RecentShippedTimelineCard
+          multiWorkspace={summary}
+          nowMs={Date.now()}
+          isDark
+          selectedWorkspace="all"
+        />
       </FluentProvider>
     );
 
     expect(screen.getByRole('heading', { name: '24h Shipped Velocity' })).toBeInTheDocument();
     expect(screen.getByText('3 commits across 3 projects in 24h')).toBeInTheDocument();
+    expect(screen.getByText('Scope: All Projects')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('group', { name: 'Filter 24h shipped commits by project' })
+    ).not.toBeInTheDocument();
     expect(
       screen.getByRole('link', {
         name: 'Commit 1111111 in AGENTSflow: feat(dashboard): add 3x3 master board (opens in new tab)'
@@ -604,15 +612,21 @@ describe('VirtualProjectMastersBoard & RecentShippedTimelineCard', () => {
     expect(screen.getByText('fix(trackplan): preserve curve radius')).toBeInTheDocument();
     expect(screen.getByText('perf(ingest): batch ticks')).toBeInTheDocument();
 
-    const filterGroup = screen.getByRole('group', { name: 'Filter 24h shipped commits by project' });
-    await user.click(within(filterGroup).getByRole('button', { name: 'MONEYflow' }));
+    rerender(
+      <FluentProvider theme={mobaDarkTheme}>
+        <RecentShippedTimelineCard
+          multiWorkspace={summary}
+          nowMs={Date.now()}
+          isDark
+          selectedWorkspace="moneyflow"
+        />
+      </FluentProvider>
+    );
 
+    expect(screen.getByText('Scope: MONEYflow')).toBeInTheDocument();
     expect(screen.getByText('perf(ingest): batch ticks')).toBeInTheDocument();
     expect(screen.queryByText('feat(dashboard): add 3x3 master board')).not.toBeInTheDocument();
     expect(screen.queryByText('fix(trackplan): preserve curve radius')).not.toBeInTheDocument();
-
-    await user.click(within(filterGroup).getByRole('button', { name: 'All' }));
-    expect(screen.getByText('feat(dashboard): add 3x3 master board')).toBeInTheDocument();
   });
 
   it('uses singular commit and project labels when count is 1', () => {

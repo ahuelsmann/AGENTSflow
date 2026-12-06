@@ -7,6 +7,20 @@ Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onwar
 
 ## [Unreleased]
 
+## [4.4.0] - 2026-12-06
+
+### Changed
+- **Compact 2-Row Header & Contextual Scope (`UX-1`):** Replaced the 3-row sticky `StatusHeader` with 2 compact rows featuring a compact `Project scope` dropdown, a single `Theme` menu (`System` / `Light` / `Dark`), and a contextual scope indicator on Row 2 (`StatusHeaderTabs`) distinguishing scoped tabs (`Live Operations`, `FlowDeck`, `Communication`, `Hygiene`) from global reference tabs.
+- **Unified Semantic Status Colors (`UX-2`):** Aligned `MonitorTileCard`, `MonitorCards`, `ActiveAgentsStrip`, `architectureDiagramModel`, `ColorLegendPopover`, and `ArchitectureBoundaryCards` so healthy `Active / Busy` agents use green (`success`/`ok`) with a pulsing dot while amber (`warning`/`warn`) is reserved strictly for `Quota Pause` (`rate_limited`), drift, and warnings.
+- **Eliminated Duplicate Project Filter (`UX-3`):** `RecentShippedTimelineCard` (`24h Shipped Velocity`) now follows the header `Project scope` directly with a concise `Scope: ...` chip instead of maintaining a redundant internal project filter bar.
+- **Balanced `2×2` Core Council Grid (`UX-4`):** `MonitorCards` and `monitorGridLayout` render a balanced draggable `2×2` (4-slot) grid when `<= 4` Core Council monitors exist (eliminating empty ghost slots) while keeping the `3×2` (6-slot) layout when `> 4` monitors exist.
+- **FlowDeck Viewport-Adaptive Layout & Empty Log State (`UX-5`):** `FlowDeckView`, `FlowDeckThreadRail`, `FlowDeckConversationStream`, and `FlowDeckInspectorPane` use viewport-adaptive heights without nested double scrollbars; `FlowDeckInspectorPane` groups sections into collapsible Fluent `Accordion` panels, and `FlowDeckLogViewer` renders an explicit empty-state notice when `0` log sources are discovered.
+- **Keyboard Navigation & Swap Mode (`UX-6`):** Removed passive `tabIndex={0}` from non-interactive tooltip `<span>` wrappers (`GlossaryTooltip` renders focusable `<button>` triggers only when `showIcon` or `iconOnly` is set) and added explicit keyboard-focusable `Swap here` buttons on occupied monitor target slots (alongside `Move here` on empty slots) during move mode.
+
+### Fixed
+- **Slice A — Scope, Warning Consistency, Sanitizer, Docs & Cold-Start Caching (`B-01`..`B-10`, `7d1234b`):** Fixed SignalR scope-bound merges and stale response guards (`useDashboardSnapshot`, `DashboardSnapshotService`), unified warning counts across header/popover/hygiene, fixed the `P4` prohibition sanitizer (`Claude Fable 5.2` vs `Claude Sonnet 5.5`), normalized `<synthetic>` model names, treated sessionless `idle`/`standby` and `rate_limited` (`Quota Pause`) as `ok` in session hygiene, disambiguated `<skill>/SKILL.md` with retry/refresh support and soft Markdown bullet joining, fixed multiline quota banner and `3A` SVG clipping, dynamically included `Civitas #6` across Architecture/WIP calculations, removed empty monitor footers and improved Light-mode contrast, and eliminated duplicate `mobaflow` fetches during `workspace=all` cold-start fanout + background warmup.
+- **Claude Quota-Pause & Stale Subagent File Fix (`B-11`):** `ClaudeMonitorProvider.Sessions` (`CollectActiveSubagentFileModels`) now validates the actual JSONL tail `timestamp` (`LastEventTimestampUtc`) and skips rate-limited subagent tails so NTFS `LastWriteTime` touches on old `subagents/agent-*.jsonl` files no longer create ghost subagents (falling back to mtime only when fixtures lack `timestamp`), and `ClaudeMonitorProvider` reports `ActiveSubAgentCount: 0` with an empty `ActiveSubAgentsByModel` map whenever `state == "rate_limited"` (`Quota Pause`).
+
 ## [4.3.0] - 2026-12-06
 
 ### Added

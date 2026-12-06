@@ -123,8 +123,8 @@ const IDENTITY_ENTRIES: readonly IdentityLegendEntry[] = [
 ];
 
 const STATUS_ENTRIES: readonly StatusLegendEntry[] = [
-  { key: 'ok', label: 'Pass / Healthy / Ready' },
-  { key: 'warn', label: 'Active / Pending / Attention' },
+  { key: 'ok', label: 'Active / Healthy / Ready' },
+  { key: 'warn', label: 'Quota Pause / Pending / Drift' },
   { key: 'danger', label: 'Blocked / Error / Class H' },
   { key: 'neutral', label: 'Context / Idle / Unknown' }
 ];

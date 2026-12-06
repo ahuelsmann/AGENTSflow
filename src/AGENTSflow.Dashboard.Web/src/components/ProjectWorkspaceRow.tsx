@@ -1,4 +1,15 @@
-import { Button, Card, Tooltip, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
+import {
+  Button,
+  Card,
+  Popover,
+  PopoverSurface,
+  PopoverTrigger,
+  Text,
+  Tooltip,
+  makeStyles,
+  mergeClasses,
+  tokens
+} from '@fluentui/react-components';
 import {
   Branch16Regular,
   Lightbulb16Regular,
@@ -145,7 +156,7 @@ export function ProjectWorkspaceRow({
           <h3 className={styles.podTitle}>{pod.displayName}</h3>
           {pod.repoAvailable && pod.headShort ? (
             <Tooltip content={pod.headSubject ?? `HEAD ${pod.headShort}`} relationship="description">
-              <span tabIndex={0} className={styles.focusTrigger}>
+              <span className={styles.focusTrigger}>
                 <ContextChip size="small" mono>
                   HEAD {pod.headShort}
                 </ContextChip>
@@ -159,7 +170,7 @@ export function ProjectWorkspaceRow({
           <CalmStatusRow round={pod.roundState} coverage={pod.familyCoverage} workspaceId={wsKey} />
           {pod.isLeadActive && pod.leadAgent && (
             <Tooltip content={`Active Lead Baton held by ${pod.leadAgent}`} relationship="description">
-              <span tabIndex={0} className={styles.focusTrigger}>
+              <span className={styles.focusTrigger}>
                 <StatusBadge tone="ok" size="small" icon={<Star16Filled aria-hidden="true" />}>
                   Lead: {pod.leadAgent}
                 </StatusBadge>
@@ -168,7 +179,7 @@ export function ProjectWorkspaceRow({
           )}
           {pod.statusNotice && (
             <Tooltip content={pod.statusNotice} relationship="description">
-              <span tabIndex={0} className={styles.focusTrigger}>
+              <span className={styles.focusTrigger}>
                 <StatusBadge tone="warn" size="small">
                   Git degraded
                 </StatusBadge>
@@ -197,7 +208,7 @@ export function ProjectWorkspaceRow({
               {pod.activeWorktrees.slice(0, MAX_VISIBLE_WORKTREES).map((wt) => (
                 <li key={wt.folderName}>
                   <Tooltip content={`Worktree path: ${wt.folderName}`} relationship="description">
-                    <span tabIndex={0} className={styles.focusTrigger}>
+                    <span className={styles.focusTrigger}>
                       <ContextChip size="small" mono>
                         {wt.branch}
                       </ContextChip>
@@ -207,11 +218,31 @@ export function ProjectWorkspaceRow({
               ))}
               {hiddenWorktrees.length > 0 && (
                 <li>
-                  <Tooltip content={hiddenWorktrees.map((wt) => wt.branch).join(', ')} relationship="description">
-                    <span tabIndex={0} className={styles.focusTrigger} data-testid={`worktrees-more-${wsKey}`}>
-                      <ContextChip size="small">+{hiddenWorktrees.length} more</ContextChip>
-                    </span>
-                  </Tooltip>
+                  <Popover withArrow positioning="below">
+                    <PopoverTrigger disableButtonEnhancement>
+                      <Button
+                        size="small"
+                        appearance="subtle"
+                        data-testid={`worktrees-more-${wsKey}`}
+                        aria-label={`+${hiddenWorktrees.length} more active worktrees for ${pod.displayName}`}
+                        style={{ minWidth: 0, padding: '1px 6px', height: 'auto', fontSize: tokens.fontSizeBase100 }}
+                      >
+                        +{hiddenWorktrees.length} more
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverSurface>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxWidth: 320 }}>
+                        <Text size={200} weight="semibold">
+                          Additional worktrees ({hiddenWorktrees.length})
+                        </Text>
+                        {hiddenWorktrees.map((wt) => (
+                          <Text key={wt.folderName} size={200} className="mono">
+                            {wt.branch}
+                          </Text>
+                        ))}
+                      </div>
+                    </PopoverSurface>
+                  </Popover>
                 </li>
               )}
             </ul>
@@ -227,7 +258,7 @@ export function ProjectWorkspaceRow({
                 return (
                   <li key={idea.id}>
                     <Tooltip content={idea.details?.trim() ? idea.details : idea.title} relationship="description">
-                      <span tabIndex={0} className={styles.focusTrigger}>
+                      <span className={styles.focusTrigger}>
                         <ContextChip size="small">{label}</ContextChip>
                       </span>
                     </Tooltip>

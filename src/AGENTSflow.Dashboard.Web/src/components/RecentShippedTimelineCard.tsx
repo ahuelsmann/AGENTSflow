@@ -4,16 +4,15 @@ import {
   Card,
   Link,
   Text,
-  ToggleButton,
   Tooltip,
   makeStyles,
   tokens
 } from '@fluentui/react-components';
-import { History16Regular } from '@fluentui/react-icons';
+import { Filter16Regular, History16Regular } from '@fluentui/react-icons';
 import { formatAbsoluteEn, formatRelativeTimeEn } from '../api/dashboardClient';
 import type { MultiWorkspaceSummary, WorkspaceScope } from '../types/dashboard';
 import { ContextChip } from './shared/ContextChip';
-import { normalizeWorkspaceScope } from './shared/projectScope';
+import { normalizeWorkspaceScope, scopeLabel } from './shared/projectScope';
 import { StatusBadge } from './shared/StatusBadge';
 
 interface RecentShippedTimelineCardProps {
@@ -21,7 +20,6 @@ interface RecentShippedTimelineCardProps {
   nowMs: number;
   isDark?: boolean;
   selectedWorkspace?: WorkspaceScope;
-  onSelectWorkspace?: (workspace: WorkspaceScope) => void;
 }
 
 const DEFAULT_VISIBLE_LIMIT = 8;
@@ -51,12 +49,6 @@ const useStyles = makeStyles({
     fontSize: tokens.fontSizeBase400,
     fontWeight: tokens.fontWeightSemibold,
     color: tokens.colorNeutralForeground1
-  },
-  filters: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '4px',
-    flexWrap: 'wrap'
   },
   list: {
     listStyle: 'none',
@@ -118,19 +110,10 @@ const useStyles = makeStyles({
 export function RecentShippedTimelineCard({
   multiWorkspace,
   nowMs,
-  selectedWorkspace,
-  onSelectWorkspace
+  selectedWorkspace
 }: RecentShippedTimelineCardProps) {
   const styles = useStyles();
-  const [localScope, setLocalScope] = useState<WorkspaceScope>('all');
-  const scopeValue = selectedWorkspace ?? localScope;
-  const setScope = (next: WorkspaceScope) => {
-    if (onSelectWorkspace) {
-      onSelectWorkspace(next);
-    } else {
-      setLocalScope(next);
-    }
-  };
+  const scopeValue: WorkspaceScope = normalizeWorkspaceScope(selectedWorkspace) ?? 'all';
   const [showAll, setShowAll] = useState(false);
 
   const projectOptions = useMemo(() => {
@@ -196,31 +179,13 @@ export function RecentShippedTimelineCard({
             </StatusBadge>
           </div>
 
-          <div
-            className={styles.filters}
-            role="group"
-            aria-label="Filter 24h shipped commits by project"
+          <ContextChip
+            size="small"
+            appearance={activeFilter !== 'all' ? 'tint' : 'outline'}
+            icon={<Filter16Regular aria-hidden="true" />}
           >
-            <ToggleButton
-              size="small"
-              appearance={activeFilter === 'all' ? 'primary' : 'subtle'}
-              checked={activeFilter === 'all'}
-              onClick={() => setScope('all')}
-            >
-              All
-            </ToggleButton>
-            {projectOptions.map((option) => (
-              <ToggleButton
-                key={option.id}
-                size="small"
-                appearance={activeFilter === option.id ? 'primary' : 'subtle'}
-                checked={activeFilter === option.id}
-                onClick={() => setScope(option.id)}
-              >
-                {option.name}
-              </ToggleButton>
-            ))}
-          </div>
+            Scope: {activeFilter === 'all' ? 'All Projects' : (projectOptions.find((o) => o.id === activeFilter)?.name ?? scopeLabel(activeFilter))}
+          </ContextChip>
         </div>
 
         {filteredCommits.length === 0 ? (
@@ -245,7 +210,7 @@ export function RecentShippedTimelineCard({
                   <Text className={styles.subject}>{item.subject}</Text>
                 </div>
                 <Tooltip content={formatAbsoluteEn(item.committedAtUtc)} relationship="description">
-                  <span tabIndex={0} className={`${styles.timestamp} tabular`}>
+                  <span className={`${styles.timestamp} tabular`}>
                     {formatRelativeTimeEn(item.committedAtUtc, nowMs)}
                   </span>
                 </Tooltip>

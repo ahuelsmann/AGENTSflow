@@ -38,8 +38,15 @@ const useStyles = makeStyles({
     gridTemplateColumns: '280px minmax(0, 1fr) 340px',
     gap: '12px',
     alignItems: 'stretch',
+    height: 'min(calc(100vh - 148px), 860px)',
+    minHeight: '460px',
+    '& > *': {
+      minHeight: 0
+    },
     '@media (max-width: 1199px)': {
-      gridTemplateColumns: '260px minmax(0, 1fr)'
+      gridTemplateColumns: '260px minmax(0, 1fr)',
+      height: 'auto',
+      minHeight: 'auto'
     },
     '@media (max-width: 859px)': {
       gridTemplateColumns: 'minmax(0, 1fr)'

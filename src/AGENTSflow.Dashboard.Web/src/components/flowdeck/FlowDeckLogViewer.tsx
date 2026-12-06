@@ -34,6 +34,19 @@ const useStyles = makeStyles({
     paddingTop: '10px',
     borderTop: `1px solid ${tokens.colorNeutralStroke2}`
   },
+  sectionEmbedded: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '8px'
+  },
+  emptyBox: {
+    padding: '10px 12px',
+    borderRadius: tokens.borderRadiusMedium,
+    backgroundColor: tokens.colorNeutralBackground2,
+    border: `1px solid ${tokens.colorNeutralStroke2}`,
+    fontSize: tokens.fontSizeBase200,
+    color: tokens.colorNeutralForeground2
+  },
   headerRow: {
     display: 'flex',
     alignItems: 'center',
@@ -95,9 +108,10 @@ const useStyles = makeStyles({
 
 export interface FlowDeckLogViewerProps {
   sources: FlowDeckLogSourceDto[];
+  embedded?: boolean;
 }
 
-export function FlowDeckLogViewer({ sources }: FlowDeckLogViewerProps) {
+export function FlowDeckLogViewer({ sources, embedded = false }: FlowDeckLogViewerProps) {
   const styles = useStyles();
   const [selectedSourceId, setSelectedSourceId] = useState<string>('');
   const [lineFilter, setLineFilter] = useState<string>('');
@@ -148,98 +162,124 @@ export function FlowDeckLogViewer({ sources }: FlowDeckLogViewerProps) {
     : allLines;
 
   return (
-    <section className={styles.section} aria-label="Session Log Drill-Down">
-      <div className={styles.headerRow}>
-        <span className={styles.headingGroup}>
-          <WindowConsole20Regular style={{ width: 16, height: 16 }} aria-hidden="true" />
-          <h3 className={styles.heading}>Session Log Drill-Down</h3>
-        </span>
-        <Button
-          size="small"
-          appearance="subtle"
-          aria-label="Refresh session log"
-          disabled={!selectedSourceId || loadingTail}
-          icon={<ArrowClockwise16Regular className={loadingTail ? 'spin' : undefined} />}
-          onClick={() => void loadTail(selectedSourceId)}
-        >
-          Refresh
-        </Button>
-      </div>
-
-      <div className={styles.controlsStack}>
-        <Select
-          size="small"
-          aria-label="Session log source"
-          value={selectedSourceId}
-          onChange={(_, data) => setSelectedSourceId(data.value)}
-        >
-          <option value="">
-            {sources.length === 0 ? 'No log sources discovered' : 'Select log source…'}
-          </option>
-          {sources.map((source) => (
-            <option key={source.sourceId} value={source.sourceId}>
-              {source.tool} · {source.displayName}
-            </option>
-          ))}
-        </Select>
-
-        <div className={styles.filterRow}>
-          <Input
+    <section
+      className={embedded ? styles.sectionEmbedded : styles.section}
+      aria-label="Session Log Drill-Down"
+    >
+      {!embedded && (
+        <div className={styles.headerRow}>
+          <span className={styles.headingGroup}>
+            <WindowConsole20Regular style={{ width: 16, height: 16 }} aria-hidden="true" />
+            <h3 className={styles.heading}>Session Log Drill-Down</h3>
+          </span>
+          <Button
             size="small"
-            className={styles.filterInput}
-            aria-label="Filter log lines"
-            placeholder="Filter log lines…"
-            value={lineFilter}
-            onChange={(_, data) => setLineFilter(data.value)}
-          />
+            appearance="subtle"
+            aria-label="Refresh session log"
+            disabled={!selectedSourceId || loadingTail}
+            icon={<ArrowClockwise16Regular className={loadingTail ? 'spin' : undefined} />}
+            onClick={() => void loadTail(selectedSourceId)}
+          >
+            Refresh
+          </Button>
         </div>
-      </div>
+      )}
 
-      {tailError ? (
-        <Text className={styles.empty} role="alert">
-          {tailError}
-        </Text>
-      ) : !selectedSourceId ? (
-        <Text className={styles.empty}>
-          Select a discovered session log source to inspect the latest 120 lines.
-        </Text>
+      {sources.length === 0 ? (
+        <div className={styles.emptyBox} role="status">
+          No session log sources matched yet. Logs appear here when Codex, Claude Code, or Antigravity write to whitelisted session directories.
+        </div>
       ) : (
         <>
-          <div className={styles.metaRow}>
-            <Text size={200} className="tabular" style={{ color: tokens.colorNeutralForeground2 }}>
-              Showing {filteredLines.length} of {allLines.length} line{allLines.length === 1 ? '' : 's'}
-            </Text>
-            <span className={styles.headingGroup}>
-              {selectedSource ? (
-                <Badge
-                  appearance="outline"
-                  color="subtle"
+          <div className={styles.controlsStack}>
+            <div className={styles.filterRow}>
+              <Select
+                size="small"
+                className={styles.filterInput}
+                aria-label="Session log source"
+                value={selectedSourceId}
+                onChange={(_, data) => setSelectedSourceId(data.value)}
+              >
+                <option value="">Select log source…</option>
+                {sources.map((source) => (
+                  <option key={source.sourceId} value={source.sourceId}>
+                    {source.tool} · {source.displayName}
+                  </option>
+                ))}
+              </Select>
+              {embedded && (
+                <Button
                   size="small"
-                  className="tabular"
-                  title={
-                    selectedSource.lastModifiedUtc
-                      ? `Last modified: ${formatAbsoluteEn(selectedSource.lastModifiedUtc)}`
-                      : undefined
-                  }
+                  appearance="subtle"
+                  aria-label="Refresh session log"
+                  disabled={!selectedSourceId || loadingTail}
+                  icon={<ArrowClockwise16Regular className={loadingTail ? 'spin' : undefined} />}
+                  onClick={() => void loadTail(selectedSourceId)}
                 >
-                  {formatLogSizeBytes(selectedSource.sizeBytes)}
-                </Badge>
-              ) : null}
-              {tail?.truncated ? (
-                <Badge appearance="outline" color="warning" size="small">
-                  Tail Truncated
-                </Badge>
-              ) : null}
-            </span>
+                  Refresh
+                </Button>
+              )}
+            </div>
+
+            <div className={styles.filterRow}>
+              <Input
+                size="small"
+                className={styles.filterInput}
+                aria-label="Filter log lines"
+                placeholder="Filter log lines…"
+                value={lineFilter}
+                onChange={(_, data) => setLineFilter(data.value)}
+              />
+            </div>
           </div>
 
-          <pre className={`${styles.logBox} mono`} aria-label="Session log tail output">
-            {filteredLines.length === 0
-              ? normalizedFilter
-                ? 'No log lines match the current filter.'
-                : 'Log file is empty.'
-              : filteredLines.join('\n')}
-          </pre>
+          {tailError ? (
+            <Text className={styles.empty} role="alert">
+              {tailError}
+            </Text>
+          ) : !selectedSourceId ? (
+            <Text className={styles.empty}>
+              Select a discovered session log source to inspect the latest 120 lines.
+            </Text>
+          ) : (
+            <>
+              <div className={styles.metaRow}>
+                <Text size={200} className="tabular" style={{ color: tokens.colorNeutralForeground2 }}>
+                  Showing {filteredLines.length} of {allLines.length} line{allLines.length === 1 ? '' : 's'}
+                </Text>
+                <span className={styles.headingGroup}>
+                  {selectedSource ? (
+                    <Badge
+                      appearance="outline"
+                      color="subtle"
+                      size="small"
+                      className="tabular"
+                      title={
+                        selectedSource.lastModifiedUtc
+                          ? `Last modified: ${formatAbsoluteEn(selectedSource.lastModifiedUtc)}`
+                          : undefined
+                      }
+                    >
+                      {formatLogSizeBytes(selectedSource.sizeBytes)}
+                    </Badge>
+                  ) : null}
+                  {tail?.truncated ? (
+                    <Badge appearance="outline" color="warning" size="small">
+                      Tail Truncated
+                    </Badge>
+                  ) : null}
+                </span>
+              </div>
+
+              <pre className={`${styles.logBox} mono`} aria-label="Session log tail output">
+                {filteredLines.length === 0
+                  ? normalizedFilter
+                    ? 'No log lines match the current filter.'
+                    : 'Log file is empty.'
+                  : filteredLines.join('\n')}
+              </pre>
+            </>
+          )}
         </>
       )}
     </section>

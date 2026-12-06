@@ -1106,6 +1106,120 @@ public sealed class MonitorProvidersTests
         Assert.Equal(1, mixedMonitor.ActiveSubAgentCount);
     }
 
+    [Fact]
+    public async Task ClaudeMonitorProvider_ExcludesTouchedStaleAndRateLimitedSubagentFiles()
+    {
+        using var fx = new TempDashboardFixture();
+        var paths = new ResolvedDashboardPaths(
+            fx.AgentsFlowPath, fx.MobaFlowPath, fx.ClaudeHomePath, fx.CodexHomePath,
+            fx.AntigravityHomePath, fx.GeminiConfigPath, string.Empty);
+
+        var now = new DateTimeOffset(2026, 12, 6, 20, 0, 0, TimeSpan.Zero);
+        var monitorSessionId = "55555555-5555-4555-8555-555555555555";
+        var sessionsDir = Path.Combine(fx.ClaudeHomePath, "sessions");
+        var subagentsDir = Path.Combine(fx.ClaudeHomePath, "projects", "test-proj", monitorSessionId, "subagents");
+        Directory.CreateDirectory(sessionsDir);
+        Directory.CreateDirectory(subagentsDir);
+
+        await File.WriteAllTextAsync(Path.Combine(sessionsDir, "5001.json"), $$"""
+            { "sessionId": "{{monitorSessionId}}", "name": "AGENTSflow Claude Opus", "status": "idle", "updatedAt": {{now.AddMinutes(-1).ToUnixTimeMilliseconds()}} }
+            """);
+
+        // 1. Touched old subagent (recent NTFS mtime, but 15-day-old JSONL timestamp) -> must be excluded
+        var staleTouched = Path.Combine(subagentsDir, "agent-stale-touched.jsonl");
+        await File.WriteAllTextAsync(staleTouched, $$$"""
+            {"timestamp":"{{{now.AddDays(-15):O}}}","type":"assistant","message":{"role":"assistant","model":"claude-sonnet-5-5","content":[{"type":"text","text":"Old work"}]}}
+            """);
+        File.SetLastWriteTimeUtc(staleTouched, now.UtcDateTime.AddSeconds(-10));
+
+        // 2. Subagent tail reporting a rate-limit error -> must be excluded
+        var rateLimitedSub = Path.Combine(subagentsDir, "agent-ratelimited.jsonl");
+        await File.WriteAllTextAsync(rateLimitedSub, $$$"""
+            {"timestamp":"{{{now.AddSeconds(-30):O}}}","type":"assistant","message":{"role":"assistant","model":"claude-haiku-4-5","content":[{"type":"text","text":"You've hit your weekly limit · resets Dec 7, 8pm (UTC)"}]}}
+            """);
+        File.SetLastWriteTimeUtc(rateLimitedSub, now.UtcDateTime.AddSeconds(-5));
+
+        // 3. Empty/malformed/unparseable-timestamp subagent files with recent mtime -> must be excluded
+        var malformedSub = Path.Combine(subagentsDir, "agent-malformed.jsonl");
+        await File.WriteAllTextAsync(malformedSub, "{truncated-not-json");
+        File.SetLastWriteTimeUtc(malformedSub, now.UtcDateTime.AddSeconds(-4));
+
+        var emptyObjectSub = Path.Combine(subagentsDir, "agent-empty-obj.jsonl");
+        await File.WriteAllTextAsync(emptyObjectSub, "{}");
+        File.SetLastWriteTimeUtc(emptyObjectSub, now.UtcDateTime.AddSeconds(-4));
+
+        var badTimestampSub = Path.Combine(subagentsDir, "agent-bad-ts.jsonl");
+        await File.WriteAllTextAsync(badTimestampSub, """{"timestamp":"not-a-timestamp","message":{"role":"assistant","model":"claude-sonnet-5-5"}}""");
+        File.SetLastWriteTimeUtc(badTimestampSub, now.UtcDateTime.AddSeconds(-4));
+
+        // 4. Truly active recent subagent (recent timestamp + no rate limit) -> must be counted
+        var activeSub = Path.Combine(subagentsDir, "agent-live.jsonl");
+        await File.WriteAllTextAsync(activeSub, $$$"""
+            {"timestamp":"{{{now.AddMinutes(-1):O}}}","type":"assistant","message":{"role":"assistant","model":"claude-sonnet-5-5","content":[{"type":"text","text":"Working"}]}}
+            """);
+        File.SetLastWriteTimeUtc(activeSub, now.UtcDateTime.AddSeconds(-5));
+
+        var monitor = await new ClaudeMonitorProvider(new FixedTimeProvider(now)).GetMonitorAsync(paths, CancellationToken.None);
+        Assert.Equal(1, monitor.ActiveSubAgentCount);
+        Assert.NotNull(monitor.ActiveSubAgentsByModel);
+        Assert.Equal(1, monitor.ActiveSubAgentsByModel!["Claude Sonnet 5.5"]);
+        Assert.False(monitor.ActiveSubAgentsByModel.ContainsKey("Claude Haiku 4.5"));
+    }
+
+    [Fact]
+    public async Task ClaudeMonitorProvider_ReportsZeroSubagentsDuringQuotaPauseStandingAndClosed()
+    {
+        using var fx = new TempDashboardFixture();
+        var paths = new ResolvedDashboardPaths(
+            fx.AgentsFlowPath, fx.MobaFlowPath, fx.ClaudeHomePath, fx.CodexHomePath,
+            fx.AntigravityHomePath, fx.GeminiConfigPath, string.Empty);
+
+        var now = new DateTimeOffset(2026, 12, 6, 20, 0, 0, TimeSpan.Zero);
+        var sessionId = "66666666-6666-4666-8666-666666666666";
+        var projectDir = Path.Combine(fx.ClaudeHomePath, "projects", ClaudeMonitorProvider.EncodeProjectFolder(fx.AgentsFlowPath));
+        var subagentsDir = Path.Combine(projectDir, sessionId, "subagents");
+        var sessionsDir = Path.Combine(fx.ClaudeHomePath, "sessions");
+        Directory.CreateDirectory(subagentsDir);
+        Directory.CreateDirectory(sessionsDir);
+
+        // Recent subagent file and extra busy session present on disk
+        var recentSub = Path.Combine(subagentsDir, "agent-recent.jsonl");
+        await File.WriteAllTextAsync(recentSub, $$$"""
+            {"timestamp":"{{{now.AddSeconds(-20):O}}}","type":"assistant","message":{"role":"assistant","model":"claude-sonnet-5-5","content":[{"type":"text","text":"Step"}]}}
+            """);
+        File.SetLastWriteTimeUtc(recentSub, now.UtcDateTime.AddSeconds(-5));
+
+        await File.WriteAllTextAsync(Path.Combine(sessionsDir, "6001.json"), $$"""
+            { "sessionId": "{{sessionId}}", "name": "AGENTSflow Claude Opus", "status": "idle", "updatedAt": {{now.AddMinutes(-1).ToUnixTimeMilliseconds()}} }
+            """);
+        await File.WriteAllTextAsync(Path.Combine(sessionsDir, "6002.json"), """
+            { "sessionId": "77777777-7777-4777-8777-777777777777", "name": "", "status": "busy", "updatedAt": 1795036303390 }
+            """);
+
+        var transcriptPath = Path.Combine(projectDir, $"{sessionId}.jsonl");
+        await File.WriteAllTextAsync(transcriptPath, $$$"""
+            {"timestamp":"{{{now.AddMinutes(-2):O}}}","type":"assistant","message":{"role":"assistant","model":"claude-opus-5-5","content":[{"type":"text","text":"You've hit your weekly limit · resets {{{now.AddHours(4):yyyy-MM-ddTHH:mm:ssZ}}}"}]}}
+            """);
+        File.SetLastWriteTimeUtc(transcriptPath, now.UtcDateTime.AddSeconds(-5));
+
+        var provider = new ClaudeMonitorProvider(new FixedTimeProvider(now));
+
+        // 1. Standing rate_limited session must report 0 subagents
+        var standingPaused = await provider.GetMonitorAsync(paths, CancellationToken.None);
+        Assert.Equal("rate_limited", standingPaused.State);
+        Assert.Equal(0, standingPaused.ActiveSubAgentCount);
+        Assert.NotNull(standingPaused.ActiveSubAgentsByModel);
+        Assert.Empty(standingPaused.ActiveSubAgentsByModel!);
+
+        // 2. Closed session rate_limited fallback must also report 0 subagents
+        Directory.Delete(sessionsDir, recursive: true);
+        var closedPaused = await provider.GetMonitorAsync(paths, CancellationToken.None);
+        Assert.Equal("rate_limited", closedPaused.State);
+        Assert.Equal(0, closedPaused.ActiveSubAgentCount);
+        Assert.NotNull(closedPaused.ActiveSubAgentsByModel);
+        Assert.Empty(closedPaused.ActiveSubAgentsByModel!);
+    }
+
     private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => utcNow;

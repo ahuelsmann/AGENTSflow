@@ -75,7 +75,7 @@ public sealed partial class ClaudeMonitorProvider
         if (sessions.Count == 0)
         {
             var offlineByModel = GroupModels(combinedExternalModels, "claude-opus-5-5");
-            if (TryCreateClosedQuotaPauseMonitor(paths.ClaudeHomePath, now, activeSubagentModels.Count, GroupModels(activeSubagentModels, "claude-opus-5-5"), out var pausedMonitor))
+            if (TryCreateClosedQuotaPauseMonitor(paths.ClaudeHomePath, now, out var pausedMonitor))
             {
                 return Task.FromResult(pausedMonitor);
             }
@@ -185,6 +185,12 @@ public sealed partial class ClaudeMonitorProvider
             now,
             effectiveThreshold);
 
+        if (string.Equals(state, "rate_limited", StringComparison.OrdinalIgnoreCase))
+        {
+            activeSubAgentCount = 0;
+            activeSubAgentsByModel = new Dictionary<string, int>();
+        }
+
         var notice = sessions.Count > 1
             ? $"{sessions.Count} active Claude Opus sessions detected (target: 1)."
             : null;
@@ -244,8 +250,6 @@ public sealed partial class ClaudeMonitorProvider
     private static bool TryCreateClosedQuotaPauseMonitor(
         string claudeHomePath,
         DateTimeOffset now,
-        int activeSubAgentCount,
-        IReadOnlyDictionary<string, int> activeSubAgentsByModel,
         out MonitorInfo monitor)
     {
         var latestTranscript = ResolveLatestProjectTranscript(claudeHomePath);
@@ -282,8 +286,8 @@ public sealed partial class ClaudeMonitorProvider
                     ActiveSessionCount: 0,
                     AutomationStatus: null,
                     Source: new SourceHealth("ok", now, "Claude session closed during active quota pause."),
-                    ActiveSubAgentCount: activeSubAgentCount,
-                    ActiveSubAgentsByModel: activeSubAgentsByModel);
+                    ActiveSubAgentCount: 0,
+                    ActiveSubAgentsByModel: new Dictionary<string, int>());
                 return true;
             }
         }

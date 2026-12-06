@@ -55,7 +55,7 @@ export const mobaDarkTheme: Theme = {
  * AXIS 1 · AI IDENTITY (WHO)   -> orange (P1 Claude/Opus) · teal (P2 ChatGPT/Codex) ·
  *                                 blue (P3 Antigravity/Gemini) · pink (P4 fast delivery, +Flash glyph) ·
  *                                 purple (Decision & Steering Triad only)
- * AXIS 2 · SEMANTIC STATUS (STATE) -> green (pass/healthy/ready) · gold (= amber: warning/in-progress/pending) ·
+ * AXIS 2 · SEMANTIC STATUS (STATE) -> green (active/pass/healthy/ready) · gold (= amber: quota pause/warning/pending/drift) ·
  *                                 red (danger/blocked/error/Class H) · neutral (chrome/info/idle/unknown)
  *
  * Rules: identity tones are NEVER used for status, status tones are NEVER used for identity.

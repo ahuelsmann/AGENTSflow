@@ -86,7 +86,7 @@ describe('Extracted web modularization helpers (#71 Slice 10)', () => {
       makeMonitor('claude-monitor')
     ];
 
-    const resolved = resolveMonitorGridSlots(monitors, [
+    const resolvedCompact = resolveMonitorGridSlots(monitors, [
       'claude-monitor',
       'claude-monitor',
       'unknown-monitor',
@@ -94,11 +94,31 @@ describe('Extracted web modularization helpers (#71 Slice 10)', () => {
       'codex-monitor',
       null
     ]);
-    expect(resolved.slotIds).toEqual([
+    expect(resolvedCompact.slotIds).toEqual([
+      'claude-monitor',
+      'codex-monitor',
+      'antigravity-monitor',
+      null
+    ]);
+
+    const fiveMonitors = [
+      ...monitors,
+      makeMonitor('antigravity-opus-head'),
+      makeMonitor('extra-head')
+    ];
+    const resolvedSix = resolveMonitorGridSlots(fiveMonitors, [
+      'claude-monitor',
+      'claude-monitor',
+      'unknown-monitor',
+      null,
+      'codex-monitor',
+      null
+    ]);
+    expect(resolvedSix.slotIds).toEqual([
       'claude-monitor',
       'antigravity-monitor',
-      null,
-      null,
+      'antigravity-opus-head',
+      'extra-head',
       'codex-monitor',
       null
     ]);

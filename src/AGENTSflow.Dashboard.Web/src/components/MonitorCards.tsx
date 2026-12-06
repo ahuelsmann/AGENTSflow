@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Badge, Button, Card, Text, makeStyles, tokens } from '@fluentui/react-components';
 import {
   ArrowRight16Regular,
@@ -15,7 +15,6 @@ import { GlossaryTooltip } from './GlossaryTooltip';
 import { MonitorGridSlot } from './MonitorTileCard';
 import { IconGlyphBox, RoleBadge } from './RoleAndModelIcons';
 import {
-  MONITOR_GRID_SLOT_COUNT,
   clearMonitorGridCookie,
   readMonitorGridCookie,
   resolveMonitorGridSlots,
@@ -24,13 +23,16 @@ import {
 } from './monitorGridLayout';
 
 export {
+  DEFAULT_COMPACT_MONITOR_SLOTS,
   DEFAULT_MONITOR_SLOTS,
   LEGACY_MONITOR_GRID_COOKIES,
+  MONITOR_GRID_COMPACT_SLOT_COUNT,
   MONITOR_GRID_COOKIE,
   MONITOR_GRID_SLOT_COUNT,
   clearMonitorGridCookie,
   formatIdleStateLabel,
   readMonitorGridCookie,
+  resolveMonitorGridSlotCount,
   resolveMonitorGridSlots,
   writeMonitorGridCookie
 } from './monitorGridLayout';
@@ -65,6 +67,13 @@ const useStyles = makeStyles({
   grid: {
     display: 'grid',
     gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+    gridTemplateRows: 'auto',
+    gap: '12px',
+    '@media (max-width: 799px)': { gridTemplateColumns: 'minmax(0, 1fr)', gridTemplateRows: 'auto' }
+  },
+  gridTwoByTwo: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
     gridTemplateRows: 'auto',
     gap: '12px',
     '@media (max-width: 799px)': { gridTemplateColumns: 'minmax(0, 1fr)', gridTemplateRows: 'auto' }
@@ -123,10 +132,14 @@ export function MonitorCards({
   const [draggedSlotIndex, setDraggedSlotIndex] = useState<number | null>(null);
   const [dragOverSlotIndex, setDragOverSlotIndex] = useState<number | null>(null);
   const [movingSlotIndex, setMovingSlotIndex] = useState<number | null>(null);
+  const gripButtonRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const { slots, slotIds } = resolveMonitorGridSlots(monitors, savedSlotIds);
   const defaultSlotIds = resolveMonitorGridSlots(monitors, null).slotIds;
   const isCustomLayout = !slotsEqual(slotIds, defaultSlotIds);
+  const isTwoByTwo = slotIds.length <= 4;
+  const gridColumns: 2 | 3 = isTwoByTwo ? 2 : 3;
+  const gridLabel = isTwoByTwo ? '2×2' : '2×3';
 
   const triadDef = governance?.roles.find((r) => r.role.toLowerCase().includes('triad'));
   const totalSeats = monitors.length > 0 ? monitors.length : 4;
@@ -146,12 +159,12 @@ export function MonitorCards({
     setMovingSlotIndex(null);
   };
 
-  const moveOrSwapSlot = (fromIndex: number, toIndex: number) => {
+  const moveOrSwapSlot = (fromIndex: number, toIndex: number, restoreFocus = false) => {
     if (
       fromIndex >= 0 &&
-      fromIndex < MONITOR_GRID_SLOT_COUNT &&
+      fromIndex < slotIds.length &&
       toIndex >= 0 &&
-      toIndex < MONITOR_GRID_SLOT_COUNT &&
+      toIndex < slotIds.length &&
       fromIndex !== toIndex
     ) {
       const nextSlotIds = [...slotIds];
@@ -162,6 +175,11 @@ export function MonitorCards({
       writeMonitorGridCookie(nextSlotIds);
     }
     clearTransient();
+    if (restoreFocus) {
+      window.requestAnimationFrame(() => {
+        gripButtonRefs.current[toIndex]?.focus();
+      });
+    }
   };
 
   const handleResetLayout = () => {
@@ -198,7 +216,7 @@ export function MonitorCards({
             <GlossaryTooltip term="Triad" iconOnly />
             <Text size={200} style={{ color: tokens.colorNeutralForeground2 }}>
               {movingSlotIndex !== null
-                ? 'Select a target slot (2×3 grid) to place or swap the tile, or click the move icon again to cancel.'
+                ? `Select a target slot (${gridLabel} grid) to place or swap the tile, or click the move icon again to cancel.`
                 : 'Omni-Entry across Codex, Claude Code & Antigravity · Drag or use grip to customize layout'}
             </Text>
           </div>
@@ -206,7 +224,7 @@ export function MonitorCards({
           <div className={styles.triadControls}>
             <Badge
               appearance="tint"
-              color={totalActiveAgents > 0 ? 'warning' : 'subtle'}
+              color={totalActiveAgents > 0 ? 'success' : 'subtle'}
               shape="rounded"
               title="Standing Busy Monitors plus live/recent runtime Sub-Agents"
               icon={totalActiveAgents > 0 ? <span className="pulse-dot" aria-hidden="true" /> : <Bot16Regular aria-hidden="true" />}
@@ -250,19 +268,20 @@ export function MonitorCards({
             )}
             {isCustomLayout && (
               <Button appearance="subtle" size="small" icon={<ArrowSwap16Regular />} onClick={handleResetLayout}>
-                Reset 2×3 layout
+                Reset {gridLabel} layout
               </Button>
             )}
           </div>
         </div>
       </Card>
 
-      <div className={styles.grid}>
+      <div className={isTwoByTwo ? styles.gridTwoByTwo : styles.grid}>
         {slots.map((monitor, slotIndex) => (
           <MonitorGridSlot
             key={`slot-${slotIndex}`}
             monitor={monitor}
             slotIndex={slotIndex}
+            columns={gridColumns}
             isDark={isDark}
             nowMs={nowMs}
             draggedSlotIndex={draggedSlotIndex}
@@ -284,12 +303,15 @@ export function MonitorCards({
               setDragOverSlotIndex(null);
             }}
             onSelectSlot={(idx) => {
-              if (movingSlotIndex !== null) moveOrSwapSlot(movingSlotIndex, idx);
+              if (movingSlotIndex !== null) moveOrSwapSlot(movingSlotIndex, idx, true);
             }}
             onToggleMove={(idx) => {
               if (movingSlotIndex === idx) setMovingSlotIndex(null);
-              else if (movingSlotIndex !== null) moveOrSwapSlot(movingSlotIndex, idx);
+              else if (movingSlotIndex !== null) moveOrSwapSlot(movingSlotIndex, idx, true);
               else setMovingSlotIndex(idx);
+            }}
+            moveButtonRef={(el) => {
+              gripButtonRefs.current[slotIndex] = el;
             }}
           />
         ))}

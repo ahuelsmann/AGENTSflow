@@ -202,7 +202,7 @@ export function deriveActiveAgentsSummary(monitorsResponse: MonitorsResponse): A
 
 export function resolveActiveSummaryTone(summary: ActiveAgentsSummary): StatusKey {
   if (summary.totalActiveAgents > 0) {
-    return 'warn';
+    return 'ok';
   }
 
   return summary.standingMonitorsOnline > 0 ? 'ok' : 'danger';
@@ -241,7 +241,7 @@ export function ActiveAgentsStrip({
         ? 'warn'
         : 'danger';
 
-  const subTone = summary.activeSubAgentsTotal > 0 ? 'warn' : 'neutral';
+  const subTone = summary.activeSubAgentsTotal > 0 ? 'ok' : 'neutral';
 
   return (
     <section aria-label="Live Active Agents and Sub-Agents Summary">

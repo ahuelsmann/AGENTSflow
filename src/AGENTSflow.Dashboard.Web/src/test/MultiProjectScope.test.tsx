@@ -114,28 +114,27 @@ describe('Project scope selector (StatusHeader)', () => {
     return onChange;
   }
 
-  it('renders an accessible All Projects | MOBAflow | MONEYflow | AGENTSflow | Civitas group and reports selection', async () => {
+  it('renders an accessible All Projects | MOBAflow | MONEYflow | AGENTSflow | Civitas selector and reports selection', async () => {
     const user = userEvent.setup();
     const onChange = renderHeader('all');
 
-    const group = screen.getByRole('group', { name: 'Project scope' });
-    const labels = within(group)
-      .getAllByRole('button')
-      .map((b) => b.textContent);
+    const select = screen.getByRole('combobox', { name: 'Project scope' });
+    const labels = within(select)
+      .getAllByRole('option')
+      .map((o) => o.textContent);
     expect(labels).toEqual(['All Projects', 'MOBAflow', 'MONEYflow', 'AGENTSflow', 'Civitas']);
-    expect(within(group).getByRole('button', { name: 'All Projects' })).toHaveAttribute('aria-pressed', 'true');
+    expect(select).toHaveValue('all');
 
-    await user.click(within(group).getByRole('button', { name: 'AGENTSflow' }));
+    await user.selectOptions(select, 'agentsflow');
     expect(onChange).toHaveBeenCalledWith('agentsflow');
-    await user.click(within(group).getByRole('button', { name: 'MONEYflow' }));
+    await user.selectOptions(select, 'moneyflow');
     expect(onChange).toHaveBeenCalledWith('moneyflow');
   });
 
-  it('marks the active project as pressed', () => {
+  it('reflects the active project in the selector', () => {
     renderHeader('moneyflow');
-    const group = screen.getByRole('group', { name: 'Project scope' });
-    expect(within(group).getByRole('button', { name: 'MONEYflow' })).toHaveAttribute('aria-pressed', 'true');
-    expect(within(group).getByRole('button', { name: 'All Projects' })).toHaveAttribute('aria-pressed', 'false');
+    const select = screen.getByRole('combobox', { name: 'Project scope' });
+    expect(select).toHaveValue('moneyflow');
   });
 });
 
@@ -149,7 +148,7 @@ describe('App workspace scope wiring', () => {
     await screen.findByRole('alert');
     expect(fetchMock.mock.calls[0][0]).toBe('/api/snapshot?workspace=all');
 
-    await user.click(within(screen.getByRole('group', { name: 'Project scope' })).getByRole('button', { name: 'MONEYflow' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Project scope' }), 'moneyflow');
 
     await waitFor(() =>
       expect(fetchMock.mock.calls.some((c) => c[0] === '/api/snapshot?workspace=moneyflow')).toBe(true)
@@ -168,8 +167,8 @@ describe('App workspace scope wiring', () => {
 
     expect(fetchMock.mock.calls[0][0]).toBe('/api/snapshot?workspace=agentsflow');
     expect(
-      within(screen.getByRole('group', { name: 'Project scope' })).getByRole('button', { name: 'AGENTSflow' })
-    ).toHaveAttribute('aria-pressed', 'true');
+      screen.getByRole('combobox', { name: 'Project scope' })
+    ).toHaveValue('agentsflow');
   });
 
   it('fetchSnapshot omits the workspace parameter when none is given (legacy default)', async () => {
@@ -517,9 +516,10 @@ describe('Scope switching and SignalR push preservation (B-01 / B-02)', () => {
     expect(computeOverallStatusFromSnapshot(mergedAfterPush).warningCount).toBe(expectedWarnings);
 
     render(<App />);
-    await screen.findByText('Scope: All Projects');
+    const pipelineEl = await screen.findByLabelText('Task and CI Pipeline');
+    await within(pipelineEl).findByText('Scope: All Projects');
 
-    await user.click(within(screen.getByRole('group', { name: 'Project scope' })).getByRole('button', { name: 'MONEYflow' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Project scope' }), 'moneyflow');
     expect(await screen.findByText('Repository: ahuelsmann/MONEYflow')).toBeInTheDocument();
 
     await user.click(screen.getByRole('tab', { name: /^Hygiene/i }));
@@ -578,14 +578,15 @@ describe('Scope switching and SignalR push preservation (B-01 / B-02)', () => {
 
     try {
       render(<App />);
-      await screen.findByText('Scope: All Projects');
+      const pipelineEl = await screen.findByLabelText('Task and CI Pipeline');
+      await within(pipelineEl).findByText('Scope: All Projects');
 
-      const scopeGroup = screen.getByRole('group', { name: 'Project scope' });
-      await user.click(within(scopeGroup).getByRole('button', { name: 'MONEYflow' }));
-      await user.click(within(scopeGroup).getByRole('button', { name: 'AGENTSflow' }));
+      const scopeSelect = screen.getByRole('combobox', { name: 'Project scope' });
+      await user.selectOptions(scopeSelect, 'moneyflow');
+      await user.selectOptions(scopeSelect, 'agentsflow');
       expect(await screen.findByText('Repository: ahuelsmann/AGENTSflow')).toBeInTheDocument();
 
-      await user.click(within(scopeGroup).getByRole('button', { name: 'MONEYflow' }));
+      await user.selectOptions(scopeSelect, 'moneyflow');
       expect(await screen.findByText('Repository: ahuelsmann/MONEYflow')).toBeInTheDocument();
 
       // Resolve delayed first MONEYflow response (PR #111-stale): must be ignored by request sequence guard.

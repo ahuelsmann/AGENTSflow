@@ -5,6 +5,7 @@ export const MONITOR_GRID_COOKIE = 'agentsflow_monitor_grid_v1';
 /** Pre-#69 monitor grid cookies (AiSwarmX, MOBAdev), read as a fallback and cleared together with the current one. */
 export const LEGACY_MONITOR_GRID_COOKIES = ['aiswarmx_monitor_grid_v1', 'mobadev_monitor_grid_v1'] as const;
 export const MONITOR_GRID_SLOT_COUNT = 6;
+export const MONITOR_GRID_COMPACT_SLOT_COUNT = 4;
 export const DEFAULT_MONITOR_SLOTS: (string | null)[] = [
   'codex-monitor',
   'claude-monitor',
@@ -13,6 +14,18 @@ export const DEFAULT_MONITOR_SLOTS: (string | null)[] = [
   null,
   null
 ];
+export const DEFAULT_COMPACT_MONITOR_SLOTS: (string | null)[] = [
+  'codex-monitor',
+  'claude-monitor',
+  'antigravity-monitor',
+  'antigravity-opus-head'
+];
+
+export function resolveMonitorGridSlotCount(monitorsCount: number): number {
+  return monitorsCount <= MONITOR_GRID_COMPACT_SLOT_COUNT
+    ? MONITOR_GRID_COMPACT_SLOT_COUNT
+    : MONITOR_GRID_SLOT_COUNT;
+}
 
 const MONITOR_DISPLAY_ORDER = [
   'codex-monitor',
@@ -40,7 +53,11 @@ function readCookieSlots(cookieName: string): (string | null)[] | null {
       }
 
       const parsed: unknown = JSON.parse(decodeURIComponent(rawValue));
-      if (!Array.isArray(parsed) || parsed.length !== MONITOR_GRID_SLOT_COUNT) {
+      if (
+        !Array.isArray(parsed) ||
+        (parsed.length !== MONITOR_GRID_COMPACT_SLOT_COUNT &&
+          parsed.length !== MONITOR_GRID_SLOT_COUNT)
+      ) {
         return null;
       }
 
@@ -70,8 +87,12 @@ export function writeMonitorGridCookie(slots: (string | null)[]): void {
       return;
     }
 
+    const targetLength =
+      slots.length <= MONITOR_GRID_COMPACT_SLOT_COUNT
+        ? MONITOR_GRID_COMPACT_SLOT_COUNT
+        : MONITOR_GRID_SLOT_COUNT;
     const normalized: (string | null)[] = Array.from(
-      { length: MONITOR_GRID_SLOT_COUNT },
+      { length: targetLength },
       (_, idx) => {
         const value = slots[idx];
         return typeof value === 'string' && value.length > 0 ? value : null;
@@ -114,14 +135,19 @@ export function resolveMonitorGridSlots(
 ): { slots: (MonitorInfo | null)[]; slotIds: (string | null)[] } {
   const sorted = sortMonitors(monitors);
   const byId = new Map(sorted.map((monitor) => [monitor.id, monitor]));
+  const targetSlotCount = resolveMonitorGridSlotCount(sorted.length);
   const slots: (MonitorInfo | null)[] = Array.from(
-    { length: MONITOR_GRID_SLOT_COUNT },
+    { length: targetSlotCount },
     () => null
   );
   const placed = new Set<string>();
-  const sourceOrder = savedSlots ?? DEFAULT_MONITOR_SLOTS;
+  const defaultOrder =
+    targetSlotCount === MONITOR_GRID_COMPACT_SLOT_COUNT
+      ? DEFAULT_COMPACT_MONITOR_SLOTS
+      : DEFAULT_MONITOR_SLOTS;
+  const sourceOrder = savedSlots ?? defaultOrder;
 
-  for (let i = 0; i < MONITOR_GRID_SLOT_COUNT; i += 1) {
+  for (let i = 0; i < targetSlotCount; i += 1) {
     const id = sourceOrder[i];
     if (typeof id === 'string' && !placed.has(id)) {
       const monitor = byId.get(id);

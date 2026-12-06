@@ -90,7 +90,7 @@ const useStyles = makeStyles({
 function MonitorStateBadge({ monitorId, state }: Readonly<{ monitorId?: string; state: string }>) {
   if (state === 'busy') {
     return (
-      <Badge appearance="tint" color="warning" shape="rounded">
+      <Badge appearance="tint" color="success" shape="rounded">
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
           <span className="pulse-dot" aria-hidden="true" />Active / Busy
         </span>
@@ -114,6 +114,7 @@ function MonitorStateBadge({ monitorId, state }: Readonly<{ monitorId?: string; 
 export interface MonitorGridSlotProps {
   monitor: MonitorInfo | null;
   slotIndex: number;
+  columns?: 2 | 3;
   isDark: boolean;
   nowMs: number;
   draggedSlotIndex: number | null;
@@ -126,16 +127,18 @@ export interface MonitorGridSlotProps {
   onEndDrag: () => void;
   onSelectSlot: (slotIndex: number) => void;
   onToggleMove: (slotIndex: number) => void;
+  moveButtonRef?: (el: HTMLButtonElement | null) => void;
 }
 
 export function MonitorGridSlot(props: MonitorGridSlotProps) {
   const {
-    monitor, slotIndex, isDark, nowMs, draggedSlotIndex, dragOverSlotIndex, movingSlotIndex,
-    onDragOverSlot, onDragLeaveSlot, onDropOnSlot, onStartDrag, onEndDrag, onSelectSlot, onToggleMove
+    monitor, slotIndex, columns = 3, isDark, nowMs, draggedSlotIndex, dragOverSlotIndex, movingSlotIndex,
+    onDragOverSlot, onDragLeaveSlot, onDropOnSlot, onStartDrag, onEndDrag, onSelectSlot, onToggleMove, moveButtonRef
   } = props;
   const styles = useStyles();
-  const row = Math.floor(slotIndex / 3) + 1;
-  const col = (slotIndex % 3) + 1;
+  const row = Math.floor(slotIndex / columns) + 1;
+  const col = (slotIndex % columns) + 1;
+  const gridLabel = columns === 2 ? '2×2' : '2×3';
   const isDropHovered = dragOverSlotIndex === slotIndex && draggedSlotIndex !== null && draggedSlotIndex !== slotIndex;
   const isMoveTarget = movingSlotIndex !== null && movingSlotIndex !== slotIndex;
   const isEmptyIdle = !monitor && !isMoveTarget && draggedSlotIndex === null;
@@ -167,13 +170,14 @@ export function MonitorGridSlot(props: MonitorGridSlotProps) {
           <div className={styles.headerRow}>
             <div className={styles.titleGroup}>
               <Button
+                ref={moveButtonRef}
                 appearance={isMoving ? 'primary' : 'subtle'}
                 size="small"
                 className={styles.moveButton}
                 icon={<ReOrderDotsVertical16Regular />}
                 aria-label={`Move ${item.displayName}`}
                 aria-pressed={isMoving}
-                title="Drag tile or click to move to another 2×3 grid slot"
+                title={`Drag tile or click to move to another ${gridLabel} grid slot`}
                 onClick={(e) => {
                   e.stopPropagation();
                   onToggleMove(slotIndex);
@@ -184,7 +188,22 @@ export function MonitorGridSlot(props: MonitorGridSlotProps) {
                 <ProfileBadge profile={item.profile} isDark={isDark} />
               </GlossaryTooltip>
             </div>
-            <MonitorStateBadge monitorId={item.id} state={item.state} />
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              {isMoveTarget && (
+                <Button
+                  appearance="outline"
+                  size="small"
+                  aria-label={`Swap here — replace ${item.displayName} in grid slot ${slotIndex + 1}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectSlot(slotIndex);
+                  }}
+                >
+                  Swap here
+                </Button>
+              )}
+              <MonitorStateBadge monitorId={item.id} state={item.state} />
+            </div>
           </div>
 
           <div className={styles.roleRow}>
@@ -284,13 +303,13 @@ export function MonitorGridSlot(props: MonitorGridSlotProps) {
             <Button
               appearance="subtle"
               size="small"
-              aria-label={`Place in grid slot ${slotIndex + 1}`}
+              aria-label={`Move here — grid slot ${slotIndex + 1}`}
               onClick={(e) => {
                 e.stopPropagation();
                 onSelectSlot(slotIndex);
               }}
             >
-              Place here
+              Move here
             </Button>
           ) : (
             <Text size={100}>Drop here</Text>

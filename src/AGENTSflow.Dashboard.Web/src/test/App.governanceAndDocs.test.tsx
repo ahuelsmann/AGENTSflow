@@ -61,10 +61,12 @@ describe('AGENTSflow — Governance, Hygiene, Architecture & Configuration Docs'
       ).toBeInTheDocument();
       expect(screen.getByText('Small batches on main with merge, never rebase.')).toBeInTheDocument();
 
-      await user.click(screen.getByRole('button', { name: 'Light' }));
+      await user.click(screen.getByRole('button', { name: /Color theme:/i }));
+      await user.click(screen.getByRole('menuitemradio', { name: 'Light' }));
       expect(document.documentElement.dataset.theme).toBe('light');
 
-      await user.click(screen.getByRole('button', { name: 'Dark' }));
+      await user.click(screen.getByRole('button', { name: /Color theme:/i }));
+      await user.click(screen.getByRole('menuitemradio', { name: 'Dark' }));
       expect(document.documentElement.dataset.theme).toBe('dark');
     },
     25_000

@@ -161,7 +161,7 @@ export function CalmStatusRow({
       data-round={roundNumber}
     >
       <Tooltip content={`${progression} · Round ${roundNumber}`} relationship="description">
-        <span tabIndex={0} className={styles.focusTrigger} data-testid={`round-pill-${workspaceId}`}>
+        <span className={styles.focusTrigger} data-testid={`round-pill-${workspaceId}`}>
           <StatusBadge tone={phase === 'done' ? 'ok' : 'neutral'} size="small">
             {phaseLabel} · Round {roundNumber}
           </StatusBadge>
@@ -178,7 +178,6 @@ export function CalmStatusRow({
               relationship="description"
             >
               <span
-                tabIndex={0}
                 className={styles.focusTrigger}
                 data-testid={`round-family-${f.key}-${workspaceId}`}
                 data-status={f.status}

@@ -191,8 +191,8 @@ export function ArchitectureLifecycleAndBoundaryCards({
               Axis 2 · Status (STATE)
             </text>
             {[
-              { y: 42, label: 'Green · Pass / Standby / Ready', c: okColors },
-              { y: 66, label: 'Amber · Busy / Pending / Drift', c: warnColors },
+              { y: 42, label: 'Green · Active / Healthy / Ready', c: okColors },
+              { y: 66, label: 'Amber · Quota Pause / Pending / Drift', c: warnColors },
               { y: 90, label: 'Red · Blocked / Fail / Class H', c: dangerColors },
               { y: 114, label: 'Neutral · Chrome / Idle / Info', c: neutralColors }
             ].map((row) => (

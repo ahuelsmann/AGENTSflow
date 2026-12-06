@@ -99,11 +99,12 @@ describe('Slice A B-01/B-02 SignalR scope-bound merge', () => {
     );
 
     render(<App />);
-    await screen.findByText('Scope: All Projects');
+    const initialPipeline = await screen.findByLabelText('Task and CI Pipeline');
+    await within(initialPipeline).findByText('Scope: All Projects');
 
     // Switch all -> moneyflow (delayed), then default MOBAflow push arrives before resolution
-    const scopeGroup = screen.getByRole('group', { name: 'Project scope' });
-    await user.click(within(scopeGroup).getByRole('button', { name: 'MONEYflow' }));
+    const scopeSelect = screen.getByRole('combobox', { name: 'Project scope' });
+    await user.selectOptions(scopeSelect, 'moneyflow');
 
     await act(async () => {
       capturedHandlers?.onSnapshotUpdated(mobaPush);
@@ -117,10 +118,11 @@ describe('Slice A B-01/B-02 SignalR scope-bound merge', () => {
     expect(await screen.findByText('Repository: ahuelsmann/MONEYflow')).toBeInTheDocument();
 
     // Switch back all -> moneyflow where moneyflow endpoint fails with 503
-    await user.click(within(scopeGroup).getByRole('button', { name: 'All Projects' }));
-    await screen.findByText('Scope: All Projects');
+    await user.selectOptions(scopeSelect, 'all');
+    const restoredPipeline = await screen.findByLabelText('Task and CI Pipeline');
+    await within(restoredPipeline).findByText('Scope: All Projects');
     failMoneyRequests = true;
-    await user.click(within(scopeGroup).getByRole('button', { name: 'MONEYflow' }));
+    await user.selectOptions(scopeSelect, 'moneyflow');
     expect(await screen.findByRole('alert')).toHaveTextContent(/503/);
 
     // Unscoped default MOBAflow push arrives while moneyflow fails: preserve alert and do not switch into MOBAflow
@@ -373,8 +375,8 @@ describe('Slice A B-01/B-02 SignalR scope-bound merge', () => {
     expect(await screen.findByText('Repository: ahuelsmann/MOBAflow')).toBeInTheDocument();
 
     // Start A->B switch to MONEYflow (REST pending)
-    const scopeGroup = screen.getByRole('group', { name: 'Project scope' });
-    await user.click(within(scopeGroup).getByRole('button', { name: 'MONEYflow' }));
+    const scopeSelect = screen.getByRole('combobox', { name: 'Project scope' });
+    await user.selectOptions(scopeSelect, 'moneyflow');
 
     // B SignalR push with older timestamps arrives while B REST is pending: must show B's own repo, NOT A's
     await act(async () => {
@@ -409,8 +411,8 @@ describe('Slice A B-01/B-02 SignalR scope-bound merge', () => {
     render(<App />);
     expect(await screen.findByText('Repository: ahuelsmann/MOBAflow')).toBeInTheDocument();
 
-    const scopeGroup = screen.getByRole('group', { name: 'Project scope' });
-    await user.click(within(scopeGroup).getByRole('button', { name: 'MONEYflow' }));
+    const scopeSelect = screen.getByRole('combobox', { name: 'Project scope' });
+    await user.selectOptions(scopeSelect, 'moneyflow');
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/mobaflow.*moneyflow/i);
   });

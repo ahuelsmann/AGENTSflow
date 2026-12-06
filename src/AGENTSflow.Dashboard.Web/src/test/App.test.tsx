@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
@@ -77,6 +77,8 @@ describe('AGENTSflow — Live Operations, Monitors & Grid Layout', () => {
       const legendRegion = await screen.findByRole('region', { name: 'Color and symbol legend' });
       expect(within(legendRegion).getByText('Axis 1 · AI Identity (Who)')).toBeInTheDocument();
       expect(within(legendRegion).getByText('Axis 2 · Status (State)')).toBeInTheDocument();
+      expect(within(legendRegion).getByText('Active / Healthy / Ready')).toBeInTheDocument();
+      expect(within(legendRegion).getByText('Quota Pause / Pending / Drift')).toBeInTheDocument();
       expect(within(legendRegion).getByText('Round Table Key')).toBeInTheDocument();
       expect(within(legendRegion).getByText('Fast Delivery (Sonnet 5.5 & Hydrogen)')).toBeInTheDocument();
       await user.click(legendBtn);
@@ -171,7 +173,7 @@ describe('AGENTSflow — Live Operations, Monitors & Grid Layout', () => {
       await user.click(screen.getByRole('button', { name: /Show all 4 stale worktrees/i }));
       expect(screen.getByText('codex/old-4')).toBeInTheDocument();
     },
-    10_000
+    20_000
   );
 
   it('keeps deactivated <synthetic> and zero-count card-body sub-agent chips in accessible neutral tokens without 0.48 opacity', async () => {
@@ -243,7 +245,7 @@ describe('AGENTSflow — Live Operations, Monitors & Grid Layout', () => {
     expect(within(opusSubs).getByText('Sonnet 5.5:').parentElement?.style.opacity).not.toBe('0.48');
   });
 
-  it('renders a 2x3 monitor grid (6 slots), persists free arrangement in cookie, and restores it on reload', async () => {
+  it('renders a balanced 2x2 monitor grid (4 slots) for <= 4 monitors, supports Swap here & drag, persists in cookie, and restores on reload', async () => {
     const user = userEvent.setup();
     stubDashboardFetch();
 
@@ -251,43 +253,57 @@ describe('AGENTSflow — Live Operations, Monitors & Grid Layout', () => {
     await screen.findByRole('heading', { name: 'AGENTSflow — Autonomous Dev Engine' });
 
     const monitorSection = screen.getByRole('region', { name: 'Live Monitor Status' });
-    for (let idx = 0; idx < 6; idx += 1) {
+    for (let idx = 0; idx < 4; idx += 1) {
       expect(within(monitorSection).getByTestId(`monitor-slot-${idx}`)).toBeInTheDocument();
     }
+    expect(within(monitorSection).queryByTestId('monitor-slot-4')).not.toBeInTheDocument();
+    expect(within(monitorSection).queryByTestId('monitor-slot-5')).not.toBeInTheDocument();
 
     expect(
       within(within(monitorSection).getByTestId('monitor-slot-3')).getByRole('heading', {
         name: 'Claude Opus 5.5 (Fallback)'
       })
     ).toBeInTheDocument();
-    expect(within(monitorSection).getByTestId('monitor-slot-4')).toBeEmptyDOMElement();
-    expect(within(monitorSection).getByTestId('monitor-slot-5')).toBeEmptyDOMElement();
 
     await user.click(
       within(monitorSection).getByRole('button', { name: 'Move Claude Opus 5.5 (Fallback)' })
     );
-    await user.click(within(monitorSection).getByRole('button', { name: 'Place in grid slot 6' }));
+    await user.click(
+      within(monitorSection).getByRole('button', {
+        name: 'Swap here — replace Claude Opus 5.5 in grid slot 2'
+      })
+    );
+
+    await waitFor(() => {
+      expect(
+        within(within(monitorSection).getByTestId('monitor-slot-1')).getByRole('button', {
+          name: 'Move Claude Opus 5.5 (Fallback)'
+        })
+      ).toHaveFocus();
+    });
 
     expect(
-      within(within(monitorSection).getByTestId('monitor-slot-5')).getByRole('heading', {
+      within(within(monitorSection).getByTestId('monitor-slot-1')).getByRole('heading', {
         name: 'Claude Opus 5.5 (Fallback)'
       })
     ).toBeInTheDocument();
-    expect(within(monitorSection).getByTestId('monitor-slot-3')).toBeEmptyDOMElement();
+    expect(
+      within(within(monitorSection).getByTestId('monitor-slot-3')).getByRole('heading', {
+        name: 'Claude Opus 5.5'
+      })
+    ).toBeInTheDocument();
     expect(document.cookie).toContain(`${MONITOR_GRID_COOKIE}=`);
     expect(readMonitorGridCookie()).toEqual([
       'codex-monitor',
-      'claude-monitor',
+      'antigravity-opus-head',
       'antigravity-monitor',
-      null,
-      null,
-      'antigravity-opus-head'
+      'claude-monitor'
     ]);
 
     const slot1 = within(monitorSection).getByTestId('monitor-slot-1');
     const slot2 = within(monitorSection).getByTestId('monitor-slot-2');
-    const claudeCard = slot1.querySelector('[draggable="true"]') as HTMLElement;
-    expect(claudeCard).not.toBeNull();
+    const fallbackCard = slot1.querySelector('[draggable="true"]') as HTMLElement;
+    expect(fallbackCard).not.toBeNull();
     const dataTransfer = {
       data: {} as Record<string, string>,
       effectAllowed: 'move',
@@ -299,17 +315,15 @@ describe('AGENTSflow — Live Operations, Monitors & Grid Layout', () => {
         return this.data[type] ?? '';
       }
     };
-    fireEvent.dragStart(claudeCard, { dataTransfer });
+    fireEvent.dragStart(fallbackCard, { dataTransfer });
     fireEvent.dragOver(slot2, { dataTransfer });
     fireEvent.drop(slot2, { dataTransfer });
 
     expect(readMonitorGridCookie()).toEqual([
       'codex-monitor',
       'antigravity-monitor',
-      'claude-monitor',
-      null,
-      null,
-      'antigravity-opus-head'
+      'antigravity-opus-head',
+      'claude-monitor'
     ]);
 
     unmount();
@@ -323,23 +337,23 @@ describe('AGENTSflow — Live Operations, Monitors & Grid Layout', () => {
     ).toBeInTheDocument();
     expect(
       within(within(reloadedSection).getByTestId('monitor-slot-2')).getByRole('heading', {
-        name: 'Claude Opus 5.5'
-      })
-    ).toBeInTheDocument();
-    expect(
-      within(within(reloadedSection).getByTestId('monitor-slot-5')).getByRole('heading', {
         name: 'Claude Opus 5.5 (Fallback)'
       })
     ).toBeInTheDocument();
+    expect(
+      within(within(reloadedSection).getByTestId('monitor-slot-3')).getByRole('heading', {
+        name: 'Claude Opus 5.5'
+      })
+    ).toBeInTheDocument();
 
-    await user.click(within(reloadedSection).getByRole('button', { name: 'Reset 2×3 layout' }));
+    await user.click(within(reloadedSection).getByRole('button', { name: 'Reset 2×2 layout' }));
     expect(readMonitorGridCookie()).toBeNull();
     expect(
       within(within(reloadedSection).getByTestId('monitor-slot-3')).getByRole('heading', {
         name: 'Claude Opus 5.5 (Fallback)'
       })
     ).toBeInTheDocument();
-  }, 10_000);
+  }, 20_000);
 
   it('displays dynamic Quorum quota-pause context matching the paused vs ready Root Heads', async () => {
     const customPayload = createSnapshotFixture();

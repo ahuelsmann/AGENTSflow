@@ -23,7 +23,10 @@ const useStyles = makeStyles({
     backgroundColor: tokens.colorNeutralBackground1,
     border: `1px solid ${tokens.colorNeutralStroke2}`,
     height: '100%',
-    minHeight: '520px'
+    minHeight: 0,
+    '@media (max-width: 1199px)': {
+      maxHeight: '520px'
+    }
   },
   header: {
     display: 'flex',
@@ -58,11 +61,12 @@ const useStyles = makeStyles({
     flexWrap: 'wrap'
   },
   list: {
+    flex: '1 1 auto',
+    minHeight: 0,
     display: 'flex',
     flexDirection: 'column',
     gap: '6px',
     overflowY: 'auto',
-    maxHeight: '640px',
     paddingRight: '2px'
   },
   threadBtn: {

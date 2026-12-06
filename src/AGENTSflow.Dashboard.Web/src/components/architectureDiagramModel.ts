@@ -138,11 +138,11 @@ export const MULTI_PROJECT_POD_CARDS: MultiProjectPodCard[] = buildMultiProjectP
 
 export function stateToStatusKey(state: string): StatusKey {
   switch (state) {
+    case 'busy':
     case 'standby':
       return 'ok';
     case 'idle':
       return 'neutral';
-    case 'busy':
     case 'rate_limited':
       return 'warn';
     case 'offline':
@@ -312,7 +312,7 @@ export function buildArchitectureDiagramModel(snapshot: DashboardSnapshot, isDar
     subagents: {
       title: 'Ephemeral Runtime Sub-Agents (Spawned per Task / PR)',
       badge: `${summary.activeSubAgentsTotal} Active Runtime · ${participantSeatCount} Pipeline Seats`,
-      tone: summary.activeSubAgentsTotal > 0 ? 'warn' : 'ok',
+      tone: 'ok',
       body: 'Short-lived specialists created inside tool sessions for a specific slice (Writer, Solution Architect, Companion Reviewer, Fresh P1 Final Reviewer, Cross-Family Verifier, UI/UX, MOBAnews, or P4 Fast Delivery). They work strictly inside isolated git worktrees and terminate when their slice closes.'
     },
     delivery: {

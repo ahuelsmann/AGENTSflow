@@ -248,7 +248,7 @@ export function MergeStateBadge({
             withArrow
             positioning="above"
           >
-            <span tabIndex={0} style={{ display: 'inline-flex', borderRadius: tokens.borderRadiusSmall }}>
+            <span style={{ display: 'inline-flex', borderRadius: tokens.borderRadiusSmall }}>
               {badge}
             </span>
           </Tooltip>

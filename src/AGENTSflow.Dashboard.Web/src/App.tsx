@@ -200,7 +200,6 @@ export function App() {
                 nowMs={nowMs}
                 isDark={isDark}
                 selectedWorkspace={selectedWorkspace}
-                onSelectWorkspace={handleWorkspaceChange}
               />
               <MonitorCards
                 monitors={snapshot.monitors.monitors}
