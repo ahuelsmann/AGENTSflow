@@ -107,22 +107,32 @@ public sealed partial class AntigravityMonitorProvider
 
         try
         {
-            var summaryData = LoadConversations(dbPath);
+            var summaryData = LoadConversations(dbPath, now);
             if (summaryData.MobaDesktopConversations.Count == 0)
             {
                 return Task.FromResult(BuildEmptyMonitorsResponse(
                     paths.AntigravityHomePath,
-                    summaryData.RunningConversationIds,
+                    summaryData.ActiveConversationIds,
+                    summaryData.ParentById,
                     summaryData.ForeignRootIds,
                     now));
             }
 
             var (argonSelected, opusSelected) = SelectRootHeads(summaryData.MobaDesktopConversations);
-            var rootIds = BuildRootIdSet(summaryData.ForeignRootIds, argonSelected?.Id, opusSelected?.Id);
+            var rootIds = BuildRootIdSet(summaryData.ForeignRootIds, summaryData.MobaDesktopConversations);
 
             var argonSpawnedIds = ExtractSpawnedSubAgentIds(paths.AntigravityHomePath, argonSelected?.Id);
             var opusSpawnedIds = ExtractSpawnedSubAgentIds(paths.AntigravityHomePath, opusSelected?.Id);
-            var subAgentIds = summaryData.RunningConversationIds.Where(id => !rootIds.Contains(id)).ToList();
+            var subAgentIds = summaryData.ActiveConversationIds
+                .Where(id => !rootIds.Contains(id) && !IsDescendantOfForeignRoot(id, summaryData.ParentById, summaryData.ForeignRootIds))
+                .ToList();
+            AttributeSubAgentsByLineage(
+                subAgentIds,
+                summaryData.ParentById,
+                argonSelected?.Id,
+                opusSelected?.Id,
+                argonSpawnedIds,
+                opusSpawnedIds);
             var (argonSubAgentsByModel, opusSubAgentsByModel) = ClassifyAntigravitySubAgents(
                 paths.AntigravityHomePath,
                 subAgentIds,
@@ -174,22 +184,25 @@ public sealed partial class AntigravityMonitorProvider
 
     private static IReadOnlyList<MonitorInfo> BuildEmptyMonitorsResponse(
         string antigravityHomePath,
-        IReadOnlyList<string> runningConversationIds,
+        IReadOnlyList<string> activeConversationIds,
+        IReadOnlyDictionary<string, string> parentById,
         IReadOnlySet<string> foreignRootIds,
         DateTimeOffset now)
     {
-        var scopedRunning = runningConversationIds.Where(id => !foreignRootIds.Contains(id)).ToList();
+        var scopedActive = activeConversationIds
+            .Where(id => !foreignRootIds.Contains(id) && !IsDescendantOfForeignRoot(id, parentById, foreignRootIds))
+            .ToList();
         var emptySet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var (emptyArgonByModel, _) = ClassifyAntigravitySubAgents(
             antigravityHomePath,
-            scopedRunning,
+            scopedActive,
             hasArgonHead: true,
             hasOpusHead: false,
             emptySet,
             emptySet);
         return
         [
-            Ready(ArgonMonitorId, ArgonDisplayName, ArgonRole, ArgonProfile, now, DefaultArgonModel, scopedRunning.Count, emptyArgonByModel),
+            Ready(ArgonMonitorId, ArgonDisplayName, ArgonRole, ArgonProfile, now, DefaultArgonModel, scopedActive.Count, emptyArgonByModel),
             Ready(OpusMonitorId, OpusDisplayName, OpusRole, OpusProfile, now, DefaultOpusModel)
         ];
     }
@@ -308,11 +321,13 @@ public sealed partial class AntigravityMonitorProvider
         TimeSpan busyIdleThreshold,
         string? notice)
     {
-        var isRunning = string.Equals(selected.Status, "CASCADE_RUN_STATUS_RUNNING", StringComparison.OrdinalIgnoreCase);
+        var isRunning = string.Equals(selected.Status, "CASCADE_RUN_STATUS_RUNNING", StringComparison.OrdinalIgnoreCase)
+            || activeSubAgentCount > 0;
+        var activityForState = activeSubAgentCount > 0 ? now : lastActivityUtc;
         var (state, effectiveRateLimitResetLabel) = MonitorStateRules.ResolveState(
             isRunning,
             rateLimitResetLabel,
-            lastActivityUtc,
+            activityForState,
             now,
             busyIdleThreshold);
 
@@ -339,7 +354,7 @@ public sealed partial class AntigravityMonitorProvider
             lastModifiedRaw,
             CultureInfo.InvariantCulture,
             DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
-            out var parsedTime)
+            out var parsedTime) && parsedTime.Year > 1
             ? parsedTime
             : null;
     }
@@ -375,13 +390,13 @@ public sealed partial class AntigravityMonitorProvider
             Role: role,
             Profile: profile,
             Tool: Tool,
-            State: "idle",
+            State: activeSubAgentCount > 0 ? "busy" : "idle",
             Model: defaultModel,
             LastActivityUtc: null,
             RateLimitResetLabel: null,
             ActiveSessionCount: 0,
             AutomationStatus: null,
-            Source: new SourceHealth("ok", now, "Sessionless on-demand ready."),
+            Source: new SourceHealth("ok", now, activeSubAgentCount > 0 ? null : "Sessionless on-demand ready."),
             ActiveSubAgentCount: activeSubAgentCount,
             ActiveSubAgentsByModel: activeSubAgentsByModel);
     }

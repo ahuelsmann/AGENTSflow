@@ -5,71 +5,172 @@ namespace AGENTSflow.Dashboard.Api.Providers;
 
 public sealed partial class AntigravityMonitorProvider
 {
-    private static ConversationSummarySnapshot LoadConversations(string dbPath)
+    private static ConversationSummarySnapshot LoadConversations(string dbPath, DateTimeOffset now)
     {
         using var connection = SqliteReadOnlyHelper.OpenReadOnly(dbPath);
-        using var command = connection.CreateCommand();
-        command.CommandText = """
-            SELECT conversation_id, title, status, last_modified_time, source
-            FROM conversation_summaries
-            ORDER BY last_modified_time DESC
-            """;
+        var columns = ReadConversationSummaryColumns(connection);
+        var hasNotFullyIdle = columns.Contains("not_fully_idle");
+        var hasKilled = columns.Contains("killed");
+        var hasParentConversationId = columns.Contains("parent_conversation_id");
 
-        var runningConversationIds = new List<string>();
-        var foreignRootIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var mobaDesktopConversations = new List<AntigravityConversationRecord>();
+        using var command = connection.CreateCommand();
+        switch (hasNotFullyIdle, hasKilled, hasParentConversationId)
+        {
+            case (true, true, true):
+                command.CommandText = """
+                    SELECT conversation_id, title, status, last_modified_time, source, not_fully_idle, killed, parent_conversation_id
+                    FROM conversation_summaries
+                    ORDER BY last_modified_time DESC
+                    """;
+                break;
+            case (true, true, false):
+                command.CommandText = """
+                    SELECT conversation_id, title, status, last_modified_time, source, not_fully_idle, killed, '' AS parent_conversation_id
+                    FROM conversation_summaries
+                    ORDER BY last_modified_time DESC
+                    """;
+                break;
+            case (true, false, true):
+                command.CommandText = """
+                    SELECT conversation_id, title, status, last_modified_time, source, not_fully_idle, 0 AS killed, parent_conversation_id
+                    FROM conversation_summaries
+                    ORDER BY last_modified_time DESC
+                    """;
+                break;
+            case (false, true, true):
+                command.CommandText = """
+                    SELECT conversation_id, title, status, last_modified_time, source, 0 AS not_fully_idle, killed, parent_conversation_id
+                    FROM conversation_summaries
+                    ORDER BY last_modified_time DESC
+                    """;
+                break;
+            case (true, false, false):
+                command.CommandText = """
+                    SELECT conversation_id, title, status, last_modified_time, source, not_fully_idle, 0 AS killed, '' AS parent_conversation_id
+                    FROM conversation_summaries
+                    ORDER BY last_modified_time DESC
+                    """;
+                break;
+            case (false, true, false):
+                command.CommandText = """
+                    SELECT conversation_id, title, status, last_modified_time, source, 0 AS not_fully_idle, killed, '' AS parent_conversation_id
+                    FROM conversation_summaries
+                    ORDER BY last_modified_time DESC
+                    """;
+                break;
+            case (false, false, true):
+                command.CommandText = """
+                    SELECT conversation_id, title, status, last_modified_time, source, 0 AS not_fully_idle, 0 AS killed, parent_conversation_id
+                    FROM conversation_summaries
+                    ORDER BY last_modified_time DESC
+                    """;
+                break;
+            default:
+                command.CommandText = """
+                    SELECT conversation_id, title, status, last_modified_time, source, 0 AS not_fully_idle, 0 AS killed, '' AS parent_conversation_id
+                    FROM conversation_summaries
+                    ORDER BY last_modified_time DESC
+                    """;
+                break;
+        }
+
+        var rawRows = new List<RawConversationRow>();
+        var parentById = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         using var reader = command.ExecuteReader();
         while (reader.Read())
         {
-            AddConversationRow(reader, runningConversationIds, foreignRootIds, mobaDesktopConversations);
+            var id = ReadOptionalString(reader, 0);
+            var title = ReadOptionalString(reader, 1);
+            var status = ReadOptionalString(reader, 2);
+            var lastModifiedRaw = ReadOptionalString(reader, 3);
+            var source = ReadOptionalString(reader, 4);
+            var notFullyIdle = ReadOptionalBool(reader, 5);
+            var killed = ReadOptionalBool(reader, 6);
+            var parentConversationId = ReadOptionalString(reader, 7);
+
+            rawRows.Add(new RawConversationRow(
+                id,
+                title,
+                status,
+                lastModifiedRaw,
+                source,
+                notFullyIdle,
+                killed,
+                parentConversationId));
+
+            if (!string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(parentConversationId))
+            {
+                parentById[id] = parentConversationId;
+            }
         }
 
-        return new ConversationSummarySnapshot(runningConversationIds, foreignRootIds, mobaDesktopConversations);
+        var activeConversationIds = new List<string>();
+        var foreignRootIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var mobaDesktopConversations = new List<AntigravityConversationRecord>();
+        foreach (var row in rawRows)
+        {
+            ClassifyConversationRow(
+                row,
+                now,
+                activeConversationIds,
+                foreignRootIds,
+                mobaDesktopConversations);
+        }
+
+        return new ConversationSummarySnapshot(
+            activeConversationIds,
+            foreignRootIds,
+            mobaDesktopConversations,
+            parentById);
     }
 
-    private static void AddConversationRow(
-        SqliteDataReader reader,
-        List<string> runningConversationIds,
+    private static void ClassifyConversationRow(
+        RawConversationRow row,
+        DateTimeOffset now,
+        List<string> activeConversationIds,
         HashSet<string> foreignRootIds,
         List<AntigravityConversationRecord> mobaDesktopConversations)
     {
-        var id = ReadOptionalString(reader, 0);
-        var title = ReadOptionalString(reader, 1);
-        var status = ReadOptionalString(reader, 2);
-        var lastModifiedRaw = ReadOptionalString(reader, 3);
-        var source = ReadOptionalString(reader, 4);
-
-        if (HumanMonitorSessions.IsHumanMonitorName(title))
+        if (HumanMonitorSessions.IsHumanMonitorName(row.Title))
         {
             return;
         }
 
-        var isCliSource = string.Equals(source, "CORTEX_TRAJECTORY_SOURCE_CLI", StringComparison.OrdinalIgnoreCase);
-        if (!isCliSource && !string.IsNullOrWhiteSpace(title) && !IsMobaAntigravityTitle(title))
+        var hasParent = !string.IsNullOrWhiteSpace(row.ParentConversationId);
+        var isCliSource = string.Equals(row.Source, "CORTEX_TRAJECTORY_SOURCE_CLI", StringComparison.OrdinalIgnoreCase);
+
+        if (!hasParent)
         {
-            if (!string.IsNullOrWhiteSpace(id))
+            if (!isCliSource && !string.IsNullOrWhiteSpace(row.Title) && !IsMobaAntigravityTitle(row.Title))
             {
-                foreignRootIds.Add(id);
+                if (!string.IsNullOrWhiteSpace(row.Id))
+                {
+                    foreignRootIds.Add(row.Id);
+                }
+
+                return;
             }
 
-            return;
+            if (!isCliSource && !string.IsNullOrWhiteSpace(row.Title))
+            {
+                mobaDesktopConversations.Add(new AntigravityConversationRecord(
+                    row.Id,
+                    row.Title,
+                    row.Status,
+                    row.LastModifiedRaw));
+            }
         }
 
-        if (string.Equals(status, "CASCADE_RUN_STATUS_RUNNING", StringComparison.OrdinalIgnoreCase) &&
-            !string.IsNullOrWhiteSpace(id))
+        if (!string.IsNullOrWhiteSpace(row.Id) &&
+            IsConversationActive(row.Status, row.NotFullyIdle, row.Killed, row.LastModifiedRaw, now))
         {
-            runningConversationIds.Add(id);
-        }
-
-        if (!isCliSource && !string.IsNullOrWhiteSpace(title))
-        {
-            mobaDesktopConversations.Add(new AntigravityConversationRecord(id, title, status, lastModifiedRaw));
+            activeConversationIds.Add(row.Id);
         }
     }
 
     private static string ReadOptionalString(SqliteDataReader reader, int ordinal)
     {
-        return reader.IsDBNull(ordinal) ? string.Empty : reader.GetString(ordinal);
+        return ordinal < 0 || reader.IsDBNull(ordinal) ? string.Empty : reader.GetString(ordinal);
     }
 
     private static (AntigravityConversationRecord? ArgonSelected, AntigravityConversationRecord? OpusSelected) SelectRootHeads(
@@ -90,27 +191,25 @@ public sealed partial class AntigravityMonitorProvider
 
     private static HashSet<string> BuildRootIdSet(
         IEnumerable<string> foreignRootIds,
-        string? argonId,
-        string? opusId)
+        IEnumerable<AntigravityConversationRecord> mobaDesktopConversations)
     {
         var rootIds = new HashSet<string>(foreignRootIds, StringComparer.OrdinalIgnoreCase);
-        if (!string.IsNullOrWhiteSpace(argonId))
+        foreach (var conversation in mobaDesktopConversations)
         {
-            rootIds.Add(argonId);
-        }
-
-        if (!string.IsNullOrWhiteSpace(opusId))
-        {
-            rootIds.Add(opusId);
+            if (!string.IsNullOrWhiteSpace(conversation.Id))
+            {
+                rootIds.Add(conversation.Id);
+            }
         }
 
         return rootIds;
     }
 
     private sealed record ConversationSummarySnapshot(
-        List<string> RunningConversationIds,
+        List<string> ActiveConversationIds,
         HashSet<string> ForeignRootIds,
-        List<AntigravityConversationRecord> MobaDesktopConversations);
+        List<AntigravityConversationRecord> MobaDesktopConversations,
+        Dictionary<string, string> ParentById);
 
     private static (IReadOnlyDictionary<string, int> ArgonByModel, IReadOnlyDictionary<string, int> OpusByModel) ClassifyAntigravitySubAgents(
         string antigravityHomePath,
@@ -255,4 +354,14 @@ public sealed partial class AntigravityMonitorProvider
         string Title,
         string Status,
         string LastModifiedRaw);
+
+    private sealed record RawConversationRow(
+        string Id,
+        string Title,
+        string Status,
+        string LastModifiedRaw,
+        string Source,
+        bool NotFullyIdle,
+        bool Killed,
+        string ParentConversationId);
 }
