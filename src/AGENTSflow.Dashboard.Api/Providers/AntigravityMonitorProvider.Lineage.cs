@@ -15,12 +15,17 @@ public sealed partial class AntigravityMonitorProvider
         string? lastModifiedRaw,
         DateTimeOffset now)
     {
+        if (killed)
+        {
+            return false;
+        }
+
         if (string.Equals(status, "CASCADE_RUN_STATUS_RUNNING", StringComparison.OrdinalIgnoreCase))
         {
             return true;
         }
 
-        if (!notFullyIdle || killed)
+        if (!notFullyIdle)
         {
             return false;
         }
@@ -29,9 +34,10 @@ public sealed partial class AntigravityMonitorProvider
         return !lastModifiedUtc.HasValue || (now - lastModifiedUtc.Value) <= NotFullyIdleMaxAge;
     }
 
-    internal static string ResolveRootAncestorId(
+    internal static bool TryResolveRootAncestorId(
         string conversationId,
-        IReadOnlyDictionary<string, string> parentById)
+        IReadOnlyDictionary<string, string> parentById,
+        out string rootAncestorId)
     {
         var current = conversationId;
         var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { current };
@@ -39,29 +45,44 @@ public sealed partial class AntigravityMonitorProvider
         for (var hop = 0; hop < MaxParentWalkHops; hop++)
         {
             if (!parentById.TryGetValue(current, out var parentId) ||
-                string.IsNullOrWhiteSpace(parentId) ||
-                !visited.Add(parentId))
+                string.IsNullOrWhiteSpace(parentId))
             {
-                break;
+                rootAncestorId = current;
+                return true;
+            }
+
+            if (!visited.Add(parentId))
+            {
+                rootAncestorId = current;
+                return false;
             }
 
             current = parentId;
         }
 
-        return current;
+        rootAncestorId = current;
+        return !parentById.TryGetValue(current, out var nextParent) ||
+               string.IsNullOrWhiteSpace(nextParent);
     }
 
-    private static bool IsDescendantOfForeignRoot(
+    internal static string ResolveRootAncestorId(
+        string conversationId,
+        IReadOnlyDictionary<string, string> parentById)
+    {
+        _ = TryResolveRootAncestorId(conversationId, parentById, out var rootAncestorId);
+        return rootAncestorId;
+    }
+
+    private static bool IsExcludedSubAgent(
         string conversationId,
         IReadOnlyDictionary<string, string> parentById,
         IReadOnlySet<string> foreignRootIds)
     {
-        if (foreignRootIds.Count == 0)
+        if (!TryResolveRootAncestorId(conversationId, parentById, out var rootAncestorId))
         {
-            return false;
+            return true;
         }
 
-        var rootAncestorId = ResolveRootAncestorId(conversationId, parentById);
         return foreignRootIds.Contains(rootAncestorId);
     }
 
@@ -70,20 +91,26 @@ public sealed partial class AntigravityMonitorProvider
         IReadOnlyDictionary<string, string> parentById,
         string? argonRootId,
         string? opusRootId,
+        IReadOnlySet<string> humanMonitorIds,
         HashSet<string> argonSpawnedIds,
         HashSet<string> opusSpawnedIds)
     {
         foreach (var subId in subAgentIds)
         {
-            var rootAncestorId = ResolveRootAncestorId(subId, parentById);
+            if (!TryResolveRootAncestorId(subId, parentById, out var rootAncestorId))
+            {
+                continue;
+            }
+
             if (!string.IsNullOrWhiteSpace(opusRootId) &&
                 string.Equals(rootAncestorId, opusRootId, StringComparison.OrdinalIgnoreCase))
             {
                 opusSpawnedIds.Add(subId);
                 argonSpawnedIds.Remove(subId);
             }
-            else if (!string.IsNullOrWhiteSpace(argonRootId) &&
-                     string.Equals(rootAncestorId, argonRootId, StringComparison.OrdinalIgnoreCase))
+            else if (humanMonitorIds.Contains(rootAncestorId) ||
+                     (!string.IsNullOrWhiteSpace(argonRootId) &&
+                      string.Equals(rootAncestorId, argonRootId, StringComparison.OrdinalIgnoreCase)))
             {
                 argonSpawnedIds.Add(subId);
                 opusSpawnedIds.Remove(subId);

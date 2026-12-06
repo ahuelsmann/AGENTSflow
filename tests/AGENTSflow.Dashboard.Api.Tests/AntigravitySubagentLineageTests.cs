@@ -68,11 +68,13 @@ public sealed class AntigravitySubagentLineageTests
                 parent_conversation_id TEXT
             );
             INSERT INTO conversation_summaries VALUES ('argon-root', 'AGENTSflow Antigravity Gemini', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 0, 0, '');
-            INSERT INTO conversation_summaries VALUES ('sub-killed', '', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 1, 'argon-root');
+            INSERT INTO conversation_summaries VALUES ('sub-killed-idle', '', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 1, 'argon-root');
+            INSERT INTO conversation_summaries VALUES ('sub-killed-running', '', 'CASCADE_RUN_STATUS_RUNNING', '{recentIso}', '', 1, 1, 'argon-root');
             """);
 
         await WriteModelTranscriptAsync(fx.AntigravityHomePath, "argon-root", "gemini-4-carbon-medium");
-        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "sub-killed", "gemini-4-hydrogen-xhigh");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "sub-killed-idle", "gemini-4-hydrogen-xhigh");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "sub-killed-running", "gemini-4-hydrogen-xhigh");
 
         var heads = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
             .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
@@ -274,7 +276,7 @@ public sealed class AntigravitySubagentLineageTests
     }
 
     [Fact]
-    public void ResolveRootAncestorId_TerminatesSafelyOnCycles()
+    public void ResolveRootAncestorId_TerminatesSafelyOnCyclesAndEnforcesEightHopBoundary()
     {
         var parentById = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -282,8 +284,101 @@ public sealed class AntigravitySubagentLineageTests
             ["node-b"] = "node-a",
         };
 
-        var root = AntigravityMonitorProvider.ResolveRootAncestorId("node-a", parentById);
-        Assert.Equal("node-b", root);
+        Assert.False(AntigravityMonitorProvider.TryResolveRootAncestorId("node-a", parentById, out var cycleRoot));
+        Assert.Equal("node-b", cycleRoot);
+        Assert.Equal("node-b", AntigravityMonitorProvider.ResolveRootAncestorId("node-a", parentById));
+
+        var chain = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 1; i <= 9; i++)
+        {
+            chain[$"hop-{i}"] = i == 1 ? "root-0" : $"hop-{i - 1}";
+        }
+
+        Assert.True(AntigravityMonitorProvider.TryResolveRootAncestorId("hop-8", chain, out var resolvedEight));
+        Assert.Equal("root-0", resolvedEight);
+        Assert.False(AntigravityMonitorProvider.TryResolveRootAncestorId("hop-9", chain, out _));
+    }
+
+    [Fact]
+    public void IsConversationActive_EnforcesTwelveHourBoundaryAndMissingTimestampRules()
+    {
+        var now = new DateTimeOffset(2026, 12, 6, 14, 0, 0, TimeSpan.Zero);
+
+        Assert.True(AntigravityMonitorProvider.IsConversationActive("CASCADE_RUN_STATUS_IDLE", true, false, now.AddHours(-12).ToString("O"), now));
+        Assert.False(AntigravityMonitorProvider.IsConversationActive("CASCADE_RUN_STATUS_IDLE", true, false, now.AddHours(-12).AddSeconds(-1).ToString("O"), now));
+        Assert.True(AntigravityMonitorProvider.IsConversationActive("CASCADE_RUN_STATUS_IDLE", true, false, "", now));
+        Assert.True(AntigravityMonitorProvider.IsConversationActive("CASCADE_RUN_STATUS_IDLE", true, false, "not-a-timestamp", now));
+        Assert.False(AntigravityMonitorProvider.IsConversationActive("CASCADE_RUN_STATUS_RUNNING", true, true, now.ToString("O"), now));
+    }
+
+    [Fact]
+    public async Task HumanMonitorSpawningClaudeSubagent_RoutesToCarbonWhenArgonHeadMissing_AndCarbonClaudeGrandchildStaysOnCarbon()
+    {
+        using var fx = new TempDashboardFixture();
+        var now = new DateTimeOffset(2026, 12, 6, 14, 0, 0, TimeSpan.Zero);
+        var recentIso = now.AddMinutes(-1).ToString("O");
+        var eightDaysAgoIso = now.AddDays(-8).ToString("O");
+
+        // Case 1: Human monitor spawns Claude subagent while 8d-old Opus Fallback exists and no Argon Head exists
+        TempDashboardFixture.CreateSqliteDb(Path.Combine(fx.AntigravityHomePath, "conversation_summaries.db"), $"""
+            CREATE TABLE conversation_summaries (
+                conversation_id TEXT PRIMARY KEY,
+                title TEXT,
+                status TEXT,
+                last_modified_time TEXT,
+                source TEXT,
+                not_fully_idle INTEGER,
+                killed INTEGER,
+                parent_conversation_id TEXT
+            );
+            INSERT INTO conversation_summaries VALUES ('human-mon', 'AGENTSflow Monitor', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 0, '');
+            INSERT INTO conversation_summaries VALUES ('opus-old', 'AiSwarmX Antigravity Opus', 'CASCADE_RUN_STATUS_IDLE', '{eightDaysAgoIso}', '', 0, 0, '');
+            INSERT INTO conversation_summaries VALUES ('human-claude-sub', '', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 0, 'human-mon');
+            """);
+
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "opus-old", "claude-opus-5-5-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "human-claude-sub", "claude-sonnet-5-5-medium");
+
+        var headsNoArgon = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
+            .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
+
+        Assert.Equal("busy", headsNoArgon[0].State);
+        Assert.Equal(1, headsNoArgon[0].ActiveSubAgentCount);
+        Assert.Equal(1, headsNoArgon[0].ActiveSubAgentsByModel!["Claude Sonnet 5.5"]);
+        Assert.Equal("standby", headsNoArgon[1].State);
+        Assert.Equal(0, headsNoArgon[1].ActiveSubAgentCount);
+
+        // Case 2: Both Argon and Opus heads exist; Claude grandchild under Argon stays on Argon (not defaulted to Opus)
+        TempDashboardFixture.CreateSqliteDb(Path.Combine(fx.AntigravityHomePath, "conversation_summaries.db"), $"""
+            DROP TABLE IF EXISTS conversation_summaries;
+            CREATE TABLE conversation_summaries (
+                conversation_id TEXT PRIMARY KEY,
+                title TEXT,
+                status TEXT,
+                last_modified_time TEXT,
+                source TEXT,
+                not_fully_idle INTEGER,
+                killed INTEGER,
+                parent_conversation_id TEXT
+            );
+            INSERT INTO conversation_summaries VALUES ('argon-root', 'AGENTSflow Antigravity Gemini', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 0, 0, '');
+            INSERT INTO conversation_summaries VALUES ('opus-root', 'AGENTSflow Antigravity Opus', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 0, 0, '');
+            INSERT INTO conversation_summaries VALUES ('argon-child', '', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 0, 0, 'argon-root');
+            INSERT INTO conversation_summaries VALUES ('argon-claude-grandchild', '', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 0, 'argon-child');
+            """);
+
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "argon-root", "gemini-4-carbon-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "opus-root", "claude-opus-5-5-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "argon-claude-grandchild", "claude-sonnet-5-5-medium");
+
+        var headsBoth = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
+            .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
+
+        Assert.Equal("busy", headsBoth[0].State);
+        Assert.Equal(1, headsBoth[0].ActiveSubAgentCount);
+        Assert.Equal(1, headsBoth[0].ActiveSubAgentsByModel!["Claude Sonnet 5.5"]);
+        Assert.Equal("standby", headsBoth[1].State);
+        Assert.Equal(0, headsBoth[1].ActiveSubAgentCount);
     }
 
     private static ResolvedDashboardPaths CreatePaths(TempDashboardFixture fx)

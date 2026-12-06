@@ -124,13 +124,14 @@ public sealed partial class AntigravityMonitorProvider
             var argonSpawnedIds = ExtractSpawnedSubAgentIds(paths.AntigravityHomePath, argonSelected?.Id);
             var opusSpawnedIds = ExtractSpawnedSubAgentIds(paths.AntigravityHomePath, opusSelected?.Id);
             var subAgentIds = summaryData.ActiveConversationIds
-                .Where(id => !rootIds.Contains(id) && !IsDescendantOfForeignRoot(id, summaryData.ParentById, summaryData.ForeignRootIds))
+                .Where(id => !rootIds.Contains(id) && !IsExcludedSubAgent(id, summaryData.ParentById, summaryData.ForeignRootIds))
                 .ToList();
             AttributeSubAgentsByLineage(
                 subAgentIds,
                 summaryData.ParentById,
                 argonSelected?.Id,
                 opusSelected?.Id,
+                summaryData.HumanMonitorIds,
                 argonSpawnedIds,
                 opusSpawnedIds);
             var (argonSubAgentsByModel, opusSubAgentsByModel) = ClassifyAntigravitySubAgents(
@@ -189,7 +190,7 @@ public sealed partial class AntigravityMonitorProvider
         DateTimeOffset now)
     {
         var scopedActive = activeConversationIds
-            .Where(id => !foreignRootIds.Contains(id) && !IsDescendantOfForeignRoot(id, parentById, foreignRootIds))
+            .Where(id => !foreignRootIds.Contains(id) && !IsExcludedSubAgent(id, parentById, foreignRootIds))
             .ToList();
         var emptySet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var (emptyArgonByModel, _) = ClassifyAntigravitySubAgents(

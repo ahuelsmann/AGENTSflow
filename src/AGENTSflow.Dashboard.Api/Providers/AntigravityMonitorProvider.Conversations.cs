@@ -106,6 +106,7 @@ public sealed partial class AntigravityMonitorProvider
 
         var activeConversationIds = new List<string>();
         var foreignRootIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var humanMonitorIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var mobaDesktopConversations = new List<AntigravityConversationRecord>();
         foreach (var row in rawRows)
         {
@@ -114,12 +115,14 @@ public sealed partial class AntigravityMonitorProvider
                 now,
                 activeConversationIds,
                 foreignRootIds,
+                humanMonitorIds,
                 mobaDesktopConversations);
         }
 
         return new ConversationSummarySnapshot(
             activeConversationIds,
             foreignRootIds,
+            humanMonitorIds,
             mobaDesktopConversations,
             parentById);
     }
@@ -129,10 +132,16 @@ public sealed partial class AntigravityMonitorProvider
         DateTimeOffset now,
         List<string> activeConversationIds,
         HashSet<string> foreignRootIds,
+        HashSet<string> humanMonitorIds,
         List<AntigravityConversationRecord> mobaDesktopConversations)
     {
         if (HumanMonitorSessions.IsHumanMonitorName(row.Title))
         {
+            if (!string.IsNullOrWhiteSpace(row.Id))
+            {
+                humanMonitorIds.Add(row.Id);
+            }
+
             return;
         }
 
@@ -208,6 +217,7 @@ public sealed partial class AntigravityMonitorProvider
     private sealed record ConversationSummarySnapshot(
         List<string> ActiveConversationIds,
         HashSet<string> ForeignRootIds,
+        HashSet<string> HumanMonitorIds,
         List<AntigravityConversationRecord> MobaDesktopConversations,
         Dictionary<string, string> ParentById);
 
