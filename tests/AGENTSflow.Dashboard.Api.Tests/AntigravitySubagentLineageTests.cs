@@ -379,6 +379,38 @@ public sealed class AntigravitySubagentLineageTests
         Assert.Equal(1, headsBoth[0].ActiveSubAgentsByModel!["Claude Sonnet 5.5"]);
         Assert.Equal("standby", headsBoth[1].State);
         Assert.Equal(0, headsBoth[1].ActiveSubAgentCount);
+
+        // Case 3: Older non-selected Carbon root with active Claude grandchild stays on Carbon when newer Carbon + Opus heads exist
+        TempDashboardFixture.CreateSqliteDb(Path.Combine(fx.AntigravityHomePath, "conversation_summaries.db"), $"""
+            DROP TABLE IF EXISTS conversation_summaries;
+            CREATE TABLE conversation_summaries (
+                conversation_id TEXT PRIMARY KEY,
+                title TEXT,
+                status TEXT,
+                last_modified_time TEXT,
+                source TEXT,
+                not_fully_idle INTEGER,
+                killed INTEGER,
+                parent_conversation_id TEXT
+            );
+            INSERT INTO conversation_summaries VALUES ('argon-selected', 'AGENTSflow Antigravity Gemini', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 0, 0, '');
+            INSERT INTO conversation_summaries VALUES ('argon-legacy', 'MOBAi Antigravity Gemini', 'CASCADE_RUN_STATUS_IDLE', '{eightDaysAgoIso}', '', 0, 0, '');
+            INSERT INTO conversation_summaries VALUES ('opus-root', 'AGENTSflow Antigravity Opus', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 0, 0, '');
+            INSERT INTO conversation_summaries VALUES ('legacy-argon-child', '', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 0, 0, 'argon-legacy');
+            INSERT INTO conversation_summaries VALUES ('legacy-argon-claude-grandchild', '', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 0, 'legacy-argon-child');
+            """);
+
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "argon-selected", "gemini-4-carbon-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "legacy-argon-claude-grandchild", "claude-sonnet-5-5-medium");
+
+        var headsLegacyCarbon = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
+            .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
+
+        Assert.Equal("busy", headsLegacyCarbon[0].State);
+        Assert.Equal(1, headsLegacyCarbon[0].ActiveSubAgentCount);
+        Assert.Equal(1, headsLegacyCarbon[0].ActiveSubAgentsByModel!["Claude Sonnet 5.5"]);
+        Assert.Equal("standby", headsLegacyCarbon[1].State);
+        Assert.Equal(0, headsLegacyCarbon[1].ActiveSubAgentCount);
     }
 
     private static ResolvedDashboardPaths CreatePaths(TempDashboardFixture fx)

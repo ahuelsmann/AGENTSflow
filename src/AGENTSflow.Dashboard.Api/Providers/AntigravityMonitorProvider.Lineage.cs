@@ -89,12 +89,30 @@ public sealed partial class AntigravityMonitorProvider
     private static void AttributeSubAgentsByLineage(
         IReadOnlyList<string> subAgentIds,
         IReadOnlyDictionary<string, string> parentById,
-        string? argonRootId,
-        string? opusRootId,
+        IReadOnlyList<AntigravityConversationRecord> mobaDesktopConversations,
         IReadOnlySet<string> humanMonitorIds,
         HashSet<string> argonSpawnedIds,
         HashSet<string> opusSpawnedIds)
     {
+        var argonRootIds = new HashSet<string>(humanMonitorIds, StringComparer.OrdinalIgnoreCase);
+        var opusRootIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var conversation in mobaDesktopConversations)
+        {
+            if (string.IsNullOrWhiteSpace(conversation.Id))
+            {
+                continue;
+            }
+
+            if (IsOpusCandidateTitle(conversation.Title))
+            {
+                opusRootIds.Add(conversation.Id);
+            }
+            else
+            {
+                argonRootIds.Add(conversation.Id);
+            }
+        }
+
         foreach (var subId in subAgentIds)
         {
             if (!TryResolveRootAncestorId(subId, parentById, out var rootAncestorId))
@@ -102,15 +120,12 @@ public sealed partial class AntigravityMonitorProvider
                 continue;
             }
 
-            if (!string.IsNullOrWhiteSpace(opusRootId) &&
-                string.Equals(rootAncestorId, opusRootId, StringComparison.OrdinalIgnoreCase))
+            if (opusRootIds.Contains(rootAncestorId))
             {
                 opusSpawnedIds.Add(subId);
                 argonSpawnedIds.Remove(subId);
             }
-            else if (humanMonitorIds.Contains(rootAncestorId) ||
-                     (!string.IsNullOrWhiteSpace(argonRootId) &&
-                      string.Equals(rootAncestorId, argonRootId, StringComparison.OrdinalIgnoreCase)))
+            else if (argonRootIds.Contains(rootAncestorId))
             {
                 argonSpawnedIds.Add(subId);
                 opusSpawnedIds.Remove(subId);

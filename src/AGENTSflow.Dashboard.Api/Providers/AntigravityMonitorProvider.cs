@@ -129,8 +129,7 @@ public sealed partial class AntigravityMonitorProvider
             AttributeSubAgentsByLineage(
                 subAgentIds,
                 summaryData.ParentById,
-                argonSelected?.Id,
-                opusSelected?.Id,
+                summaryData.MobaDesktopConversations,
                 summaryData.HumanMonitorIds,
                 argonSpawnedIds,
                 opusSpawnedIds);
