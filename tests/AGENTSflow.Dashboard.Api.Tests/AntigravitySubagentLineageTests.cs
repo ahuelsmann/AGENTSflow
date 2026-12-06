@@ -45,19 +45,20 @@ public sealed class AntigravitySubagentLineageTests
         var recentIso = now.AddMinutes(-1).ToString("O");
 
         CreateSummariesDb(fx.AntigravityHomePath, $"""
-            INSERT INTO conversation_summaries VALUES ('argon-root', 'AGENTSflow Antigravity Gemini', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 0, 0, '');
+            INSERT INTO conversation_summaries VALUES ('argon-root', 'AGENTSflow Antigravity Gemini', 'CASCADE_RUN_STATUS_RUNNING', '{recentIso}', '', 0, 1, '');
             INSERT INTO conversation_summaries VALUES ('sub-killed-idle', '', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 1, 'argon-root');
             INSERT INTO conversation_summaries VALUES ('sub-killed-running', '', 'CASCADE_RUN_STATUS_RUNNING', '{recentIso}', '', 1, 1, 'argon-root');
             INSERT INTO conversation_summaries VALUES ('foreign-root', 'NEXTi Project Chat', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 0, '');
             INSERT INTO conversation_summaries VALUES ('foreign-child', 'Auto Subtask', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 0, 'foreign-root');
             INSERT INTO conversation_summaries VALUES ('foreign-grandchild', '', 'CASCADE_RUN_STATUS_RUNNING', '{recentIso}', '', 1, 0, 'foreign-child');
             INSERT INTO conversation_summaries VALUES ('foreign-cli-root', 'Other Repo', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', 'CORTEX_TRAJECTORY_SOURCE_CLI', 1, 0, '');
+            INSERT INTO conversation_summaries VALUES ('foreign-cli-untitled', '', 'CASCADE_RUN_STATUS_RUNNING', '{recentIso}', 'CORTEX_TRAJECTORY_SOURCE_CLI', 1, 0, '');
             INSERT INTO conversation_summaries VALUES ('foreign-cli-child', '', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 0, 'foreign-cli-root');
             INSERT INTO conversation_summaries VALUES ('orphan-grandchild', '', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 0, 'deleted-parent');
             """);
 
         await WriteModelTranscriptAsync(fx.AntigravityHomePath, "argon-root", "gemini-4-carbon-medium");
-        foreach (var id in new[] { "sub-killed-idle", "sub-killed-running", "foreign-child", "foreign-grandchild", "foreign-cli-child", "orphan-grandchild" })
+        foreach (var id in new[] { "sub-killed-idle", "sub-killed-running", "foreign-child", "foreign-grandchild", "foreign-cli-untitled", "foreign-cli-child", "orphan-grandchild" })
         {
             await WriteModelTranscriptAsync(fx.AntigravityHomePath, id, "gemini-4-hydrogen-xhigh");
         }

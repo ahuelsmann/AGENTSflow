@@ -329,7 +329,8 @@ public sealed partial class AntigravityMonitorProvider
         TimeSpan busyIdleThreshold,
         string? notice)
     {
-        var isRunning = string.Equals(selected.Status, "CASCADE_RUN_STATUS_RUNNING", StringComparison.OrdinalIgnoreCase)
+        var isRunning = (!selected.Killed &&
+                         string.Equals(selected.Status, "CASCADE_RUN_STATUS_RUNNING", StringComparison.OrdinalIgnoreCase))
             || activeSubAgentCount > 0;
         var activityForState = activeSubAgentCount > 0 ? now : lastActivityUtc;
         var (state, effectiveRateLimitResetLabel) = MonitorStateRules.ResolveState(

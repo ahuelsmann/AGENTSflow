@@ -158,9 +158,11 @@ public sealed partial class AntigravityMonitorProvider
 
         if (!hasParent)
         {
-            if ((!isCliSource || hasParentConversationId) &&
-                !string.IsNullOrWhiteSpace(row.Title) &&
-                !IsMobaAntigravityTitle(row.Title))
+            var isForeignOrUntracked = hasParentConversationId
+                ? !IsMobaAntigravityTitle(row.Title)
+                : (!isCliSource && !string.IsNullOrWhiteSpace(row.Title) && !IsMobaAntigravityTitle(row.Title));
+
+            if (isForeignOrUntracked)
             {
                 if (!string.IsNullOrWhiteSpace(row.Id))
                 {
@@ -176,7 +178,8 @@ public sealed partial class AntigravityMonitorProvider
                     row.Id,
                     row.Title,
                     row.Status,
-                    row.LastModifiedRaw));
+                    row.LastModifiedRaw,
+                    row.Killed));
             }
         }
 
@@ -377,7 +380,8 @@ public sealed partial class AntigravityMonitorProvider
         string Id,
         string Title,
         string Status,
-        string LastModifiedRaw);
+        string LastModifiedRaw,
+        bool Killed = false);
 
     private sealed record RawConversationRow(
         string Id,
