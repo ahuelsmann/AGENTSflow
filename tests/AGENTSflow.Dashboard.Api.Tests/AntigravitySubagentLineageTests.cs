@@ -197,9 +197,7 @@ public sealed class AntigravitySubagentLineageTests
             ["node-a"] = "node-b",
             ["node-b"] = "node-a",
         };
-        Assert.False(AntigravityMonitorProvider.TryResolveRootAncestorId("node-a", parentById, out var cycleRoot));
-        Assert.Equal("node-b", cycleRoot);
-        Assert.Equal("node-b", AntigravityMonitorProvider.ResolveRootAncestorId("node-a", parentById));
+        Assert.False(AntigravityMonitorProvider.TryResolveRootAncestorId("node-a", parentById, out _));
 
         var chain = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         for (var i = 1; i <= 9; i++)

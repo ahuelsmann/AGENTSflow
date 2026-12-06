@@ -67,14 +67,6 @@ public sealed partial class AntigravityMonitorProvider
         return isRoot && (knownConversationIds is null || knownConversationIds.Contains(current));
     }
 
-    internal static string ResolveRootAncestorId(
-        string conversationId,
-        IReadOnlyDictionary<string, string> parentById)
-    {
-        _ = TryResolveRootAncestorId(conversationId, parentById, out var rootAncestorId);
-        return rootAncestorId;
-    }
-
     private static bool IsExcludedSubAgent(
         string conversationId,
         IReadOnlyDictionary<string, string> parentById,
