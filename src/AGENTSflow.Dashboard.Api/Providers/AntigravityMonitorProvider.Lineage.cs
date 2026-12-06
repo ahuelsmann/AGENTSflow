@@ -79,14 +79,36 @@ public sealed partial class AntigravityMonitorProvider
         string conversationId,
         IReadOnlyDictionary<string, string> parentById,
         IReadOnlySet<string> knownConversationIds,
-        IReadOnlySet<string> foreignRootIds)
+        IReadOnlySet<string> foreignRootIds,
+        IReadOnlySet<string> inScopeRootIds)
     {
+        if (!parentById.ContainsKey(conversationId))
+        {
+            return foreignRootIds.Contains(conversationId);
+        }
+
         if (!TryResolveRootAncestorId(conversationId, parentById, out var rootAncestorId, knownConversationIds))
         {
             return true;
         }
 
-        return foreignRootIds.Contains(rootAncestorId);
+        return foreignRootIds.Contains(rootAncestorId) || !inScopeRootIds.Contains(rootAncestorId);
+    }
+
+    private static HashSet<string> BuildInScopeRootIdSet(
+        IReadOnlyList<AntigravityConversationRecord> mobaDesktopConversations,
+        IReadOnlySet<string> humanMonitorIds)
+    {
+        var inScopeRootIds = new HashSet<string>(humanMonitorIds, StringComparer.OrdinalIgnoreCase);
+        foreach (var conversation in mobaDesktopConversations)
+        {
+            if (!string.IsNullOrWhiteSpace(conversation.Id))
+            {
+                inScopeRootIds.Add(conversation.Id);
+            }
+        }
+
+        return inScopeRootIds;
     }
 
     private static void AttributeSubAgentsByLineage(
