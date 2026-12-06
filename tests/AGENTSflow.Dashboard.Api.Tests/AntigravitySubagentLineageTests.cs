@@ -297,6 +297,11 @@ public sealed class AntigravitySubagentLineageTests
         Assert.True(AntigravityMonitorProvider.TryResolveRootAncestorId("hop-8", chain, out var resolvedEight));
         Assert.Equal("root-0", resolvedEight);
         Assert.False(AntigravityMonitorProvider.TryResolveRootAncestorId("hop-9", chain, out _));
+
+        var knownIds = new HashSet<string>(chain.Keys, StringComparer.OrdinalIgnoreCase) { "root-0" };
+        Assert.True(AntigravityMonitorProvider.TryResolveRootAncestorId("hop-8", chain, out _, knownIds));
+        knownIds.Remove("root-0");
+        Assert.False(AntigravityMonitorProvider.TryResolveRootAncestorId("hop-8", chain, out _, knownIds));
     }
 
     [Fact]
@@ -411,6 +416,45 @@ public sealed class AntigravitySubagentLineageTests
         Assert.Equal(1, headsLegacyCarbon[0].ActiveSubAgentsByModel!["Claude Sonnet 5.5"]);
         Assert.Equal("standby", headsLegacyCarbon[1].State);
         Assert.Equal(0, headsLegacyCarbon[1].ActiveSubAgentCount);
+
+        // Case 4: Broken parent chain (missing parent row) is excluded; older unselected Opus root with conflicting Carbon transcript routes to Opus
+        TempDashboardFixture.CreateSqliteDb(Path.Combine(fx.AntigravityHomePath, "conversation_summaries.db"), $"""
+            DROP TABLE IF EXISTS conversation_summaries;
+            CREATE TABLE conversation_summaries (
+                conversation_id TEXT PRIMARY KEY,
+                title TEXT,
+                status TEXT,
+                last_modified_time TEXT,
+                source TEXT,
+                not_fully_idle INTEGER,
+                killed INTEGER,
+                parent_conversation_id TEXT
+            );
+            INSERT INTO conversation_summaries VALUES ('argon-selected', 'AGENTSflow Antigravity Gemini', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 0, 0, '');
+            INSERT INTO conversation_summaries VALUES ('opus-selected', 'AGENTSflow Antigravity Opus', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 0, 0, '');
+            INSERT INTO conversation_summaries VALUES ('opus-legacy', 'MOBAi Antigravity Opus', 'CASCADE_RUN_STATUS_IDLE', '{eightDaysAgoIso}', '', 0, 0, '');
+            INSERT INTO conversation_summaries VALUES ('legacy-opus-child', '', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 0, 0, 'opus-legacy');
+            INSERT INTO conversation_summaries VALUES ('legacy-opus-claude-grandchild', '', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 0, 'legacy-opus-child');
+            INSERT INTO conversation_summaries VALUES ('orphan-foreign-grandchild', '', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 0, 'deleted-foreign-parent');
+            """);
+
+        var argonLogsDir = Path.Combine(fx.AntigravityHomePath, "brain", "argon-selected", ".system_generated", "logs");
+        Directory.CreateDirectory(argonLogsDir);
+        await File.WriteAllTextAsync(
+            Path.Combine(argonLogsDir, "transcript.jsonl"),
+            "{\"model\":\"gemini-4-carbon-medium\"}\n{\"tool\":\"read\",\"conversationId\":\"legacy-opus-claude-grandchild\"}\n");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "opus-selected", "claude-opus-5-5-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "legacy-opus-claude-grandchild", "claude-sonnet-5-5-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "orphan-foreign-grandchild", "gemini-4-hydrogen-xhigh");
+
+        var headsLegacyOpusAndOrphan = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
+            .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
+
+        Assert.Equal("standby", headsLegacyOpusAndOrphan[0].State);
+        Assert.Equal(0, headsLegacyOpusAndOrphan[0].ActiveSubAgentCount);
+        Assert.Equal("busy", headsLegacyOpusAndOrphan[1].State);
+        Assert.Equal(1, headsLegacyOpusAndOrphan[1].ActiveSubAgentCount);
+        Assert.Equal(1, headsLegacyOpusAndOrphan[1].ActiveSubAgentsByModel!["Claude Sonnet 5.5"]);
     }
 
     private static ResolvedDashboardPaths CreatePaths(TempDashboardFixture fx)

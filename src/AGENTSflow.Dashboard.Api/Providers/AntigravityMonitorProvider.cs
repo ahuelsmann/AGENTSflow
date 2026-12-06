@@ -114,6 +114,7 @@ public sealed partial class AntigravityMonitorProvider
                     paths.AntigravityHomePath,
                     summaryData.ActiveConversationIds,
                     summaryData.ParentById,
+                    summaryData.KnownConversationIds,
                     summaryData.ForeignRootIds,
                     now));
             }
@@ -124,11 +125,12 @@ public sealed partial class AntigravityMonitorProvider
             var argonSpawnedIds = ExtractSpawnedSubAgentIds(paths.AntigravityHomePath, argonSelected?.Id);
             var opusSpawnedIds = ExtractSpawnedSubAgentIds(paths.AntigravityHomePath, opusSelected?.Id);
             var subAgentIds = summaryData.ActiveConversationIds
-                .Where(id => !rootIds.Contains(id) && !IsExcludedSubAgent(id, summaryData.ParentById, summaryData.ForeignRootIds))
+                .Where(id => !rootIds.Contains(id) && !IsExcludedSubAgent(id, summaryData.ParentById, summaryData.KnownConversationIds, summaryData.ForeignRootIds))
                 .ToList();
             AttributeSubAgentsByLineage(
                 subAgentIds,
                 summaryData.ParentById,
+                summaryData.KnownConversationIds,
                 summaryData.MobaDesktopConversations,
                 summaryData.HumanMonitorIds,
                 argonSpawnedIds,
@@ -185,11 +187,12 @@ public sealed partial class AntigravityMonitorProvider
         string antigravityHomePath,
         IReadOnlyList<string> activeConversationIds,
         IReadOnlyDictionary<string, string> parentById,
+        IReadOnlySet<string> knownConversationIds,
         IReadOnlySet<string> foreignRootIds,
         DateTimeOffset now)
     {
         var scopedActive = activeConversationIds
-            .Where(id => !foreignRootIds.Contains(id) && !IsExcludedSubAgent(id, parentById, foreignRootIds))
+            .Where(id => !foreignRootIds.Contains(id) && !IsExcludedSubAgent(id, parentById, knownConversationIds, foreignRootIds))
             .ToList();
         var emptySet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var (emptyArgonByModel, _) = ClassifyAntigravitySubAgents(

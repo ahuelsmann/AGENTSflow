@@ -75,6 +75,7 @@ public sealed partial class AntigravityMonitorProvider
         }
 
         var rawRows = new List<RawConversationRow>();
+        var knownConversationIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var parentById = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         using var reader = command.ExecuteReader();
         while (reader.Read())
@@ -98,9 +99,13 @@ public sealed partial class AntigravityMonitorProvider
                 killed,
                 parentConversationId));
 
-            if (!string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(parentConversationId))
+            if (!string.IsNullOrWhiteSpace(id))
             {
-                parentById[id] = parentConversationId;
+                knownConversationIds.Add(id);
+                if (!string.IsNullOrWhiteSpace(parentConversationId))
+                {
+                    parentById[id] = parentConversationId;
+                }
             }
         }
 
@@ -123,6 +128,7 @@ public sealed partial class AntigravityMonitorProvider
             activeConversationIds,
             foreignRootIds,
             humanMonitorIds,
+            knownConversationIds,
             mobaDesktopConversations,
             parentById);
     }
@@ -218,6 +224,7 @@ public sealed partial class AntigravityMonitorProvider
         List<string> ActiveConversationIds,
         HashSet<string> ForeignRootIds,
         HashSet<string> HumanMonitorIds,
+        HashSet<string> KnownConversationIds,
         List<AntigravityConversationRecord> MobaDesktopConversations,
         Dictionary<string, string> ParentById);
 

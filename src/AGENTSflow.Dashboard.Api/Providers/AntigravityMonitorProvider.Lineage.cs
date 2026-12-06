@@ -37,7 +37,8 @@ public sealed partial class AntigravityMonitorProvider
     internal static bool TryResolveRootAncestorId(
         string conversationId,
         IReadOnlyDictionary<string, string> parentById,
-        out string rootAncestorId)
+        out string rootAncestorId,
+        IReadOnlySet<string>? knownConversationIds = null)
     {
         var current = conversationId;
         var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { current };
@@ -48,7 +49,7 @@ public sealed partial class AntigravityMonitorProvider
                 string.IsNullOrWhiteSpace(parentId))
             {
                 rootAncestorId = current;
-                return true;
+                return hop == 0 || knownConversationIds is null || knownConversationIds.Contains(current);
             }
 
             if (!visited.Add(parentId))
@@ -61,8 +62,9 @@ public sealed partial class AntigravityMonitorProvider
         }
 
         rootAncestorId = current;
-        return !parentById.TryGetValue(current, out var nextParent) ||
-               string.IsNullOrWhiteSpace(nextParent);
+        var isRoot = !parentById.TryGetValue(current, out var nextParent) ||
+                     string.IsNullOrWhiteSpace(nextParent);
+        return isRoot && (knownConversationIds is null || knownConversationIds.Contains(current));
     }
 
     internal static string ResolveRootAncestorId(
@@ -76,9 +78,10 @@ public sealed partial class AntigravityMonitorProvider
     private static bool IsExcludedSubAgent(
         string conversationId,
         IReadOnlyDictionary<string, string> parentById,
+        IReadOnlySet<string> knownConversationIds,
         IReadOnlySet<string> foreignRootIds)
     {
-        if (!TryResolveRootAncestorId(conversationId, parentById, out var rootAncestorId))
+        if (!TryResolveRootAncestorId(conversationId, parentById, out var rootAncestorId, knownConversationIds))
         {
             return true;
         }
@@ -89,6 +92,7 @@ public sealed partial class AntigravityMonitorProvider
     private static void AttributeSubAgentsByLineage(
         IReadOnlyList<string> subAgentIds,
         IReadOnlyDictionary<string, string> parentById,
+        IReadOnlySet<string> knownConversationIds,
         IReadOnlyList<AntigravityConversationRecord> mobaDesktopConversations,
         IReadOnlySet<string> humanMonitorIds,
         HashSet<string> argonSpawnedIds,
@@ -115,7 +119,7 @@ public sealed partial class AntigravityMonitorProvider
 
         foreach (var subId in subAgentIds)
         {
-            if (!TryResolveRootAncestorId(subId, parentById, out var rootAncestorId))
+            if (!TryResolveRootAncestorId(subId, parentById, out var rootAncestorId, knownConversationIds))
             {
                 continue;
             }
