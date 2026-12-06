@@ -110,14 +110,7 @@ public sealed partial class AntigravityMonitorProvider
             var summaryData = LoadConversations(dbPath, now);
             if (summaryData.MobaDesktopConversations.Count == 0)
             {
-                return Task.FromResult(BuildEmptyMonitorsResponse(
-                    paths.AntigravityHomePath,
-                    summaryData.ActiveConversationIds,
-                    summaryData.ParentById,
-                    summaryData.KnownConversationIds,
-                    summaryData.ForeignRootIds,
-                    BuildInScopeRootIdSet([], summaryData.HumanMonitorIds, summaryData.ExtraInScopeRoots),
-                    now));
+                return Task.FromResult(BuildEmptyMonitorsResponse(paths.AntigravityHomePath, summaryData, now));
             }
 
             var (argonSelected, opusSelected) = SelectRootHeads(summaryData.MobaDesktopConversations);
@@ -188,27 +181,21 @@ public sealed partial class AntigravityMonitorProvider
 
     private static IReadOnlyList<MonitorInfo> BuildEmptyMonitorsResponse(
         string antigravityHomePath,
-        IReadOnlyList<string> activeConversationIds,
-        IReadOnlyDictionary<string, string> parentById,
-        IReadOnlySet<string> knownConversationIds,
-        IReadOnlySet<string> foreignRootIds,
-        IReadOnlySet<string> inScopeRootIds,
+        ConversationSummarySnapshot summaryData,
         DateTimeOffset now)
     {
-        var scopedActive = activeConversationIds
-            .Where(id => !foreignRootIds.Contains(id) && !IsExcludedSubAgent(id, parentById, knownConversationIds, foreignRootIds, inScopeRootIds))
+        var inScopeRootIds = BuildInScopeRootIdSet([], summaryData.HumanMonitorIds, summaryData.ExtraInScopeRoots);
+        var scopedActive = summaryData.ActiveConversationIds
+            .Where(id => !summaryData.ForeignRootIds.Contains(id) && !IsExcludedSubAgent(id, summaryData.ParentById, summaryData.KnownConversationIds, summaryData.ForeignRootIds, inScopeRootIds))
             .ToList();
-        var emptySet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var (emptyArgonByModel, _) = ClassifyAntigravitySubAgents(
-            antigravityHomePath,
-            scopedActive,
-            hasOpusHead: false,
-            emptySet,
-            emptySet);
+        var argonSpawnedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var opusSpawnedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        AttributeSubAgentsByLineage(scopedActive, summaryData.ParentById, summaryData.KnownConversationIds, [], summaryData.HumanMonitorIds, summaryData.ExtraInScopeRoots, argonSpawnedIds, opusSpawnedIds);
+        var (argonByModel, opusByModel) = ClassifyAntigravitySubAgents(antigravityHomePath, scopedActive, hasOpusHead: false, argonSpawnedIds, opusSpawnedIds);
         return
         [
-            Ready(ArgonMonitorId, ArgonDisplayName, ArgonRole, ArgonProfile, now, DefaultArgonModel, scopedActive.Count, emptyArgonByModel),
-            Ready(OpusMonitorId, OpusDisplayName, OpusRole, OpusProfile, now, DefaultOpusModel)
+            Ready(ArgonMonitorId, ArgonDisplayName, ArgonRole, ArgonProfile, now, DefaultArgonModel, argonByModel.Values.Sum(), argonByModel),
+            Ready(OpusMonitorId, OpusDisplayName, OpusRole, OpusProfile, now, DefaultOpusModel, opusByModel.Values.Sum(), opusByModel)
         ];
     }
 

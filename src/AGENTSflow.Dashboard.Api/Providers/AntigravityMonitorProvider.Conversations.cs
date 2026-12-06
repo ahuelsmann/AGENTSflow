@@ -176,9 +176,14 @@ public sealed partial class AntigravityMonitorProvider
                 return;
             }
 
-            if (isCliSource && !string.IsNullOrWhiteSpace(row.Id) && IsMobaAntigravityTitle(row.Title))
+            if (hasParentConversationId && isCliSource && IsMobaAntigravityTitle(row.Title))
             {
-                extraInScopeRoots[row.Id] = IsOpusCandidateTitle(row.Title);
+                if (!string.IsNullOrWhiteSpace(row.Id))
+                {
+                    extraInScopeRoots[row.Id] = IsOpusCandidateTitle(row.Title);
+                }
+
+                return;
             }
 
             if (!isCliSource && !string.IsNullOrWhiteSpace(row.Title))
