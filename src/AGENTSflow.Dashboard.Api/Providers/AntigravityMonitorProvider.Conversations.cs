@@ -112,6 +112,7 @@ public sealed partial class AntigravityMonitorProvider
         var activeConversationIds = new List<string>();
         var foreignRootIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var humanMonitorIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var extraInScopeRoots = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         var mobaDesktopConversations = new List<AntigravityConversationRecord>();
         foreach (var row in rawRows)
         {
@@ -122,6 +123,7 @@ public sealed partial class AntigravityMonitorProvider
                 activeConversationIds,
                 foreignRootIds,
                 humanMonitorIds,
+                extraInScopeRoots,
                 mobaDesktopConversations);
         }
 
@@ -129,6 +131,7 @@ public sealed partial class AntigravityMonitorProvider
             activeConversationIds,
             foreignRootIds,
             humanMonitorIds,
+            extraInScopeRoots,
             knownConversationIds,
             mobaDesktopConversations,
             parentById);
@@ -141,6 +144,7 @@ public sealed partial class AntigravityMonitorProvider
         List<string> activeConversationIds,
         HashSet<string> foreignRootIds,
         HashSet<string> humanMonitorIds,
+        Dictionary<string, bool> extraInScopeRoots,
         List<AntigravityConversationRecord> mobaDesktopConversations)
     {
         if (HumanMonitorSessions.IsHumanMonitorName(row.Title))
@@ -170,6 +174,11 @@ public sealed partial class AntigravityMonitorProvider
                 }
 
                 return;
+            }
+
+            if (isCliSource && !string.IsNullOrWhiteSpace(row.Id) && IsMobaAntigravityTitle(row.Title))
+            {
+                extraInScopeRoots[row.Id] = IsOpusCandidateTitle(row.Title);
             }
 
             if (!isCliSource && !string.IsNullOrWhiteSpace(row.Title))
@@ -231,6 +240,7 @@ public sealed partial class AntigravityMonitorProvider
         List<string> ActiveConversationIds,
         HashSet<string> ForeignRootIds,
         HashSet<string> HumanMonitorIds,
+        Dictionary<string, bool> ExtraInScopeRoots,
         HashSet<string> KnownConversationIds,
         List<AntigravityConversationRecord> MobaDesktopConversations,
         Dictionary<string, string> ParentById);

@@ -116,13 +116,13 @@ public sealed partial class AntigravityMonitorProvider
                     summaryData.ParentById,
                     summaryData.KnownConversationIds,
                     summaryData.ForeignRootIds,
-                    summaryData.HumanMonitorIds,
+                    BuildInScopeRootIdSet([], summaryData.HumanMonitorIds, summaryData.ExtraInScopeRoots),
                     now));
             }
 
             var (argonSelected, opusSelected) = SelectRootHeads(summaryData.MobaDesktopConversations);
             var rootIds = BuildRootIdSet(summaryData.ForeignRootIds, summaryData.MobaDesktopConversations);
-            var inScopeRootIds = BuildInScopeRootIdSet(summaryData.MobaDesktopConversations, summaryData.HumanMonitorIds);
+            var inScopeRootIds = BuildInScopeRootIdSet(summaryData.MobaDesktopConversations, summaryData.HumanMonitorIds, summaryData.ExtraInScopeRoots);
 
             var argonSpawnedIds = ExtractSpawnedSubAgentIds(paths.AntigravityHomePath, argonSelected?.Id);
             var opusSpawnedIds = ExtractSpawnedSubAgentIds(paths.AntigravityHomePath, opusSelected?.Id);
@@ -135,6 +135,7 @@ public sealed partial class AntigravityMonitorProvider
                 summaryData.KnownConversationIds,
                 summaryData.MobaDesktopConversations,
                 summaryData.HumanMonitorIds,
+                summaryData.ExtraInScopeRoots,
                 argonSpawnedIds,
                 opusSpawnedIds);
             var (argonSubAgentsByModel, opusSubAgentsByModel) = ClassifyAntigravitySubAgents(
@@ -191,11 +192,11 @@ public sealed partial class AntigravityMonitorProvider
         IReadOnlyDictionary<string, string> parentById,
         IReadOnlySet<string> knownConversationIds,
         IReadOnlySet<string> foreignRootIds,
-        IReadOnlySet<string> humanMonitorIds,
+        IReadOnlySet<string> inScopeRootIds,
         DateTimeOffset now)
     {
         var scopedActive = activeConversationIds
-            .Where(id => !foreignRootIds.Contains(id) && !IsExcludedSubAgent(id, parentById, knownConversationIds, foreignRootIds, humanMonitorIds))
+            .Where(id => !foreignRootIds.Contains(id) && !IsExcludedSubAgent(id, parentById, knownConversationIds, foreignRootIds, inScopeRootIds))
             .ToList();
         var emptySet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var (emptyArgonByModel, _) = ClassifyAntigravitySubAgents(

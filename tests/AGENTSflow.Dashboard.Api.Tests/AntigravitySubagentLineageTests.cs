@@ -135,18 +135,21 @@ public sealed class AntigravitySubagentLineageTests
         CreateSummariesDb(fx.AntigravityHomePath, $"""
             INSERT INTO conversation_summaries VALUES ('human-mon', 'AGENTSflow Monitor', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 0, '');
             INSERT INTO conversation_summaries VALUES ('human-sub', '', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 0, 'human-mon');
+            INSERT INTO conversation_summaries VALUES ('moba-cli-root', 'AGENTSflow Antigravity Gemini', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', 'CORTEX_TRAJECTORY_SOURCE_CLI', 0, 0, '');
+            INSERT INTO conversation_summaries VALUES ('moba-cli-child', '', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 0, 'moba-cli-root');
             INSERT INTO conversation_summaries VALUES ('foreign-root', 'Other Repo', 'CASCADE_RUN_STATUS_RUNNING', '{recentIso}', '', 1, 0, '');
             INSERT INTO conversation_summaries VALUES ('foreign-sub', '', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 0, 'foreign-root');
             """);
         await WriteModelTranscriptAsync(fx.AntigravityHomePath, "human-sub", "gemini-4-hydrogen-xhigh");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "moba-cli-child", "gemini-4-hydrogen-xhigh");
         await WriteModelTranscriptAsync(fx.AntigravityHomePath, "foreign-sub", "gemini-4-hydrogen-xhigh");
 
         var emptyHeads = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
             .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
 
         Assert.Equal("busy", emptyHeads[0].State);
-        Assert.Equal(1, emptyHeads[0].ActiveSubAgentCount);
-        Assert.Equal(1, emptyHeads[0].ActiveSubAgentsByModel!["Gemini 4 Hydrogen"]);
+        Assert.Equal(2, emptyHeads[0].ActiveSubAgentCount);
+        Assert.Equal(2, emptyHeads[0].ActiveSubAgentsByModel!["Gemini 4 Hydrogen"]);
     }
 
     [Fact]

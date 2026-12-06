@@ -89,9 +89,15 @@ public sealed partial class AntigravityMonitorProvider
 
     private static HashSet<string> BuildInScopeRootIdSet(
         IReadOnlyList<AntigravityConversationRecord> mobaDesktopConversations,
-        IReadOnlySet<string> humanMonitorIds)
+        IReadOnlySet<string> humanMonitorIds,
+        IReadOnlyDictionary<string, bool> extraInScopeRoots)
     {
         var inScopeRootIds = new HashSet<string>(humanMonitorIds, StringComparer.OrdinalIgnoreCase);
+        foreach (var id in extraInScopeRoots.Keys)
+        {
+            inScopeRootIds.Add(id);
+        }
+
         foreach (var conversation in mobaDesktopConversations)
         {
             if (!string.IsNullOrWhiteSpace(conversation.Id))
@@ -109,11 +115,17 @@ public sealed partial class AntigravityMonitorProvider
         IReadOnlySet<string> knownConversationIds,
         IReadOnlyList<AntigravityConversationRecord> mobaDesktopConversations,
         IReadOnlySet<string> humanMonitorIds,
+        IReadOnlyDictionary<string, bool> extraInScopeRoots,
         HashSet<string> argonSpawnedIds,
         HashSet<string> opusSpawnedIds)
     {
         var argonRootIds = new HashSet<string>(humanMonitorIds, StringComparer.OrdinalIgnoreCase);
         var opusRootIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (id, isOpus) in extraInScopeRoots)
+        {
+            _ = (isOpus ? opusRootIds : argonRootIds).Add(id);
+        }
+
         foreach (var conversation in mobaDesktopConversations)
         {
             if (string.IsNullOrWhiteSpace(conversation.Id))
