@@ -257,6 +257,9 @@ export function resolveCardSubAgentChips(monitor: MonitorInfo): SubAgentChipDesc
       }
       hasMappedEntries = true;
       const norm = normalizeSubAgentModel(rawKey, basePool[0].key);
+      if (monitor.id === 'antigravity-opus-head' && !/claude|opus|sonnet|haiku/i.test(norm.model)) {
+        continue;
+      }
       counts.set(norm.model, (counts.get(norm.model) ?? 0) + rawCount);
       if (!profiles.has(norm.model)) {
         profiles.set(norm.model, norm.profile);

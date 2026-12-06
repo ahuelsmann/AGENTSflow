@@ -110,6 +110,29 @@ describe('Extracted web modularization helpers (#71 Slice 10)', () => {
     const agChips = resolveCardSubAgentChips(monitors[0]);
     expect(agChips.find((c) => c.key === 'Gemini 4 Hydrogen')?.count).toBe(2);
 
+    const opusFallback = makeMonitor('antigravity-opus-head', {
+      activeSubAgentCount: 3,
+      activeSubAgentsByModel: {
+        'Gemini 4 Hydrogen': 2,
+        'GPT-OSS 120B': 1,
+        'Claude Sonnet 5.5': 1
+      }
+    });
+    const opusChips = resolveCardSubAgentChips(opusFallback);
+    expect(opusChips).toEqual([
+      { key: 'Claude Opus 5.5', label: 'Opus 5.5', profile: 'P1', count: 0 },
+      { key: 'Claude Sonnet 5.5', label: 'Sonnet 5.5', profile: 'P4', count: 1 }
+    ]);
+
+    const opusWithOnlyNonClaude = makeMonitor('antigravity-opus-head', {
+      activeSubAgentCount: 2,
+      activeSubAgentsByModel: { 'Gemini 4 Hydrogen': 2 }
+    });
+    expect(resolveCardSubAgentChips(opusWithOnlyNonClaude)).toEqual([
+      { key: 'Claude Opus 5.5', label: 'Opus 5.5', profile: 'P1', count: 0 },
+      { key: 'Claude Sonnet 5.5', label: 'Sonnet 5.5', profile: 'P4', count: 0 }
+    ]);
+
     const nowMs = Date.parse('2026-12-02T04:10:00.000Z');
     expect(formatIdleStateLabel('2026-12-02T04:00:00.000Z', nowMs)).toBe('Idle · no activity for 10 min');
     expect(formatIdleStateLabel(null, nowMs)).toBe('Idle · inactive');

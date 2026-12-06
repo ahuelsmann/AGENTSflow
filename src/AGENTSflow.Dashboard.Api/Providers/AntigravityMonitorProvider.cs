@@ -136,7 +136,6 @@ public sealed partial class AntigravityMonitorProvider
             var (argonSubAgentsByModel, opusSubAgentsByModel) = ClassifyAntigravitySubAgents(
                 paths.AntigravityHomePath,
                 subAgentIds,
-                hasArgonHead: argonSelected is not null,
                 hasOpusHead: opusSelected is not null,
                 argonSpawnedIds,
                 opusSpawnedIds);
@@ -196,7 +195,6 @@ public sealed partial class AntigravityMonitorProvider
         var (emptyArgonByModel, _) = ClassifyAntigravitySubAgents(
             antigravityHomePath,
             scopedActive,
-            hasArgonHead: true,
             hasOpusHead: false,
             emptySet,
             emptySet);
@@ -222,7 +220,9 @@ public sealed partial class AntigravityMonitorProvider
                 ArgonRole,
                 ArgonProfile,
                 context.Now,
-                DefaultArgonModel);
+                DefaultArgonModel,
+                argonSubAgentsByModel.Values.Sum(),
+                argonSubAgentsByModel);
         }
 
         var legacyMatched = string.Equals(argonSelected.Title.Trim(), LegacyDisplayName, StringComparison.OrdinalIgnoreCase);
@@ -266,7 +266,9 @@ public sealed partial class AntigravityMonitorProvider
                 OpusRole,
                 OpusProfile,
                 context.Now,
-                DefaultOpusModel);
+                DefaultOpusModel,
+                opusSubAgentsByModel.Values.Sum(),
+                opusSubAgentsByModel);
         }
 
         var model = InspectConversationModel(

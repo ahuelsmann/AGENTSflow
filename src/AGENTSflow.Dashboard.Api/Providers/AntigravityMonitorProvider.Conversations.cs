@@ -214,7 +214,6 @@ public sealed partial class AntigravityMonitorProvider
     private static (IReadOnlyDictionary<string, int> ArgonByModel, IReadOnlyDictionary<string, int> OpusByModel) ClassifyAntigravitySubAgents(
         string antigravityHomePath,
         IReadOnlyList<string> subAgentIds,
-        bool hasArgonHead,
         bool hasOpusHead,
         IReadOnlySet<string> argonSpawnedIds,
         IReadOnlySet<string> opusSpawnedIds)
@@ -228,7 +227,11 @@ public sealed partial class AntigravityMonitorProvider
             var (canonicalModel, _) = SubAgentModelCatalog.Normalize(rawModel, DefaultArgonModel);
 
             bool assignToOpus;
-            if (opusSpawnedIds.Contains(subId) && !argonSpawnedIds.Contains(subId))
+            if (!SubAgentModelCatalog.IsClaudeModel(canonicalModel))
+            {
+                assignToOpus = false;
+            }
+            else if (opusSpawnedIds.Contains(subId) && !argonSpawnedIds.Contains(subId))
             {
                 assignToOpus = true;
             }
@@ -238,7 +241,7 @@ public sealed partial class AntigravityMonitorProvider
             }
             else
             {
-                assignToOpus = hasOpusHead && (SubAgentModelCatalog.IsClaudeModel(canonicalModel) || !hasArgonHead);
+                assignToOpus = hasOpusHead;
             }
 
             var target = assignToOpus ? opusCounts : argonCounts;

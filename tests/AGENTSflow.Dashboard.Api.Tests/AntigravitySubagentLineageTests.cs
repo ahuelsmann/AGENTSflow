@@ -144,7 +144,7 @@ public sealed class AntigravitySubagentLineageTests
 
         await WriteModelTranscriptAsync(fx.AntigravityHomePath, "argon-root", "gemini-4-carbon-medium");
         await WriteModelTranscriptAsync(fx.AntigravityHomePath, "opus-root", "claude-opus-5-5-medium");
-        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "opus-grandchild", "gemini-4-hydrogen-xhigh");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "opus-grandchild", "claude-sonnet-5-5-medium");
 
         var heads = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
             .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
@@ -155,7 +155,87 @@ public sealed class AntigravitySubagentLineageTests
         Assert.Equal("busy", heads[1].State);
         Assert.Equal(1, heads[1].ActiveSubAgentCount);
         Assert.NotNull(heads[1].ActiveSubAgentsByModel);
-        Assert.Equal(1, heads[1].ActiveSubAgentsByModel!["Gemini 4 Hydrogen"]);
+        Assert.Equal(1, heads[1].ActiveSubAgentsByModel!["Claude Sonnet 5.5"]);
+    }
+
+    [Fact]
+    public async Task HumanMonitorWithEightDayOldIdleOpusHead_RoutesHydrogenSubagentsToGeminiCarbonCard()
+    {
+        using var fx = new TempDashboardFixture();
+        var now = new DateTimeOffset(2026, 12, 6, 14, 0, 0, TimeSpan.Zero);
+        var recentIso = now.AddMinutes(-1).ToString("O");
+        var eightDaysAgoIso = now.AddDays(-8).ToString("O");
+
+        TempDashboardFixture.CreateSqliteDb(Path.Combine(fx.AntigravityHomePath, "conversation_summaries.db"), $"""
+            CREATE TABLE conversation_summaries (
+                conversation_id TEXT PRIMARY KEY,
+                title TEXT,
+                status TEXT,
+                last_modified_time TEXT,
+                source TEXT,
+                not_fully_idle INTEGER,
+                killed INTEGER,
+                parent_conversation_id TEXT
+            );
+            INSERT INTO conversation_summaries VALUES ('human-mon', 'AGENTSflow Monitor', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 0, '');
+            INSERT INTO conversation_summaries VALUES ('opus-old', 'AiSwarmX Antigravity Opus', 'CASCADE_RUN_STATUS_IDLE', '{eightDaysAgoIso}', '', 0, 0, '');
+            INSERT INTO conversation_summaries VALUES ('h1', '', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 0, 'human-mon');
+            INSERT INTO conversation_summaries VALUES ('h2', '', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 0, 'human-mon');
+            """);
+
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "opus-old", "claude-opus-5-5-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "h1", "gemini-4-hydrogen-xhigh");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "h2", "gemini-4-hydrogen-xhigh");
+
+        var heads = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
+            .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
+
+        Assert.Equal(2, heads.Count);
+        Assert.Equal("busy", heads[0].State);
+        Assert.Equal(2, heads[0].ActiveSubAgentCount);
+        Assert.Equal(2, heads[0].ActiveSubAgentsByModel!["Gemini 4 Hydrogen"]);
+
+        Assert.Equal("standby", heads[1].State);
+        Assert.Equal(0, heads[1].ActiveSubAgentCount);
+        Assert.Empty(heads[1].ActiveSubAgentsByModel!);
+    }
+
+    [Fact]
+    public async Task OpusHeadSpawningHydrogenHelper_RoutesHydrogenToGeminiCarbonNotOpusFallback()
+    {
+        using var fx = new TempDashboardFixture();
+        var now = new DateTimeOffset(2026, 12, 6, 14, 0, 0, TimeSpan.Zero);
+        var recentIso = now.AddMinutes(-1).ToString("O");
+
+        TempDashboardFixture.CreateSqliteDb(Path.Combine(fx.AntigravityHomePath, "conversation_summaries.db"), $"""
+            CREATE TABLE conversation_summaries (
+                conversation_id TEXT PRIMARY KEY,
+                title TEXT,
+                status TEXT,
+                last_modified_time TEXT,
+                source TEXT,
+                not_fully_idle INTEGER,
+                killed INTEGER,
+                parent_conversation_id TEXT
+            );
+            INSERT INTO conversation_summaries VALUES ('opus-root', 'AGENTSflow Antigravity Opus', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 0, 0, '');
+            INSERT INTO conversation_summaries VALUES ('opus-hydrogen', '', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 0, 'opus-root');
+            """);
+
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "opus-root", "claude-opus-5-5-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "opus-hydrogen", "gemini-4-hydrogen-xhigh");
+
+        var heads = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
+            .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
+
+        Assert.Equal(2, heads.Count);
+        Assert.Equal("busy", heads[0].State);
+        Assert.Equal(1, heads[0].ActiveSubAgentCount);
+        Assert.Equal(1, heads[0].ActiveSubAgentsByModel!["Gemini 4 Hydrogen"]);
+
+        Assert.Equal("standby", heads[1].State);
+        Assert.Equal(0, heads[1].ActiveSubAgentCount);
+        Assert.Empty(heads[1].ActiveSubAgentsByModel!);
     }
 
     [Fact]
