@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Badge, Card, MessageBar, MessageBarBody, Spinner, Text, ToggleButton, makeStyles, tokens
+  Badge, Button, Card, MessageBar, MessageBarBody, Spinner, Text, ToggleButton, makeStyles, tokens
 } from '@fluentui/react-components';
 import { Code16Regular, DocumentText16Regular, Eye16Regular } from '@fluentui/react-icons';
 import { fetchConfigDocContent, fetchConfigDocsCatalog, formatAbsoluteEn } from '../api/dashboardClient';
@@ -77,21 +77,34 @@ const useStyles = makeStyles({
 interface ConfigDocsViewProps {
   scope: ConfigDocsScope;
   isDark: boolean;
+  refreshSignal?: number;
   requestedPath?: string | null;
   onConsumeRequestedPath?: () => void;
 }
 
-export function ConfigDocsView({ scope, isDark, requestedPath, onConsumeRequestedPath }: ConfigDocsViewProps) {
+export function ConfigDocsView({
+  scope,
+  isDark,
+  refreshSignal = 0,
+  requestedPath,
+  onConsumeRequestedPath
+}: ConfigDocsViewProps) {
   const styles = useStyles();
   const [catalog, setCatalog] = useState<ConfigDocsCatalogResponse | null>(null);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
+  const [catalogRetryNonce, setCatalogRetryNonce] = useState(0);
   const [filterText, setFilterText] = useState('');
   const [selectedPath, setSelectedPath] = useState<string | null>(requestedPath ?? null);
   const requestedPathRef = useRef(requestedPath);
-  const [contentCache, setContentCache] = useState<Record<string, ConfigDocContentResponse>>({});
+  const lastHandledRefreshRef = useRef(refreshSignal);
+  const [contentCacheState, setContentCacheState] = useState<{
+    refreshSignal: number;
+    docs: Record<string, ConfigDocContentResponse>;
+  }>({ refreshSignal, docs: {} });
   const [loadingPath, setLoadingPath] = useState<string | null>(null);
   const [contentError, setContentError] = useState<string | null>(null);
+  const [contentRetryNonce, setContentRetryNonce] = useState(0);
   const [viewMode, setViewMode] = useState<'formatted' | 'raw'>('formatted');
 
   useEffect(() => {
@@ -99,12 +112,26 @@ export function ConfigDocsView({ scope, isDark, requestedPath, onConsumeRequeste
   }, [requestedPath]);
 
   useEffect(() => {
+    if (refreshSignal === lastHandledRefreshRef.current) {
+      return;
+    }
+    lastHandledRefreshRef.current = refreshSignal;
+    setCatalogError(null);
+    setContentError(null);
+    setContentCacheState({ refreshSignal, docs: {} });
+  }, [refreshSignal]);
+
+  useEffect(() => {
+    let cancelled = false;
     const controller = new AbortController();
     setLoadingCatalog(true);
     setCatalogError(null);
 
     fetchConfigDocsCatalog(scope, controller.signal)
       .then((res) => {
+        if (cancelled || controller.signal.aborted) {
+          return;
+        }
         setCatalog(res);
         setLoadingCatalog(false);
         if (res.files.length > 0) {
@@ -114,14 +141,17 @@ export function ConfigDocsView({ scope, isDark, requestedPath, onConsumeRequeste
         }
       })
       .catch((err) => {
-        if (!controller.signal.aborted) {
+        if (!cancelled && !controller.signal.aborted) {
           setCatalogError(err instanceof Error ? err.message : 'Unable to load catalog.');
           setLoadingCatalog(false);
         }
       });
 
-    return () => controller.abort();
-  }, [scope]);
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [scope, catalogRetryNonce, refreshSignal]);
 
   useEffect(() => {
     if (!requestedPath || !catalog) return;
@@ -130,32 +160,73 @@ export function ConfigDocsView({ scope, isDark, requestedPath, onConsumeRequeste
     onConsumeRequestedPath?.();
   }, [requestedPath, catalog, onConsumeRequestedPath]);
 
+  const activeDoc =
+    selectedPath && contentCacheState.refreshSignal === refreshSignal
+      ? contentCacheState.docs[selectedPath]
+      : undefined;
+
   useEffect(() => {
-    if (!selectedPath || contentCache[selectedPath]) return;
+    if (!selectedPath) {
+      setContentError(null);
+      setLoadingPath(null);
+      return;
+    }
+    if (activeDoc) {
+      setContentError(null);
+      setLoadingPath(null);
+      return;
+    }
+    let cancelled = false;
     const controller = new AbortController();
+    const requestRefreshSignal = refreshSignal;
     setLoadingPath(selectedPath);
     setContentError(null);
 
     fetchConfigDocContent(scope, selectedPath, controller.signal)
       .then((doc) => {
-        setContentCache((prev) => ({ ...prev, [selectedPath]: doc }));
+        if (cancelled || controller.signal.aborted) {
+          return;
+        }
+        setContentCacheState((prev) => {
+          if (prev.refreshSignal > requestRefreshSignal) {
+            return prev;
+          }
+          const baseDocs = prev.refreshSignal === requestRefreshSignal ? prev.docs : {};
+          return {
+            refreshSignal: requestRefreshSignal,
+            docs: { ...baseDocs, [selectedPath]: doc }
+          };
+        });
         setLoadingPath(null);
       })
       .catch((err) => {
-        if (!controller.signal.aborted) {
+        if (!cancelled && !controller.signal.aborted) {
           setContentError(err instanceof Error ? err.message : 'Unable to load document.');
           setLoadingPath(null);
         }
       });
 
-    return () => controller.abort();
-  }, [scope, selectedPath, contentCache]);
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [scope, selectedPath, activeDoc, contentRetryNonce, refreshSignal]);
+
+  const handleSelectPath = (nextPath: string) => {
+    setContentError(null);
+    if (nextPath === selectedPath) {
+      if (!activeDoc && loadingPath !== nextPath) {
+        setContentRetryNonce((n) => n + 1);
+      }
+      return;
+    }
+    setSelectedPath(nextPath);
+  };
 
   const groupedFiles = useMemo(
     () => groupAndFilterConfigDocs(catalog?.files ?? [], filterText),
     [catalog, filterText]
   );
-  const activeDoc = selectedPath ? contentCache[selectedPath] : undefined;
 
   return (
     <div className={styles.layout}>
@@ -164,24 +235,36 @@ export function ConfigDocsView({ scope, isDark, requestedPath, onConsumeRequeste
         catalog={catalog}
         loadingCatalog={loadingCatalog}
         catalogError={catalogError}
+        onRetryCatalog={() => setCatalogRetryNonce((n) => n + 1)}
         filterText={filterText}
         onFilterTextChange={setFilterText}
         groupedFiles={groupedFiles}
         selectedPath={selectedPath}
-        onSelectPath={setSelectedPath}
+        onSelectPath={handleSelectPath}
         isDark={isDark}
       />
 
       <Card className={styles.contentCard} appearance="filled" aria-label="Read-only Markdown viewer">
         {!selectedPath && !loadingCatalog && (
           <Text style={{ color: tokens.colorNeutralForeground2 }}>
-            Select a Markdown configuration file on the left to inspect it read-only.
+            {catalogError
+              ? 'Catalog unavailable — use Retry in the catalog sidebar to reconnect.'
+              : 'Select a Markdown configuration file on the left to inspect it read-only.'}
           </Text>
         )}
-        {loadingPath === selectedPath && <Spinner size="small" label="Loading document…" />}
+        {selectedPath && loadingPath === selectedPath && !contentError && (
+          <Spinner size="small" label="Loading document…" />
+        )}
         {contentError && (
           <MessageBar intent="error">
-            <MessageBarBody>{contentError}</MessageBarBody>
+            <MessageBarBody>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                <span>{contentError}</span>
+                <Button size="small" appearance="subtle" onClick={() => setContentRetryNonce((n) => n + 1)}>
+                  Retry
+                </Button>
+              </div>
+            </MessageBarBody>
           </MessageBar>
         )}
 

@@ -67,6 +67,7 @@ export function App() {
 
   const [activeTab, setActiveTab] = useState<DashboardTab>('live');
   const [onlyDrift, setOnlyDrift] = useState(false);
+  const [docsRefreshToken, setDocsRefreshToken] = useState(0);
   const [requestedDoc, setRequestedDoc] = useState<{ scope: ConfigDocsScope; path: string } | null>(null);
   const shouldFocusCommunicationRef = useRef(false);
   const communicationSectionRef = useRef<HTMLElement | null>(null);
@@ -146,7 +147,10 @@ export function App() {
           generatedAtUtc={snapshot?.generatedAtUtc}
           nowMs={nowMs}
           refreshing={refreshing}
-          onRefresh={() => void loadSnapshot(true)}
+          onRefresh={() => {
+            setDocsRefreshToken((token) => token + 1);
+            void loadSnapshot(true);
+          }}
           themePreference={themePreference}
           onThemeChange={setThemePreference}
           activeTab={activeTab}
@@ -156,6 +160,7 @@ export function App() {
           hygieneWarningCount={hygieneWarningCount}
           isDark={isDark}
           selectedWorkspace={selectedWorkspace}
+          selectedWorkspaceLabel={scope?.label}
           onWorkspaceChange={handleWorkspaceChange}
         />
 
@@ -254,6 +259,7 @@ export function App() {
               governance={snapshot.governance}
               hygiene={snapshot.hygiene}
               scope={scope}
+              availableWorkspaces={snapshot.availableWorkspaces}
               onOpenMatrixSync={handleOpenMatrixSync}
             />
           )}
@@ -282,6 +288,7 @@ export function App() {
               key="agentsflow"
               scope="agentsflow"
               isDark={isDark}
+              refreshSignal={docsRefreshToken}
               requestedPath={requestedDoc?.scope === 'agentsflow' ? requestedDoc.path : null}
               onConsumeRequestedPath={() => setRequestedDoc(null)}
             />

@@ -14,6 +14,7 @@ import {
   STATUS_TONES,
   THEME_SURFACES,
   getToneStyles,
+  mobaLightTheme,
   type AccentTone
 } from '../theme/mobaFluentTheme';
 
@@ -99,6 +100,22 @@ describe('AGENTSflow 2-Axis Color System & Accessibility Gates', () => {
     }
 
     expect(failures).toEqual([]);
+  });
+
+  it('ensures Light-mode secondary neutral foreground tokens meet WCAG AA (>= 4.5:1) on all Light surfaces', () => {
+    const fgTokens = [
+      { name: 'colorNeutralForeground2', hex: String(mobaLightTheme.colorNeutralForeground2) },
+      { name: 'colorNeutralForeground3', hex: String(mobaLightTheme.colorNeutralForeground3) },
+      { name: 'colorNeutralForeground4', hex: String(mobaLightTheme.colorNeutralForeground4) }
+    ];
+
+    for (const fg of fgTokens) {
+      const fgRgb = parseHex(fg.hex);
+      for (const surface of THEME_SURFACES.light) {
+        const ratio = contrastRatio(fgRgb, parseHex(surface));
+        expect(ratio, `${fg.name} (${fg.hex}) on ${surface} was ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 
   it('keeps Axis 1 (AI Identity) and Axis 2 (Semantic Status) strictly orthogonal with no collisions', () => {

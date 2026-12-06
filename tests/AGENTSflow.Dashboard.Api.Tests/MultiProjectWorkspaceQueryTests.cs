@@ -178,6 +178,40 @@ public sealed class MultiProjectWorkspaceQueryTests
         Assert.DoesNotContain("ahuelsmann/MOBAdev", h.GhRepos);
         Assert.DoesNotContain("ahuelsmann/AISwarmX", h.GhRepos);
         Assert.DoesNotContain("ahuelsmann/SentiX", h.GhRepos);
+
+        // B-10: Default workspace (ahuelsmann/MOBAflow) must not be fetched twice during ?workspace=all,
+        // and subsequent single-workspace queries hit warm seeded caches with zero additional gh calls.
+        var mobaGhCalls = h.GhRepos.Count(r => string.Equals(r, "ahuelsmann/MOBAflow", StringComparison.OrdinalIgnoreCase));
+        var moneyGhCalls = h.GhRepos.Count(r => string.Equals(r, "ahuelsmann/MONEYflow", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(moneyGhCalls, mobaGhCalls);
+
+        var totalGhCallsBeforeSwitch = h.GhRepos.Count;
+        var moneySnap = await client.GetFromJsonAsync<DashboardSnapshot>("/api/snapshot?workspace=moneyflow");
+        Assert.NotNull(moneySnap);
+        Assert.Equal("moneyflow", moneySnap.SelectedWorkspaceId);
+        Assert.Equal(totalGhCallsBeforeSwitch, h.GhRepos.Count);
+
+        // Concurrent forced MONEYflow refresh + All Projects snapshot must keep the forced refresh result.
+        var forcedMoneyTask = client.GetFromJsonAsync<DashboardSnapshot>("/api/snapshot?refresh=true&workspace=moneyflow");
+        var concurrentAllTask = client.GetFromJsonAsync<DashboardSnapshot>("/api/snapshot?workspace=all");
+        await Task.WhenAll(forcedMoneyTask, concurrentAllTask);
+        var forcedMoney = await forcedMoneyTask;
+        var concurrentAll = await concurrentAllTask;
+        Assert.NotNull(forcedMoney);
+        Assert.NotNull(concurrentAll);
+        var readBackMoney = await client.GetFromJsonAsync<DashboardSnapshot>("/api/snapshot?workspace=moneyflow");
+        Assert.NotNull(readBackMoney);
+        Assert.True(readBackMoney.Pipeline.GeneratedAtUtc >= forcedMoney.Pipeline.GeneratedAtUtc);
+
+        // Force-refreshing MONEYflow invalidates All Projects aggregate cache so All Projects reflects fresh data too.
+        var freshMoney2 = await client.GetFromJsonAsync<DashboardSnapshot>("/api/snapshot?refresh=true&workspace=moneyflow");
+        Assert.NotNull(freshMoney2);
+        var refreshedAll = await client.GetFromJsonAsync<DashboardSnapshot>("/api/snapshot?workspace=all");
+        Assert.NotNull(refreshedAll);
+        Assert.True(refreshedAll.Pipeline.GeneratedAtUtc >= freshMoney2.Pipeline.GeneratedAtUtc);
+
+        // B-05: Sessionless idle/standby/rate_limited monitors must not raise false inactive/warning session alarms.
+        Assert.All(snapshot.Hygiene.Sessions, s => Assert.Equal("ok", s.Status));
     }
 
     [Theory]

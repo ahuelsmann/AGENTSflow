@@ -12,7 +12,7 @@ import {
   ShieldTask16Regular,
   Warning16Regular
 } from '@fluentui/react-icons';
-import type { GovernanceResponse, HygieneResponse } from '../types/dashboard';
+import type { GovernanceResponse, HygieneResponse, WorkspaceOptionInfo } from '../types/dashboard';
 import { GlossaryTooltip } from './GlossaryTooltip';
 import { HygieneRepoCards } from './HygieneRepoCards';
 import type { ProjectScopeInfo } from './shared/projectScope';
@@ -120,6 +120,7 @@ interface HygieneAndSyncPanelProps {
   hygiene: HygieneResponse;
   onOpenMatrixSync: (onlyDrift: boolean) => void;
   scope?: ProjectScopeInfo;
+  availableWorkspaces?: readonly WorkspaceOptionInfo[] | null;
 }
 
 const TOOL_DISPLAY_ORDER = ['ChatGPT Codex', 'Claude Code', 'Antigravity'];
@@ -138,7 +139,8 @@ export function HygieneAndSyncPanel({
   governance,
   hygiene,
   onOpenMatrixSync,
-  scope
+  scope,
+  availableWorkspaces
 }: HygieneAndSyncPanelProps) {
   const styles = useStyles();
   const driftTotal = governance.driftCount + governance.missingCount;
@@ -238,7 +240,11 @@ export function HygieneAndSyncPanel({
                   icon={<CheckmarkCircle16Regular />}
                 >
                   <span className="tabular">
-                    {session.actualCount} / {session.targetCount} Target
+                    {session.actualCount === 0
+                      ? session.notice?.includes('Quota')
+                        ? `0 / ${session.targetCount} Quota Pause`
+                        : `0 / ${session.targetCount} On-Demand`
+                      : `${session.actualCount} / ${session.targetCount} Target`}
                   </span>
                 </Badge>
               )}
@@ -261,7 +267,12 @@ export function HygieneAndSyncPanel({
         </div>
       </Card>
 
-      <HygieneRepoCards hygiene={hygiene} scope={scope} styles={styles} />
+      <HygieneRepoCards
+        hygiene={hygiene}
+        scope={scope}
+        availableWorkspaces={availableWorkspaces}
+        styles={styles}
+      />
     </div>
   );
 }

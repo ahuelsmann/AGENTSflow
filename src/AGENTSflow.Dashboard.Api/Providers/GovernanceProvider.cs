@@ -75,7 +75,7 @@ public sealed partial class GovernanceProvider
             result.Add(new CapabilityProfileInfo(
                 Profile: profileCode,
                 Name: profileName,
-                Models: SanitizeDeprecatedModels(CleanMarkdown(row[1])),
+                Models: GovernanceModelSanitizer.SanitizeDeprecatedModels(CleanMarkdown(row[1])),
                 Strengths: CleanMarkdown(row[2])));
         }
 
@@ -98,11 +98,6 @@ public sealed partial class GovernanceProvider
         return candidates.FirstOrDefault(static path =>
             File.Exists(path) && PathWhitelistGuard.IsAllowedFilePath(path));
     }
-
-    private static string SanitizeDeprecatedModels(string models) =>
-        models
-            .Replace("Claude Fable 5.2 / Sonnet-class", "Claude Sonnet 5.5", StringComparison.OrdinalIgnoreCase)
-            .Replace("Claude Fable 5.2", "Claude Sonnet 5.5", StringComparison.OrdinalIgnoreCase);
 
     private static (List<RoleDefinitionInfo> Roles, List<RiskClassInfo> RiskClasses) ParseMasterCoordination(
         string mobaFlowRepoPath)

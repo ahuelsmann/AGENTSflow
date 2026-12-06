@@ -14,20 +14,29 @@ public sealed partial class DashboardSnapshotService
 {
     public const string AllWorkspaces = "all";
 
-    private sealed record TimedEntry<T>(T Value, DateTimeOffset ExpiresAtUtc);
+    private sealed record TimedEntry<T>(T Value, DateTimeOffset ExpiresAtUtc, long Generation = 0, long DefaultGeneration = 0);
 
-    private sealed record HygieneView(
+    internal sealed record HygieneView(
         IReadOnlyList<WorktreeInfo> Worktrees,
         IReadOnlyList<BranchHygieneInfo> Branches,
         int StaleLocalBranchCount,
         int StaleRemoteBranchCount,
-        SourceHealth Source);
+        SourceHealth Source,
+        long PipelineGeneration,
+        DateTimeOffset GeneratedAtUtc,
+        PipelineResponse? Pipeline = null);
 
     private readonly ConcurrentDictionary<string, TimedEntry<PipelineResponse>> _workspacePipelineCache =
         new(StringComparer.OrdinalIgnoreCase);
 
     private readonly ConcurrentDictionary<string, TimedEntry<HygieneView>> _workspaceHygieneCache =
         new(StringComparer.OrdinalIgnoreCase);
+
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _workspaceHygieneLocks =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    private SemaphoreSlim GetWorkspaceHygieneLock(string key) =>
+        _workspaceHygieneLocks.GetOrAdd(key, static _ => new SemaphoreSlim(1, 1));
 
     private void ClearWorkspaceCaches()
     {
@@ -40,7 +49,25 @@ public sealed partial class DashboardSnapshotService
     /// <c>"all"</c>, or a canonical configured workspace id (<c>agentsflow</c> is an alias for <c>agentsflow</c>).
     /// </summary>
     /// <exception cref="ArgumentException">The value does not match a configured workspace.</exception>
+    private (DashboardOptions Options, ResolvedDashboardPaths Paths) CaptureOptionsAndPaths()
+    {
+        var options = _optionsMonitor.CurrentValue;
+        var paths = _pathsProvider switch
+        {
+            CachedResolvedPathsProvider cached => cached.GetResolvedPaths(options),
+            OptionsMonitorResolvedPathsProvider => options.ResolvePaths(),
+            _ => _pathsProvider.GetResolvedPaths()
+        };
+        return (options, paths);
+    }
+
     public string? NormalizeWorkspace(string? workspace)
+    {
+        var (options, paths) = CaptureOptionsAndPaths();
+        return NormalizeWorkspace(workspace, options, paths);
+    }
+
+    private static string? NormalizeWorkspace(string? workspace, DashboardOptions options, ResolvedDashboardPaths paths)
     {
         if (string.IsNullOrWhiteSpace(workspace))
         {
@@ -54,8 +81,7 @@ public sealed partial class DashboardSnapshotService
         }
 
         var canonical = CanonicalizeWorkspaceId(trimmed);
-        var options = _optionsMonitor.CurrentValue;
-        var known = ResolveWorkspaceTargets(options, _pathsProvider.GetResolvedPaths());
+        var known = ResolveWorkspaceTargets(options, paths);
         var match = known.FirstOrDefault(w =>
             string.Equals(CanonicalizeWorkspaceId(w.WorkspaceId), canonical, StringComparison.OrdinalIgnoreCase));
         if (match is null)
@@ -75,8 +101,8 @@ public sealed partial class DashboardSnapshotService
     {
         try
         {
-            var options = _optionsMonitor.CurrentValue;
-            return ResolveWorkspaceTargets(options, _pathsProvider.GetResolvedPaths()).Select(w => w.WorkspaceId).ToList();
+            var (options, paths) = CaptureOptionsAndPaths();
+            return ResolveWorkspaceTargets(options, paths).Select(w => w.WorkspaceId).ToList();
         }
         catch (Exception)
         {
@@ -94,23 +120,40 @@ public sealed partial class DashboardSnapshotService
             _pathsProvider.Invalidate();
         }
 
-        var selected = NormalizeWorkspace(workspace);
-        var baseSnapshot = await GetSnapshotAsync(forceRefresh, cancellationToken).ConfigureAwait(false);
+        var (options, paths) = CaptureOptionsAndPaths();
+        var selected = NormalizeWorkspace(workspace, options, paths);
+        var (baseSnapshot, pipelineExpiresAtUtc, defaultPipelineGen, defaultPipelineKey) =
+            await GetSnapshotWithDefaultGenerationAsync(forceRefresh, cancellationToken, options, paths).ConfigureAwait(false);
         if (selected is null)
         {
             return baseSnapshot;
         }
 
-        var options = _optionsMonitor.CurrentValue;
-        var paths = _pathsProvider.GetResolvedPaths();
         var targets = ResolveWorkspaceTargets(options, paths);
 
-        var pipelineTask = GetWorkspacePipelineAsync(options, paths, targets, selected, forceRefresh, cancellationToken);
-        var hygieneTask = GetWorkspaceHygieneViewAsync(options, paths, targets, selected, forceRefresh, cancellationToken);
-        await Task.WhenAll(pipelineTask, hygieneTask).ConfigureAwait(false);
-
-        var pipeline = pipelineTask.Result;
-        var view = hygieneTask.Result;
+        var pipelineResolution = await GetWorkspacePipelineDetailsAsync(
+                options,
+                paths,
+                targets,
+                selected,
+                forceRefresh,
+                cancellationToken,
+                prefetchedDefault: new PrefetchedDefaultPipeline(baseSnapshot.Pipeline, pipelineExpiresAtUtc, defaultPipelineGen, defaultPipelineKey))
+            .ConfigureAwait(false);
+        var pipeline = pipelineResolution.Response;
+        var view = await GetWorkspaceHygieneViewAsync(
+                options,
+                paths,
+                targets,
+                selected,
+                forceRefresh,
+                cancellationToken,
+                resolvedPipeline: pipeline,
+                resolvedPipelineGeneration: pipelineResolution.Generation,
+                pipelineEpoch: pipelineResolution.ForceRefreshEpoch,
+                resolvedDefaultPipelineGeneration: pipelineResolution.DefaultGeneration)
+            .ConfigureAwait(false);
+        var finalPipeline = view.Pipeline ?? pipeline;
         var baseHygiene = baseSnapshot.Hygiene;
         var hygiene = baseHygiene with
         {
@@ -119,13 +162,14 @@ public sealed partial class DashboardSnapshotService
             Source = view.Source,
             Branches = view.Branches,
             StaleLocalBranchCount = view.StaleLocalBranchCount,
-            StaleRemoteBranchCount = view.StaleRemoteBranchCount
+            StaleRemoteBranchCount = view.StaleRemoteBranchCount,
+            RepoHygieneGeneratedAtUtc = view.GeneratedAtUtc
         };
 
-        var (overallStatus, warningCount) = ComputeOverallStatus(baseSnapshot.Monitors, baseSnapshot.Governance, pipeline, hygiene);
+        var (overallStatus, warningCount) = ComputeOverallStatus(baseSnapshot.Monitors, baseSnapshot.Governance, finalPipeline, hygiene);
         return baseSnapshot with
         {
-            Pipeline = pipeline,
+            Pipeline = finalPipeline,
             Hygiene = hygiene,
             OverallStatus = overallStatus,
             WarningCount = warningCount,
@@ -144,17 +188,17 @@ public sealed partial class DashboardSnapshotService
             _pathsProvider.Invalidate();
         }
 
-        var selected = NormalizeWorkspace(workspace);
+        var (options, paths) = CaptureOptionsAndPaths();
+        var selected = NormalizeWorkspace(workspace, options, paths);
         if (selected is null)
         {
             return await GetPipelineAsync(forceRefresh, cancellationToken).ConfigureAwait(false);
         }
 
-        var options = _optionsMonitor.CurrentValue;
-        var paths = _pathsProvider.GetResolvedPaths();
         var targets = ResolveWorkspaceTargets(options, paths);
-        return await GetWorkspacePipelineAsync(options, paths, targets, selected, forceRefresh, cancellationToken)
+        var (pipeline, _) = await GetWorkspacePipelineWithGenerationAsync(options, paths, targets, selected, forceRefresh, cancellationToken)
             .ConfigureAwait(false);
+        return pipeline;
     }
 
     public async Task<HygieneResponse> GetHygieneAsync(
@@ -169,7 +213,7 @@ public sealed partial class DashboardSnapshotService
     private static string CanonicalizeWorkspaceId(string id) =>
         WorkspaceIdAliases.Normalize(id);
 
-    private static IReadOnlyList<MultiWorkspaceProvider.ResolvedWorkspace> ResolveWorkspaceTargets(
+    internal static IReadOnlyList<MultiWorkspaceProvider.ResolvedWorkspace> ResolveWorkspaceTargets(
         DashboardOptions options,
         ResolvedDashboardPaths paths)
     {
@@ -214,42 +258,19 @@ public sealed partial class DashboardSnapshotService
         string selected) =>
         $"{selected}|{BuildPipelineCacheKey(options)}|{BuildLocalCacheKey(paths, options)}";
 
-    private async Task<PipelineResponse> GetWorkspacePipelineAsync(
-        DashboardOptions options,
-        ResolvedDashboardPaths paths,
-        IReadOnlyList<MultiWorkspaceProvider.ResolvedWorkspace> targets,
-        string selected,
-        bool forceRefresh,
-        CancellationToken cancellationToken)
+    private static bool MatchesDefaultPipelineTarget(
+        MultiWorkspaceProvider.ResolvedWorkspace ws,
+        DashboardOptions options)
     {
-        var key = BuildWorkspaceCacheKey(options, paths, selected);
-        var now = DateTimeOffset.UtcNow;
-        if (!forceRefresh && _workspacePipelineCache.TryGetValue(key, out var cached) && now < cached.ExpiresAtUtc)
-        {
-            return cached.Value;
-        }
-
-        var chosen = SelectTargets(targets, selected);
-        var tasks = chosen.Select(async ws =>
-        {
-            var wsOptions = new DashboardOptions();
-            wsOptions.CopyFrom(options);
-            wsOptions.GitHubRepository = ws.GitHubRepository;
-            wsOptions.GitHubProjectOwner = string.IsNullOrWhiteSpace(ws.GitHubProjectOwner)
-                ? options.GitHubProjectOwner
-                : ws.GitHubProjectOwner;
-            wsOptions.GitHubProjectNumber = ws.GitHubProjectNumber;
-            wsOptions.MonitoredRepositories = [ws.GitHubRepository];
-            var response = await _pipelineProvider.GetPipelineAsync(wsOptions, cancellationToken).ConfigureAwait(false);
-            return (Workspace: ws, Response: TagPipeline(response, ws));
-        }).ToArray();
-
-        var results = await Task.WhenAll(tasks).ConfigureAwait(false);
-        var merged = MergePipelines(results.Select(r => (r.Workspace, r.Response)).ToList(), selected, now);
-
-        var ttl = Math.Max(5, options.GitHubCacheTtlSeconds);
-        _workspacePipelineCache[key] = new TimedEntry<PipelineResponse>(merged, now.AddSeconds(ttl));
-        return merged;
+        var wsOwner = string.IsNullOrWhiteSpace(ws.GitHubProjectOwner)
+            ? options.GitHubProjectOwner
+            : ws.GitHubProjectOwner;
+        var monitored = options.ResolveMonitoredRepositories();
+        return string.Equals(ws.GitHubRepository?.Trim(), options.GitHubRepository?.Trim(), StringComparison.OrdinalIgnoreCase) &&
+               string.Equals(wsOwner?.Trim(), options.GitHubProjectOwner?.Trim(), StringComparison.OrdinalIgnoreCase) &&
+               ws.GitHubProjectNumber == options.GitHubProjectNumber &&
+               monitored.Count == 1 &&
+               string.Equals(monitored[0], ws.GitHubRepository?.Trim(), StringComparison.OrdinalIgnoreCase);
     }
 
     private static PipelineResponse TagPipeline(PipelineResponse response, MultiWorkspaceProvider.ResolvedWorkspace ws)
@@ -340,106 +361,5 @@ public sealed partial class DashboardSnapshotService
         }
 
         return new SourceHealth("ok", now, notice, sources.Any(s => s.FromCache));
-    }
-
-    private async Task<HygieneView> GetWorkspaceHygieneViewAsync(
-        DashboardOptions options,
-        ResolvedDashboardPaths paths,
-        IReadOnlyList<MultiWorkspaceProvider.ResolvedWorkspace> targets,
-        string selected,
-        bool forceRefresh,
-        CancellationToken cancellationToken)
-    {
-        var key = BuildWorkspaceCacheKey(options, paths, selected);
-        var now = DateTimeOffset.UtcNow;
-        if (!forceRefresh && _workspaceHygieneCache.TryGetValue(key, out var cached) && now < cached.ExpiresAtUtc)
-        {
-            return cached.Value;
-        }
-
-        var pipeline = await GetWorkspacePipelineAsync(options, paths, targets, selected, forceRefresh: false, cancellationToken)
-            .ConfigureAwait(false);
-
-        var chosen = SelectTargets(targets, selected);
-        var tasks = chosen.Select(async ws =>
-        {
-            var prs = pipeline.PullRequests
-                .Where(p => string.Equals(p.WorkspaceId, ws.WorkspaceId, StringComparison.OrdinalIgnoreCase))
-                .ToList();
-
-            // RepoPath already passed PathWhitelistGuard inside workspace resolution; blank means blocked/unavailable.
-            var wsPaths = paths with { MobaFlowRepoPath = ws.RepoPath, AgentsFlowRepoPath = string.Empty };
-            var worktreeTask = _worktreeProvider.GetWorktreesAsync(wsPaths, prs, cancellationToken);
-            var branchTask = _worktreeProvider.GetBranchHygieneAsync(wsPaths, prs, cancellationToken);
-            await Task.WhenAll(worktreeTask, branchTask).ConfigureAwait(false);
-
-            var (worktrees, source) = worktreeTask.Result;
-            var (branches, _, _) = branchTask.Result;
-            if (!string.IsNullOrWhiteSpace(ws.PathNotice) && source.Status != "ok")
-            {
-                source = source with { Notice = $"{ws.DisplayName}: {ws.PathNotice}" };
-            }
-            else if (source.Status != "ok")
-            {
-                source = source with { Notice = $"{ws.DisplayName}: {source.Notice}" };
-            }
-
-            return (
-                Workspace: ws,
-                Worktrees: worktrees
-                    .Select(w => w with { WorkspaceId = ws.WorkspaceId, ProjectDisplayName = ws.DisplayName })
-                    .ToList(),
-                Branches: branches
-                    .Select(b => b with
-                    {
-                        Repository = ws.DisplayName,
-                        WorkspaceId = ws.WorkspaceId,
-                        ProjectDisplayName = ws.DisplayName
-                    })
-                    .ToList(),
-                Source: source);
-        }).ToArray();
-
-        var parts = await Task.WhenAll(tasks).ConfigureAwait(false);
-        var order = targets.Select((w, i) => (w.WorkspaceId, i)).ToDictionary(x => x.WorkspaceId, x => x.i, StringComparer.OrdinalIgnoreCase);
-        int Order(string? id) => id is not null && order.TryGetValue(id, out var i) ? i : int.MaxValue;
-
-        var worktreesAll = parts
-            .SelectMany(p => p.Worktrees)
-            .OrderBy(w => w.Status switch
-            {
-                "stale" when !w.IsDirty => 0,
-                "stale" => 1,
-                "active" => 2,
-                _ => 3
-            })
-            .ThenBy(w => Order(w.WorkspaceId))
-            .ThenBy(w => w.FolderName, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        var branchesAll = parts
-            .SelectMany(p => p.Branches)
-            .OrderBy(b => b.Status == "stale" ? 0 : 1)
-            .ThenBy(b => b.Scope == "local" ? 0 : 1)
-            .ThenBy(b => Order(b.WorkspaceId))
-            .ThenBy(b => b.Name, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        var sourceNotices = parts
-            .Where(p => !string.IsNullOrWhiteSpace(p.Source.Notice))
-            .Select(p => p.Source.Notice!)
-            .ToList();
-        var view = new HygieneView(
-            worktreesAll,
-            branchesAll,
-            branchesAll.Count(b => b.Status == "stale" && b.Scope == "local"),
-            branchesAll.Count(b => b.Status == "stale" && b.Scope == "remote"),
-            parts.Length == 1
-                ? parts[0].Source
-                : AggregateWorkspaceSources(parts.Select(p => p.Source).ToList(), sourceNotices, now));
-
-        var ttl = Math.Max(1, options.LocalCacheTtlSeconds);
-        _workspaceHygieneCache[key] = new TimedEntry<HygieneView>(view, now.AddSeconds(ttl));
-        return view;
     }
 }

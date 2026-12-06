@@ -27,7 +27,7 @@ import { ColorLegendPopover } from './ColorLegendPopover';
 import { GlossaryTooltip } from './GlossaryTooltip';
 import { StatusHeaderTabs } from './StatusHeaderTabs';
 import { ContextChip } from './shared/ContextChip';
-import { PROJECT_SCOPE_OPTIONS } from './shared/projectScope';
+import { PROJECT_SCOPE_OPTIONS, scopeLabel } from './shared/projectScope';
 
 const useStyles = makeStyles({
   header: {
@@ -126,6 +126,7 @@ interface StatusHeaderProps {
   hygieneWarningCount?: number;
   isDark: boolean;
   selectedWorkspace?: WorkspaceScope;
+  selectedWorkspaceLabel?: string;
   onWorkspaceChange?: (workspace: WorkspaceScope) => void;
 }
 
@@ -149,16 +150,20 @@ export function StatusHeader({
   hygieneWarningCount = 0,
   isDark,
   selectedWorkspace = 'all',
+  selectedWorkspaceLabel,
   onWorkspaceChange
 }: StatusHeaderProps) {
   const styles = useStyles();
   const [popoverOpen, setPopoverOpen] = useState(false);
+  const activeScopeTag =
+    selectedWorkspace !== 'all' ? (selectedWorkspaceLabel ?? scopeLabel(selectedWorkspace)) : null;
 
   const allBreakdownRows: {
     label: string;
     actionLabel: string;
     count: number;
     target: WarningTarget;
+    scopeTag: string | null;
   }[] = [
     {
       label:
@@ -167,7 +172,8 @@ export function StatusHeader({
           : `${warningBreakdown.rulesDrift} Rules Drift / Missing`,
       actionLabel: 'Review Drift',
       count: warningBreakdown.rulesDrift,
-      target: 'rules'
+      target: 'rules',
+      scopeTag: activeScopeTag ? 'Global' : null
     },
     {
       label:
@@ -176,7 +182,8 @@ export function StatusHeader({
           : `${warningBreakdown.staleWorktrees} Stale Worktrees`,
       actionLabel: 'View Worktrees',
       count: warningBreakdown.staleWorktrees,
-      target: 'worktrees'
+      target: 'worktrees',
+      scopeTag: activeScopeTag
     },
     {
       label:
@@ -185,7 +192,8 @@ export function StatusHeader({
           : `${warningBreakdown.staleBranches} Stale Branches`,
       actionLabel: 'View Branches',
       count: warningBreakdown.staleBranches,
-      target: 'branches'
+      target: 'branches',
+      scopeTag: activeScopeTag
     },
     {
       label:
@@ -194,7 +202,8 @@ export function StatusHeader({
           : `${warningBreakdown.extraSessions} Extra Sessions`,
       actionLabel: 'View Sessions',
       count: warningBreakdown.extraSessions,
-      target: 'sessions'
+      target: 'sessions',
+      scopeTag: activeScopeTag ? 'Global' : null
     },
     {
       label:
@@ -203,7 +212,8 @@ export function StatusHeader({
           : `${warningBreakdown.quotaPauses} Quota Pauses`,
       actionLabel: 'View Monitors',
       count: warningBreakdown.quotaPauses,
-      target: 'monitors'
+      target: 'monitors',
+      scopeTag: activeScopeTag ? 'Global' : null
     }
   ];
 
@@ -284,9 +294,14 @@ export function StatusHeader({
             ) : (
               breakdownRows.map((row) => (
                 <div key={row.target} className={styles.popoverRow}>
-                  <Text size={200} className="tabular">
-                    {row.label}
-                  </Text>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <Text size={200} className="tabular">
+                      {row.label}
+                    </Text>
+                    {row.scopeTag && (
+                      <ContextChip size="small">{row.scopeTag}</ContextChip>
+                    )}
+                  </span>
                   <Button
                     size="small"
                     appearance="subtle"

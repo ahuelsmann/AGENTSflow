@@ -220,6 +220,34 @@ public sealed class GovernanceProviderTests
     }
 
     [Fact]
+    public async Task GetGovernanceAsync_PreservesProhibitedClaudeFable52NoticeInProfileP4()
+    {
+        using var fx = new TempDashboardFixture();
+        var developerDocsDir = Path.Combine(fx.MobaFlowPath, "docs", "developer");
+        Directory.CreateDirectory(developerDocsDir);
+
+        await File.WriteAllTextAsync(Path.Combine(developerDocsDir, "AI-DEVELOPMENT.md"), """
+            ## Capability profiles and models
+
+            | Profile | Active models and clients | Strengths and typical assignments |
+            | --- | --- | --- |
+            | `P4` Cadence, Triage & Fast Delivery | **Claude Sonnet 5.5** (`Claude Code` / `Antigravity`; `Claude Fable 5.2` prohibited), **Gemini 4 Hydrogen** | Fast routine slices |
+            """);
+
+        var provider = new GovernanceProvider();
+        var paths = new ResolvedDashboardPaths(
+            fx.AgentsFlowPath, fx.MobaFlowPath, fx.ClaudeHomePath, fx.CodexHomePath,
+            fx.AntigravityHomePath, fx.GeminiConfigPath, string.Empty);
+
+        var result = await provider.GetGovernanceAsync(paths, CancellationToken.None);
+
+        var p4 = Assert.Single(result.Profiles, p => p.Profile == "P4");
+        Assert.Contains("Claude Sonnet 5.5", p4.Models, StringComparison.Ordinal);
+        Assert.Contains("Claude Fable 5.2 prohibited", p4.Models, StringComparison.Ordinal);
+        Assert.DoesNotContain("Claude Sonnet 5.5 prohibited", p4.Models, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task GetGovernanceAsync_GenericOssMode_ScansOnlyTopLevelTemplatesAndNormalizesCustomWorkspacePath()
     {
         using var fx = new TempDashboardFixture();

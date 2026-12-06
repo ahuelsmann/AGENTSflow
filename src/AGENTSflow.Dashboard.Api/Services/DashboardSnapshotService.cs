@@ -23,6 +23,7 @@ public sealed partial class DashboardSnapshotService
     private readonly Providers.WorktreeProvider _worktreeProvider;
     private readonly Providers.SwarmBusProvider _swarmBusProvider;
     private readonly Providers.MultiWorkspaceProvider _multiWorkspaceProvider;
+    private readonly TimeProvider _timeProvider;
 
     public DashboardSnapshotService(
         IOptionsMonitor<DashboardOptions> optionsMonitor,
@@ -35,9 +36,11 @@ public sealed partial class DashboardSnapshotService
         Providers.WorktreeProvider worktreeProvider,
         Providers.SwarmBusProvider swarmBusProvider,
         Providers.MultiWorkspaceProvider? multiWorkspaceProvider = null,
-        IResolvedPathsProvider? pathsProvider = null)
+        IResolvedPathsProvider? pathsProvider = null,
+        TimeProvider? timeProvider = null)
     {
         _optionsMonitor = optionsMonitor;
+        _pathsProvider = pathsProvider ?? new OptionsMonitorResolvedPathsProvider(optionsMonitor);
         _claudeProvider = claudeProvider;
         _codexProvider = codexProvider;
         _antigravityProvider = antigravityProvider;
@@ -47,7 +50,7 @@ public sealed partial class DashboardSnapshotService
         _worktreeProvider = worktreeProvider;
         _swarmBusProvider = swarmBusProvider;
         _multiWorkspaceProvider = multiWorkspaceProvider ?? new Providers.MultiWorkspaceProvider(new Providers.ProcessCommandRunner());
-        _pathsProvider = pathsProvider ?? new OptionsMonitorResolvedPathsProvider(optionsMonitor);
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     public async Task<MonitorsResponse> GetMonitorsAsync(bool forceRefresh, CancellationToken cancellationToken)
@@ -92,7 +95,7 @@ public sealed partial class DashboardSnapshotService
     public async Task<PipelineResponse> GetPipelineAsync(bool forceRefresh, CancellationToken cancellationToken)
     {
         var options = _optionsMonitor.CurrentValue;
-        var (pipeline, _) = await GetPipelineCachedAsync(options, forceRefresh, cancellationToken).ConfigureAwait(false);
+        var (pipeline, _, _) = await GetPipelineCachedAsync(options, forceRefresh, cancellationToken).ConfigureAwait(false);
         return pipeline;
     }
 
@@ -104,17 +107,32 @@ public sealed partial class DashboardSnapshotService
 
     public async Task<DashboardSnapshot> GetSnapshotAsync(bool forceRefresh, CancellationToken cancellationToken)
     {
-        if (forceRefresh)
+        var (snapshot, _, _, _) = await GetSnapshotWithDefaultGenerationAsync(forceRefresh, cancellationToken).ConfigureAwait(false);
+        return snapshot;
+    }
+
+    private async Task<(DashboardSnapshot Snapshot, DateTimeOffset PipelineExpiresAtUtc, long DefaultPipelineGeneration, string PipelineCacheKey)> GetSnapshotWithDefaultGenerationAsync(
+        bool forceRefresh,
+        CancellationToken cancellationToken,
+        DashboardOptions? capturedOptions = null,
+        ResolvedDashboardPaths? capturedPaths = null)
+    {
+        if (forceRefresh && capturedPaths is null)
         {
             _pathsProvider.Invalidate();
         }
 
-        var options = _optionsMonitor.CurrentValue;
-        var paths = _pathsProvider.GetResolvedPaths();
+        var (liveOptions, livePaths) = capturedOptions is null || capturedPaths is null
+            ? CaptureOptionsAndPaths()
+            : (capturedOptions, capturedPaths);
+        var options = capturedOptions ?? liveOptions;
+        var paths = capturedPaths ?? livePaths;
         var workspaceKey = GetCurrentHealthWorkspaceKey(options, paths);
-        var now = DateTimeOffset.UtcNow;
+        var now = _timeProvider.GetUtcNow();
 
-        var (pipeline, pipelineExpiresAt) = await GetPipelineCachedAsync(options, forceRefresh, cancellationToken).ConfigureAwait(false);
+        var (pipeline, pipelineExpiresAt, defaultPipelineGen) = await GetPipelineCachedAsync(options, forceRefresh, cancellationToken).ConfigureAwait(false);
+        var pipelineCacheKey = BuildPipelineCacheKey(options);
+        now = _timeProvider.GetUtcNow();
 
         MonitorsResponse monitors;
         GovernanceResponse governance;
@@ -184,7 +202,8 @@ public sealed partial class DashboardSnapshotService
                     worktreeSource,
                     Branches: branches,
                     StaleLocalBranchCount: staleLocalBranches,
-                    StaleRemoteBranchCount: staleRemoteBranches);
+                    StaleRemoteBranchCount: staleRemoteBranches,
+                    RepoHygieneGeneratedAtUtc: now);
                 swarmBus = busTask.Result;
                 multiWorkspace = await _multiWorkspaceProvider
                     .GetMultiWorkspaceAsync(options, paths, swarmBus, cancellationToken)
@@ -221,9 +240,8 @@ public sealed partial class DashboardSnapshotService
                 SwarmBus: swarmBus,
                 MultiWorkspace: multiWorkspace);
 
-            var currentOptions = _optionsMonitor.CurrentValue;
+            var (currentOptions, currentPaths) = CaptureOptionsAndPaths();
             var currentStamp = ResolvedPathsOptionsStamp.Capture(currentOptions);
-            var currentPaths = _pathsProvider.GetResolvedPaths();
             var currentWorkspaceKey = GetCurrentHealthWorkspaceKey(currentOptions, currentPaths);
             if (string.Equals(currentWorkspaceKey, workspaceKey, StringComparison.OrdinalIgnoreCase))
             {
@@ -238,7 +256,7 @@ public sealed partial class DashboardSnapshotService
             _localLock.Release();
         }
 
-        return snapshot;
+        return (snapshot, pipelineExpiresAt, defaultPipelineGen, pipelineCacheKey);
     }
 
     private static ActiveAgentsSummary ComputeActiveAgentsSummary(IReadOnlyList<MonitorInfo> monitors)
@@ -271,22 +289,37 @@ public sealed partial class DashboardSnapshotService
 
             string status;
             string? notice;
-            if (actualCount == 0)
-            {
-                status = "inactive";
-                notice = targetCount > 1
-                    ? "No standing Root Head sessions detected."
-                    : "No standing monitor session detected.";
-            }
-            else if (actualCount <= targetCount)
-            {
-                status = "ok";
-                notice = null;
-            }
-            else
+            if (actualCount > targetCount)
             {
                 status = "warning";
                 notice = $"{actualCount} active sessions found (target: {targetCount}) — archive extra sessions.";
+            }
+            else if (actualCount == 0)
+            {
+                if (toolMonitors.Any(m => m.State == "rate_limited"))
+                {
+                    status = "ok";
+                    notice = "Paused (Quota)";
+                }
+                else if (toolMonitors.Any(m => m.State is "idle" or "standby"))
+                {
+                    status = "ok";
+                    notice = "Sessionless on-demand";
+                }
+                else
+                {
+                    status = "inactive";
+                    notice = targetCount > 1
+                        ? "No standing Root Head sessions detected."
+                        : "No standing monitor session detected.";
+                }
+            }
+            else
+            {
+                status = "ok";
+                notice = toolMonitors.Any(m => m.State == "rate_limited")
+                    ? "Paused (Quota)"
+                    : null;
             }
 
             results.Add(new ToolSessionHygiene(
@@ -327,7 +360,9 @@ public sealed partial class DashboardSnapshotService
         var warnings = 0;
 
         warnings += monitors.Monitors.Count(m => m.State == "rate_limited");
-        warnings += hygiene.Sessions.Count(s => s.Status == "warning");
+        warnings += hygiene.Sessions
+            .Where(s => s.Status == "warning")
+            .Sum(s => Math.Max(1, s.ActualCount - s.TargetCount));
         warnings += governance.DriftCount + governance.MissingCount;
         warnings += hygiene.StaleWorktreeCount;
         warnings += hygiene.StaleLocalBranchCount + hygiene.StaleRemoteBranchCount;

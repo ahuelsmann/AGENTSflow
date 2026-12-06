@@ -82,14 +82,13 @@ public sealed partial class ClaudeMonitorProvider
 
             if (headless.AllSwarmModels.Count > 0)
             {
-                var fallbackModel = "claude-opus-5-5";
                 var (headlessState, _) = MonitorStateRules.ResolveState(
                     true,
                     null,
                     headless.LatestWriteUtc,
                     now,
                     effectiveThreshold);
-                var headlessDisplayModel = SubAgentModelCatalog.Normalize(headless.LatestModel, fallbackModel).Model;
+                var headlessDisplayModel = SubAgentModelCatalog.Normalize(headless.LatestModel, "Claude Opus 5.5").Model;
                 var headlessNotice = headless.AllSwarmModels.Count == 1
                     ? "Headless Claude CLI session active across swarm."
                     : $"{headless.AllSwarmModels.Count} headless Claude CLI sessions active across swarm.";
@@ -119,7 +118,7 @@ public sealed partial class ClaudeMonitorProvider
                     Profile: Profile,
                     Tool: Tool,
                     State: "idle",
-                    Model: "claude-opus-5-5",
+                    Model: SubAgentModelCatalog.Normalize("claude-opus-5-5", "Claude Opus 5.5").Model,
                     LastActivityUtc: null,
                     RateLimitResetLabel: null,
                     ActiveSessionCount: 0,
@@ -138,8 +137,8 @@ public sealed partial class ClaudeMonitorProvider
             .First();
 
         var transcriptInspection = InspectTranscriptTail(paths.ClaudeHomePath, selected);
-        var model = transcriptInspection.Model;
-        var fallbackClaudeModel = model ?? "claude-opus-5-5";
+        var model = SubAgentModelCatalog.Normalize(transcriptInspection.Model, "Claude Opus 5.5").Model;
+        var fallbackClaudeModel = model;
 
         var busyExtraSessionRecords = sessions
             .Where(s =>
@@ -277,7 +276,7 @@ public sealed partial class ClaudeMonitorProvider
                     Profile: Profile,
                     Tool: Tool,
                     State: "rate_limited",
-                    Model: inspection.Model,
+                    Model: SubAgentModelCatalog.Normalize(inspection.Model, "Claude Opus 5.5").Model,
                     LastActivityUtc: lastActivityUtc,
                     RateLimitResetLabel: activeRateLimitResetLabel,
                     ActiveSessionCount: 0,

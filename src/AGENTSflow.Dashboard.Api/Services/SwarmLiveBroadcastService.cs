@@ -19,7 +19,8 @@ public sealed class SwarmLiveBroadcastService(
     IOptionsMonitor<DashboardOptions> optionsMonitor,
     ILogger<SwarmLiveBroadcastService> logger,
     IResolvedPathsProvider? pathsProvider = null,
-    IHubContext<FlowDeckHub, IFlowDeckClient>? flowDeckHubContext = null) : BackgroundService
+    IHubContext<FlowDeckHub, IFlowDeckClient>? flowDeckHubContext = null,
+    IHostEnvironment? hostEnvironment = null) : BackgroundService
 {
     private static readonly TimeSpan DebounceDelay = TimeSpan.FromMilliseconds(200);
     private static readonly TimeSpan WatcherRetryInterval = TimeSpan.FromSeconds(5);
@@ -138,6 +139,11 @@ public sealed class SwarmLiveBroadcastService(
 
         var lastTickerKey = string.Empty;
         var nextSnapshotCheckUtc = DateTimeOffset.UtcNow.AddSeconds(GetSnapshotIntervalSeconds());
+        Task? warmupTask = null;
+        if (hostEnvironment is null || !hostEnvironment.IsEnvironment("Testing"))
+        {
+            warmupTask = WarmupAllWorkspacesAsync(stoppingToken);
+        }
 
         try
         {
@@ -177,6 +183,18 @@ public sealed class SwarmLiveBroadcastService(
                 stopping = true;
                 watcher?.Dispose();
                 watcher = null;
+            }
+
+            if (warmupTask is not null)
+            {
+                try
+                {
+                    await warmupTask.ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                    // Normal shutdown.
+                }
             }
         }
     }
@@ -348,6 +366,24 @@ public sealed class SwarmLiveBroadcastService(
         {
             logger.LogDebug(ex, "Periodic SignalR snapshot check failed.");
             return previousKey;
+        }
+    }
+
+    private async Task WarmupAllWorkspacesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await snapshotService
+                .GetSnapshotAsync(forceRefresh: false, DashboardSnapshotService.AllWorkspaces, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Normal shutdown.
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "Startup background snapshot warmup failed.");
         }
     }
 

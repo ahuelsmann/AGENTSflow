@@ -29,7 +29,10 @@ export const mobaLightTheme: Theme = {
   colorNeutralBackground1: '#FFFFFF',
   colorNeutralBackground2: '#F3F3F3',
   colorNeutralBackground3: '#EBEBEB',
-  colorNeutralStroke2: '#E1E1E1',
+  colorNeutralForeground2: '#424242',
+  colorNeutralForeground3: '#575757',
+  colorNeutralForeground4: '#5E5E5E',
+  colorNeutralStroke2: '#D1D1D1',
   fontFamilyBase: "'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, sans-serif",
   fontFamilyMonospace: "'Cascadia Code', Consolas, 'Courier New', monospace"
 };

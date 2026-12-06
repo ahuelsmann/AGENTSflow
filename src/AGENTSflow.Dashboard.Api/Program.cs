@@ -155,7 +155,7 @@ api.MapGet("/health/live", (Microsoft.Extensions.Options.IOptionsMonitor<Dashboa
 api.MapGet("/health", async (DashboardSnapshotService service, CancellationToken ct) =>
     Results.Ok(await service.GetHealthAsync(ct)));
 
-api.MapGet("/snapshot", async (DashboardSnapshotService service, bool? refresh, string? workspace, CancellationToken ct) =>
+api.MapGet("/snapshot", async (DashboardSnapshotService service, bool? refresh, string? workspace, HttpResponse response, CancellationToken ct) =>
 {
     try
     {
@@ -164,6 +164,14 @@ api.MapGet("/snapshot", async (DashboardSnapshotService service, bool? refresh, 
     catch (ArgumentException ex) when (ex.ParamName == nameof(workspace))
     {
         return Results.BadRequest(new { error = ex.Message });
+    }
+    catch (WorkspacePipelineContentionException ex)
+    {
+        response.Headers.RetryAfter = "1";
+        return Results.Problem(
+            title: "All Projects pipeline refresh superseded by concurrent refresh",
+            detail: ex.Message,
+            statusCode: StatusCodes.Status503ServiceUnavailable);
     }
 });
 
@@ -223,7 +231,7 @@ api.MapGet("/docs/content", async (
     }
 });
 
-api.MapGet("/pipeline", async (DashboardSnapshotService service, bool? refresh, string? workspace, CancellationToken ct) =>
+api.MapGet("/pipeline", async (DashboardSnapshotService service, bool? refresh, string? workspace, HttpResponse response, CancellationToken ct) =>
 {
     try
     {
@@ -233,9 +241,17 @@ api.MapGet("/pipeline", async (DashboardSnapshotService service, bool? refresh, 
     {
         return Results.BadRequest(new { error = ex.Message });
     }
+    catch (WorkspacePipelineContentionException ex)
+    {
+        response.Headers.RetryAfter = "1";
+        return Results.Problem(
+            title: "All Projects pipeline refresh superseded by concurrent refresh",
+            detail: ex.Message,
+            statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
 });
 
-api.MapGet("/hygiene", async (DashboardSnapshotService service, bool? refresh, string? workspace, CancellationToken ct) =>
+api.MapGet("/hygiene", async (DashboardSnapshotService service, bool? refresh, string? workspace, HttpResponse response, CancellationToken ct) =>
 {
     try
     {
@@ -244,6 +260,14 @@ api.MapGet("/hygiene", async (DashboardSnapshotService service, bool? refresh, s
     catch (ArgumentException ex) when (ex.ParamName == nameof(workspace))
     {
         return Results.BadRequest(new { error = ex.Message });
+    }
+    catch (WorkspacePipelineContentionException ex)
+    {
+        response.Headers.RetryAfter = "1";
+        return Results.Problem(
+            title: "All Projects pipeline refresh superseded by concurrent refresh",
+            detail: ex.Message,
+            statusCode: StatusCodes.Status503ServiceUnavailable);
     }
 });
 

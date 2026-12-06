@@ -174,7 +174,7 @@ describe('AGENTSflow — Live Operations, Monitors & Grid Layout', () => {
     10_000
   );
 
-  it('keeps deactivated <synthetic> and zero-count card-body sub-agent chips in their original identity color with ghosted opacity', async () => {
+  it('keeps deactivated <synthetic> and zero-count card-body sub-agent chips in accessible neutral tokens without 0.48 opacity', async () => {
     const snap = createSnapshotFixture();
     snap.monitors.monitors[0].model = '<synthetic>';
     snap.monitors.monitors[0].state = 'rate_limited';
@@ -187,7 +187,7 @@ describe('AGENTSflow — Live Operations, Monitors & Grid Layout', () => {
     const monitorSection = screen.getByRole('region', { name: 'Live Monitor Status' });
     const claudeSubs = within(monitorSection).getByLabelText('Sub-agents for Claude Opus 5.5');
     const zeroChip = within(claudeSubs).getByText('Opus 5.5:').parentElement as HTMLElement;
-    expect(zeroChip.style.opacity).toBe('0.48');
+    expect(zeroChip.style.opacity).not.toBe('0.48');
     expect(zeroChip.style.color).not.toBe('');
 
     expect(within(monitorSection).queryByText('<synthetic>')).not.toBeInTheDocument();
@@ -208,7 +208,7 @@ describe('AGENTSflow — Live Operations, Monitors & Grid Layout', () => {
     expect(scrollToSpy).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }));
   });
 
-  it('renders per-card body sub-agent counts by model with ghosted zero-count identity chips when summary is omitted', async () => {
+  it('renders per-card body sub-agent counts by model with accessible neutral zero-count chips when summary is omitted', async () => {
     const snap = createSnapshotFixture();
     snap.monitors.summary = null;
     snap.monitors.monitors[1].activeSubAgentsByModel = { 'gpt-6.2-sol': 1 };
@@ -224,23 +224,23 @@ describe('AGENTSflow — Live Operations, Monitors & Grid Layout', () => {
 
     const monitorSection = screen.getByRole('region', { name: 'Live Monitor Status' });
     const codexSubs = within(monitorSection).getByLabelText('Sub-agents for GPT-6.2 Sol');
-    expect(within(codexSubs).getByText('GPT-6.2 Sol:').parentElement?.style.opacity).toBe('1');
+    expect(within(codexSubs).getByText('GPT-6.2 Sol:').parentElement?.style.color).not.toBe('');
 
     const geminiSubs = within(monitorSection).getByLabelText(
       'Sub-agents for Gemini 4 Carbon'
     );
     const hydrogenChip = within(geminiSubs).getByText('Hydrogen:').parentElement as HTMLElement;
-    expect(hydrogenChip.style.opacity).toBe('1');
+    expect(hydrogenChip.style.color).not.toBe('');
     expect(hydrogenChip).toHaveTextContent('2');
-    expect(within(geminiSubs).getByText('GPT-OSS 120B:').parentElement?.style.opacity).toBe('1');
+    expect(within(geminiSubs).getByText('GPT-OSS 120B:').parentElement?.style.color).not.toBe('');
 
     const carbonChip = within(geminiSubs).getByText('Carbon:').parentElement as HTMLElement;
-    expect(carbonChip.style.opacity).toBe('0.48');
+    expect(carbonChip.style.opacity).not.toBe('0.48');
     expect(carbonChip.style.color).not.toBe('');
 
     const opusSubs = within(monitorSection).getByLabelText('Sub-agents for Claude Opus 5.5 (Fallback)');
-    expect(within(opusSubs).getByText('Opus 5.5:').parentElement?.style.opacity).toBe('1');
-    expect(within(opusSubs).getByText('Sonnet 5.5:').parentElement?.style.opacity).toBe('0.48');
+    expect(within(opusSubs).getByText('Opus 5.5:').parentElement?.style.color).not.toBe('');
+    expect(within(opusSubs).getByText('Sonnet 5.5:').parentElement?.style.opacity).not.toBe('0.48');
   });
 
   it('renders a 2x3 monitor grid (6 slots), persists free arrangement in cookie, and restores it on reload', async () => {

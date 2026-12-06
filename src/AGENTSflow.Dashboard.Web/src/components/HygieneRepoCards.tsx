@@ -17,10 +17,10 @@ import {
   Folder16Regular,
   Warning16Regular
 } from '@fluentui/react-icons';
-import type { HygieneResponse } from '../types/dashboard';
+import type { HygieneResponse, WorkspaceOptionInfo } from '../types/dashboard';
 import { GlossaryTooltip } from './GlossaryTooltip';
 import { ContextChip } from './shared/ContextChip';
-import type { ProjectScopeInfo } from './shared/projectScope';
+import { PROJECT_SCOPE_OPTIONS, type ProjectScopeInfo } from './shared/projectScope';
 
 export interface HygieneCardStyles {
   card: string;
@@ -41,6 +41,7 @@ export interface HygieneCardStyles {
 interface HygieneRepoCardsProps {
   hygiene: HygieneResponse;
   scope?: ProjectScopeInfo;
+  availableWorkspaces?: readonly WorkspaceOptionInfo[] | null;
   styles: HygieneCardStyles;
 }
 
@@ -49,7 +50,18 @@ const MAX_COLLAPSED_STALE_BRANCHES = 4;
 const SAFE_PRUNE_COMMAND =
   'pwsh -NoProfile -File ./scripts/Invoke-RepoHygiene.ps1';
 
-export function HygieneRepoCards({ hygiene, scope, styles }: HygieneRepoCardsProps) {
+function formatWorkspaceNamesList(availableWorkspaces?: readonly WorkspaceOptionInfo[] | null): string {
+  const names =
+    availableWorkspaces && availableWorkspaces.length > 0
+      ? availableWorkspaces.map((w) => w.displayName)
+      : PROJECT_SCOPE_OPTIONS.filter((o) => o.id !== 'all').map((o) => o.label);
+  if (names.length === 0) return 'all configured projects';
+  if (names.length === 1) return names[0];
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`;
+}
+
+export function HygieneRepoCards({ hygiene, scope, availableWorkspaces, styles }: HygieneRepoCardsProps) {
   const scopeText = scope?.label ?? 'MOBAflow';
   const worktreesLabel = `Git Worktrees ${scopeText}`;
   const branchesLabel = scope
@@ -58,7 +70,7 @@ export function HygieneRepoCards({ hygiene, scope, styles }: HygieneRepoCardsPro
   const onlyMainCopy =
     scope && scope.id !== 'all'
       ? `Only main branches present in ${scope.label}.`
-      : 'Only main branches present across MOBAflow, MONEYflow, and AGENTSflow.';
+      : `Only main branches present across ${formatWorkspaceNamesList(availableWorkspaces)}.`;
 
   const [showAllStale, setShowAllStale] = useState(false);
   const [showAllBranches, setShowAllBranches] = useState(false);
@@ -77,6 +89,7 @@ export function HygieneRepoCards({ hygiene, scope, styles }: HygieneRepoCardsPro
     (w) => w.status === 'stale' && Boolean(w.isDirty)
   );
   const otherWorktrees = hygiene.worktrees.filter((w) => w.status !== 'stale');
+  const cleanWorktreeCount = otherWorktrees.filter((w) => !w.isDirty).length;
   const canCollapseStale = staleWorktrees.length > MAX_COLLAPSED_STALE_WORKTREES;
   const visibleStaleWorktrees =
     canCollapseStale && !showAllStale
@@ -118,15 +131,22 @@ export function HygieneRepoCards({ hygiene, scope, styles }: HygieneRepoCardsPro
             <GlossaryTooltip term="Worktree" iconOnly />
           </div>
 
-          {hygiene.staleWorktreeCount > 0 ? (
-            <Badge appearance="tint" color="warning" shape="rounded" icon={<Warning16Regular />}>
-              <span className="tabular">{hygiene.staleWorktreeCount} Stale</span>
-            </Badge>
-          ) : (
-            <Badge appearance="tint" color="success" shape="rounded">
-              <span className="tabular">{hygiene.worktrees.length} Clean</span>
-            </Badge>
-          )}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            {hygiene.staleWorktreeCount > 0 ? (
+              <Badge appearance="tint" color="warning" shape="rounded" icon={<Warning16Regular />}>
+                <span className="tabular">{hygiene.staleWorktreeCount} Stale</span>
+              </Badge>
+            ) : (
+              <Badge appearance="tint" color="success" shape="rounded">
+                <span className="tabular">{cleanWorktreeCount} Clean</span>
+              </Badge>
+            )}
+            {dirtyPreservedWorktrees.length > 0 && (
+              <Badge appearance="outline" color="warning" shape="rounded">
+                <span className="tabular">{dirtyPreservedWorktrees.length} Dirty · Preserved</span>
+              </Badge>
+            )}
+          </div>
         </div>
 
         {hygiene.source.status !== 'ok' && hygiene.source.notice && (

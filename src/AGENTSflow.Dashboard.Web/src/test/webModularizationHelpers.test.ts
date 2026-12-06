@@ -216,6 +216,15 @@ describe('Extracted web modularization helpers (#71 Slice 10)', () => {
       extraSessions: 1,
       quotaPauses: 1
     });
+
+    const multiExtraSnap = {
+      ...prev,
+      hygiene: {
+        ...prev.hygiene,
+        sessions: [{ tool: 'Claude', monitorName: 'claude-monitor', targetCount: 1, actualCount: 4, status: 'warning' }]
+      }
+    };
+    expect(computeWarningBreakdown(multiExtraSnap).extraSessions).toBe(3);
     expect(computeWarningBreakdown(null).rulesDrift).toBe(0);
     expect(resolveTheme('light')).toBe('light');
     expect(resolveTheme('dark')).toBe('dark');

@@ -5,7 +5,6 @@ import type { DashboardSnapshot } from '../types/dashboard';
 import { ArchitectureLifecycleAndBoundaryCards } from './ArchitectureBoundaryCards';
 import {
   buildArchitectureDiagramModel,
-  MULTI_PROJECT_POD_CARDS,
   type LifecycleStageId,
   type TopologyNodeId
 } from './architectureDiagramModel';
@@ -134,7 +133,9 @@ export function ArchitectureDiagramsView({
           <h2 className={styles.sectionTitle}>Multi-Project Architecture</h2>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <ContextChip appearance="tint">SwarmBus v2.2</ContextChip>
-            <ContextChip appearance="tint">3 Draggable Project Workspaces</ContextChip>
+            <ContextChip appearance="tint">
+              {model.workspaceCount} Draggable Project {model.workspaceCount === 1 ? 'Workspace' : 'Workspaces'}
+            </ContextChip>
           </div>
         </div>
         <ul
@@ -148,7 +149,7 @@ export function ArchitectureDiagramsView({
             gap: 10
           }}
         >
-          {MULTI_PROJECT_POD_CARDS.map((node) => (
+          {model.multiProjectPodCards.map((node) => (
             <li
               key={node.name}
               style={{

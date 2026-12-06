@@ -35,7 +35,11 @@ export function ArchitectureTopologyCard({
 }: ArchitectureTopologyCardProps) {
   const {
     summary,
-    openPrCount,
+    codeWipCount,
+    codeWipLimit,
+    isCodeWipExceeded,
+    workspaces,
+    workspaceCount,
     participantSeatCount,
     worktreeCount,
     monitorBoxes,
@@ -44,12 +48,13 @@ export function ArchitectureTopologyCard({
   } = model;
   const { warnColors, dangerColors, neutralColors, p4Colors, triadColors } = colors;
   const activeTopoInfo = topologyDetails[selectedTopology];
+  const workspaceNoun = workspaceCount === 1 ? 'Workspace' : 'Workspaces';
 
   return (
     <Card className={styles.card} appearance="filled">
       <div className={styles.cardHeader}>
         <h2 className={styles.sectionTitle}>
-          1. Core Council: 4 Sessionless Lead Agents → Parallel/Sequential Sub-Tasks (3 Families) → 3 Project Workspaces
+          1. Core Council: 4 Sessionless Lead Agents → Parallel/Sequential Sub-Tasks (3 Families) → {workspaceCount} Project {workspaceNoun}
         </h2>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <ContextChip appearance="tint">
@@ -70,7 +75,7 @@ export function ArchitectureTopologyCard({
           width="100%"
           style={{ minWidth: 760, maxWidth: '100%', height: 'auto', display: 'block' }}
           role="group"
-          aria-label="Interactive Swarm Topology Diagram connecting Maintainer, Core Council, 4 Sessionless Lead Agents, Parallel and Sequential Sub-Tasks across 3 model families, and 3 Project Workspaces"
+          aria-label={`Interactive Swarm Topology Diagram connecting Maintainer, Core Council, 4 Sessionless Lead Agents, Parallel and Sequential Sub-Tasks across 3 model families, and ${workspaceCount} Project ${workspaceNoun}`}
         >
           <defs>
             <clipPath id="topo-clip-triad">
@@ -179,19 +184,19 @@ export function ArchitectureTopologyCard({
               width="116"
               height="20"
               rx="10"
-              fill={openPrCount > 3 ? dangerColors.bg : triadColors.bg}
-              stroke={openPrCount > 3 ? dangerColors.border : triadColors.border}
+              fill={isCodeWipExceeded ? dangerColors.bg : triadColors.bg}
+              stroke={isCodeWipExceeded ? dangerColors.border : triadColors.border}
               strokeWidth="1"
             />
             <text
               x="866"
               y="86"
               textAnchor="middle"
-              fill={openPrCount > 3 ? dangerColors.fg : triadColors.fg}
+              fill={isCodeWipExceeded ? dangerColors.fg : triadColors.fg}
               fontSize="11.5"
               fontWeight="600"
             >
-              Code WIP {openPrCount}/3
+              Code WIP {codeWipCount}/{codeWipLimit}
             </text>
           </g>
 
@@ -238,18 +243,25 @@ export function ArchitectureTopologyCard({
                   {stateLabelShort(box.monitor?.state ?? 'offline')}
                 </text>
 
-                <g opacity={subCount > 0 ? 1 : 0.48}>
+                <g>
                   <rect
                     x={box.x + 128}
                     y="163"
                     width="120"
                     height="20"
                     rx="10"
-                    fill={box.identityColors.bg}
-                    stroke={box.identityColors.border}
+                    fill={subCount > 0 ? box.identityColors.bg : neutralColors.bg}
+                    stroke={subCount > 0 ? box.identityColors.border : neutralColors.border}
                     strokeWidth="1"
                   />
-                  <text x={box.x + 188} y="177" textAnchor="middle" fill={box.identityColors.fg} fontSize="11" fontWeight="600">
+                  <text
+                    x={box.x + 188}
+                    y="177"
+                    textAnchor="middle"
+                    fill={subCount > 0 ? box.identityColors.fg : neutralColors.fg}
+                    fontSize="11"
+                    fontWeight="600"
+                  >
                     Sub-agents: {subCount}
                   </text>
                 </g>
@@ -350,10 +362,21 @@ export function ArchitectureTopologyCard({
               strokeWidth={selectedTopology === 'delivery' ? 2 : 1}
             />
             <text x="580" y="295" textAnchor="middle" fill={tokens.colorNeutralForeground1} fontSize="12" fontWeight="600">
-              Live Source of Truth: MOBAflow #1 · MONEYflow #4 · AGENTSflow #5 ({worktreeCount} Worktrees) · GitHub Project Kanban
+              Live Source of Truth: {workspaceCount} Project {workspaceNoun} ({worktreeCount} Worktrees) · GitHub Project Kanban
             </text>
           </g>
         </svg>
+      </div>
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+        <Text size={200} style={{ color: tokens.colorNeutralForeground2 }}>
+          Configured Workspaces:
+        </Text>
+        {workspaces.map((ws) => (
+          <ContextChip key={ws.id} appearance="tint" size="small">
+            {ws.boardSuffix ? `${ws.displayName} ${ws.boardSuffix}` : ws.displayName}
+          </ContextChip>
+        ))}
       </div>
 
       <div

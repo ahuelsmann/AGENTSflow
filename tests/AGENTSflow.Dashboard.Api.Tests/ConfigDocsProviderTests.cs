@@ -228,4 +228,31 @@ public sealed class ConfigDocsProviderTests
         Assert.Equal("AGENTSflow", agentsCatalog.Repository);
         Assert.DoesNotContain("ahuelsmann", agentsCatalog.Repository, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public async Task GetCatalogAndContent_DisambiguatesSkillsWithFolderPrefix()
+    {
+        using var fx = new TempDashboardFixture();
+        var skillOneDir = Path.Combine(fx.AgentsFlowPath, "skills", "alpha-skill");
+        var skillTwoDir = Path.Combine(fx.AgentsFlowPath, "skills", "beta-skill");
+        Directory.CreateDirectory(skillOneDir);
+        Directory.CreateDirectory(skillTwoDir);
+        await File.WriteAllTextAsync(Path.Combine(skillOneDir, "SKILL.md"), "# Alpha Skill\n");
+        await File.WriteAllTextAsync(Path.Combine(skillTwoDir, "SKILL.md"), "# Beta Skill\n");
+
+        var paths = new ResolvedDashboardPaths(
+            fx.AgentsFlowPath, fx.MobaFlowPath, fx.ClaudeHomePath, fx.CodexHomePath,
+            fx.AntigravityHomePath, fx.GeminiConfigPath, string.Empty);
+
+        var provider = new ConfigDocsProvider();
+        var catalog = await provider.GetCatalogAsync(paths, "agentsflow", CancellationToken.None);
+
+        var skills = catalog.Files.Where(f => f.Group == "Skills").ToList();
+        Assert.Equal(2, skills.Count);
+        Assert.Equal(["alpha-skill/SKILL.md", "beta-skill/SKILL.md"], skills.Select(s => s.FileName).ToArray());
+
+        var content = await provider.GetDocumentContentAsync(paths, "agentsflow", "skills/beta-skill/SKILL.md", CancellationToken.None);
+        Assert.NotNull(content);
+        Assert.Equal("beta-skill/SKILL.md", content.FileName);
+    }
 }

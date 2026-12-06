@@ -158,9 +158,12 @@ public sealed class CachedResolvedPathsProvider : IResolvedPathsProvider, IDispo
         _changeSubscription = _optionsMonitor.OnChange((_, _) => Invalidate());
     }
 
-    public ResolvedDashboardPaths GetResolvedPaths()
+    public ResolvedDashboardPaths GetResolvedPaths() =>
+        GetResolvedPaths(_optionsMonitor.CurrentValue);
+
+    internal ResolvedDashboardPaths GetResolvedPaths(DashboardOptions options)
     {
-        var options = _optionsMonitor.CurrentValue;
+        ArgumentNullException.ThrowIfNull(options);
         var stamp = ResolvedPathsOptionsStamp.Capture(options);
         var observedGeneration = Volatile.Read(ref _generation);
         var now = _timeProvider.GetUtcNow();

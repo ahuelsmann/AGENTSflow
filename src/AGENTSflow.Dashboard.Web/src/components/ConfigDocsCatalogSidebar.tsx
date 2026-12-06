@@ -74,6 +74,7 @@ export interface ConfigDocsCatalogSidebarProps {
   catalog: ConfigDocsCatalogResponse | null;
   loadingCatalog: boolean;
   catalogError: string | null;
+  onRetryCatalog?: () => void;
   filterText: string;
   onFilterTextChange: (value: string) => void;
   groupedFiles: [string, ConfigDocItem[]][];
@@ -87,6 +88,7 @@ export function ConfigDocsCatalogSidebar({
   catalog,
   loadingCatalog,
   catalogError,
+  onRetryCatalog,
   filterText,
   onFilterTextChange,
   groupedFiles,
@@ -122,7 +124,16 @@ export function ConfigDocsCatalogSidebar({
       {loadingCatalog && <Spinner size="small" label="Loading catalog…" />}
       {catalogError && (
         <MessageBar intent="error">
-          <MessageBarBody>{catalogError}</MessageBarBody>
+          <MessageBarBody>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+              <span>{catalogError}</span>
+              {onRetryCatalog && (
+                <Button size="small" appearance="subtle" onClick={onRetryCatalog}>
+                  Retry
+                </Button>
+              )}
+            </div>
+          </MessageBarBody>
         </MessageBar>
       )}
       {catalog && catalog.source.status !== 'ok' && catalog.source.notice && (

@@ -119,7 +119,7 @@ const useStyles = makeStyles({
   },
   sparklineCaption: {
     fontSize: tokens.fontSizeBase200,
-    color: tokens.colorNeutralForeground3,
+    color: tokens.colorNeutralForeground2,
     whiteSpace: 'nowrap'
   },
   handoffsRow: {
@@ -165,7 +165,7 @@ const useStyles = makeStyles({
   },
   emptyText: {
     fontSize: tokens.fontSizeBase200,
-    color: tokens.colorNeutralForeground3
+    color: tokens.colorNeutralForeground2
   }
 });
 

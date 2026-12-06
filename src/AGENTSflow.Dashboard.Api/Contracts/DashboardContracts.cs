@@ -444,4 +444,5 @@ public sealed record HygieneResponse(
     SourceHealth Source,
     IReadOnlyList<BranchHygieneInfo>? Branches = null,
     int StaleLocalBranchCount = 0,
-    int StaleRemoteBranchCount = 0);
+    int StaleRemoteBranchCount = 0,
+    DateTimeOffset? RepoHygieneGeneratedAtUtc = null);

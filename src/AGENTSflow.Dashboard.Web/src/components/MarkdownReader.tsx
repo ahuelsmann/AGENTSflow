@@ -211,6 +211,23 @@ function isSeparatorRow(line: string): boolean {
   return cells.length > 0 && cells.every((c) => /^:?-{2,}:?$/.test(c));
 }
 
+function isListContinuationLine(lines: string[], index: number): boolean {
+  const trimmed = lines[index].trim();
+  if (!trimmed) return false;
+  if (
+    trimmed.startsWith('```') ||
+    /^#{1,4}\s+/.test(trimmed) ||
+    /^[-*]\s+/.test(trimmed) ||
+    /^\d+\.\s+/.test(trimmed) ||
+    trimmed.startsWith('>') ||
+    /^(-{3,}|\*{3,})$/.test(trimmed) ||
+    (trimmed.startsWith('|') && index + 1 < lines.length && isSeparatorRow(lines[index + 1].trim()))
+  ) {
+    return false;
+  }
+  return true;
+}
+
 export function MarkdownReader({ content }: MarkdownReaderProps) {
   const styles = useStyles();
   const { meta, body } = splitFrontmatter(content);
@@ -329,12 +346,20 @@ export function MarkdownReader({ content }: MarkdownReaderProps) {
       continue;
     }
 
-    // Unordered list
+    // Unordered list (joins hard-wrapped continuation lines into the preceding bullet item)
     if (/^[-*]\s+/.test(trimmed)) {
       const items: string[] = [];
-      while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
-        items.push(lines[i].trim().replace(/^[-*]\s+/, ''));
-        i++;
+      while (i < lines.length) {
+        const curTrimmed = lines[i].trim();
+        if (/^[-*]\s+/.test(curTrimmed)) {
+          items.push(curTrimmed.replace(/^[-*]\s+/, ''));
+          i++;
+        } else if (items.length > 0 && isListContinuationLine(lines, i)) {
+          items[items.length - 1] = `${items[items.length - 1]} ${curTrimmed}`;
+          i++;
+        } else {
+          break;
+        }
       }
       blocks.push(
         <ul key={`ul-${keyCounter++}`} className={styles.list}>
@@ -346,12 +371,20 @@ export function MarkdownReader({ content }: MarkdownReaderProps) {
       continue;
     }
 
-    // Ordered list
+    // Ordered list (joins hard-wrapped continuation lines into the preceding numbered item)
     if (/^\d+\.\s+/.test(trimmed)) {
       const items: string[] = [];
-      while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
-        items.push(lines[i].trim().replace(/^\d+\.\s+/, ''));
-        i++;
+      while (i < lines.length) {
+        const curTrimmed = lines[i].trim();
+        if (/^\d+\.\s+/.test(curTrimmed)) {
+          items.push(curTrimmed.replace(/^\d+\.\s+/, ''));
+          i++;
+        } else if (items.length > 0 && isListContinuationLine(lines, i)) {
+          items[items.length - 1] = `${items[items.length - 1]} ${curTrimmed}`;
+          i++;
+        } else {
+          break;
+        }
       }
       blocks.push(
         <ol key={`ol-${keyCounter++}`} className={styles.list}>

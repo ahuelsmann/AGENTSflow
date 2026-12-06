@@ -161,13 +161,13 @@ export function ArchitectureLifecycleAndBoundaryCards({
           </div>
 
           <svg
-            viewBox="0 0 430 175"
+            viewBox="0 0 480 175"
             width="100%"
             style={{ height: 'auto', display: 'block' }}
             role="img"
             aria-label="2-Axis Color Architecture separating AI Identity from Semantic Status"
           >
-            <rect x="6" y="8" width="202" height="158" rx="8" fill={tokens.colorNeutralBackground2} stroke={tokens.colorNeutralStroke2} />
+            <rect x="6" y="8" width="210" height="158" rx="8" fill={tokens.colorNeutralBackground2} stroke={tokens.colorNeutralStroke2} />
             <text x="18" y="28" fill={tokens.colorNeutralForeground1} fontSize="12" fontWeight="700">
               Axis 1 · AI Identity (WHO)
             </text>
@@ -186,8 +186,8 @@ export function ArchitectureLifecycleAndBoundaryCards({
               </g>
             ))}
 
-            <rect x="220" y="8" width="204" height="158" rx="8" fill={tokens.colorNeutralBackground2} stroke={tokens.colorNeutralStroke2} />
-            <text x="232" y="28" fill={tokens.colorNeutralForeground1} fontSize="12" fontWeight="700">
+            <rect x="226" y="8" width="248" height="158" rx="8" fill={tokens.colorNeutralBackground2} stroke={tokens.colorNeutralStroke2} />
+            <text x="238" y="28" fill={tokens.colorNeutralForeground1} fontSize="12" fontWeight="700">
               Axis 2 · Status (STATE)
             </text>
             {[
@@ -197,15 +197,15 @@ export function ArchitectureLifecycleAndBoundaryCards({
               { y: 114, label: 'Neutral · Chrome / Idle / Info', c: neutralColors }
             ].map((row) => (
               <g key={row.label}>
-                <rect x="232" y={row.y} width="12" height="12" rx="3" fill={row.c.solid} />
-                <text x="250" y={row.y + 10} fill={row.c.fg} fontSize="11" fontWeight="600">
+                <rect x="238" y={row.y} width="12" height="12" rx="3" fill={row.c.solid} />
+                <text x="256" y={row.y + 10} fill={row.c.fg} fontSize="11" fontWeight="600">
                   {row.label}
                 </text>
               </g>
             ))}
-            <line x1="232" y1="132" x2="412" y2="132" stroke={tokens.colorNeutralStroke2} />
-            <text x="232" y="150" fill={tokens.colorBrandForeground1} fontSize="11" fontWeight="700">
-              Interaction Blue: Tabs, Links &amp; Focus Only
+            <line x1="238" y1="132" x2="462" y2="132" stroke={tokens.colorNeutralStroke2} />
+            <text x="238" y="150" fill={tokens.colorBrandForeground1} fontSize="10.5" fontWeight="700">
+              Interaction Blue: Tabs, Links &amp; Focus Chrome
             </text>
           </svg>
         </Card>

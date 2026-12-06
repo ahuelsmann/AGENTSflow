@@ -45,7 +45,7 @@ public sealed class MonitorProvidersTests
         var monitor = await provider.GetMonitorAsync(paths, CancellationToken.None);
 
         Assert.Equal("rate_limited", monitor.State);
-        Assert.Equal("claude-opus-5-5", monitor.Model);
+        Assert.Equal("Claude Opus 5.5", monitor.Model);
         Assert.Equal("12am (Europe/Berlin)", monitor.RateLimitResetLabel);
         Assert.Equal(1, monitor.ActiveSessionCount);
         Assert.DoesNotContain(secretPrompt, monitor.Source.Notice ?? string.Empty);
@@ -1037,7 +1037,7 @@ public sealed class MonitorProvidersTests
 
         var claude = await new ClaudeMonitorProvider().GetMonitorAsync(paths, CancellationToken.None);
         Assert.Equal("idle", claude.State);
-        Assert.Equal("claude-opus-5-5", claude.Model);
+        Assert.Equal("Claude Opus 5.5", claude.Model);
         Assert.Equal("ok", claude.Source.Status);
         Assert.Equal("Sessionless on-demand ready.", claude.Source.Notice);
         Assert.Equal("Chief Operating Officer & Synthesis", claude.Role);

@@ -10,43 +10,17 @@ import {
   Warning16Regular
 } from '@fluentui/react-icons';
 import { getStatusStyles } from '../theme/mobaFluentTheme';
-import type {
-  LinkedIssueInfo,
-  LinkedPullRequestRef,
-  TaskParticipantInfo
-} from '../types/dashboard';
+import type { LinkedIssueInfo, LinkedPullRequestRef } from '../types/dashboard';
 import { GlossaryTooltip } from './GlossaryTooltip';
+import {
+  isSafeHttpUrl,
+  normalizeIssueParticipants,
+  sanitizeKanbanWriterText
+} from './kanbanTextHelpers';
 import type { PipelineCardStyles } from './pipelineCardStyles';
 import { StatusBadge } from './shared/StatusBadge';
 
-export function isSafeHttpUrl(url?: string | null): boolean {
-  if (!url) {
-    return false;
-  }
-
-  return /^https?:\/\//i.test(url.trim());
-}
-
-export function sanitizeKanbanWriterText(raw: string): string {
-  return raw
-    .replace(/Gemini 4 Argon/gi, 'Gemini 4 Carbon')
-    .replace(/Orchestrator\s*\(Neon\)/gi, 'Gemini 4 Carbon')
-    .replace(/Claude Fable 5\.2/gi, 'Claude Sonnet 5.5');
-}
-
-export function normalizeIssueParticipants(
-  participants: TaskParticipantInfo[]
-): TaskParticipantInfo[] {
-  return participants.map((participant) => {
-    if (
-      participant.evidenceSource?.startsWith('Kanban') &&
-      /^gemini 4 argon$/i.test(participant.model ?? '')
-    ) {
-      return { ...participant, model: 'Gemini 4 Carbon' };
-    }
-    return participant;
-  });
-}
+export { isSafeHttpUrl, normalizeIssueParticipants, sanitizeKanbanWriterText };
 
 export function LockedAreasRow({
   lockedAreas,

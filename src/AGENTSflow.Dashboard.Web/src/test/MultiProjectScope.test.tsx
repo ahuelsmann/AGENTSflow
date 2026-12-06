@@ -152,8 +152,9 @@ describe('App workspace scope wiring', () => {
     await user.click(within(screen.getByRole('group', { name: 'Project scope' })).getByRole('button', { name: 'MONEYflow' }));
 
     await waitFor(() =>
-      expect(fetchMock.mock.calls.some((c) => c[0] === '/api/snapshot?refresh=true&workspace=moneyflow')).toBe(true)
+      expect(fetchMock.mock.calls.some((c) => c[0] === '/api/snapshot?workspace=moneyflow')).toBe(true)
     );
+    expect(fetchMock.mock.calls.some((c) => c[0] === '/api/snapshot?refresh=true&workspace=moneyflow')).toBe(false);
     expect(window.localStorage.getItem('agentsflow-workspace')).toBe('moneyflow');
   });
 
@@ -362,7 +363,7 @@ describe('HygieneAndSyncPanel multi-project presentation', () => {
       </FluentProvider>
     );
     expect(
-      screen.getByText('Only main branches present across MOBAflow, MONEYflow, and AGENTSflow.')
+      screen.getByText('Only main branches present across MOBAflow, MONEYflow, AGENTSflow, and Civitas.')
     ).toBeInTheDocument();
   });
 });
@@ -439,16 +440,170 @@ describe('Pod focus and glossary copy', () => {
     expect(onSelect).toHaveBeenCalledWith('mobaflow');
   });
 
-  it('documents per-project WIP limits in the glossary', () => {
+  it('documents WIP counting rules in the glossary without hardcoding stale project limits', () => {
     renderThemed(
       <GlossaryTooltip term="WIP">
         <span>WIP</span>
       </GlossaryTooltip>
     );
     const label = screen.getByText('WIP').parentElement!.getAttribute('aria-label')!;
-    expect(label).toContain('MOBAflow: 3');
-    expect(label).toContain('MONEYflow: 3');
-    expect(label).toContain('AGENTSflow: 2');
+    expect(label).toContain('Class H/M');
+    expect(label).toContain('Class L');
+    expect(label).toContain('configured limit');
+  });
+});
+
+describe('Scope switching and SignalR push preservation (B-01 / B-02)', () => {
+  it('switches card titles & repository scope when selecting MONEYflow and preserves them across default SignalR pushes', async () => {
+    const user = userEvent.setup();
+
+    const { createSnapshotFixture, resetAppTestEnvironment } = await import('./fixtures/appTestFixtures');
+    const base = createSnapshotFixture();
+    const allSnap = {
+      ...base,
+      selectedWorkspaceId: 'all',
+      availableWorkspaces: [
+        { id: 'mobaflow', displayName: 'MOBAflow', repository: 'ahuelsmann/MOBAflow', projectBoardUrl: 'https://github.com/users/ahuelsmann/projects/1', codeWipLimit: 3 },
+        { id: 'moneyflow', displayName: 'MONEYflow', repository: 'ahuelsmann/MONEYflow', projectBoardUrl: 'https://github.com/users/ahuelsmann/projects/4', codeWipLimit: 3 },
+        { id: 'agentsflow', displayName: 'AGENTSflow', repository: 'ahuelsmann/AGENTSflow', projectBoardUrl: 'https://github.com/users/ahuelsmann/projects/5', codeWipLimit: 2 },
+        { id: 'civitas', displayName: 'Civitas', repository: 'ahuelsmann/Civitas', projectBoardUrl: 'https://github.com/users/ahuelsmann/projects/6', codeWipLimit: 3 }
+      ],
+      pipeline: { ...base.pipeline, repository: 'all' }
+    };
+    const moneySnap = {
+      ...allSnap,
+      selectedWorkspaceId: 'moneyflow',
+      overallStatus: 'healthy',
+      warningCount: 0,
+      monitors: {
+        ...allSnap.monitors,
+        monitors: allSnap.monitors.monitors.map((m) => ({ ...m, state: 'standby' as const }))
+      },
+      governance: { ...allSnap.governance, driftCount: 0, missingCount: 0 },
+      pipeline: { ...base.pipeline, repository: 'ahuelsmann/MONEYflow', pullRequests: [], recentlyMerged: [], activeIssues: [] },
+      hygiene: {
+        ...base.hygiene,
+        sessions: [{ tool: 'Claude Code', monitorName: 'Claude Opus 5.5', targetCount: 1, actualCount: 0, status: 'ok', notice: 'Paused (Quota)' }],
+        worktrees: [],
+        staleWorktreeCount: 0,
+        branches: [],
+        staleLocalBranchCount: 0,
+        staleRemoteBranchCount: 0
+      }
+    };
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+        const url = typeof input === 'string' ? input : input.toString();
+        if (url.includes('workspace=moneyflow')) {
+          return { ok: true, json: async () => moneySnap };
+        }
+        return { ok: true, json: async () => allSnap };
+      })
+    );
+
+    const { mergeIfFresher, computeOverallStatusFromSnapshot } = await import('../hooks/useDashboardSnapshot');
+    const signalRPush = { ...allSnap, selectedWorkspaceId: 'mobaflow', warningCount: 99, overallStatus: 'warnings' };
+    const mergedAfterPush = mergeIfFresher(moneySnap, signalRPush, false);
+    const expectedWarnings =
+      allSnap.governance.driftCount +
+      allSnap.governance.missingCount +
+      allSnap.hygiene.sessions.filter((s) => s.status === 'warning').length +
+      allSnap.monitors.monitors.filter((m) => m.state === 'rate_limited').length;
+    expect(mergedAfterPush.selectedWorkspaceId).toBe('moneyflow');
+    expect(mergedAfterPush.pipeline.repository).toBe('ahuelsmann/MONEYflow');
+    expect(mergedAfterPush.warningCount).toBe(expectedWarnings);
+    expect(computeOverallStatusFromSnapshot(mergedAfterPush).warningCount).toBe(expectedWarnings);
+
+    render(<App />);
+    await screen.findByText('Scope: All Projects');
+
+    await user.click(within(screen.getByRole('group', { name: 'Project scope' })).getByRole('button', { name: 'MONEYflow' }));
+    expect(await screen.findByText('Repository: ahuelsmann/MONEYflow')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: /^Hygiene/i }));
+    expect(await screen.findByRole('heading', { name: 'Git Worktrees · MONEYflow' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Branch Hygiene · MONEYflow' })).toBeInTheDocument();
+
+    resetAppTestEnvironment();
+  });
+
+  it('drops superseded A->B->A responses and preserves active scope across mounted SignalR SnapshotUpdated pushes', async () => {
+    const user = userEvent.setup();
+    const { act } = await import('@testing-library/react');
+    const swarmHubClient = await import('../api/swarmHubClient');
+    const { createSnapshotFixture, resetAppTestEnvironment } = await import('./fixtures/appTestFixtures');
+
+    let capturedHandlers: import('../api/swarmHubClient').SwarmHubSubscriptionHandlers | null = null;
+    const hubSpy = vi.spyOn(swarmHubClient, 'subscribeSwarmHub').mockImplementation((handlers) => {
+      capturedHandlers = handlers;
+      handlers.onStateChange?.('live');
+      return () => {};
+    });
+
+    const base = createSnapshotFixture();
+    const makeScoped = (id: string, repo: string, prNum: number) => ({
+      ...base,
+      selectedWorkspaceId: id,
+      overallStatus: 'healthy',
+      warningCount: 0,
+      monitors: { ...base.monitors, monitors: base.monitors.monitors.map((m) => ({ ...m, state: 'standby' as const })) },
+      governance: { ...base.governance, driftCount: 0, missingCount: 0 },
+      pipeline: { ...base.pipeline, repository: repo, pullRequests: [pr(id, repo.split('/')[1] ?? id, prNum)], recentlyMerged: [], activeIssues: [] },
+      hygiene: { ...base.hygiene, sessions: [], worktrees: [], staleWorktreeCount: 0, branches: [], staleLocalBranchCount: 0, staleRemoteBranchCount: 0 }
+    });
+
+    let resolveDelayedMoney: ((value: unknown) => void) | null = null;
+    let moneyCallCount = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+        const url = typeof input === 'string' ? input : input.toString();
+        if (url.includes('workspace=moneyflow')) {
+          moneyCallCount += 1;
+          if (moneyCallCount === 1) {
+            return new Promise((resolve) => {
+              resolveDelayedMoney = resolve;
+            });
+          }
+          return { ok: true, json: async () => makeScoped('moneyflow', 'ahuelsmann/MONEYflow', 222) };
+        }
+        if (url.includes('workspace=agentsflow')) {
+          return { ok: true, json: async () => makeScoped('agentsflow', 'ahuelsmann/AGENTSflow', 333) };
+        }
+        return { ok: true, json: async () => makeScoped('all', 'all', 111) };
+      })
+    );
+
+    try {
+      render(<App />);
+      await screen.findByText('Scope: All Projects');
+
+      const scopeGroup = screen.getByRole('group', { name: 'Project scope' });
+      await user.click(within(scopeGroup).getByRole('button', { name: 'MONEYflow' }));
+      await user.click(within(scopeGroup).getByRole('button', { name: 'AGENTSflow' }));
+      expect(await screen.findByText('Repository: ahuelsmann/AGENTSflow')).toBeInTheDocument();
+
+      await user.click(within(scopeGroup).getByRole('button', { name: 'MONEYflow' }));
+      expect(await screen.findByText('Repository: ahuelsmann/MONEYflow')).toBeInTheDocument();
+
+      // Resolve delayed first MONEYflow response (PR #111-stale): must be ignored by request sequence guard.
+      await act(async () => {
+        resolveDelayedMoney?.({ ok: true, json: async () => makeScoped('moneyflow', 'ahuelsmann/STALE_MONEYflow', 999) });
+      });
+      expect(screen.getByText('Repository: ahuelsmann/MONEYflow')).toBeInTheDocument();
+      expect(screen.queryByText('Repository: ahuelsmann/STALE_MONEYflow')).not.toBeInTheDocument();
+
+      // SignalR default-scope push arrives while MONEYflow is active: scope must remain MONEYflow.
+      await act(async () => {
+        capturedHandlers?.onSnapshotUpdated(makeScoped('mobaflow', 'ahuelsmann/MOBAflow', 444));
+      });
+      expect(screen.getByText('Repository: ahuelsmann/MONEYflow')).toBeInTheDocument();
+    } finally {
+      hubSpy.mockRestore();
+      resetAppTestEnvironment();
+    }
   });
 });
 

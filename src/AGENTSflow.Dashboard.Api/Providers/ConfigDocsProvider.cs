@@ -367,13 +367,28 @@ public sealed class ConfigDocsProvider
             var skillName = Path.GetFileName(subDir);
             if (!skillName.StartsWith('.') && PathWhitelistGuard.IsAllowedContainedDirectoryPath(subDir, repoRoot))
             {
-                TryAddResolvedFile(entries, scope, repo, repoRoot, $"skills/{skillName}/SKILL.md", Path.Combine(subDir, "SKILL.md"), "Skills");
+                TryAddResolvedFile(
+                    entries,
+                    scope,
+                    repo,
+                    repoRoot,
+                    $"skills/{skillName}/SKILL.md",
+                    Path.Combine(subDir, "SKILL.md"),
+                    "Skills",
+                    displayFileName: $"{skillName}/SKILL.md");
             }
         }
     }
 
     private static void TryAddResolvedFile(
-        List<CatalogEntry> entries, string scope, string repo, string repoRoot, string relativePath, string fullPath, string group)
+        List<CatalogEntry> entries,
+        string scope,
+        string repo,
+        string repoRoot,
+        string relativePath,
+        string fullPath,
+        string group,
+        string? displayFileName = null)
     {
         if (!PathWhitelistGuard.IsAllowedContainedFilePath(fullPath, repoRoot))
         {
@@ -382,7 +397,14 @@ public sealed class ConfigDocsProvider
 
         var info = new FileInfo(fullPath);
         var modifiedUtc = new DateTimeOffset(info.LastWriteTimeUtc, TimeSpan.Zero);
-        var item = new ConfigDocItem(scope, relativePath.Replace('\\', '/'), info.Name, group, repo, info.Length, modifiedUtc);
+        var item = new ConfigDocItem(
+            scope,
+            relativePath.Replace('\\', '/'),
+            displayFileName ?? info.Name,
+            group,
+            repo,
+            info.Length,
+            modifiedUtc);
         entries.Add(new CatalogEntry(item, fullPath));
     }
 

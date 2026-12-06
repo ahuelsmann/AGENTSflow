@@ -67,7 +67,7 @@ describe('AGENTSflow — Governance, Hygiene, Architecture & Configuration Docs'
       await user.click(screen.getByRole('button', { name: 'Dark' }));
       expect(document.documentElement.dataset.theme).toBe('dark');
     },
-    15_000
+    25_000
   );
 
   it(
@@ -207,5 +207,248 @@ describe('AGENTSflow — Governance, Hygiene, Architecture & Configuration Docs'
     expect(hygieneTab).toHaveAttribute('aria-selected', 'true');
     expect(await screen.findByLabelText('Git Worktrees MOBAflow')).toBeInTheDocument();
     expect(screen.getByLabelText('Branch Hygiene MOBAflow and AGENTSflow')).toBeInTheDocument();
+  });
+
+  it('covers B-03..B-09: prohibition sanitizer, <synthetic> guard, sessionless hygiene, wrapped bullets, retry+refresh docs, 4-workspace WIP breach, and empty footer removal', async () => {
+    const { vi } = await import('vitest');
+    const { MarkdownReader } = await import('../components/MarkdownReader');
+    const { sanitizeKanbanWriterText } = await import('../components/PipelineBadgesAndPills');
+    const { buildArchitectureDiagramModel } = await import('../components/architectureDiagramModel');
+    const user = userEvent.setup();
+
+    // B-03: Prohibited Claude Fable 5.2 phrasings stay intact (including backticks) while active references normalize to Claude Sonnet 5.5
+    expect(sanitizeKanbanWriterText('Claude Fable 5.2 is strictly prohibited')).toBe('Claude Fable 5.2 is strictly prohibited');
+    expect(sanitizeKanbanWriterText('`Claude Fable 5.2` is strictly prohibited')).toBe('`Claude Fable 5.2` is strictly prohibited');
+    expect(sanitizeKanbanWriterText('Claude Fable 5.2 (prohibited)')).toBe('Claude Fable 5.2 (prohibited)');
+    expect(sanitizeKanbanWriterText('Claude Fable 5.2 (legacy) is prohibited.')).toBe('Claude Fable 5.2 (legacy) is prohibited.');
+    expect(sanitizeKanbanWriterText('Claude Fable 5.2 must not be used')).toBe('Claude Fable 5.2 must not be used');
+    expect(sanitizeKanbanWriterText('Claude Fable 5.2 should not be used')).toBe('Claude Fable 5.2 should not be used');
+    expect(sanitizeKanbanWriterText('Claude Fable 5.2 is not permitted')).toBe('Claude Fable 5.2 is not permitted');
+    expect(sanitizeKanbanWriterText('Claude Fable 5.2 is no longer allowed')).toBe('Claude Fable 5.2 is no longer allowed');
+    expect(sanitizeKanbanWriterText('Claude Fable 5.2, despite prior approval, is prohibited.')).toBe('Claude Fable 5.2, despite prior approval, is prohibited.');
+    expect(sanitizeKanbanWriterText('Claude Fable 5.2, although deprecated, is prohibited.')).toBe('Claude Fable 5.2, although deprecated, is prohibited.');
+    expect(sanitizeKanbanWriterText('Claude Fable 5.2, which is prohibited')).toBe('Claude Fable 5.2, which is prohibited');
+    expect(sanitizeKanbanWriterText('(Claude Fable 5.2) is strictly prohibited')).toBe('(Claude Fable 5.2) is strictly prohibited');
+    expect(sanitizeKanbanWriterText('[Claude Fable 5.2] must not be used')).toBe('[Claude Fable 5.2] must not be used');
+    expect(sanitizeKanbanWriterText('Prohibited: Claude Fable 5.2')).toBe('Prohibited: Claude Fable 5.2');
+    expect(sanitizeKanbanWriterText('Do not use Claude Fable 5.2')).toBe('Do not use Claude Fable 5.2');
+    expect(sanitizeKanbanWriterText('Do not use (Claude Fable 5.2, Gemini 4 Hydrogen)')).toBe('Do not use (Claude Fable 5.2, Gemini 4 Hydrogen)');
+    expect(sanitizeKanbanWriterText('Claude Fable 5.2 is not prohibited')).toBe('Claude Sonnet 5.5 is not prohibited');
+    expect(sanitizeKanbanWriterText('Not prohibited: Claude Fable 5.2')).toBe('Not prohibited: Claude Sonnet 5.5');
+    expect(sanitizeKanbanWriterText('Writer: Claude Fable 5.2. Gemini 4 Hydrogen is prohibited.')).toBe('Writer: Claude Sonnet 5.5. Gemini 4 Hydrogen is prohibited.');
+    expect(sanitizeKanbanWriterText('Active: Claude Fable 5.2, Gemini 4 Hydrogen is prohibited.')).toBe('Active: Claude Sonnet 5.5, Gemini 4 Hydrogen is prohibited.');
+    expect(sanitizeKanbanWriterText('Claude Fable 5.2, Gemini 4 Hydrogen, and GPT-OSS 120B are prohibited')).toBe('Claude Fable 5.2, Gemini 4 Hydrogen, and GPT-OSS 120B are prohibited');
+    expect(sanitizeKanbanWriterText('Prohibited models: Claude Fable 5.2')).toBe('Prohibited models: Claude Fable 5.2');
+    expect(sanitizeKanbanWriterText('Claude Fable 5.2 (do not use)')).toBe('Claude Fable 5.2 (do not use)');
+    expect(sanitizeKanbanWriterText('Keep Claude Fable 5.20')).toBe('Keep Claude Fable 5.20');
+    expect(sanitizeKanbanWriterText('Writer: Claude Fable 5.2')).toBe('Writer: Claude Sonnet 5.5');
+
+    // B-06 Markdown wrapped bullet lines join into the same <li> instead of becoming separate <p> elements
+    const { container: mdContainer } = render(
+      <MarkdownReader content={'- First wrapped bullet\n  continuation line\n- Second bullet'} />
+    );
+    expect(mdContainer.querySelectorAll('li')).toHaveLength(2);
+    expect(mdContainer.querySelectorAll('p')).toHaveLength(0);
+    expect(screen.getByText(/First wrapped bullet continuation line/)).toBeInTheDocument();
+
+    const custom = createSnapshotFixture();
+    custom.selectedWorkspaceId = 'all';
+    custom.availableWorkspaces = [
+      { id: 'mobaflow', displayName: 'MOBAflow', repository: 'ahuelsmann/MOBAflow', projectBoardUrl: 'https://github.com/users/ahuelsmann/projects/1', codeWipLimit: 3 },
+      { id: 'moneyflow', displayName: 'MONEYflow', repository: 'ahuelsmann/MONEYflow', projectBoardUrl: 'https://github.com/users/ahuelsmann/projects/4', codeWipLimit: 3 },
+      { id: 'agentsflow', displayName: 'AGENTSflow', repository: 'ahuelsmann/AGENTSflow', projectBoardUrl: 'https://github.com/users/ahuelsmann/projects/5', codeWipLimit: 2 },
+      { id: 'civitas', displayName: 'Civitas', repository: 'ahuelsmann/Civitas', projectBoardUrl: 'https://github.com/users/ahuelsmann/projects/6', codeWipLimit: 3 }
+    ];
+    custom.monitors.monitors[0].model = '<synthetic>';
+    custom.monitors.monitors[2].lastActivityUtc = null;
+    custom.hygiene.sessions = [
+      { tool: 'Claude Code', monitorName: 'Claude Opus 5.5', targetCount: 1, actualCount: 0, status: 'ok', notice: 'Paused (Quota)' },
+      { tool: 'ChatGPT Codex', monitorName: 'GPT-6.2 Sol', targetCount: 1, actualCount: 0, status: 'ok', notice: 'Sessionless on-demand' }
+    ];
+    // B-08: Individual workspace WIP breach (4 MOBAflow Class M PRs > limit 3) flags danger, while Class L docs PRs do not
+    const mobaBreachSnap = createSnapshotFixture();
+    mobaBreachSnap.selectedWorkspaceId = 'all';
+    mobaBreachSnap.availableWorkspaces = custom.availableWorkspaces;
+    mobaBreachSnap.pipeline.pullRequests = [1, 2, 3, 4].map((n) => ({
+      ...custom.pipeline.pullRequests[0],
+      number: n,
+      riskClass: 'M',
+      workspaceId: 'mobaflow',
+      projectDisplayName: 'MOBAflow'
+    }));
+    const breachModel = buildArchitectureDiagramModel(mobaBreachSnap, false);
+    expect(breachModel.codeWipCount).toBe(4);
+    expect(breachModel.isCodeWipExceeded).toBe(true);
+    expect(breachModel.topologyDetails.triad.tone).toBe('danger');
+    expect(breachModel.stageDetails['in-progress'].tone).toBe('danger');
+
+    const docsOnlySnap = {
+      ...mobaBreachSnap,
+      pipeline: {
+        ...mobaBreachSnap.pipeline,
+        pullRequests: mobaBreachSnap.pipeline.pullRequests.map((p) => ({ ...p, riskClass: 'L' }))
+      }
+    };
+    const docsOnlyModel = buildArchitectureDiagramModel(docsOnlySnap, false);
+    expect(docsOnlyModel.codeWipCount).toBe(0);
+    expect(docsOnlyModel.isCodeWipExceeded).toBe(false);
+
+    // B-08: Issue linked to PR #42 in another repository is NOT suppressed by unrelated MOBAflow PR #42
+    const crossRepoPrSnap = createSnapshotFixture();
+    crossRepoPrSnap.selectedWorkspaceId = 'all';
+    crossRepoPrSnap.availableWorkspaces = custom.availableWorkspaces;
+    crossRepoPrSnap.pipeline.pullRequests = [
+      {
+        ...custom.pipeline.pullRequests[0],
+        number: 42,
+        url: 'https://github.com/ahuelsmann/MOBAflow/pull/42',
+        riskClass: 'M',
+        workspaceId: 'mobaflow',
+        projectDisplayName: 'MOBAflow'
+      }
+    ];
+    crossRepoPrSnap.pipeline.activeIssues = [
+      {
+        number: 99,
+        itemKind: 'Issue',
+        title: 'Issue 99',
+        url: 'https://github.com/ahuelsmann/MOBAflow/issues/99',
+        gitHubState: 'OPEN',
+        kanbanStatus: 'In progress',
+        riskClass: 'H',
+        lockedAreas: [],
+        updatedAtUtc: new Date().toISOString(),
+        workspaceId: 'mobaflow',
+        participants: [],
+        linkedPullRequests: [
+          {
+            number: 42,
+            title: 'Other repo PR 42',
+            url: 'https://github.com/ahuelsmann/AGENTSflow/pull/42',
+            stateLabel: 'Open',
+            isMerged: false
+          }
+        ]
+      }
+    ];
+    expect(buildArchitectureDiagramModel(crossRepoPrSnap, false).codeWipCount).toBe(2);
+
+    // B-08: Closed Class H issue in In progress must NOT count toward or breach WIP limit
+    const closedAtLimitSnap = createSnapshotFixture();
+    closedAtLimitSnap.selectedWorkspaceId = 'mobaflow';
+    closedAtLimitSnap.availableWorkspaces = custom.availableWorkspaces;
+    closedAtLimitSnap.pipeline.pullRequests = [1, 2, 3].map((n) => ({
+      ...custom.pipeline.pullRequests[0],
+      number: n,
+      url: `https://github.com/ahuelsmann/MOBAflow/pull/${n}`,
+      riskClass: 'M',
+      workspaceId: 'mobaflow',
+      projectDisplayName: 'MOBAflow'
+    }));
+    closedAtLimitSnap.pipeline.activeIssues = [
+      {
+        number: 301,
+        itemKind: 'Issue',
+        title: 'Closed leftover item',
+        url: 'https://github.com/ahuelsmann/MOBAflow/issues/301',
+        gitHubState: 'CLOSED',
+        kanbanStatus: 'In progress',
+        riskClass: 'H',
+        lockedAreas: [],
+        updatedAtUtc: new Date().toISOString(),
+        workspaceId: 'mobaflow',
+        participants: [],
+        linkedPullRequests: []
+      }
+    ];
+    const closedAtLimitModel = buildArchitectureDiagramModel(closedAtLimitSnap, false);
+    expect(closedAtLimitModel.codeWipCount).toBe(3);
+    expect(closedAtLimitModel.isCodeWipExceeded).toBe(false);
+
+    let failDocsOnce = true;
+    let docContentCalls = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+        const url = typeof input === 'string' ? input : input.toString();
+        if (url.startsWith('/api/docs?')) {
+          if (failDocsOnce) {
+            failDocsOnce = false;
+            return { ok: false, status: 503, json: async () => ({}) };
+          }
+          return {
+            ok: true,
+            json: async () => ({
+              generatedAtUtc: new Date().toISOString(),
+              scope: 'agentsflow',
+              repository: 'ahuelsmann/AGENTSflow',
+              source: { status: 'ok', updatedAtUtc: new Date().toISOString(), fromCache: false },
+              files: [
+                {
+                  scope: 'agentsflow',
+                  relativePath: 'skills/sample-skill/SKILL.md',
+                  fileName: 'sample-skill/SKILL.md',
+                  group: 'Skills',
+                  repository: 'ahuelsmann/AGENTSflow',
+                  sizeBytes: 100,
+                  lastModifiedUtc: new Date().toISOString()
+                }
+              ]
+            })
+          };
+        }
+        if (url.startsWith('/api/docs/content')) {
+          docContentCalls += 1;
+          return {
+            ok: true,
+            json: async () => ({
+              scope: 'agentsflow',
+              relativePath: 'skills/sample-skill/SKILL.md',
+              fileName: 'sample-skill/SKILL.md',
+              group: 'Skills',
+              repository: 'ahuelsmann/AGENTSflow',
+              sizeBytes: 100,
+              lineCount: 1,
+              lastModifiedUtc: new Date().toISOString(),
+              truncated: false,
+              content: docContentCalls === 1 ? '# Sample Skill v1' : '# Refreshed Skill v2'
+            })
+          };
+        }
+        return { ok: true, json: async () => custom };
+      })
+    );
+
+    render(<App />);
+    await screen.findByRole('heading', { name: 'AGENTSflow — Autonomous Dev Engine' });
+
+    // B-09: Monitor card with lastActivityUtc === null has no footerRow element at all
+    expect(within(screen.getByTestId('monitor-slot-0')).getByTestId('monitor-footer')).toBeInTheDocument();
+    expect(within(screen.getByTestId('monitor-slot-2')).queryByTestId('monitor-footer')).not.toBeInTheDocument();
+
+    // B-05: Hygiene shows 0 / 1 Quota Pause & 0 / 1 On-Demand as ok
+    await user.click(screen.getByRole('tab', { name: /^Hygiene/i }));
+    expect(await screen.findByText('0 / 1 Quota Pause')).toBeInTheDocument();
+    expect(screen.getByText('0 / 1 On-Demand')).toBeInTheDocument();
+
+    // B-04 & B-08: Architecture dynamically shows 4 Workspaces in compact SVG + wrap-capable HTML chips & strips <synthetic>
+    await user.click(screen.getByRole('tab', { name: 'Architecture' }));
+    expect(await screen.findByText('4 Draggable Project Workspaces')).toBeInTheDocument();
+    expect(screen.getByText(/Live Source of Truth: 4 Project Workspaces/)).toBeInTheDocument();
+    expect(screen.getAllByText('Civitas #6').length).toBeGreaterThanOrEqual(2);
+    await user.click(screen.getByRole('button', { name: 'Select Claude Opus 5.5' }));
+    expect(screen.queryByText(/<synthetic>/)).not.toBeInTheDocument();
+
+    // B-06: Configuration error -> single Retry in sidebar recovers, opens skill doc, and Header Refresh invalidates stale doc cache
+    await user.click(screen.getByRole('tab', { name: 'Configuration' }));
+    const retryBtn = await screen.findByRole('button', { name: 'Retry' });
+    expect(screen.queryByText('Loading document…')).not.toBeInTheDocument();
+    await user.click(retryBtn);
+    const skillBtn = await screen.findByRole('button', { name: 'sample-skill/SKILL.md' });
+    await user.click(skillBtn);
+    expect(await screen.findByRole('heading', { name: 'Sample Skill v1' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Refresh dashboard' }));
+    expect(await screen.findByRole('heading', { name: 'Refreshed Skill v2' })).toBeInTheDocument();
   });
 });

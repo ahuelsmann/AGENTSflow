@@ -198,7 +198,7 @@ export function MonitorGridSlot(props: MonitorGridSlotProps) {
           </div>
 
           {item.state === 'rate_limited' && item.rateLimitResetLabel && (
-            <MessageBar intent="warning" layout="singleline">
+            <MessageBar intent="warning" layout="multiline">
               <MessageBarBody className="tabular">Quota Pause — Reset: {item.rateLimitResetLabel}</MessageBarBody>
             </MessageBar>
           )}
@@ -214,16 +214,24 @@ export function MonitorGridSlot(props: MonitorGridSlotProps) {
               const modelVisual = resolveModelVisual(chip.key);
               const chipTone = modelVisual.tone !== 'neutral' ? modelVisual.tone : resolveProfileTone(chip.profile);
               const chipStyles = getToneStyles(chipTone, isDark);
+              const isActiveChip = chip.count > 0;
               return (
                 <div
                   key={chip.key}
                   className={styles.subAgentChip}
-                  style={{
-                    backgroundColor: chipStyles.bg,
-                    border: `1px solid ${chipStyles.border}`,
-                    color: chipStyles.fg,
-                    opacity: chip.count > 0 ? 1 : 0.48
-                  }}
+                  style={
+                    isActiveChip
+                      ? {
+                          backgroundColor: chipStyles.bg,
+                          border: `1px solid ${chipStyles.border}`,
+                          color: chipStyles.fg
+                        }
+                      : {
+                          backgroundColor: tokens.colorNeutralBackground3,
+                          border: `1px solid ${tokens.colorNeutralStroke2}`,
+                          color: tokens.colorNeutralForeground2
+                        }
+                  }
                   title={`${chip.key} (${chip.profile}): ${chip.count} live/recent sub-agent(s)`}
                 >
                   <span className={styles.subAgentDot} style={{ backgroundColor: chipStyles.solid }} aria-hidden="true" />
@@ -235,14 +243,14 @@ export function MonitorGridSlot(props: MonitorGridSlotProps) {
           </div>
         </div>
 
-        <div className={styles.footerRow}>
-          {item.lastActivityUtc ? (
+        {item.lastActivityUtc && (
+          <div className={styles.footerRow} data-testid="monitor-footer">
             <span className={styles.activityWrap} title={`Last Activity: ${formatAbsoluteEn(item.lastActivityUtc)}`}>
               <Clock16Regular style={{ width: 13, height: 13 }} aria-hidden="true" />
               <Text size={200} className="tabular">{formatRelativeTimeEn(item.lastActivityUtc, nowMs)}</Text>
             </span>
-          ) : null}
-        </div>
+          </div>
+        )}
       </Card>
     );
   };

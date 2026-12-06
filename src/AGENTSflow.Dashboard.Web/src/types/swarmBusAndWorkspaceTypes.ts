@@ -39,6 +39,7 @@ export interface BranchHygieneInfo {
 
 export interface HygieneResponse {
   generatedAtUtc: string;
+  repoHygieneGeneratedAtUtc?: string | null;
   sessions: ToolSessionHygiene[];
   worktrees: WorktreeInfo[];
   staleWorktreeCount: number;

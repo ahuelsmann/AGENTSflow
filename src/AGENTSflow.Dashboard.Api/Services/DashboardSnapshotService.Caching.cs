@@ -23,6 +23,7 @@ public sealed partial class DashboardSnapshotService
     private PipelineResponse? _cachedPipeline;
     private string? _cachedPipelineKey;
     private DateTimeOffset _pipelineCacheExpiresAt = DateTimeOffset.MinValue;
+    private long _defaultPipelineGeneration;
 
     public async Task<SwarmBusResponse> GetSwarmBusAsync(bool forceRefresh, CancellationToken cancellationToken)
     {
@@ -121,33 +122,66 @@ public sealed partial class DashboardSnapshotService
         }
     }
 
-    private async Task<(PipelineResponse Response, DateTimeOffset ExpiresAtUtc)> GetPipelineCachedAsync(
+    internal async Task<(PipelineResponse? Response, DateTimeOffset ExpiresAtUtc, long Generation)> TryGetWarmDefaultPipelineAsync(
         DashboardOptions options,
-        bool forceRefresh,
         CancellationToken cancellationToken)
     {
-        var now = DateTimeOffset.UtcNow;
         var pipelineKey = BuildPipelineCacheKey(options);
 
         await _pipelineLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            var now = _timeProvider.GetUtcNow();
+            if (_cachedPipeline is not null &&
+                string.Equals(_cachedPipelineKey, pipelineKey, StringComparison.OrdinalIgnoreCase) &&
+                now < _pipelineCacheExpiresAt)
+            {
+                return (_cachedPipeline, _pipelineCacheExpiresAt, Volatile.Read(ref _defaultPipelineGeneration));
+            }
+
+            return (null, DateTimeOffset.MinValue, 0);
+        }
+        finally
+        {
+            _pipelineLock.Release();
+        }
+    }
+
+    private async Task<(PipelineResponse Response, DateTimeOffset ExpiresAtUtc, long Generation)> GetPipelineCachedAsync(
+        DashboardOptions options,
+        bool forceRefresh,
+        CancellationToken cancellationToken,
+        bool invalidateWorkspaceCaches = true)
+    {
+        var pipelineKey = BuildPipelineCacheKey(options);
+
+        await _pipelineLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var now = _timeProvider.GetUtcNow();
             if (!forceRefresh &&
                 _cachedPipeline is not null &&
                 string.Equals(_cachedPipelineKey, pipelineKey, StringComparison.OrdinalIgnoreCase) &&
                 now < _pipelineCacheExpiresAt)
             {
-                return (_cachedPipeline, _pipelineCacheExpiresAt);
+                return (_cachedPipeline, _pipelineCacheExpiresAt, Volatile.Read(ref _defaultPipelineGeneration));
             }
 
             var result = await _pipelineProvider.GetPipelineAsync(options, cancellationToken).ConfigureAwait(false);
+            var completedAt = _timeProvider.GetUtcNow();
             _cachedPipeline = result;
             _cachedPipelineKey = pipelineKey;
+            var newGen = Interlocked.Increment(ref _defaultPipelineGeneration);
 
             var ttl = Math.Max(5, options.GitHubCacheTtlSeconds);
-            var expiresAt = now.AddSeconds(ttl);
+            var expiresAt = completedAt.AddSeconds(ttl);
             _pipelineCacheExpiresAt = expiresAt;
-            return (result, expiresAt);
+            if (forceRefresh && invalidateWorkspaceCaches)
+            {
+                InvalidateDefaultDependentWorkspaceCachesLocked();
+            }
+
+            return (result, expiresAt, newGen);
         }
         finally
         {
@@ -167,3 +201,8 @@ public sealed partial class DashboardSnapshotService
 /// are repeatedly superseded by concurrent workspace changes or cache updates.
 /// </summary>
 public sealed class SwarmBusContentionException(string message) : Exception(message);
+
+/// <summary>
+/// Raised when bounded All Projects pipeline aggregate refresh attempts are repeatedly superseded by concurrent updates.
+/// </summary>
+public sealed class WorkspacePipelineContentionException(string message) : Exception(message);
