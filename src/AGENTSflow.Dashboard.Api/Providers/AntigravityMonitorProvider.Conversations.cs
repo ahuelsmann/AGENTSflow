@@ -118,6 +118,7 @@ public sealed partial class AntigravityMonitorProvider
             ClassifyConversationRow(
                 row,
                 now,
+                hasParentConversationId,
                 activeConversationIds,
                 foreignRootIds,
                 humanMonitorIds,
@@ -136,6 +137,7 @@ public sealed partial class AntigravityMonitorProvider
     private static void ClassifyConversationRow(
         RawConversationRow row,
         DateTimeOffset now,
+        bool hasParentConversationId,
         List<string> activeConversationIds,
         HashSet<string> foreignRootIds,
         HashSet<string> humanMonitorIds,
@@ -156,7 +158,9 @@ public sealed partial class AntigravityMonitorProvider
 
         if (!hasParent)
         {
-            if (!isCliSource && !string.IsNullOrWhiteSpace(row.Title) && !IsMobaAntigravityTitle(row.Title))
+            if ((!isCliSource || hasParentConversationId) &&
+                !string.IsNullOrWhiteSpace(row.Title) &&
+                !IsMobaAntigravityTitle(row.Title))
             {
                 if (!string.IsNullOrWhiteSpace(row.Id))
                 {

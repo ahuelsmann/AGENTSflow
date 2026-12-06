@@ -51,7 +51,7 @@ public sealed class AntigravitySubagentLineageTests
             INSERT INTO conversation_summaries VALUES ('foreign-root', 'NEXTi Project Chat', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 0, '');
             INSERT INTO conversation_summaries VALUES ('foreign-child', 'Auto Subtask', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 0, 'foreign-root');
             INSERT INTO conversation_summaries VALUES ('foreign-grandchild', '', 'CASCADE_RUN_STATUS_RUNNING', '{recentIso}', '', 1, 0, 'foreign-child');
-            INSERT INTO conversation_summaries VALUES ('foreign-cli-root', 'Other Repo', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', 'CORTEX_TRAJECTORY_SOURCE_CLI', 0, 0, '');
+            INSERT INTO conversation_summaries VALUES ('foreign-cli-root', 'Other Repo', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', 'CORTEX_TRAJECTORY_SOURCE_CLI', 1, 0, '');
             INSERT INTO conversation_summaries VALUES ('foreign-cli-child', '', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 0, 'foreign-cli-root');
             INSERT INTO conversation_summaries VALUES ('orphan-grandchild', '', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 0, 'deleted-parent');
             """);
@@ -84,7 +84,7 @@ public sealed class AntigravitySubagentLineageTests
             INSERT INTO conversation_summaries VALUES ('h1', '', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 0, 'human-mon');
             INSERT INTO conversation_summaries VALUES ('h2', '', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 0, 'human-mon');
             INSERT INTO conversation_summaries VALUES ('h-claude', '', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 0, 'human-mon');
-            INSERT INTO conversation_summaries VALUES ('foreign-cli', 'Other Repo', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', 'CORTEX_TRAJECTORY_SOURCE_CLI', 0, 0, '');
+            INSERT INTO conversation_summaries VALUES ('foreign-cli', 'Other Repo', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', 'CORTEX_TRAJECTORY_SOURCE_CLI', 1, 0, '');
             INSERT INTO conversation_summaries VALUES ('foreign-cli-sub', '', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 0, 'foreign-cli');
             """);
 
