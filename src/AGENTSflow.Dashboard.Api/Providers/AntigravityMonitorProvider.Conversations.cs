@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Data.Sqlite;
 using AGENTSflow.Dashboard.Api.Contracts;
 
@@ -5,74 +6,25 @@ namespace AGENTSflow.Dashboard.Api.Providers;
 
 public sealed partial class AntigravityMonitorProvider
 {
+    [SuppressMessage(
+        "Security",
+        "CA2100:Review SQL queries for security vulnerabilities",
+        Justification = "Selects strictly from hardcoded column and fallback literals based on PRAGMA table_info column presence.")]
     private static ConversationSummarySnapshot LoadConversations(string dbPath, DateTimeOffset now)
     {
         using var connection = SqliteReadOnlyHelper.OpenReadOnly(dbPath);
         var columns = ReadConversationSummaryColumns(connection);
-        var hasNotFullyIdle = columns.Contains("not_fully_idle");
-        var hasKilled = columns.Contains("killed");
         var hasParentConversationId = columns.Contains("parent_conversation_id");
+        var notFullyIdleColumn = columns.Contains("not_fully_idle") ? "not_fully_idle" : "0 AS not_fully_idle";
+        var killedColumn = columns.Contains("killed") ? "killed" : "0 AS killed";
+        var parentColumn = hasParentConversationId ? "parent_conversation_id" : "'' AS parent_conversation_id";
 
         using var command = connection.CreateCommand();
-        switch (hasNotFullyIdle, hasKilled, hasParentConversationId)
-        {
-            case (true, true, true):
-                command.CommandText = """
-                    SELECT conversation_id, title, status, last_modified_time, source, not_fully_idle, killed, parent_conversation_id
-                    FROM conversation_summaries
-                    ORDER BY last_modified_time DESC
-                    """;
-                break;
-            case (true, true, false):
-                command.CommandText = """
-                    SELECT conversation_id, title, status, last_modified_time, source, not_fully_idle, killed, '' AS parent_conversation_id
-                    FROM conversation_summaries
-                    ORDER BY last_modified_time DESC
-                    """;
-                break;
-            case (true, false, true):
-                command.CommandText = """
-                    SELECT conversation_id, title, status, last_modified_time, source, not_fully_idle, 0 AS killed, parent_conversation_id
-                    FROM conversation_summaries
-                    ORDER BY last_modified_time DESC
-                    """;
-                break;
-            case (false, true, true):
-                command.CommandText = """
-                    SELECT conversation_id, title, status, last_modified_time, source, 0 AS not_fully_idle, killed, parent_conversation_id
-                    FROM conversation_summaries
-                    ORDER BY last_modified_time DESC
-                    """;
-                break;
-            case (true, false, false):
-                command.CommandText = """
-                    SELECT conversation_id, title, status, last_modified_time, source, not_fully_idle, 0 AS killed, '' AS parent_conversation_id
-                    FROM conversation_summaries
-                    ORDER BY last_modified_time DESC
-                    """;
-                break;
-            case (false, true, false):
-                command.CommandText = """
-                    SELECT conversation_id, title, status, last_modified_time, source, 0 AS not_fully_idle, killed, '' AS parent_conversation_id
-                    FROM conversation_summaries
-                    ORDER BY last_modified_time DESC
-                    """;
-                break;
-            case (false, false, true):
-                command.CommandText = """
-                    SELECT conversation_id, title, status, last_modified_time, source, 0 AS not_fully_idle, 0 AS killed, parent_conversation_id
-                    FROM conversation_summaries
-                    ORDER BY last_modified_time DESC
-                    """;
-                break;
-            default:
-                command.CommandText = """
-                    SELECT conversation_id, title, status, last_modified_time, source, 0 AS not_fully_idle, 0 AS killed, '' AS parent_conversation_id
-                    FROM conversation_summaries
-                    ORDER BY last_modified_time DESC
-                    """;
-                break;
-        }
+        command.CommandText = $"""
+            SELECT conversation_id, title, status, last_modified_time, source, {notFullyIdleColumn}, {killedColumn}, {parentColumn}
+            FROM conversation_summaries
+            ORDER BY last_modified_time DESC
+            """;
 
         var rawRows = new List<RawConversationRow>();
         var knownConversationIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
