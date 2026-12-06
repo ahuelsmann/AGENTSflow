@@ -11,7 +11,8 @@ Global Antigravity rule for all workspaces governed by `AGENTSflow` (configured 
 
 ## 2. Iterative Tri-Family Rounds
 
-- `Plan` -> `Implement` -> `Review · Round N`. For Class `H`/`M` issues and bugs `Sol`, `Opus` and `Gemini` contribute in every phase; any finding opens Round `N+1` until all 3 report `PASS`.
+- `Plan` -> `Implement` -> `Review · Round N` -> `Audit`. For Class `H`/`M` issues and bugs `Sol`, `Opus` and `Gemini` contribute in every phase; any finding opens Round `N+1` until all 3 report `PASS`.
+- **Mandatory System Audit (`Audit`, `skills/swarm-system-audit/SKILL.md`, role `system-auditor`):** Run a cold-eye, zero-diff 4-axis audit (Live Runtime & Real-Data Probe `P2`, Cross-Slice & Numeric/Contract Invariants `P1`, Holistic Product & UI/UX Walkthrough `P3`, Governance/Spec-Kit/Kanban Drift) on: (1) multi-slice issue closure & release cuts, (2) global contract / config / workspace / enum additions (repo-wide assumption scan), and (3) periodic cadence (`<= 8` merged commits/slices on `main` since `last_audit_sha`). Record `lifecycle_phase: "auditing"` and stamp `last_audit_sha` / `last_audit_at_utc` via `bus_project_sync` on `PASS`.
 - Apply the [Tri-Family Specialist Role Matrix](../../roles/README.md) to each relevant role on `H`/`M` deliverables and release, OSS, security and legal gates. Invoke OpenAI GPT-6.2 Sol, Anthropic Claude Opus 5.5 and Google Gemini 4 Carbon on demand as one primary lead and two independent cross-family challengers/verifiers per role. A gate stays pending until all three have verified the applicable roles.
 - Publish with `bus_project_sync` (`lifecycle_phase`, `round_number`, `sol_status`, `opus_status`, `gemini_status`).
 - Class `L` micro-changes (docs, wiki, test/tooling-only, <=3-file non-behavioral) outside release, OSS, security and legal gates may use the single-family fast-path.

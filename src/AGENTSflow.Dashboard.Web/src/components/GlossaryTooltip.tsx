@@ -40,7 +40,9 @@ const GLOSSARY_ENTRIES: Record<string, string> = {
   'Branch Hygiene':
     'Scans your local PC (Local Stale) and GitHub (Remote Stale) for leftover Git feature branches whose work is already merged or deleted, keeping both repositories tidy.',
   'Merge Gates':
-    'Step-by-step quality checkpoints (Writer -> Companion -> CI & Sonar -> P1 Final -> Cross-Family -> Auto-Merge) that every code change must pass before entering main.'
+    'Step-by-step quality checkpoints (Writer -> Companion -> CI & Sonar -> P1 Final -> Cross-Family -> Auto-Merge) that every code change must pass before entering main.',
+  'System Audit':
+    'Cold-eye, zero-diff holistic audit (Plan -> Implement -> Review -> Audit) triggered on multi-slice closure/releases, global contract/config/workspace additions, and every <= 8 merged commits on main.'
 };
 
 interface GlossaryTooltipProps {

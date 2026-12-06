@@ -103,7 +103,8 @@ const useStyles = makeStyles({
 const ROUND_PHASES = [
   { key: 'plan', label: 'Plan' },
   { key: 'implement', label: 'Implement' },
-  { key: 'review', label: 'Review' }
+  { key: 'review', label: 'Review' },
+  { key: 'auditing', label: 'Audit' }
 ] as const;
 
 const ROUND_STATUS_LABELS: Record<string, string> = {

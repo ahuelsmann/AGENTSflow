@@ -194,7 +194,16 @@ export function StatusHeader({
                 title="Internal version from CHANGELOG.md — open changelog"
                 aria-label={`Version v${changelogVersion} — open CHANGELOG.md`}
               >
-                <Badge appearance="outline" color="subtle" shape="rounded" className="mono">
+                <Badge
+                  appearance="outline"
+                  color="subtle"
+                  shape="rounded"
+                  className="mono"
+                  style={{
+                    color: tokens.colorNeutralForeground1,
+                    borderColor: tokens.colorNeutralStroke1
+                  }}
+                >
                   v{changelogVersion}
                 </Badge>
               </Button>

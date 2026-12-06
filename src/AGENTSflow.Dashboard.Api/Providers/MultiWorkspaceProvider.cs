@@ -9,6 +9,7 @@ namespace AGENTSflow.Dashboard.Api.Providers;
 /// </summary>
 public sealed partial class MultiWorkspaceProvider
 {
+    internal const int SystemAuditCadenceCommitThreshold = 8;
     private static readonly TimeSpan GitTimeout = TimeSpan.FromSeconds(4);
     private static readonly TimeSpan RecentMessageActivityWindow = TimeSpan.FromMinutes(10);
 
@@ -36,12 +37,6 @@ public sealed partial class MultiWorkspaceProvider
         var now = DateTimeOffset.UtcNow;
 
         var resolvedWorkspaces = ResolveWorkspaces(options, paths);
-        var gitTasks = resolvedWorkspaces
-            .Select(ws => InspectWorkspaceGitAsync(ws, cancellationToken))
-            .ToArray();
-
-        var gitResults = await Task.WhenAll(gitTasks).ConfigureAwait(false);
-
         var totalPods = resolvedWorkspaces.Count;
         var sessions = swarmBus?.Sessions ?? [];
         var projectsState = swarmBus?.Projects ?? [];
@@ -49,6 +44,16 @@ public sealed partial class MultiWorkspaceProvider
         var activeLocks = swarmBus?.ActiveLocks ?? [];
         var recentMessages = swarmBus?.RecentMessages ?? [];
         var allSubTasks = swarmBus?.SubTasks ?? [];
+
+        var matchedProjectStates = resolvedWorkspaces
+            .Select(ws => projectsState.FirstOrDefault(p => WorkspaceMatches(p.WorkspaceId, ws.WorkspaceId, ws.IsDefault, totalPods)))
+            .ToArray();
+
+        var gitTasks = resolvedWorkspaces
+            .Select((ws, idx) => InspectWorkspaceGitAsync(ws, matchedProjectStates[idx], cancellationToken))
+            .ToArray();
+
+        var gitResults = await Task.WhenAll(gitTasks).ConfigureAwait(false);
 
         var pods = new List<WorkspaceProjectPodInfo>(resolvedWorkspaces.Count);
         var allShipped24h = new List<ShippedCommitInfo>();
@@ -60,6 +65,7 @@ public sealed partial class MultiWorkspaceProvider
         {
             var ws = resolvedWorkspaces[i];
             var git = gitResults[i];
+            var wsProjectState = matchedProjectStates[i];
 
             if (git.Commits24hCount > 0)
             {
@@ -80,8 +86,6 @@ public sealed partial class MultiWorkspaceProvider
             var wsSessions = sessions
                 .Where(s => WorkspaceMatches(s.WorkspaceId, ws.WorkspaceId, ws.IsDefault, totalPods))
                 .ToList();
-            var wsProjectState = projectsState
-                .FirstOrDefault(p => WorkspaceMatches(p.WorkspaceId, ws.WorkspaceId, ws.IsDefault, totalPods));
             var wsIdeas = queuedIdeas
                 .Where(idea => WorkspaceMatches(idea.WorkspaceId, ws.WorkspaceId, ws.IsDefault, totalPods))
                 .OrderBy(static idea => idea.Priority)
@@ -125,7 +129,11 @@ public sealed partial class MultiWorkspaceProvider
                 StatusNotice: git.StatusNotice,
                 ActiveSubTasks: wsSubTasks,
                 FamilyCoverage: familyCoverage,
-                RoundState: wsProjectState?.RoundState));
+                RoundState: wsProjectState?.RoundState,
+                LastAuditSha: wsProjectState?.LastAuditSha,
+                LastAuditAtUtc: wsProjectState?.LastAuditAtUtc,
+                CommitsSinceLastAudit: git.CommitsSinceLastAudit,
+                AuditDue: git.CommitsSinceLastAudit is >= SystemAuditCadenceCommitThreshold));
         }
 
         var orderedCommits = allShipped24h

@@ -14,11 +14,13 @@ import {
   Branch16Regular,
   Lightbulb16Regular,
   ReOrderDotsVertical16Regular,
-  Star16Filled
+  Star16Filled,
+  Warning16Regular
 } from '@fluentui/react-icons';
 import type { WorkspaceProjectPodInfo } from '../types/dashboard';
 import { CalmStatusRow, ProjectSubTasksZone, RoterFadenZone } from './ProjectWorkspaceZones';
 import { podKey } from './projectBoardLayout';
+import { GlossaryTooltip } from './GlossaryTooltip';
 import { ContextChip } from './shared/ContextChip';
 import { StatusBadge } from './shared/StatusBadge';
 
@@ -199,6 +201,63 @@ export function ProjectWorkspaceRow({
           <ContextChip size="small">
             {pod.queuedIdeaCount} idea{pod.queuedIdeaCount === 1 ? '' : 's'}
           </ContextChip>
+
+          {typeof pod.commitsSinceLastAudit === 'number' ? (
+            <span className={styles.cluster} data-testid={`audit-cadence-${wsKey}`}>
+              <Tooltip
+                content={
+                  pod.auditDue || pod.commitsSinceLastAudit >= 8
+                    ? `System Audit due: ${pod.commitsSinceLastAudit} commits on main since last recorded System Audit${pod.lastAuditSha ? ` (${pod.lastAuditSha.slice(0, 7)})` : ''} — periodic cadence is <= 8 merged commits/slices.`
+                    : `${pod.commitsSinceLastAudit} commit${pod.commitsSinceLastAudit === 1 ? '' : 's'} on main since last recorded System Audit${pod.lastAuditSha ? ` (${pod.lastAuditSha.slice(0, 7)})` : ''} (periodic cadence: <= 8).`
+                }
+                relationship="description"
+              >
+                <span className={styles.focusTrigger}>
+                  <StatusBadge
+                    tone={pod.auditDue || pod.commitsSinceLastAudit >= 8 ? 'warn' : 'ok'}
+                    size="small"
+                    icon={
+                      pod.auditDue || pod.commitsSinceLastAudit >= 8 ? (
+                        <Warning16Regular aria-hidden="true" />
+                      ) : undefined
+                    }
+                  >
+                    <span className="tabular">
+                      Audit: {pod.commitsSinceLastAudit} commit{pod.commitsSinceLastAudit === 1 ? '' : 's'}
+                      {pod.auditDue || pod.commitsSinceLastAudit >= 8 ? ' · Due' : ''}
+                    </span>
+                  </StatusBadge>
+                </span>
+              </Tooltip>
+              <GlossaryTooltip term="System Audit" iconOnly />
+            </span>
+          ) : pod.lastAuditSha || pod.lastAuditAtUtc ? (
+            <span className={styles.cluster} data-testid={`audit-cadence-${wsKey}`}>
+              <Tooltip
+                content={`System Audit checkpoint recorded${pod.lastAuditSha ? ` (${pod.lastAuditSha.slice(0, 7)})` : ''}, but commit count on main is unavailable or SHA is not an ancestor of main.`}
+                relationship="description"
+              >
+                <span className={styles.focusTrigger}>
+                  <StatusBadge tone="neutral" size="small">
+                    Audit: unavailable
+                  </StatusBadge>
+                </span>
+              </Tooltip>
+              <GlossaryTooltip term="System Audit" iconOnly />
+            </span>
+          ) : pod.repoAvailable ? (
+            <span className={styles.cluster} data-testid={`audit-cadence-${wsKey}`}>
+              <Tooltip
+                content="No System Audit SHA/timestamp recorded yet in SwarmBus (periodic cadence: <= 8 merged commits/slices on main)."
+                relationship="description"
+              >
+                <span className={styles.focusTrigger}>
+                  <ContextChip size="small">Audit: none</ContextChip>
+                </span>
+              </Tooltip>
+              <GlossaryTooltip term="System Audit" iconOnly />
+            </span>
+          ) : null}
 
           {pod.activeWorktrees.length > 0 && (
             <ul role="list" className={styles.stripList} aria-label={`${pod.displayName} active worktrees`}>

@@ -10,8 +10,9 @@ AGENTSflow is built on a simple conviction: **software development never works w
 
 ## Core Operating Principles
 
-1. **Three Model Families Over Single-Model Blind Spots:** Class `H`/`M` work and critical gates (`Release`, `OSS`, `Security`, `Legal`) combine **OpenAI GPT-6.2 Sol**, **Anthropic Claude Opus 5.5**, and **Google Gemini 4 Carbon** across `Plan` -> `Implement` -> `Review · Round N` until all three report `PASS`.
-2. **Consult Specialists on Demand:** Builders and sub-agents stay lean during execution and consult the [Tri-Family Specialist Role Matrix](agents/roles/README.md) whenever a change touches architecture, product scope, UI/UX & accessibility, QA, security, DevOps/release, legal/licensing, product marketing, or documentation.
+1. **Three Model Families Over Single-Model Blind Spots:** Class `H`/`M` work and critical gates (`Release`, `OSS`, `Security`, `Legal`, `System Audit`) combine **OpenAI GPT-6.2 Sol**, **Anthropic Claude Opus 5.5**, and **Google Gemini 4 Carbon** across `Plan` -> `Implement` -> `Review · Round N` -> `Audit` until all three report `PASS`.
+2. **Consult Specialists on Demand:** Builders and sub-agents stay lean during execution and consult the [Tri-Family Specialist Role Matrix](agents/roles/README.md) whenever a change touches architecture, product scope, UI/UX & accessibility, QA, security, DevOps/release, legal/licensing, product marketing, documentation, or holistic system auditing (`system-auditor`).
+3. **Cold-Eye System Audits:** Diff-scoped slice reviews are complemented by zero-diff `Audit` passes (`skills/swarm-system-audit/SKILL.md`) triggered on multi-slice issue closure/release cuts, global contract/config/workspace/enum additions, and every `<= 8` merged commits/slices on `main`.
 3. **Small Batches & Disjoint Ownership:** Work lands in small, verified slices directly to `main` using isolated worktrees and disjoint `SwarmBus` path locks.
 4. **Evidence Before Claims:** Every `PASS`, status transition, or release claim must cite observed test, build, CI, or manual verification evidence.
 

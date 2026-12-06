@@ -71,7 +71,9 @@ public sealed record ProjectStateRecord(
     int RoundNumber = 1,
     string SolRoundStatus = "pending",
     string OpusRoundStatus = "pending",
-    string GeminiRoundStatus = "pending");
+    string GeminiRoundStatus = "pending",
+    string? LastAuditSha = null,
+    DateTimeOffset? LastAuditAtUtc = null);
 
 /// <summary>
 /// Request payload to claim the workspace lead baton (<c>Lead-on-Input</c>) and optionally update session heartbeat.
@@ -94,7 +96,9 @@ public sealed record ProjectTurnClaimRequest(
     int? RoundNumber = null,
     string? SolStatus = null,
     string? OpusStatus = null,
-    string? GeminiStatus = null);
+    string? GeminiStatus = null,
+    string? LastAuditSha = null,
+    DateTimeOffset? LastAuditAtUtc = null);
 
 /// <summary>
 /// Request payload to update shared workspace project state and/or release the lead baton.
@@ -111,7 +115,9 @@ public sealed record ProjectStateUpdateRequest(
     int? RoundNumber = null,
     string? SolStatus = null,
     string? OpusStatus = null,
-    string? GeminiStatus = null);
+    string? GeminiStatus = null,
+    string? LastAuditSha = null,
+    DateTimeOffset? LastAuditAtUtc = null);
 
 /// <summary>
 /// Consolidated workspace sync result returned by <c>GetProjectSync</c>, <c>ClaimProjectTurn</c>, and <c>UpdateProjectState</c>.

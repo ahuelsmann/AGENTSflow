@@ -111,14 +111,26 @@ public sealed partial class SwarmBusStore
         ArgumentNullException.ThrowIfNull(request);
         _ = RequireNonEmpty(request.Agent, "bus_project_sync claim-turn requires non-empty \"agent\".", nameof(request));
         _ = NormalizeOptionalSessionState(request.State, nameof(request));
-        ValidateRoundFields(request.LifecyclePhase, request.RoundNumber, request.SolStatus, request.OpusStatus, request.GeminiStatus);
+        ValidateRoundFields(
+            request.LifecyclePhase,
+            request.RoundNumber,
+            request.SolStatus,
+            request.OpusStatus,
+            request.GeminiStatus,
+            request.LastAuditSha);
     }
 
     private static void ValidateUpdateProjectStateRequest(ProjectStateUpdateRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
         _ = RequireNonEmpty(request.Agent, "bus_project_sync update requires non-empty \"agent\".", nameof(request));
-        ValidateRoundFields(request.LifecyclePhase, request.RoundNumber, request.SolStatus, request.OpusStatus, request.GeminiStatus);
+        ValidateRoundFields(
+            request.LifecyclePhase,
+            request.RoundNumber,
+            request.SolStatus,
+            request.OpusStatus,
+            request.GeminiStatus,
+            request.LastAuditSha);
     }
 
     private ProjectSyncResult ClaimProjectTurnInTx(SqliteConnection connection, ProjectTurnClaimRequest request)
@@ -149,7 +161,16 @@ public sealed partial class SwarmBusStore
             decisions: decisions,
             updatedAtIso: FormatUtc(now),
             updatedBy: agent,
-            round: MergeRoundFields(existing, request.LifecyclePhase, request.RoundNumber, request.SolStatus, request.OpusStatus, request.GeminiStatus));
+            round: MergeRoundFields(
+                existing,
+                request.LifecyclePhase,
+                request.RoundNumber,
+                request.SolStatus,
+                request.OpusStatus,
+                request.GeminiStatus,
+                request.LastAuditSha,
+                request.LastAuditAtUtc,
+                now));
 
         var hasSessionFields = !string.IsNullOrWhiteSpace(request.SessionId) ||
                                !string.IsNullOrWhiteSpace(request.Tool) ||
@@ -242,7 +263,16 @@ public sealed partial class SwarmBusStore
             decisions,
             updatedAtIso: FormatUtc(now),
             updatedBy: agent,
-            round: MergeRoundFields(existing, request.LifecyclePhase, request.RoundNumber, request.SolStatus, request.OpusStatus, request.GeminiStatus));
+            round: MergeRoundFields(
+                existing,
+                request.LifecyclePhase,
+                request.RoundNumber,
+                request.SolStatus,
+                request.OpusStatus,
+                request.GeminiStatus,
+                request.LastAuditSha,
+                request.LastAuditAtUtc,
+                now));
 
         return BuildProjectSyncResultInTx(connection, "update", workspaceId, agent, previousLeadAgent);
     }

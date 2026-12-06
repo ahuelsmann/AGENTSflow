@@ -427,6 +427,63 @@ public sealed class SqliteSwarmBusReadModelTests
         Assert.Contains("SentiX", WorkspaceIdAliases.KnownCheckoutFolderNames);
     }
 
+    [Fact]
+    public async Task ReadSnapshotAsync_ReadsAuditingPhaseAndLastAuditMetadata()
+    {
+        using var fx = new TempBusFixture();
+        var now = new DateTimeOffset(2026, 12, 6, 21, 0, 0, TimeSpan.Zero);
+        var clock = new TestTimeProvider(now);
+        var readModel = new SqliteSwarmBusReadModel(clock);
+        var nowIso = FormatIso(now);
+
+        TempBusFixture.ExecuteRawSql(fx.DbPath, $"""
+            CREATE TABLE messages (
+              id INTEGER PRIMARY KEY AUTOINCREMENT, workspace_id TEXT NOT NULL DEFAULT 'default',
+              created_at_utc TEXT NOT NULL, sender TEXT NOT NULL, recipient TEXT NOT NULL,
+              topic TEXT NOT NULL, body TEXT NOT NULL, pr_number INTEGER, issue_number INTEGER,
+              priority TEXT NOT NULL DEFAULT 'normal', reply_to_id INTEGER, status TEXT NOT NULL DEFAULT 'unread',
+              acked_by TEXT, acked_at_utc TEXT
+            );
+            CREATE TABLE locks (
+              id INTEGER PRIMARY KEY AUTOINCREMENT, workspace_id TEXT NOT NULL DEFAULT 'default',
+              agent TEXT NOT NULL, path_pattern TEXT NOT NULL, pr_number INTEGER,
+              claimed_at_utc TEXT NOT NULL, expires_at_utc TEXT NOT NULL
+            );
+            CREATE TABLE project_state (
+              workspace_id TEXT PRIMARY KEY,
+              active_goal TEXT,
+              current_slice TEXT,
+              lead_agent TEXT,
+              lead_lease_expires_utc TEXT,
+              decisions_json TEXT NOT NULL DEFAULT '[]',
+              updated_at_utc TEXT NOT NULL,
+              updated_by TEXT NOT NULL,
+              lifecycle_phase TEXT NOT NULL DEFAULT 'plan',
+              round_number INTEGER NOT NULL DEFAULT 1,
+              sol_round_status TEXT NOT NULL DEFAULT 'pending',
+              opus_round_status TEXT NOT NULL DEFAULT 'pending',
+              gemini_round_status TEXT NOT NULL DEFAULT 'pending',
+              last_audit_sha TEXT,
+              last_audit_at_utc TEXT
+            );
+            INSERT INTO project_state (
+              workspace_id, active_goal, updated_at_utc, updated_by,
+              lifecycle_phase, round_number, sol_round_status, opus_round_status, gemini_round_status,
+              last_audit_sha, last_audit_at_utc)
+            VALUES (
+              'agentsflow', 'System Audit #73', '{nowIso}', 'antigravity-gemini',
+              'auditing', 1, 'active', 'active', 'pass',
+              '591760b', '{nowIso}');
+            """);
+
+        var snapshot = await readModel.ReadSnapshotAsync(fx.DbPath, CancellationToken.None);
+        Assert.Equal("ok", snapshot.Source.Status);
+        var project = Assert.Single(snapshot.Projects);
+        Assert.Equal("auditing", project.RoundState.LifecyclePhase);
+        Assert.Equal("591760b", project.LastAuditSha);
+        Assert.Equal(now, project.LastAuditAtUtc);
+    }
+
     private static string FormatIso(DateTimeOffset value) =>
         value.ToString("O", CultureInfo.InvariantCulture);
 }

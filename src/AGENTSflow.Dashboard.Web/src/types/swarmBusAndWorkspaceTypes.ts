@@ -110,6 +110,8 @@ export interface SwarmBusProjectStateInfo {
   updatedAtUtc: string;
   updatedBy: string;
   roundState?: TriFamilyRoundInfo | null;
+  lastAuditSha?: string | null;
+  lastAuditAtUtc?: string | null;
 }
 
 export interface SwarmBusIdeaInfo {
@@ -140,7 +142,7 @@ export interface ProjectSubTaskInfo {
   updatedAtUtc: string;
 }
 
-export type LifecyclePhase = 'plan' | 'implement' | 'review' | 'done' | string;
+export type LifecyclePhase = 'plan' | 'implement' | 'review' | 'auditing' | 'done' | string;
 export type FamilyRoundStatus = 'pending' | 'active' | 'pass' | 'findings' | string;
 
 export interface TriFamilyRoundInfo {
@@ -209,6 +211,10 @@ export interface WorkspaceProjectPodInfo {
   activeSubTasks?: ProjectSubTaskInfo[] | null;
   familyCoverage?: TriFamilyCoverageInfo | null;
   roundState?: TriFamilyRoundInfo | null;
+  lastAuditSha?: string | null;
+  lastAuditAtUtc?: string | null;
+  commitsSinceLastAudit?: number | null;
+  auditDue?: boolean;
 }
 
 export interface ShippedCommitInfo {

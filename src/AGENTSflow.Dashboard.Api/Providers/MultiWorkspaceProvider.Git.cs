@@ -7,6 +7,7 @@ public sealed partial class MultiWorkspaceProvider
 {
     private async Task<WorkspaceGitResult> InspectWorkspaceGitAsync(
         ResolvedWorkspace ws,
+        SwarmBusProjectStateInfo? wsProjectState,
         CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(ws.RepoPath) || !Directory.Exists(ws.RepoPath))
@@ -19,18 +20,21 @@ public sealed partial class MultiWorkspaceProvider
                 ActiveWorktrees: [],
                 Shipped24h: [],
                 Commits24hCount: 0,
-                StatusNotice: ws.PathNotice);
+                StatusNotice: ws.PathNotice,
+                CommitsSinceLastAudit: null);
         }
 
         var worktreeTask = ReadActiveWorktreesAsync(ws.RepoPath, cancellationToken);
         var log24hTask = ReadCommitsAsync(ws, since24Hours: true, limit: 12, cancellationToken);
         var revCountTask = ReadCommitCount24hAsync(ws.RepoPath, cancellationToken);
+        var auditCountTask = ReadCommitsSinceLastAuditAsync(ws.RepoPath, wsProjectState, cancellationToken);
 
-        await Task.WhenAll(worktreeTask, log24hTask, revCountTask).ConfigureAwait(false);
+        await Task.WhenAll(worktreeTask, log24hTask, revCountTask, auditCountTask).ConfigureAwait(false);
 
         var (worktrees, worktreeError) = worktreeTask.Result;
         var (commits24h, logError) = log24hTask.Result;
         var (revCount, revCountError) = revCountTask.Result;
+        var commitsSinceLastAudit = auditCountTask.Result;
 
         var errors = new List<string>();
         if (!string.IsNullOrWhiteSpace(worktreeError)) errors.Add(worktreeError);
@@ -74,7 +78,8 @@ public sealed partial class MultiWorkspaceProvider
             ActiveWorktrees: worktrees,
             Shipped24h: commits24h,
             Commits24hCount: accurateCount,
-            StatusNotice: errors.Count > 0 ? string.Join("; ", errors) : null);
+            StatusNotice: errors.Count > 0 ? string.Join("; ", errors) : null,
+            CommitsSinceLastAudit: commitsSinceLastAudit);
     }
 
     private Task<CommandResult> RunSafeGitAsync(
@@ -206,6 +211,73 @@ public sealed partial class MultiWorkspaceProvider
             : (null, null);
     }
 
+    private async Task<int?> ReadCommitsSinceLastAuditAsync(
+        string repoPath,
+        SwarmBusProjectStateInfo? wsProjectState,
+        CancellationToken cancellationToken)
+    {
+        if (wsProjectState is null)
+        {
+            return null;
+        }
+
+        var rawSha = wsProjectState.LastAuditSha?.Trim();
+        if (!string.IsNullOrWhiteSpace(rawSha) &&
+            rawSha.Length is >= 7 and <= 40 &&
+            rawSha.All(char.IsAsciiHexDigit))
+        {
+            var mainTipResult = await RunSafeGitAsync(
+                repoPath,
+                ["rev-parse", "--verify", "--quiet", "main"],
+                cancellationToken).ConfigureAwait(false);
+            var mainTipSha = mainTipResult.Succeeded ? mainTipResult.StdOut.Trim().ToLowerInvariant() : string.Empty;
+            if (mainTipSha.Length is < 7 or > 40 || !mainTipSha.All(char.IsAsciiHexDigit))
+            {
+                return null;
+            }
+
+            var normalizedSha = rawSha.ToLowerInvariant();
+            var ancestorResult = await RunSafeGitAsync(
+                repoPath,
+                ["merge-base", "--is-ancestor", normalizedSha, mainTipSha],
+                cancellationToken).ConfigureAwait(false);
+
+            if (!ancestorResult.Succeeded)
+            {
+                return null;
+            }
+
+            var shaResult = await RunSafeGitAsync(
+                repoPath,
+                ["rev-list", "--count", $"{normalizedSha}..{mainTipSha}"],
+                cancellationToken).ConfigureAwait(false);
+
+            return shaResult.Succeeded &&
+                   int.TryParse(shaResult.StdOut.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var count) &&
+                   count >= 0
+                ? count
+                : null;
+        }
+
+        if (wsProjectState.LastAuditAtUtc is { } lastAuditAtUtc)
+        {
+            var sinceIso = lastAuditAtUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
+            var sinceResult = await RunSafeGitAsync(
+                repoPath,
+                ["rev-list", "--count", $"--since={sinceIso}", "main"],
+                cancellationToken).ConfigureAwait(false);
+
+            if (sinceResult.Succeeded &&
+                int.TryParse(sinceResult.StdOut.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var count) &&
+                count >= 0)
+            {
+                return count;
+            }
+        }
+
+        return null;
+    }
+
     private async Task<(List<ShippedCommitInfo> Commits, string? Error)> ReadCommitsAsync(
         ResolvedWorkspace ws,
         bool since24Hours,
@@ -291,5 +363,6 @@ public sealed partial class MultiWorkspaceProvider
         IReadOnlyList<WorktreeInfo> ActiveWorktrees,
         IReadOnlyList<ShippedCommitInfo> Shipped24h,
         int Commits24hCount,
-        string? StatusNotice);
+        string? StatusNotice,
+        int? CommitsSinceLastAudit);
 }

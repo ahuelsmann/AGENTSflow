@@ -56,14 +56,23 @@ public sealed partial class SwarmBusStore
             ("round_number", "ALTER TABLE project_state ADD COLUMN round_number INTEGER NOT NULL DEFAULT 1;"),
             ("sol_round_status", "ALTER TABLE project_state ADD COLUMN sol_round_status TEXT NOT NULL DEFAULT 'pending';"),
             ("opus_round_status", "ALTER TABLE project_state ADD COLUMN opus_round_status TEXT NOT NULL DEFAULT 'pending';"),
-            ("gemini_round_status", "ALTER TABLE project_state ADD COLUMN gemini_round_status TEXT NOT NULL DEFAULT 'pending';")
+            ("gemini_round_status", "ALTER TABLE project_state ADD COLUMN gemini_round_status TEXT NOT NULL DEFAULT 'pending';"),
+            ("last_audit_sha", "ALTER TABLE project_state ADD COLUMN last_audit_sha TEXT;"),
+            ("last_audit_at_utc", "ALTER TABLE project_state ADD COLUMN last_audit_at_utc TEXT;")
         ]);
     }
 
-    private static readonly string[] ValidLifecyclePhases = ["plan", "implement", "review", "done"];
+    private static readonly string[] ValidLifecyclePhases = ["plan", "implement", "review", "auditing", "done"];
     private static readonly string[] ValidRoundStatuses = ["pending", "active", "pass", "findings"];
 
-    private sealed record RoundFields(string Phase, int Round, string Sol, string Opus, string Gemini);
+    private sealed record RoundFields(
+        string Phase,
+        int Round,
+        string Sol,
+        string Opus,
+        string Gemini,
+        string? LastAuditSha,
+        DateTimeOffset? LastAuditAtUtc);
 
     private static string? NormalizeOptionalEnum(string? raw, string[] allowed, string label)
     {
@@ -82,13 +91,31 @@ public sealed partial class SwarmBusStore
         return normalized;
     }
 
+    private static string? NormalizeOptionalCommitSha(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        var trimmed = raw.Trim();
+        if (trimmed.Length is < 7 or > 40 || !trimmed.All(char.IsAsciiHexDigit))
+        {
+            throw new ArgumentException(
+                $"Invalid last_audit_sha '{raw}'. Expected 7..40 hexadecimal characters.");
+        }
+
+        return trimmed.ToLowerInvariant();
+    }
+
     private static void ValidateRoundFields(
-        string? phase, int? round, string? sol, string? opus, string? gemini)
+        string? phase, int? round, string? sol, string? opus, string? gemini, string? lastAuditSha)
     {
         _ = NormalizeOptionalEnum(phase, ValidLifecyclePhases, "lifecycle_phase");
         _ = NormalizeOptionalEnum(sol, ValidRoundStatuses, "sol_status");
         _ = NormalizeOptionalEnum(opus, ValidRoundStatuses, "opus_status");
         _ = NormalizeOptionalEnum(gemini, ValidRoundStatuses, "gemini_status");
+        _ = NormalizeOptionalCommitSha(lastAuditSha);
         if (round is < 1)
         {
             throw new ArgumentOutOfRangeException(nameof(round), "round_number must be >= 1.");
@@ -96,13 +123,35 @@ public sealed partial class SwarmBusStore
     }
 
     private static RoundFields MergeRoundFields(
-        ProjectStateRecord? existing, string? phase, int? round, string? sol, string? opus, string? gemini) =>
-        new(
-            NormalizeOptionalEnum(phase, ValidLifecyclePhases, "lifecycle_phase") ?? existing?.LifecyclePhase ?? "plan",
+        ProjectStateRecord? existing,
+        string? phase,
+        int? round,
+        string? sol,
+        string? opus,
+        string? gemini,
+        string? lastAuditSha,
+        DateTimeOffset? lastAuditAtUtc,
+        DateTimeOffset now)
+    {
+        var normalizedPhase = NormalizeOptionalEnum(phase, ValidLifecyclePhases, "lifecycle_phase");
+        var nextPhase = normalizedPhase ?? existing?.LifecyclePhase ?? "plan";
+        var enteringAudit = string.Equals(normalizedPhase, "auditing", StringComparison.Ordinal) &&
+                            !string.Equals(existing?.LifecyclePhase, "auditing", StringComparison.OrdinalIgnoreCase);
+
+        var defaultSol = enteringAudit ? "pending" : existing?.SolRoundStatus ?? "pending";
+        var defaultOpus = enteringAudit ? "pending" : existing?.OpusRoundStatus ?? "pending";
+        var defaultGemini = enteringAudit ? "pending" : existing?.GeminiRoundStatus ?? "pending";
+
+        var normalizedAuditSha = NormalizeOptionalCommitSha(lastAuditSha);
+        return new RoundFields(
+            nextPhase,
             round ?? existing?.RoundNumber ?? 1,
-            NormalizeOptionalEnum(sol, ValidRoundStatuses, "sol_status") ?? existing?.SolRoundStatus ?? "pending",
-            NormalizeOptionalEnum(opus, ValidRoundStatuses, "opus_status") ?? existing?.OpusRoundStatus ?? "pending",
-            NormalizeOptionalEnum(gemini, ValidRoundStatuses, "gemini_status") ?? existing?.GeminiRoundStatus ?? "pending");
+            NormalizeOptionalEnum(sol, ValidRoundStatuses, "sol_status") ?? defaultSol,
+            NormalizeOptionalEnum(opus, ValidRoundStatuses, "opus_status") ?? defaultOpus,
+            NormalizeOptionalEnum(gemini, ValidRoundStatuses, "gemini_status") ?? defaultGemini,
+            normalizedAuditSha ?? existing?.LastAuditSha,
+            lastAuditAtUtc ?? (normalizedAuditSha is not null ? now : existing?.LastAuditAtUtc));
+    }
 
     private static string? ResolveRegisteredCodexThreadIdInTx(
         SqliteConnection connection,
@@ -163,11 +212,13 @@ public sealed partial class SwarmBusStore
             INSERT INTO project_state (
                 workspace_id, active_goal, current_slice, lead_agent,
                 lead_lease_expires_utc, decisions_json, updated_at_utc, updated_by,
-                lifecycle_phase, round_number, sol_round_status, opus_round_status, gemini_round_status)
+                lifecycle_phase, round_number, sol_round_status, opus_round_status, gemini_round_status,
+                last_audit_sha, last_audit_at_utc)
             VALUES (
                 @workspaceId, @activeGoal, @currentSlice, @leadAgent,
                 @leadLeaseExpires, @decisionsJson, @updatedAt, @updatedBy,
-                @phase, @round, @sol, @opus, @gemini)
+                @phase, @round, @sol, @opus, @gemini,
+                @lastAuditSha, @lastAuditAtUtc)
             ON CONFLICT(workspace_id) DO UPDATE SET
                 active_goal = excluded.active_goal,
                 current_slice = excluded.current_slice,
@@ -180,7 +231,9 @@ public sealed partial class SwarmBusStore
                 round_number = excluded.round_number,
                 sol_round_status = excluded.sol_round_status,
                 opus_round_status = excluded.opus_round_status,
-                gemini_round_status = excluded.gemini_round_status
+                gemini_round_status = excluded.gemini_round_status,
+                last_audit_sha = excluded.last_audit_sha,
+                last_audit_at_utc = excluded.last_audit_at_utc
             """;
         AddWorkspaceIdParameters(cmd, workspaceId);
         cmd.Parameters.AddWithValue("@activeGoal", (object?)activeGoal ?? DBNull.Value);
@@ -195,6 +248,10 @@ public sealed partial class SwarmBusStore
         cmd.Parameters.AddWithValue("@sol", round.Sol);
         cmd.Parameters.AddWithValue("@opus", round.Opus);
         cmd.Parameters.AddWithValue("@gemini", round.Gemini);
+        cmd.Parameters.AddWithValue("@lastAuditSha", (object?)round.LastAuditSha ?? DBNull.Value);
+        cmd.Parameters.AddWithValue(
+            "@lastAuditAtUtc",
+            round.LastAuditAtUtc is DateTimeOffset auditAt ? FormatUtc(auditAt) : DBNull.Value);
         cmd.ExecuteNonQuery();
     }
 
@@ -207,7 +264,8 @@ public sealed partial class SwarmBusStore
         cmd.CommandText = """
             SELECT workspace_id, active_goal, current_slice, lead_agent,
                    lead_lease_expires_utc, decisions_json, updated_at_utc, updated_by,
-                   lifecycle_phase, round_number, sol_round_status, opus_round_status, gemini_round_status
+                   lifecycle_phase, round_number, sol_round_status, opus_round_status, gemini_round_status,
+                   last_audit_sha, last_audit_at_utc
             FROM project_state
             WHERE workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2)
             ORDER BY CASE WHEN workspace_id = @workspaceId THEN 0 ELSE 1 END
@@ -229,7 +287,8 @@ public sealed partial class SwarmBusStore
         cmd.CommandText = """
             SELECT workspace_id, active_goal, current_slice, lead_agent,
                    lead_lease_expires_utc, decisions_json, updated_at_utc, updated_by,
-                   lifecycle_phase, round_number, sol_round_status, opus_round_status, gemini_round_status
+                   lifecycle_phase, round_number, sol_round_status, opus_round_status, gemini_round_status,
+                   last_audit_sha, last_audit_at_utc
             FROM project_state
             WHERE (@allWorkspaces = 1 OR workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2))
             ORDER BY workspace_id ASC
@@ -270,7 +329,9 @@ public sealed partial class SwarmBusStore
             RoundNumber: reader.IsDBNull(9) ? 1 : reader.GetInt32(9),
             SolRoundStatus: GetStringOrDefault(reader, 10, "pending"),
             OpusRoundStatus: GetStringOrDefault(reader, 11, "pending"),
-            GeminiRoundStatus: GetStringOrDefault(reader, 12, "pending"));
+            GeminiRoundStatus: GetStringOrDefault(reader, 12, "pending"),
+            LastAuditSha: GetNullableString(reader, 13),
+            LastAuditAtUtc: GetNullableUtc(reader, 14));
     }
 
     private static string? NormalizeOptionalText(string? value) =>

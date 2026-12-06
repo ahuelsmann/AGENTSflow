@@ -57,6 +57,8 @@ public sealed partial class SqliteSwarmBusReadModel
             var ordSolStatus = hasRounds ? reader.GetOrdinal("sol_round_status") : -1;
             var ordOpusStatus = hasRounds ? reader.GetOrdinal("opus_round_status") : -1;
             var ordGeminiStatus = hasRounds ? reader.GetOrdinal("gemini_round_status") : -1;
+            var ordLastAuditSha = TryGetOrdinal(cols, reader, "last_audit_sha");
+            var ordLastAuditAtUtc = TryGetOrdinal(cols, reader, "last_audit_at_utc");
 
             while (reader.Read())
             {
@@ -91,7 +93,9 @@ public sealed partial class SqliteSwarmBusReadModel
                         SolStatus: ReadString(reader, ordSolStatus, "pending"),
                         OpusStatus: ReadString(reader, ordOpusStatus, "pending"),
                         GeminiStatus: ReadString(reader, ordGeminiStatus, "pending")),
-                    SubTasks: []);
+                    SubTasks: [],
+                    LastAuditSha: ReadNullableString(reader, ordLastAuditSha),
+                    LastAuditAtUtc: ReadNullableUtc(reader, ordLastAuditAtUtc));
 
                 candidates.Add((project, isExactCanonical));
             }

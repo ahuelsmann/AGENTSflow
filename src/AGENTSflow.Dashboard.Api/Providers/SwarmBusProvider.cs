@@ -67,7 +67,9 @@ public class SwarmBusProvider(ISwarmBusReadModel? readModel = null)
                         p.RoundState.RoundNumber,
                         p.RoundState.SolStatus,
                         p.RoundState.OpusStatus,
-                        p.RoundState.GeminiStatus)))
+                        p.RoundState.GeminiStatus),
+                    p.LastAuditSha,
+                    p.LastAuditAtUtc))
                 .ToList(),
             QueuedIdeas: snapshot.QueuedIdeas
                 .Select(i => new SwarmBusIdeaInfo(

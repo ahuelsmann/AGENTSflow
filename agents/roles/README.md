@@ -1,12 +1,12 @@
 # Tri-Family Specialist Role Matrix
 
-These ten specialist roles are reusable across software products. Assign the roles relevant to the slice or gate. The matrix gives each role a primary lead and two independent cross-family challengers/verifiers.
+These eleven specialist roles are reusable across software products. Assign the roles relevant to the slice or gate. The matrix gives each role a primary lead and two independent cross-family challengers/verifiers.
 
 ## Mandatory coverage
 
 - Use **OpenAI GPT-6.2 Sol**, **Anthropic Claude Opus 5.5** and **Google Gemini 4 Carbon** for every applicable role on each Class `H` or `M` deliverable and each release, open-source software (OSS), security or legal gate. These gates require all three even on a Class `L` slice. Class `L` micro-changes outside those gates may use the single-family fast-path.
 - Dispatch all three models as sessionless, on-demand assignments through the existing Core Agents. Use Codex `codex exec`, Claude Code `claude -p --no-session-persistence` (or Antigravity's Opus reserve), and Antigravity with Carbon selected at invocation. Close the assignments after handoff. The Opus reserve is the same Anthropic seat. A missing required model leaves the gate pending, including during quota pauses.
-- In **Plan**, the primary leads the specialist scope and acceptance evidence. Both challengers test the assumptions and criteria. In **Implement**, the assigned slice writer owns edits, while all three contribute to the role's evidence and the challengers flag gaps. In **Review**, use fresh, read-only sessions for the recorded head and base or exact release artifact revision. The writing family's result contributes evidence. An independent reviewer from another family issues the final verdict.
+- In **Plan**, the primary leads the specialist scope and acceptance evidence. Both challengers test the assumptions and criteria. In **Implement**, the assigned slice writer owns edits, while all three contribute to the role's evidence and the challengers flag gaps. In **Review**, use fresh, read-only sessions for the recorded head and base or exact release artifact revision. The writing family's result contributes evidence. An independent reviewer from another family issues the final verdict. In **Audit**, run a cold-eye, zero-diff System Audit (`Plan -> Implement -> Review -> Audit`) via [`swarm-system-audit`](../../skills/swarm-system-audit/SKILL.md) whenever a trigger fires.
 - Record the role, actual model and family, assignment, reviewed revision, evidence, and findings or `PASS` in workspace-scoped SwarmBus. Record assignments with `bus_subtasks`, claim reviewer slots with `bus_review_claim` where applicable, and publish the round with `bus_project_sync`. Any finding opens another round up to the Max-Round-Breaker (`3` rounds or `2` failed fix attempts on the same finding, see [ADR-0002](../../docs/adr/0002-pr-free-worktree-slices-and-round-breaker.md)), after which automated looping stops and escalates to the maintainer. A family reports `PASS` only after its checks for all applicable roles pass for the reviewed revision.
 - The maintainer retains product, architecture, rights, publication and practical acceptance decisions. The COO owns intake and integration. A specialist gate records evidence and unresolved decisions for those owners.
 
@@ -14,7 +14,7 @@ See the [delivery workflow](../../docs/delivery-workflow.md#2-iterative-tri-fami
 
 ## Consult on demand by sub-agents
 
-Builders and sub-agents do not keep all ten specialist roles permanently active. Instead, they **consult** the relevant specialist role(s) on demand whenever a slice or review touches that domain, using all three model families for Class `H`/`M` changes and release, OSS, security, or legal gates:
+Builders and sub-agents do not keep all eleven specialist roles permanently active. Instead, they **consult** the relevant specialist role(s) on demand whenever a slice or review touches that domain, using all three model families for Class `H`/`M` changes and release, OSS, security, or legal gates:
 
 | Change / trigger domain | Specialist role(s) to consult |
 | --- | --- |
@@ -28,6 +28,7 @@ Builders and sub-agents do not keep all ten specialist roles permanently active.
 | README pitch, product positioning, launch/release messaging | `product-marketing` |
 | User guides, wiki, changelogs, release notes | `technical-writer` |
 | Multi-model routing, quota resilience, SwarmBus governance | `head-of-ai-strategy` |
+| Multi-slice closure, release cuts, global contract/config/workspace additions, periodic holistic runtime & UX audit (`<= 8` merged slices) | `system-auditor` |
 
 ## Role assignments
 
@@ -43,6 +44,7 @@ Builders and sub-agents do not keep all ten specialist roles permanently active.
 | Product Marketing & Positioning (`product-marketing`) | Value proposition, positioning, README and landing-page pitch, launch and release messaging. | **Challenger / verifier** — Verify all product claims against shipped behavior and approved release evidence. | **Challenger / verifier** — Challenge claims, commitments and rights or disclosure risks. | **Primary lead** — Lead audience, value proposition and positioning. Draft and validate launch and release messaging. |
 | Editorial & Technical Documentation (`technical-writer`) | User guides, wiki, changelog, release notes and editorial content. | **Challenger / verifier** — Verify commands, links, workflows and version-specific facts against sources. | **Challenger / verifier** — Review accuracy, safety-critical instructions, permissions and factual caveats. | **Primary lead** — Lead information structure, plain-language editing and reader-focused examples. |
 | AI Strategy & Orchestration (`head-of-ai-strategy`) | Multi-model routing, quota resilience and SwarmBus governance. | **Challenger / verifier** — Verify routing, observed models, reproducibility and bus evidence. | **Challenger / verifier** — Challenge governance, independent review and quota/fallback assumptions. | **Primary lead** — Lead model routing, shared governance and evaluation of quota-resilient orchestration. |
+| System & Product Auditor (`system-auditor`) | Cold-eye, zero-diff holistic audit across live runtime, repo-wide invariants, product UI/UX, and governance/Kanban drift (`Plan -> Implement -> Review -> Audit`). | **Challenger / verifier** — Live Runtime & Real-Data Probe (`P2`): verify running builds, endpoints, logs, and realistic runtime data paths. | **Challenger / verifier** — Cross-Slice & Contract/Numeric Invariants (`P1`): repo-wide grep for version, counter, scope, schema, and boundary parity. | **Primary lead** — Lead Holistic Product & UI/UX Walkthrough (`P3` + Browser) and Governance/Kanban Drift audit across tabs, Light/Dark themes, viewports, semantic colors, and keyboard a11y. |
 
 ## On-demand role cards
 
@@ -60,3 +62,4 @@ Use the same role ID when dispatching through any tool. Codex receives the matri
 | `product-marketing` | [Role card](../antigravity/agents/product-marketing.md) | [Role card](../claude/agents/product-marketing.md) |
 | `technical-writer` | [Role card](../antigravity/agents/technical-writer.md) | [Role card](../claude/agents/technical-writer.md) |
 | `head-of-ai-strategy` | [Role card](../antigravity/agents/head-of-ai-strategy.md) | [Role card](../claude/agents/head-of-ai-strategy.md) |
+| `system-auditor` | [Role card](../antigravity/agents/system-auditor.md) | [Role card](../claude/agents/system-auditor.md) |

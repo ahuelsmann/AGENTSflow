@@ -7,6 +7,16 @@ Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onwar
 
 ## [Unreleased]
 
+## [4.5.0] - 2026-12-06
+
+### Added
+- **11th Specialist Role `system-auditor` & `swarm-system-audit` Skill (`#73`):** Added `System & Product Auditor` (`system-auditor`) to `agents/roles/README.md`, `agents/antigravity/agents/system-auditor.md` (no raw `model:` frontmatter), and `agents/claude/agents/system-auditor.md`, along with [`skills/swarm-system-audit/SKILL.md`](skills/swarm-system-audit/SKILL.md) defining the **4 Cold-Eye / Zero-Diff Audit Axes** (Live Runtime & Real-Data Probe `P2`, Cross-Slice & Contract/Numeric Invariants `P1`, Holistic Product & UI/UX Walkthrough `P3`, Governance/Spec-Kit/Kanban Drift). Updated `manifest.md`, `agents/README.md`, `agents/antigravity/rules/agentsflow-agent-network.md`, and `docs/delivery-workflow.md` to codify `Plan -> Implement -> Review -> Audit` and its 3 mandatory triggers (multi-slice closure & release cuts, global contract/config/workspace/enum additions, and periodic `<= 8` merged commits/slices cadence).
+- **`SwarmBus` `auditing` Phase & Last-Audit Tracking (`#73`):** Added `lifecycle_phase: "auditing"` plus backward-compatible `last_audit_sha` and `last_audit_at_utc` columns/fields on `project_state`, `bus_project_sync`, `--cli project-sync`, `SqliteSwarmBusReadModel`, and `SwarmBusProvider`.
+- **Dashboard System Audit Cadence Indicator (`#73`):** `MultiWorkspaceProvider` computes local, cached `CommitsSinceLastAudit` (`git rev-list --count`) and `AuditDue` (`>= 8`), `SwarmLiveBroadcastService` fingerprints audit state, `CalmStatusRow` renders `Audit · Round N`, and `ProjectWorkspaceRow` shows a compact Fluent 2 `Audit: N commits` badge (neutral/ok when `< 8`, amber warning when `>= 8` with cadence tooltip).
+
+### Fixed
+- **Live `v4.4.0` Browser Audit UX Polish:** Enforced high-contrast `colorNeutralForeground1` / `colorNeutralStroke1` tokens on `StatusHeader` `v{changelogVersion}` and `ContextChip` pills in Light mode, and enabled word-wrapping (`overflowWrap: 'anywhere'`) for long path-lock patterns in `FlowDeckInspectorPane`.
+
 ## [4.4.0] - 2026-12-06
 
 ### Changed

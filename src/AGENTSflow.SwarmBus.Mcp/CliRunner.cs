@@ -202,6 +202,8 @@ internal static partial class CliRunner
                 CopyOptionalString(flags, args, "sol-status", "sol_status");
                 CopyOptionalString(flags, args, "opus-status", "opus_status");
                 CopyOptionalString(flags, args, "gemini-status", "gemini_status");
+                CopyOptionalString(flags, args, "last-audit-sha", "last_audit_sha");
+                CopyOptionalString(flags, args, "last-audit-at-utc", "last_audit_at_utc");
                 return ("bus_project_sync", args);
 
             case "ideas":

@@ -48,6 +48,7 @@ const useStyles = makeStyles({
     flex: '1 1 auto',
     minHeight: 0,
     overflowY: 'auto',
+    overflowX: 'hidden',
     paddingRight: '2px'
   },
   headingGroup: {
@@ -73,7 +74,8 @@ const useStyles = makeStyles({
   chipList: {
     display: 'flex',
     flexDirection: 'column',
-    gap: '6px'
+    gap: '6px',
+    minWidth: 0
   },
   rowCard: {
     display: 'flex',
@@ -85,13 +87,22 @@ const useStyles = makeStyles({
     borderRadius: tokens.borderRadiusSmall,
     backgroundColor: tokens.colorNeutralBackground2,
     border: `1px solid ${tokens.colorNeutralStroke2}`,
-    fontSize: tokens.fontSizeBase200
+    fontSize: tokens.fontSizeBase200,
+    minWidth: 0
   },
   rowLeft: {
     display: 'inline-flex',
     alignItems: 'center',
     gap: '6px',
-    flexWrap: 'wrap'
+    flexWrap: 'wrap',
+    minWidth: 0,
+    maxWidth: '100%'
+  },
+  lockPath: {
+    minWidth: 0,
+    maxWidth: '100%',
+    overflowWrap: 'anywhere',
+    wordBreak: 'break-word'
   },
   empty: {
     fontSize: tokens.fontSizeBase200,
@@ -262,7 +273,7 @@ export function FlowDeckInspectorPane({
                               {formatWorkspaceDisplayName(lock.workspaceId)}
                             </Badge>
                           ) : null}
-                          <span className="mono">{lock.pathPattern}</span>
+                          <span className={`mono ${styles.lockPath}`}>{lock.pathPattern}</span>
                         </span>
                         <Text size={100} className="tabular" style={{ color: tokens.colorNeutralForeground3 }}>
                           exp {formatRemainingUtc(lock.expiresAtUtc, nowMs)}

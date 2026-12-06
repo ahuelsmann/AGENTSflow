@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { Badge, type BadgeProps } from '@fluentui/react-components';
+import type { CSSProperties, ReactNode } from 'react';
+import { Badge, tokens, type BadgeProps } from '@fluentui/react-components';
 
 export interface ContextChipProps {
   children: ReactNode;
@@ -9,11 +9,13 @@ export interface ContextChipProps {
   size?: 'tiny' | 'extra-small' | 'small' | 'medium' | 'large' | 'extra-large';
   className?: string;
   title?: string;
+  style?: CSSProperties;
 }
 
 /**
  * Neutral chrome/context tag (repository, read-only bind mode, board column, PR kind)
- * kept strictly on neutral/subtle tones instead of Fluent brand blue.
+ * kept strictly on neutral/subtle tones instead of Fluent brand blue, with explicit WCAG AA
+ * foreground/border tokens in both Light and Dark themes.
  */
 export function ContextChip({
   children,
@@ -22,9 +24,15 @@ export function ContextChip({
   appearance = 'outline',
   size = 'medium',
   className,
-  title
+  title,
+  style
 }: ContextChipProps) {
   const combinedClass = [mono ? 'mono' : '', className ?? ''].filter(Boolean).join(' ') || undefined;
+  const contrastStyle: CSSProperties = {
+    color: tokens.colorNeutralForeground1,
+    ...(appearance === 'outline' ? { borderColor: tokens.colorNeutralStroke1 } : {}),
+    ...style
+  };
 
   return (
     <Badge
@@ -35,6 +43,7 @@ export function ContextChip({
       icon={icon}
       className={combinedClass}
       title={title}
+      style={contrastStyle}
     >
       {children}
     </Badge>

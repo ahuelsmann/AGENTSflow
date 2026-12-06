@@ -97,7 +97,9 @@ public sealed record SwarmBusProjectSnapshot(
     DateTimeOffset UpdatedAtUtc,
     string UpdatedBy,
     SwarmBusRoundSnapshot RoundState,
-    IReadOnlyList<SwarmBusSubTaskSnapshot> SubTasks);
+    IReadOnlyList<SwarmBusSubTaskSnapshot> SubTasks,
+    string? LastAuditSha = null,
+    DateTimeOffset? LastAuditAtUtc = null);
 
 /// <summary>
 /// Immutable read-only projection of a queued workspace idea.

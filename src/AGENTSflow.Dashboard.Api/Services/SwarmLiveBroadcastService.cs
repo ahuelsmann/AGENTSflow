@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.SignalR;
@@ -289,7 +290,11 @@ public sealed class SwarmLiveBroadcastService(
               .Append(':').Append(pod.Commits24hCount)
               .Append(':').Append(pod.ActiveLockCount)
               .Append(':').Append(pod.QueuedIdeaCount)
-              .Append(':').Append(pod.StatusNotice ?? string.Empty);
+              .Append(':').Append(pod.StatusNotice ?? string.Empty)
+              .Append(':').Append(pod.LastAuditSha ?? string.Empty)
+              .Append(':').Append(pod.LastAuditAtUtc?.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture) ?? string.Empty)
+              .Append(':').Append(pod.CommitsSinceLastAudit?.ToString(CultureInfo.InvariantCulture) ?? string.Empty)
+              .Append(':').Append(pod.AuditDue ? '1' : '0');
 
             if (pod.RoundState is { } round)
             {

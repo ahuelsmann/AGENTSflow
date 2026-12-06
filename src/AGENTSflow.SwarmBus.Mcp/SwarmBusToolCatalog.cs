@@ -201,11 +201,13 @@ internal static partial class SwarmBusToolCatalog
                 ["activity"] = StringProp("Optional live activity to touch on claim-turn."),
                 ["issue_number"] = IntProp("Optional associated issue number to touch on claim-turn."),
                 ["branch"] = StringProp("Optional branch name to touch on claim-turn."),
-                ["lifecycle_phase"] = EnumProp(["plan", "implement", "review", "done"], null),
+                ["lifecycle_phase"] = EnumProp(["plan", "implement", "review", "auditing", "done"], null),
                 ["round_number"] = IntProp("Iterative Tri-Family round number (>= 1).", 1),
                 ["sol_status"] = EnumProp(["pending", "active", "pass", "findings"], null),
                 ["opus_status"] = EnumProp(["pending", "active", "pass", "findings"], null),
-                ["gemini_status"] = EnumProp(["pending", "active", "pass", "findings"], null)
+                ["gemini_status"] = EnumProp(["pending", "active", "pass", "findings"], null),
+                ["last_audit_sha"] = StringProp("Commit SHA (7..40 hex chars) verified by the last System Audit."),
+                ["last_audit_at_utc"] = StringProp("ISO-8601 UTC timestamp of the last recorded System Audit.")
             },
             ["action"]),
 

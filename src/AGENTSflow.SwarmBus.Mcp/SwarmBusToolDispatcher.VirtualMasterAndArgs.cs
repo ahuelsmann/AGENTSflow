@@ -100,7 +100,9 @@ internal static partial class SwarmBusToolDispatcher
                         RoundNumber: GetOptionalInt32(args, "round_number", "roundNumber", "round"),
                         SolStatus: GetString(args, "sol_status", "solStatus"),
                         OpusStatus: GetString(args, "opus_status", "opusStatus"),
-                        GeminiStatus: GetString(args, "gemini_status", "geminiStatus")),
+                        GeminiStatus: GetString(args, "gemini_status", "geminiStatus"),
+                        LastAuditSha: GetString(args, "last_audit_sha", "lastAuditSha"),
+                        LastAuditAtUtc: GetOptionalUtc(args, "last_audit_at_utc", "lastAuditAtUtc")),
                     ct).ConfigureAwait(false);
                 return (res, !res.Ok);
             }
@@ -125,7 +127,9 @@ internal static partial class SwarmBusToolDispatcher
                         RoundNumber: GetOptionalInt32(args, "round_number", "roundNumber", "round"),
                         SolStatus: GetString(args, "sol_status", "solStatus"),
                         OpusStatus: GetString(args, "opus_status", "opusStatus"),
-                        GeminiStatus: GetString(args, "gemini_status", "geminiStatus")),
+                        GeminiStatus: GetString(args, "gemini_status", "geminiStatus"),
+                        LastAuditSha: GetString(args, "last_audit_sha", "lastAuditSha"),
+                        LastAuditAtUtc: GetOptionalUtc(args, "last_audit_at_utc", "lastAuditAtUtc")),
                     ct).ConfigureAwait(false);
                 return (res, !res.Ok);
             }
