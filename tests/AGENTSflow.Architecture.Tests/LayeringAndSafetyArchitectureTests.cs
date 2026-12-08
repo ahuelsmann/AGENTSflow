@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Xml.Linq;
+using AGENTSflow.Scheduler.Core.Engine;
 using AGENTSflow.SwarmBus.Core.Contracts;
 using AGENTSflow.SwarmBus.Mcp;
 using Xunit;
@@ -72,6 +73,27 @@ public sealed class LayeringAndSafetyArchitectureTests
     }
 
     [Fact]
+    public void SchedulerCore_HasZeroAssemblyAndCsprojReferencesToAspNetCoreDashboardOrMcp()
+    {
+        var schedulerAssembly = typeof(RoutineSchedulerEngine).Assembly;
+        var referencedAssemblies = schedulerAssembly
+            .GetReferencedAssemblies()
+            .Select(static a => a.Name ?? string.Empty)
+            .ToList();
+
+        Assert.Contains("AGENTSflow.SwarmBus.Core", referencedAssemblies, StringComparer.OrdinalIgnoreCase);
+        AssertNoMatchingPrefix(referencedAssemblies, CoreForbiddenPrefixes, "AGENTSflow.Scheduler.Core assembly references");
+
+        var repoRoot = FindRepositoryRoot();
+        var csprojPath = Path.Combine(repoRoot, "src", "AGENTSflow.Scheduler.Core", "AGENTSflow.Scheduler.Core.csproj");
+        var (sdk, csprojReferences) = ReadCsprojReferences(csprojPath);
+
+        Assert.Equal("Microsoft.NET.Sdk", sdk);
+        Assert.Contains("AGENTSflow.SwarmBus.Core", csprojReferences, StringComparer.OrdinalIgnoreCase);
+        AssertNoMatchingPrefix(csprojReferences, CoreForbiddenPrefixes, "AGENTSflow.Scheduler.Core.csproj references");
+    }
+
+    [Fact]
     public void WorkspaceIdAliases_IsDeclaredExclusivelyInSwarmBusCore()
     {
         Assembly[] productionAssemblies =
@@ -115,11 +137,14 @@ public sealed class LayeringAndSafetyArchitectureTests
 
         string[] expectedProjects =
         [
+            "src/AGENTSflow.Cli/AGENTSflow.Cli.csproj",
             "src/AGENTSflow.Dashboard.Api/AGENTSflow.Dashboard.Api.csproj",
+            "src/AGENTSflow.Scheduler.Core/AGENTSflow.Scheduler.Core.csproj",
             "src/AGENTSflow.SwarmBus.Core/AGENTSflow.SwarmBus.Core.csproj",
             "src/AGENTSflow.SwarmBus.Mcp/AGENTSflow.SwarmBus.Mcp.csproj",
             "tests/AGENTSflow.Architecture.Tests/AGENTSflow.Architecture.Tests.csproj",
             "tests/AGENTSflow.Dashboard.Api.Tests/AGENTSflow.Dashboard.Api.Tests.csproj",
+            "tests/AGENTSflow.Scheduler.Tests/AGENTSflow.Scheduler.Tests.csproj",
             "tests/AGENTSflow.SwarmBus.Tests/AGENTSflow.SwarmBus.Tests.csproj",
         ];
 

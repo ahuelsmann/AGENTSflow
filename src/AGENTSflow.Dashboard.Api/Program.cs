@@ -5,6 +5,7 @@ using AGENTSflow.Dashboard.Api.Hubs;
 using AGENTSflow.Dashboard.Api.Providers;
 using AGENTSflow.Dashboard.Api.Security;
 using AGENTSflow.Dashboard.Api.Services;
+using AGENTSflow.Scheduler.Core.Options;
 using AGENTSflow.SwarmBus.Core.Contracts;
 using AGENTSflow.SwarmBus.Core.ReadModel;
 
@@ -89,6 +90,8 @@ builder.Services.AddSingleton<MultiWorkspaceProvider>();
 builder.Services.AddSingleton<DashboardSnapshotService>();
 builder.Services.AddFlowDeckServices();
 builder.Services.AddHostedService<SwarmLiveBroadcastService>();
+builder.Services.Configure<RoutineSchedulerOptions>(builder.Configuration.GetSection(RoutineSchedulerOptions.SectionName));
+builder.Services.AddHostedService<RoutineSchedulerHostedService>();
 
 var app = builder.Build();
 

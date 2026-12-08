@@ -1,12 +1,15 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/AGENTSflow.Cli/AGENTSflow.Cli.csproj" />
     <Project Path="src/AGENTSflow.Dashboard.Api/AGENTSflow.Dashboard.Api.csproj" />
+    <Project Path="src/AGENTSflow.Scheduler.Core/AGENTSflow.Scheduler.Core.csproj" />
     <Project Path="src/AGENTSflow.SwarmBus.Core/AGENTSflow.SwarmBus.Core.csproj" />
     <Project Path="src/AGENTSflow.SwarmBus.Mcp/AGENTSflow.SwarmBus.Mcp.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AGENTSflow.Architecture.Tests/AGENTSflow.Architecture.Tests.csproj" />
     <Project Path="tests/AGENTSflow.Dashboard.Api.Tests/AGENTSflow.Dashboard.Api.Tests.csproj" />
+    <Project Path="tests/AGENTSflow.Scheduler.Tests/AGENTSflow.Scheduler.Tests.csproj" />
     <Project Path="tests/AGENTSflow.SwarmBus.Tests/AGENTSflow.SwarmBus.Tests.csproj" />
   </Folder>
 </Solution>

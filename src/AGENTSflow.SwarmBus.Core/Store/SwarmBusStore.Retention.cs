@@ -398,8 +398,21 @@ public sealed partial class SwarmBusStore
     {
         if (ids.Count == 0) { return 0; }
         using var cmd = connection.CreateCommand();
-        if (isMessagesTable) { cmd.CommandText = "DELETE FROM messages WHERE id = @id AND status = 'acked'"; }
-        else { cmd.CommandText = "DELETE FROM flowdeck_events WHERE id = @id"; }
+        if (isMessagesTable)
+        {
+            cmd.CommandText = "DELETE FROM messages WHERE id = @id AND status = 'acked'";
+        }
+        else
+        {
+            cmd.CommandText = """
+                DELETE FROM flowdeck_events
+                WHERE id = @id
+                  AND NOT EXISTS (
+                    SELECT 1 FROM flowdeck_approvals a
+                    WHERE a.status = 'pending' AND a.turn_id = flowdeck_events.turn_id
+                  )
+                """;
+        }
         var param = cmd.Parameters.Add(ParamId, SqliteType.Integer);
         var deleted = 0;
         foreach (var id in ids) { param.Value = id; deleted += cmd.ExecuteNonQuery(); }
@@ -415,6 +428,7 @@ public sealed partial class SwarmBusStore
             WHERE id = @id
               AND status IN ('completed', 'failed', 'cancelled')
               AND NOT EXISTS (SELECT 1 FROM flowdeck_events e WHERE e.turn_id = flowdeck_turns.id)
+              AND NOT EXISTS (SELECT 1 FROM flowdeck_approvals a WHERE a.status = 'pending' AND a.turn_id = flowdeck_turns.id)
             """;
         var param = cmd.Parameters.Add(ParamId, SqliteType.Text);
         var deleted = 0;

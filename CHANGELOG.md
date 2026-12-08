@@ -7,6 +7,15 @@ Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onwar
 
 ## [Unreleased]
 
+## [4.8.0] - 2026-12-08
+
+### Added
+- **Unified `agentsflow.exe` Orchestrator-CLI & Dual-Host Routine Scheduler (`#79`):**
+  - **Shared Engine (`src/AGENTSflow.Scheduler.Core/`):** Added `DailyAuditRunner` implementing all 8 zero-token checks in `docs/daily_audit.md` — including `CHANGELOG.md` / `Directory.Build.props` version parity, Git worktree/dirty hygiene, `SwarmBus` schema & lock diagnostics, **Check #7 Documentation Drift & Link Integrity** (symlink/reparse-point-safe relative Markdown link containment + stale-doc detection), and **Check #8 SwarmBus Communication-Stau (`> 24h` stale unread messages across all workspaces)**. Added `SwarmBusMaintenanceRunner` (strictly read-only `--dry-run`, atomic `BEGIN IMMEDIATE` `--ack-stale-hours` preserving high/urgent handoffs by default, and `#77` byte-budgeted `PruneToByteBudgetAsync`) plus `RoutineSchedulerEngine`.
+  - **Host 1 — Built-in `BackgroundService` (`AGENTSflow.Dashboard.Api`):** Added `RoutineSchedulerHostedService` registered in `Program.cs` (disabled in `Testing`, non-blocking `PeriodicTimer`, resolving workspaces & SwarmBus DB via `IResolvedPathsProvider`).
+  - **Host 2 — Unified `agentsflow` (`agentsflow.exe`) Orchestrator-CLI (`src/AGENTSflow.Cli/`):** Added `agentsflow audit --daily`, `agentsflow maintenance --prune`, `agentsflow daemon`, and strictly read-only `agentsflow bus status` with `--dry-run`, `--json`, and deterministic exit codes (`0` healthy, `1` error, `2` findings with `--fail-on-findings`).
+  - **Tests & Architecture Gates (`tests/AGENTSflow.Scheduler.Tests/`):** Added 18 unit tests covering `DailyAuditRunner`, `SwarmBusMaintenanceRunner`, `RoutineSchedulerEngine`, `RoutineSchedulerHostedService`, and `agentsflow` CLI parsing/execution; expanded `AGENTSflow.Architecture.Tests` for `AGENTSflow.Scheduler.Core` layering.
+
 ## [4.7.1] - 2026-12-08
 
 ### Added

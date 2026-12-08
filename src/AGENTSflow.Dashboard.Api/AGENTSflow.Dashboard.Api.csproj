@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="AGENTSflow.Dashboard.Api.Tests" />
+    <InternalsVisibleTo Include="AGENTSflow.Scheduler.Tests" />
   </ItemGroup>
 
   <ItemGroup>
@@ -13,6 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\AGENTSflow.Scheduler.Core\AGENTSflow.Scheduler.Core.csproj" />
     <ProjectReference Include="..\AGENTSflow.SwarmBus.Core\AGENTSflow.SwarmBus.Core.csproj" />
   </ItemGroup>
 

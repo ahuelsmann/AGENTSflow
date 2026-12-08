@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\AGENTSflow.Dashboard.Api\AGENTSflow.Dashboard.Api.csproj" />
+    <ProjectReference Include="..\..\src\AGENTSflow.Scheduler.Core\AGENTSflow.Scheduler.Core.csproj" />
     <ProjectReference Include="..\..\src\AGENTSflow.SwarmBus.Core\AGENTSflow.SwarmBus.Core.csproj" />
     <ProjectReference Include="..\..\src\AGENTSflow.SwarmBus.Mcp\AGENTSflow.SwarmBus.Mcp.csproj" />
   </ItemGroup>

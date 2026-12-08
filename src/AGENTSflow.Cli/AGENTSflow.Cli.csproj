@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>agentsflow</AssemblyName>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AGENTSflow.Scheduler.Tests" />
+    <InternalsVisibleTo Include="AGENTSflow.Architecture.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AGENTSflow.Scheduler.Core\AGENTSflow.Scheduler.Core.csproj" />
+  </ItemGroup>
+
+</Project>
