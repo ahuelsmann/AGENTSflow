@@ -258,9 +258,10 @@ public sealed class SliceAConcurrencyTests
         Assert.Contains(snapshot.Pipeline.PullRequests, p => p.WorkspaceId == "mobaflow" && p.Number == 42);
         Assert.Equal(1, Volatile.Read(ref mobaPrOpenFetches));
 
-        // 2. Original expiry was preserved (not silently extended), so the next request sees expiry and refreshes once.
+        // 2. Original expiry was preserved (not silently extended), so the next request sees expiry and triggers a background refresh once.
         var nextSnapshot = await service.GetSnapshotAsync(forceRefresh: false, "all", CancellationToken.None);
         Assert.Contains(nextSnapshot.Pipeline.PullRequests, p => p.WorkspaceId == "mobaflow" && p.Number == 42);
+        await service.WaitForBackgroundPipelineRefreshForTestingAsync();
         Assert.Equal(2, Volatile.Read(ref mobaPrOpenFetches));
     }
 

@@ -118,24 +118,19 @@ public sealed partial class DashboardSnapshotService
         string selected,
         bool forceRefresh,
         CancellationToken cancellationToken,
-        PrefetchedDefaultPipeline? prefetchedDefault = null)
+        PrefetchedDefaultPipeline? prefetchedDefault = null,
+        bool allowStaleWhileRevalidate = false)
     {
         var chosen = SelectTargets(targets, selected);
         var key = BuildWorkspaceCacheKey(options, paths, selected);
         var now = _timeProvider.GetUtcNow();
         if (!forceRefresh)
         {
-            lock (_workspaceCachePublishGate)
+            if (TryResolveWorkspacePipelineFromCache(
+                    options, paths, targets, chosen, selected, key, now,
+                    prefetchedDefault, allowStaleWhileRevalidate, out var fastResolution))
             {
-                if (_workspacePipelineCache.TryGetValue(key, out var cachedFast) &&
-                    IsPipelineEntryCurrentLocked(cachedFast, chosen, options, paths, now))
-                {
-                    return new WorkspacePipelineResolution(
-                        cachedFast.Value,
-                        cachedFast.Generation,
-                        cachedFast.DefaultGeneration,
-                        Volatile.Read(ref _workspaceForceRefreshEpoch));
-                }
+                return fastResolution;
             }
         }
 
@@ -153,7 +148,8 @@ public sealed partial class DashboardSnapshotService
                     ttl,
                     prefetchedDefault,
                     allKey,
-                    cancellationToken)
+                    cancellationToken,
+                    allowStaleWhileRevalidate)
                 .ConfigureAwait(false);
             return new WorkspacePipelineResolution(
                 single.Response,
@@ -206,7 +202,8 @@ public sealed partial class DashboardSnapshotService
                         ttl,
                         attempt == 0 ? prefetchedDefault : null,
                         allKey,
-                        cancellationToken))
+                        cancellationToken,
+                        allowStaleWhileRevalidate))
                     .ToArray();
 
                 var results = await Task.WhenAll(tasks).ConfigureAwait(false);
@@ -265,9 +262,18 @@ public sealed partial class DashboardSnapshotService
             int ttl,
             PrefetchedDefaultPipeline? prefetchedDefault,
             string allKey,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            bool allowStaleWhileRevalidate = false)
     {
         var wsCacheKey = BuildWorkspaceCacheKey(options, paths, ws.WorkspaceId);
+        if (!forceRefresh &&
+            allowStaleWhileRevalidate &&
+            TryResolveSingleWorkspaceStaleFast(
+                options, paths, ws, wsCacheKey, prefetchedDefault, out var fastSingleResult))
+        {
+            return fastSingleResult;
+        }
+
         var wsLock = GetWorkspacePipelineLock(wsCacheKey);
         await wsLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try

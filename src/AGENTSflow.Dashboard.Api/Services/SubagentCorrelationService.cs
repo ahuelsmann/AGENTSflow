@@ -103,7 +103,8 @@ public static partial class SubagentCorrelationService
     {
         foreach (var sub in monitorSubAgents)
         {
-            if (sub.IssueNumber != issue.Number)
+            var resolvedIssueNumber = sub.IssueNumber ?? ParseIssueReferenceFromText(sub.Role);
+            if (resolvedIssueNumber != issue.Number)
             {
                 continue;
             }
@@ -133,6 +134,7 @@ public static partial class SubagentCorrelationService
             matched.Add(sub with
             {
                 WorkspaceId = issueWs,
+                IssueNumber = resolvedIssueNumber,
                 EvidenceSource = updatedSource
             });
         }
@@ -157,6 +159,9 @@ public static partial class SubagentCorrelationService
 
             var branchIssue = ParseIssueNumberFromWorktree(session.Branch, null);
             var agentIssue = ParseIssueNumberFromAgent(session.Agent);
+            var activityIssue = !session.IssueNumber.HasValue && !branchIssue.HasValue && !agentIssue.HasValue
+                ? ParseIssueReferenceFromText(session.Activity)
+                : null;
 
             // Reject conflicting issue metadata across session fields rather than fanning out to multiple cards.
             if (session.IssueNumber.HasValue && session.IssueNumber.Value != issue.Number)
@@ -182,6 +187,7 @@ public static partial class SubagentCorrelationService
             var matchesIssue = session.IssueNumber == issue.Number ||
                                branchIssue == issue.Number ||
                                agentIssue == issue.Number ||
+                               activityIssue == issue.Number ||
                                matchesSpecificLock;
 
             if (!matchesIssue)

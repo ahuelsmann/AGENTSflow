@@ -130,7 +130,11 @@ public sealed partial class DashboardSnapshotService
         var workspaceKey = GetCurrentHealthWorkspaceKey(options, paths);
         var now = _timeProvider.GetUtcNow();
 
-        var (pipeline, pipelineExpiresAt, defaultPipelineGen) = await GetPipelineCachedAsync(options, forceRefresh, cancellationToken).ConfigureAwait(false);
+        var (pipeline, pipelineExpiresAt, defaultPipelineGen) = await GetPipelineCachedAsync(
+                options,
+                forceRefresh,
+                cancellationToken,
+                allowStaleWhileRevalidate: !forceRefresh).ConfigureAwait(false);
         var pipelineCacheKey = BuildPipelineCacheKey(options);
         now = _timeProvider.GetUtcNow();
 

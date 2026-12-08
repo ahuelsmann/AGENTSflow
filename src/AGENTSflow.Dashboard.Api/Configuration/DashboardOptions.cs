@@ -25,6 +25,7 @@ public sealed partial class DashboardOptions
     public string GitHubProjectOwner { get; set; } = string.Empty;
     public int LocalCacheTtlSeconds { get; set; } = 8;
     public int GitHubCacheTtlSeconds { get; set; } = 45;
+    public int LiveTelemetryIntervalSeconds { get; set; } = 1;
     public int BusyIdleAfterMinutes { get; set; } = DefaultBusyIdleAfterMinutes;
     public string StaticWebRootPath { get; set; } = string.Empty;
     public string SwarmBusDbPath { get; set; } = string.Empty;
@@ -125,6 +126,7 @@ public sealed partial class DashboardOptions
         GitHubProjectOwner = source.GitHubProjectOwner;
         LocalCacheTtlSeconds = source.LocalCacheTtlSeconds;
         GitHubCacheTtlSeconds = source.GitHubCacheTtlSeconds;
+        LiveTelemetryIntervalSeconds = source.LiveTelemetryIntervalSeconds;
         BusyIdleAfterMinutes = source.BusyIdleAfterMinutes;
         StaticWebRootPath = source.StaticWebRootPath;
         SwarmBusDbPath = source.SwarmBusDbPath;
@@ -195,6 +197,7 @@ public sealed partial class DashboardOptions
             GitHubProjectOwner = ChooseStringOverride(GitHubProjectOwner, fromSwarm.GitHubProjectOwner, defaults.GitHubProjectOwner, HasExplicitOverride(explicitOverrideKeys, nameof(GitHubProjectOwner)), overridesKnown),
             LocalCacheTtlSeconds = ChooseIntOverride(LocalCacheTtlSeconds, fromSwarm.LocalCacheTtlSeconds, defaults.LocalCacheTtlSeconds, HasExplicitOverride(explicitOverrideKeys, nameof(LocalCacheTtlSeconds)), overridesKnown),
             GitHubCacheTtlSeconds = ChooseIntOverride(GitHubCacheTtlSeconds, fromSwarm.GitHubCacheTtlSeconds, defaults.GitHubCacheTtlSeconds, HasExplicitOverride(explicitOverrideKeys, nameof(GitHubCacheTtlSeconds)), overridesKnown),
+            LiveTelemetryIntervalSeconds = ChooseIntOverride(LiveTelemetryIntervalSeconds, fromSwarm.LiveTelemetryIntervalSeconds, defaults.LiveTelemetryIntervalSeconds, HasExplicitOverride(explicitOverrideKeys, nameof(LiveTelemetryIntervalSeconds)), overridesKnown),
             BusyIdleAfterMinutes = BusyIdleAfterMinutes,
             StaticWebRootPath = ChoosePathOverride(StaticWebRootPath, fromSwarm.StaticWebRootPath),
             SwarmBusDbPath = ChoosePathOverride(SwarmBusDbPath, fromSwarm.SwarmBusDbPath),

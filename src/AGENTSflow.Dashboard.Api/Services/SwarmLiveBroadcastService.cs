@@ -1,6 +1,3 @@
-using System.Globalization;
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Options;
 using AGENTSflow.Dashboard.Api.Configuration;
@@ -12,9 +9,10 @@ namespace AGENTSflow.Dashboard.Api.Services;
 
 /// <summary>
 /// Watches the active Swarm Bus SQLite WAL directory and pushes debounced updates over <see cref="SwarmDashboardHub"/>.
-/// Also broadcasts periodic snapshot refreshes so main landing / PR news-ticker updates arrive without client polling.
+/// Runs a 1-second local telemetry fast-lane alongside periodic pipeline refreshes so Monitor &amp; Issue Cards
+/// update immediately without waiting on GitHub.
 /// </summary>
-public sealed class SwarmLiveBroadcastService(
+public sealed partial class SwarmLiveBroadcastService(
     DashboardSnapshotService snapshotService,
     IHubContext<SwarmDashboardHub, ISwarmDashboardClient> hubContext,
     IOptionsMonitor<DashboardOptions> optionsMonitor,
@@ -27,6 +25,8 @@ public sealed class SwarmLiveBroadcastService(
     private static readonly TimeSpan WatcherRetryInterval = TimeSpan.FromSeconds(5);
     private readonly IResolvedPathsProvider _pathsProvider =
         pathsProvider ?? new OptionsMonitorResolvedPathsProvider(optionsMonitor);
+
+    internal TimeSpan? LiveTelemetryIntervalOverride { get; set; }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -139,6 +139,9 @@ public sealed class SwarmLiveBroadcastService(
         EnsureWatcherConfigured();
 
         var lastTickerKey = string.Empty;
+        var tickerKeyGate = new Lock();
+        Task? periodicSnapshotTask = null;
+        var nextLiveTelemetryCheckUtc = DateTimeOffset.UtcNow.Add(GetLiveTelemetryInterval());
         var nextSnapshotCheckUtc = DateTimeOffset.UtcNow.AddSeconds(GetSnapshotIntervalSeconds());
         Task? warmupTask = null;
         if (hostEnvironment is null || !hostEnvironment.IsEnvironment("Testing"))
@@ -152,7 +155,9 @@ public sealed class SwarmLiveBroadcastService(
             {
                 EnsureWatcherConfigured();
 
-                var signaled = await busChangedSignal.WaitAsync(WatcherRetryInterval, stoppingToken).ConfigureAwait(false);
+                var liveInterval = GetLiveTelemetryInterval();
+                var waitTimeout = liveInterval < WatcherRetryInterval ? liveInterval : WatcherRetryInterval;
+                var signaled = await busChangedSignal.WaitAsync(waitTimeout, stoppingToken).ConfigureAwait(false);
                 if (signaled)
                 {
                     // Coalesce burst writes across WAL + main db files.
@@ -163,13 +168,29 @@ public sealed class SwarmLiveBroadcastService(
                     }
 
                     await PublishSwarmBusUpdateAsync(stoppingToken).ConfigureAwait(false);
+                    var walKey = await PublishLiveTelemetryIfChangedAsync(GetTickerKey(), stoppingToken).ConfigureAwait(false);
+                    UpdateTickerKey(walKey);
                 }
 
                 var now = DateTimeOffset.UtcNow;
+                if (now >= nextLiveTelemetryCheckUtc)
+                {
+                    nextLiveTelemetryCheckUtc = now.Add(GetLiveTelemetryInterval());
+                    var fastKey = await PublishLiveTelemetryIfChangedAsync(GetTickerKey(), stoppingToken).ConfigureAwait(false);
+                    UpdateTickerKey(fastKey);
+                }
+
                 if (now >= nextSnapshotCheckUtc)
                 {
                     nextSnapshotCheckUtc = now.AddSeconds(GetSnapshotIntervalSeconds());
-                    lastTickerKey = await PublishSnapshotIfChangedAsync(lastTickerKey, stoppingToken).ConfigureAwait(false);
+                    if (periodicSnapshotTask is null || periodicSnapshotTask.IsCompleted)
+                    {
+                        periodicSnapshotTask = Task.Run(async () =>
+                        {
+                            var nextKey = await PublishSnapshotIfChangedAsync(GetTickerKey(), stoppingToken).ConfigureAwait(false);
+                            UpdateTickerKey(nextKey);
+                        }, stoppingToken);
+                    }
                 }
             }
         }
@@ -196,6 +217,34 @@ public sealed class SwarmLiveBroadcastService(
                 {
                     // Normal shutdown.
                 }
+            }
+
+            if (periodicSnapshotTask is not null)
+            {
+                try
+                {
+                    await periodicSnapshotTask.ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                    // Normal shutdown.
+                }
+            }
+        }
+
+        string GetTickerKey()
+        {
+            lock (tickerKeyGate)
+            {
+                return lastTickerKey;
+            }
+        }
+
+        void UpdateTickerKey(string nextKey)
+        {
+            lock (tickerKeyGate)
+            {
+                lastTickerKey = nextKey;
             }
         }
     }
@@ -226,145 +275,47 @@ public sealed class SwarmLiveBroadcastService(
         }
     }
 
-    internal static string BuildSnapshotChangeKey(DashboardSnapshot snapshot)
+    internal async Task<string> PublishLiveTelemetryIfChangedAsync(string previousKey, CancellationToken cancellationToken)
     {
-        var workflowKey = snapshot.Pipeline.WorkflowRuns is { Count: > 0 } runs
-            ? string.Join(",", runs.Select(static r => $"{r.Repository}:{r.DatabaseId}:{r.Status}:{r.Conclusion ?? string.Empty}"))
-            : string.Empty;
-
-        var monitorKey = snapshot.Monitors.Monitors is { Count: > 0 } monitors
-            ? string.Join(",", monitors.Select(static m =>
-            {
-                var subSummary = m.ActiveSubAgentsByModel is { Count: > 0 }
-                    ? string.Join("+", m.ActiveSubAgentsByModel
-                        .OrderBy(static kv => kv.Key, StringComparer.OrdinalIgnoreCase)
-                        .Select(static kv => $"{kv.Key}={kv.Value}"))
-                    : string.Empty;
-                var subIds = m.ActiveSubAgents is { Count: > 0 }
-                    ? string.Join("+", m.ActiveSubAgents.Select(static s =>
-                        $"{s.ConversationId}:{s.ShortId}:{s.Model}:{s.Profile}:{s.Role}:{s.Status}:{s.WorkspaceId ?? string.Empty}:{s.IssueNumber}:{s.EvidenceSource}"))
-                    : string.Empty;
-                return $"{m.Id}:{m.State}:{m.Model}:{m.ActiveSessionCount}:{m.ActiveSubAgentCount}:[{subSummary}]:[{subIds}]";
-            }))
-            : string.Empty;
-
-        var issueSubAgentKey = snapshot.Pipeline.ActiveIssues is { Count: > 0 } activeIssues
-            ? string.Join(",", activeIssues
-                .Where(static i => i.ActiveSubAgents is { Count: > 0 })
-                .Select(static i => $"{i.WorkspaceId ?? string.Empty}#{i.Number}=[{string.Join("+", i.ActiveSubAgents!.Select(static s => $"{s.ConversationId}:{s.ShortId}:{s.Model}:{s.Profile}:{s.Role}:{s.Status}:{s.EvidenceSource}"))}]"))
-            : string.Empty;
-
-        return string.Join('|',
-            snapshot.OverallStatus,
-            snapshot.WarningCount,
-            snapshot.Pipeline.PullRequests.Count,
-            snapshot.Pipeline.RecentlyMerged.FirstOrDefault()?.Number ?? 0,
-            snapshot.Pipeline.ActiveIssues.Count,
-            issueSubAgentKey,
-            workflowKey,
-            monitorKey,
-            snapshot.SwarmBus?.UnreadCount ?? 0,
-            snapshot.SwarmBus?.ActiveLockCount ?? 0,
-            BuildMultiWorkspaceFingerprint(snapshot.MultiWorkspace));
-    }
-
-    internal static string BuildMultiWorkspaceFingerprint(MultiWorkspaceSummary? summary)
-    {
-        if (summary is null)
+        try
         {
-            return string.Empty;
+            var snapshot = await snapshotService
+                .GetLiveTelemetrySnapshotAsync(preferredWorkspace: null, cancellationToken)
+                .ConfigureAwait(false);
+            if (snapshot is null)
+            {
+                return previousKey;
+            }
+
+            var key = BuildSnapshotChangeKey(snapshot);
+            if (!string.Equals(key, previousKey, StringComparison.Ordinal))
+            {
+                await hubContext.Clients.All.SnapshotUpdated(snapshot).ConfigureAwait(false);
+            }
+
+            return key;
         }
-
-        var sb = new StringBuilder();
-        sb.Append(summary.TotalCommits24h)
-          .Append('|').Append(summary.ActiveWorkspaces24h)
-          .Append('|').Append(summary.Source.Status)
-          .Append('|').Append(summary.CrossProjectMessages.Count)
-          .Append('|').Append(summary.CrossProjectMessages.FirstOrDefault()?.Id ?? 0);
-
-        foreach (var c in summary.RecentShipped24h)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            sb.Append('|').Append(c.WorkspaceId).Append(':').Append(c.CommitSha);
+            return previousKey;
         }
-
-        foreach (var pod in summary.Projects)
+        catch (Exception ex)
         {
-            sb.Append("||").Append(pod.WorkspaceId)
-              .Append(':').Append(pod.RepoAvailable ? '1' : '0')
-              .Append(':').Append(pod.HeadShort ?? string.Empty)
-              .Append(':').Append(pod.LeadAgent ?? string.Empty)
-              .Append(':').Append(pod.IsLeadActive ? '1' : '0')
-              .Append(':').Append(pod.ActiveGoal ?? string.Empty)
-              .Append(':').Append(pod.CurrentSlice ?? string.Empty)
-              .Append(':').Append(pod.Decisions.Count)
-              .Append(':').Append(pod.Decisions.LastOrDefault() ?? string.Empty)
-              .Append(':').Append(pod.Commits24hCount)
-              .Append(':').Append(pod.ActiveLockCount)
-              .Append(':').Append(pod.QueuedIdeaCount)
-              .Append(':').Append(pod.StatusNotice ?? string.Empty)
-              .Append(':').Append(pod.LastAuditSha ?? string.Empty)
-              .Append(':').Append(pod.LastAuditAtUtc?.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture) ?? string.Empty)
-              .Append(':').Append(pod.CommitsSinceLastAudit?.ToString(CultureInfo.InvariantCulture) ?? string.Empty)
-              .Append(':').Append(pod.AuditDue ? '1' : '0');
-
-            if (pod.RoundState is { } round)
-            {
-                sb.Append(";round:").Append(round.LifecyclePhase)
-                  .Append('/').Append(round.RoundNumber)
-                  .Append('/').Append(round.SolStatus)
-                  .Append('/').Append(round.OpusStatus)
-                  .Append('/').Append(round.GeminiStatus);
-            }
-
-            foreach (var seat in pod.Seats)
-            {
-                sb.Append(';').Append(seat.SeatId)
-                  .Append('=').Append(seat.Model)
-                  .Append('/').Append(seat.EffectiveState)
-                  .Append('/').Append(seat.IsLead ? '1' : '0')
-                  .Append('/').Append(seat.Activity ?? string.Empty)
-                  .Append('/').Append(seat.ActiveLockCount);
-            }
-
-            foreach (var wt in pod.ActiveWorktrees)
-            {
-                sb.Append(';').Append("wt:").Append(wt.Branch).Append('@').Append(wt.HeadShort);
-            }
-
-            foreach (var idea in pod.QueuedIdeas)
-            {
-                sb.Append(';').Append("idea:").Append(idea.Id).Append(':').Append(idea.Priority).Append(':').Append(idea.Title);
-            }
-
-            foreach (var task in pod.ActiveSubTasks ?? [])
-            {
-                sb.Append(';').Append("st:").Append(task.Id)
-                  .Append(':').Append(task.Status)
-                  .Append(':').Append(task.ExecutionMode)
-                  .Append(':').Append(task.AssignedFamily)
-                  .Append(':').Append(task.RiskClass)
-                  .Append(':').Append(task.Title);
-            }
-
-            if (pod.FamilyCoverage is { } fc)
-            {
-                sb.Append(';').Append("fam:")
-                  .Append(fc.OpenAi ? '1' : '0')
-                  .Append(fc.Claude ? '1' : '0')
-                  .Append(fc.Gemini ? '1' : '0')
-                  .Append(fc.RiskClass);
-            }
+            logger.LogDebug(ex, "Fast live telemetry SignalR check failed.");
+            return previousKey;
         }
-
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString()));
-        return Convert.ToHexString(hash);
     }
 
     private async Task<string> PublishSnapshotIfChangedAsync(string previousKey, CancellationToken cancellationToken)
     {
         try
         {
-            var snapshot = await snapshotService.GetSnapshotAsync(forceRefresh: false, cancellationToken).ConfigureAwait(false);
+            var targetWorkspace = snapshotService.HasCachedWorkspacePipeline(DashboardSnapshotService.AllWorkspaces)
+                ? DashboardSnapshotService.AllWorkspaces
+                : null;
+            var snapshot = targetWorkspace is null
+                ? await snapshotService.GetSnapshotAsync(forceRefresh: false, cancellationToken).ConfigureAwait(false)
+                : await snapshotService.GetSnapshotAsync(forceRefresh: false, targetWorkspace, cancellationToken).ConfigureAwait(false);
             var key = BuildSnapshotChangeKey(snapshot);
 
             if (!string.Equals(key, previousKey, StringComparison.Ordinal))
@@ -402,6 +353,10 @@ public sealed class SwarmLiveBroadcastService(
             logger.LogDebug(ex, "Startup background snapshot warmup failed.");
         }
     }
+
+    private TimeSpan GetLiveTelemetryInterval() =>
+        LiveTelemetryIntervalOverride ??
+        TimeSpan.FromSeconds(Math.Clamp(optionsMonitor.CurrentValue.LiveTelemetryIntervalSeconds, 1, 300));
 
     private int GetSnapshotIntervalSeconds() =>
         Math.Clamp(optionsMonitor.CurrentValue.GitHubCacheTtlSeconds, 15, 300);

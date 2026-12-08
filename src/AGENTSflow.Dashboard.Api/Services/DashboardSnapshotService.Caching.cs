@@ -7,8 +7,17 @@ public sealed partial class DashboardSnapshotService
 {
     private const int DefaultMaxRefreshAttempts = 8;
 
+    private sealed record CachedDefaultPipeline(
+        PipelineResponse Response,
+        string CacheKey,
+        DateTimeOffset ExpiresAtUtc,
+        long Generation);
+
     private readonly SemaphoreSlim _localLock = new(1, 1);
     private readonly SemaphoreSlim _pipelineLock = new(1, 1);
+    private readonly Lock _backgroundRefreshGate = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Task> _inflightBackgroundPipelineRefreshes =
+        new(StringComparer.OrdinalIgnoreCase);
 
     private MonitorsResponse? _cachedMonitors;
     private GovernanceResponse? _cachedGovernance;
@@ -20,9 +29,7 @@ public sealed partial class DashboardSnapshotService
     private long _swarmBusCacheEpoch;
     private DateTimeOffset _localCacheExpiresAt = DateTimeOffset.MinValue;
 
-    private PipelineResponse? _cachedPipeline;
-    private string? _cachedPipelineKey;
-    private DateTimeOffset _pipelineCacheExpiresAt = DateTimeOffset.MinValue;
+    private CachedDefaultPipeline? _cachedDefaultPipeline;
     private long _defaultPipelineGeneration;
 
     public async Task<SwarmBusResponse> GetSwarmBusAsync(bool forceRefresh, CancellationToken cancellationToken)
@@ -122,60 +129,94 @@ public sealed partial class DashboardSnapshotService
         }
     }
 
-    internal async Task<(PipelineResponse? Response, DateTimeOffset ExpiresAtUtc, long Generation)> TryGetWarmDefaultPipelineAsync(
+    internal Task<(PipelineResponse? Response, DateTimeOffset ExpiresAtUtc, long Generation)> TryGetWarmDefaultPipelineAsync(
         DashboardOptions options,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var pipelineKey = BuildPipelineCacheKey(options);
-
-        await _pipelineLock.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
+        var entry = Volatile.Read(ref _cachedDefaultPipeline);
+        var now = _timeProvider.GetUtcNow();
+        if (entry is not null &&
+            string.Equals(entry.CacheKey, pipelineKey, StringComparison.OrdinalIgnoreCase) &&
+            now < entry.ExpiresAtUtc)
         {
-            var now = _timeProvider.GetUtcNow();
-            if (_cachedPipeline is not null &&
-                string.Equals(_cachedPipelineKey, pipelineKey, StringComparison.OrdinalIgnoreCase) &&
-                now < _pipelineCacheExpiresAt)
-            {
-                return (_cachedPipeline, _pipelineCacheExpiresAt, Volatile.Read(ref _defaultPipelineGeneration));
-            }
+            return Task.FromResult<(PipelineResponse?, DateTimeOffset, long)>((entry.Response, entry.ExpiresAtUtc, entry.Generation));
+        }
 
-            return (null, DateTimeOffset.MinValue, 0);
-        }
-        finally
-        {
-            _pipelineLock.Release();
-        }
+        return Task.FromResult<(PipelineResponse?, DateTimeOffset, long)>((null, DateTimeOffset.MinValue, 0));
     }
 
     private async Task<(PipelineResponse Response, DateTimeOffset ExpiresAtUtc, long Generation)> GetPipelineCachedAsync(
         DashboardOptions options,
         bool forceRefresh,
         CancellationToken cancellationToken,
-        bool invalidateWorkspaceCaches = true)
+        bool invalidateWorkspaceCaches = true,
+        bool allowStaleWhileRevalidate = false,
+        bool isBackgroundRefresh = false)
     {
         var pipelineKey = BuildPipelineCacheKey(options);
+
+        if (!forceRefresh)
+        {
+            var fastEntry = Volatile.Read(ref _cachedDefaultPipeline);
+            var fastNow = _timeProvider.GetUtcNow();
+            if (fastEntry is not null &&
+                string.Equals(fastEntry.CacheKey, pipelineKey, StringComparison.OrdinalIgnoreCase))
+            {
+                if (fastNow < fastEntry.ExpiresAtUtc)
+                {
+                    return (fastEntry.Response, fastEntry.ExpiresAtUtc, fastEntry.Generation);
+                }
+
+                if (allowStaleWhileRevalidate)
+                {
+                    TryTriggerBackgroundDefaultPipelineRefresh(options, pipelineKey);
+                    return (fastEntry.Response, fastEntry.ExpiresAtUtc, fastEntry.Generation);
+                }
+            }
+        }
 
         await _pipelineLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             var now = _timeProvider.GetUtcNow();
+            var lockedEntry = Volatile.Read(ref _cachedDefaultPipeline);
             if (!forceRefresh &&
-                _cachedPipeline is not null &&
-                string.Equals(_cachedPipelineKey, pipelineKey, StringComparison.OrdinalIgnoreCase) &&
-                now < _pipelineCacheExpiresAt)
+                lockedEntry is not null &&
+                string.Equals(lockedEntry.CacheKey, pipelineKey, StringComparison.OrdinalIgnoreCase))
             {
-                return (_cachedPipeline, _pipelineCacheExpiresAt, Volatile.Read(ref _defaultPipelineGeneration));
+                if (now < lockedEntry.ExpiresAtUtc)
+                {
+                    return (lockedEntry.Response, lockedEntry.ExpiresAtUtc, lockedEntry.Generation);
+                }
+
+                if (allowStaleWhileRevalidate)
+                {
+                    TryTriggerBackgroundDefaultPipelineRefresh(options, pipelineKey);
+                    return (lockedEntry.Response, lockedEntry.ExpiresAtUtc, lockedEntry.Generation);
+                }
             }
 
             var result = await _pipelineProvider.GetPipelineAsync(options, cancellationToken).ConfigureAwait(false);
             var completedAt = _timeProvider.GetUtcNow();
-            _cachedPipeline = result;
-            _cachedPipelineKey = pipelineKey;
-            var newGen = Interlocked.Increment(ref _defaultPipelineGeneration);
 
+            if (isBackgroundRefresh)
+            {
+                var currentKey = BuildPipelineCacheKey(_optionsMonitor.CurrentValue);
+                if (!string.Equals(currentKey, pipelineKey, StringComparison.OrdinalIgnoreCase))
+                {
+                    var latest = Volatile.Read(ref _cachedDefaultPipeline);
+                    return latest is not null
+                        ? (latest.Response, latest.ExpiresAtUtc, latest.Generation)
+                        : (result, completedAt, Volatile.Read(ref _defaultPipelineGeneration));
+                }
+            }
+
+            var newGen = Interlocked.Increment(ref _defaultPipelineGeneration);
             var ttl = Math.Max(5, options.GitHubCacheTtlSeconds);
             var expiresAt = completedAt.AddSeconds(ttl);
-            _pipelineCacheExpiresAt = expiresAt;
+            Volatile.Write(ref _cachedDefaultPipeline, new CachedDefaultPipeline(result, pipelineKey, expiresAt, newGen));
             if (forceRefresh && invalidateWorkspaceCaches)
             {
                 InvalidateDefaultDependentWorkspaceCachesLocked();

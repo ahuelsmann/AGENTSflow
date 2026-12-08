@@ -56,6 +56,29 @@ public static partial class SubagentCorrelationService
             : null;
     }
 
+    internal static int? ParseIssueReferenceFromText(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        var branchOrFolder = TextBranchOrFolderIssueRegex().Match(text);
+        if (branchOrFolder.Success &&
+            int.TryParse(branchOrFolder.Groups["num"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var branchNum) &&
+            branchNum > 0)
+        {
+            return branchNum;
+        }
+
+        var explicitRef = TextExplicitIssueRegex().Match(text);
+        return explicitRef.Success &&
+               int.TryParse(explicitRef.Groups["num"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var refNum) &&
+               refNum > 0
+            ? refNum
+            : null;
+    }
+
     private static List<WorktreeInfo> CollectWorktrees(
         HygieneResponse hygiene,
         MultiWorkspaceSummary? multiWorkspace,
@@ -184,9 +207,15 @@ public static partial class SubagentCorrelationService
     [GeneratedRegex(@"^(?:(?:feat|fix|chore|docs|refactor|test|ci|build|issue|codex|claude|antigravity)/)(?:issue[-_])?(?<num>\d{1,6})(?:[-/]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex BranchIssueRegex();
 
-    [GeneratedRegex(@"(?:^|[\\/])issue[-_](?<num>\d{1,6})(?:[-_]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:^|[\\/]|-)issue[-_](?<num>\d{1,6})(?:[-_]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex FolderIssueRegex();
 
     [GeneratedRegex(@"(?:^|[-_])issue[-_](?<num>\d{1,6})(?:[-_]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AgentIssueRegex();
+
+    [GeneratedRegex(@"(?:(?:feat|fix|chore|docs|refactor|test|ci|build|issue)/(?:issue[-_])?|(?:^|[\\/\s`""'(:\[])(?:[a-z0-9_\-]+-)?issue[-_])(?<num>\d{1,6})(?=[-_/\\\s`""'),.:;\]]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TextBranchOrFolderIssueRegex();
+
+    [GeneratedRegex(@"\b(?:Closes|Fixes|Resolves|Refs?|References|Tracks|Addresses|Related\s+to|Part\s+of|Issue)\s*:?\s*#?(?<num>\d{1,6})\b|\b(?:See|For|On|About)\s+#(?<num>\d{1,6})\b|\(\s*#(?<num>\d{1,6})\s*\)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TextExplicitIssueRegex();
 }

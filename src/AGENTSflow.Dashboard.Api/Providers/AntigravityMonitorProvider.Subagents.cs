@@ -9,7 +9,7 @@ namespace AGENTSflow.Dashboard.Api.Providers;
 
 public sealed partial class AntigravityMonitorProvider
 {
-    private const int SubagentHeadReadBytes = 16 * 1024;
+    private const int SubagentHeadReadBytes = 128 * 1024;
     private const int MaxSubagentRoleLength = 56;
 
     private static (
@@ -40,8 +40,11 @@ public sealed partial class AntigravityMonitorProvider
             targetCounts[canonicalModel] = targetCounts.GetValueOrDefault(canonicalModel) + 1;
 
             var title = titleById.TryGetValue(subId, out var rawTitle) ? rawTitle : string.Empty;
-            var headText = ReadTranscriptHeadText(antigravityHomePath, subId) ?? ReadTranscriptTailText(antigravityHomePath, subId);
-            var detail = BuildActiveSubAgentInfo(subId, canonicalModel, profile, title, headText);
+            var headText = ReadTranscriptHeadText(antigravityHomePath, subId);
+            var tailText = headText is null || !ParseSubagentIssueContext(title, headText).IssueNumber.HasValue
+                ? ReadTranscriptTailText(antigravityHomePath, subId)
+                : null;
+            var detail = BuildActiveSubAgentInfo(subId, canonicalModel, profile, title, headText, tailText);
             (assignToOpus ? opusDetails : argonDetails).Add(detail);
         }
 
@@ -78,11 +81,12 @@ public sealed partial class AntigravityMonitorProvider
         string canonicalModel,
         string profile,
         string? title,
-        string? transcriptHeadText)
+        string? transcriptHeadText,
+        string? transcriptTailText = null)
     {
         var shortId = conversationId.Length > 8 ? conversationId[..8] : conversationId;
-        var (workspaceId, issueNumber) = ParseSubagentIssueContext(title, transcriptHeadText);
-        var role = ExtractSubagentRole(title, transcriptHeadText);
+        var (workspaceId, issueNumber) = ParseSubagentIssueContext(title, transcriptHeadText, transcriptTailText);
+        var role = ExtractSubagentRole(title, transcriptHeadText ?? transcriptTailText);
 
         return new ActiveSubAgentInfo(
             ConversationId: conversationId,
@@ -98,26 +102,81 @@ public sealed partial class AntigravityMonitorProvider
 
     internal static (string? WorkspaceId, int? IssueNumber) ParseSubagentIssueContext(
         string? title,
-        string? transcriptHeadText)
+        string? transcriptHeadText,
+        string? transcriptTailText = null)
     {
         var cleanTitle = UnescapeJsonFragment(title);
         var cleanHead = UnescapeJsonFragment(transcriptHeadText);
+        var cleanTail = UnescapeJsonFragment(transcriptTailText);
 
         var (wsFromTitle, issueFromTitle) = ParseExplicitProjectIssue(cleanTitle);
+        var titleWs = wsFromTitle ?? InferWorkspaceId(cleanTitle);
         if (issueFromTitle.HasValue)
         {
-            return (wsFromTitle, issueFromTitle);
+            return (titleWs, issueFromTitle);
         }
+
+        var fallbackTitleIssue = ParseFallbackIssueNumber(cleanTitle);
+        if (fallbackTitleIssue.HasValue)
+        {
+            var resolvedWs = titleWs ?? InferWorkspaceId(cleanHead) ?? InferWorkspaceId(cleanTail);
+            return (resolvedWs, fallbackTitleIssue);
+        }
+
+        var extractedRole = string.IsNullOrWhiteSpace(cleanTitle)
+            ? ExtractSubagentRole(null, string.IsNullOrWhiteSpace(cleanHead) ? cleanTail : cleanHead)
+            : null;
+        var roleWs = !string.IsNullOrWhiteSpace(extractedRole) && !string.Equals(extractedRole, "Subagent", StringComparison.Ordinal)
+            ? InferWorkspaceId(extractedRole)
+            : null;
 
         var (wsFromHead, issueFromHead) = ParseExplicitProjectIssue(cleanHead);
-        if (issueFromHead.HasValue)
+        if (issueFromHead.HasValue &&
+            (titleWs is null || wsFromHead is null || string.Equals(titleWs, wsFromHead, StringComparison.OrdinalIgnoreCase)))
         {
-            return (wsFromHead, issueFromHead);
+            return (titleWs ?? wsFromHead ?? roleWs, issueFromHead);
         }
 
-        var inferredWs = wsFromTitle ?? wsFromHead ?? InferWorkspaceId(cleanTitle) ?? InferWorkspaceId(cleanHead);
-        var inferredIssue = ParseFallbackIssueNumber(cleanTitle) ?? ParseFallbackIssueNumber(cleanHead);
+        var effectiveWs = titleWs ?? roleWs;
+        var filteredHead = StripConflictingProjectIssueTokens(cleanHead, effectiveWs);
+        var fallbackHeadIssue = ParseFallbackIssueNumber(filteredHead);
+        if (fallbackHeadIssue.HasValue)
+        {
+            var resolvedWs = effectiveWs ?? wsFromHead ?? InferWorkspaceId(filteredHead) ?? InferWorkspaceId(cleanTail);
+            return (resolvedWs, fallbackHeadIssue);
+        }
+
+        var (wsFromTail, issueFromTail) = ParseExplicitProjectIssue(cleanTail);
+        if (issueFromTail.HasValue &&
+            (effectiveWs is null || wsFromTail is null || string.Equals(effectiveWs, wsFromTail, StringComparison.OrdinalIgnoreCase)))
+        {
+            return (effectiveWs ?? wsFromTail, issueFromTail);
+        }
+
+        var filteredTail = StripConflictingProjectIssueTokens(cleanTail, effectiveWs);
+        var inferredWs = effectiveWs ?? wsFromHead ?? wsFromTail ?? InferWorkspaceId(filteredHead) ?? InferWorkspaceId(filteredTail);
+        var inferredIssue = ParseFallbackIssueNumber(filteredTail);
         return (inferredWs, inferredIssue);
+    }
+
+    private static string StripConflictingProjectIssueTokens(string text, string? targetWorkspace)
+    {
+        if (string.IsNullOrWhiteSpace(text) || string.IsNullOrWhiteSpace(targetWorkspace))
+        {
+            return text;
+        }
+
+        string ReplaceIfConflicting(Match match)
+        {
+            var ws = NormalizeWorkspaceToken(match.Groups["ws"].Value);
+            return !string.IsNullOrWhiteSpace(ws) && !string.Equals(ws, targetWorkspace, StringComparison.OrdinalIgnoreCase)
+                ? " "
+                : match.Value;
+        }
+
+        var result = ProjectIssueRegex().Replace(text, ReplaceIfConflicting);
+        result = RepoSlugIssueRegex().Replace(result, ReplaceIfConflicting);
+        return WorkspaceIssueSlugRegex().Replace(result, ReplaceIfConflicting);
     }
 
     private static (string? WorkspaceId, int? IssueNumber) ParseExplicitProjectIssue(string? text)
@@ -342,10 +401,10 @@ public sealed partial class AntigravityMonitorProvider
     [GeneratedRegex(@"\b(?<ws>agentsflow|mobaflow|moneyflow|civitas|mobadev|aiswarmx|sentix)-issue-(?<num>\d{1,6})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex WorkspaceIssueSlugRegex();
 
-    [GeneratedRegex(@"(?:(?:feat|fix|chore|docs|refactor|test|ci|build|issue)/|issue-)(?<num>\d{1,6})(?:[-/\s""']|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:(?:feat|fix|chore|docs|refactor|test|ci|build|issue)/(?:issue[-_])?|(?:^|[\\/\s`""'(:\[])(?:[a-z0-9_\-]+-)?issue[-_])(?<num>\d{1,6})(?=[-_/\\\s`""'),.:;\]]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex BranchOrFolderIssueRegex();
 
-    [GeneratedRegex(@"\b(?:Closes|Fixes|Resolves|Issue)\s+#?(?<num>\d{1,6})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?:Closes|Fixes|Resolves|Refs?|References|Tracks|Addresses|Related\s+to|Part\s+of|Issue)\s*:?\s*#?(?<num>\d{1,6})\b|\b(?:See|For|On|About)\s+#(?<num>\d{1,6})\b|\(\s*#(?<num>\d{1,6})\s*\)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ExplicitIssueReferenceRegex();
 
     [GeneratedRegex(@"workspace_id\s*[:=]\s*[""']?(?<ws>[a-z0-9_\-]+)[""']?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

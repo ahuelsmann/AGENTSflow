@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <!-- Project & Repository Metadata -->
-    <Version>4.7.0</Version>
+    <Version>4.7.1</Version>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <RepositoryType>git</RepositoryType>
     <RepositoryUrl>https://github.com/ahuelsmann/AGENTSflow</RepositoryUrl>

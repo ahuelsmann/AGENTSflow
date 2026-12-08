@@ -83,57 +83,25 @@ public sealed partial class MultiWorkspaceProvider
                 podNotices.Add($"{ws.DisplayName}: {git.StatusNotice}");
             }
 
-            var wsSessions = sessions
-                .Where(s => WorkspaceMatches(s.WorkspaceId, ws.WorkspaceId, ws.IsDefault, totalPods))
-                .ToList();
-            var wsIdeas = queuedIdeas
-                .Where(idea => WorkspaceMatches(idea.WorkspaceId, ws.WorkspaceId, ws.IsDefault, totalPods))
-                .OrderBy(static idea => idea.Priority)
-                .ThenBy(static idea => idea.Id)
-                .ToList();
-            var wsLocks = activeLocks
-                .Where(l => WorkspaceMatches(l.WorkspaceId, ws.WorkspaceId, ws.IsDefault, totalPods))
-                .ToList();
-            var wsMessages = recentMessages
-                .Where(m => WorkspaceMatches(m.WorkspaceId, ws.WorkspaceId, ws.IsDefault, totalPods))
-                .ToList();
-
-            var seats = BuildSeats(wsSessions, wsProjectState, wsLocks, wsMessages, now);
-            var wsSubTasks = allSubTasks
-                .Where(t => WorkspaceMatches(t.WorkspaceId, ws.WorkspaceId, ws.IsDefault, totalPods))
-                .OrderBy(static t => string.Equals(t.Status, "done", StringComparison.OrdinalIgnoreCase) ? 1 : 0)
-                .ThenByDescending(static t => t.UpdatedAtUtc)
-                .ThenByDescending(static t => t.Id)
-                .ToList();
-            var familyCoverage = BuildFamilyCoverage(wsSubTasks, wsSessions);
-
-            pods.Add(new WorkspaceProjectPodInfo(
-                WorkspaceId: ws.WorkspaceId,
-                DisplayName: ws.DisplayName,
-                GitHubRepository: ws.GitHubRepository,
-                RepoAvailable: git.RepoAvailable,
-                HeadShort: git.HeadShort,
-                HeadSubject: git.HeadSubject,
-                HeadCommittedAtUtc: git.HeadCommittedAtUtc,
-                ActiveGoal: wsProjectState?.ActiveGoal,
-                CurrentSlice: wsProjectState?.CurrentSlice,
-                LeadAgent: wsProjectState?.LeadAgent,
-                IsLeadActive: wsProjectState?.IsLeadActive ?? false,
-                Decisions: wsProjectState?.Decisions ?? [],
-                Seats: seats,
-                ActiveWorktrees: git.ActiveWorktrees,
-                ActiveLockCount: wsLocks.Count,
-                QueuedIdeaCount: wsIdeas.Count,
-                QueuedIdeas: wsIdeas,
-                Commits24hCount: git.Commits24hCount,
-                StatusNotice: git.StatusNotice,
-                ActiveSubTasks: wsSubTasks,
-                FamilyCoverage: familyCoverage,
-                RoundState: wsProjectState?.RoundState,
-                LastAuditSha: wsProjectState?.LastAuditSha,
-                LastAuditAtUtc: wsProjectState?.LastAuditAtUtc,
-                CommitsSinceLastAudit: git.CommitsSinceLastAudit,
-                AuditDue: git.CommitsSinceLastAudit is >= SystemAuditCadenceCommitThreshold));
+            var pod = BuildWorkspacePodFromSwarmBus(
+                ws,
+                wsProjectState,
+                sessions,
+                queuedIdeas,
+                activeLocks,
+                recentMessages,
+                allSubTasks,
+                totalPods,
+                now,
+                git.RepoAvailable,
+                git.HeadShort,
+                git.HeadSubject,
+                git.HeadCommittedAtUtc,
+                git.ActiveWorktrees,
+                git.Commits24hCount,
+                git.StatusNotice,
+                git.CommitsSinceLastAudit);
+            pods.Add(pod);
         }
 
         var orderedCommits = allShipped24h
@@ -161,6 +129,153 @@ public sealed partial class MultiWorkspaceProvider
             ActiveWorkspaces24h: activeWorkspacesWithCommits,
             CrossProjectMessages: crossProjectMessages,
             Source: source);
+    }
+
+    /// <summary>
+    /// Recomputes SwarmBus-backed seats, locks, subtasks, queued ideas, and cross-project messages
+    /// in-memory against an already-scanned <see cref="MultiWorkspaceSummary"/> without spawning git.
+    /// </summary>
+    public MultiWorkspaceSummary RefreshWithSwarmBus(
+        MultiWorkspaceSummary existing,
+        DashboardOptions options,
+        ResolvedDashboardPaths paths,
+        SwarmBusResponse? swarmBus,
+        DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(existing);
+
+        var resolvedWorkspaces = ResolveWorkspaces(options, paths);
+        var totalPods = Math.Max(resolvedWorkspaces.Count, existing.Projects.Count);
+        var sessions = swarmBus?.Sessions ?? [];
+        var projectsState = swarmBus?.Projects ?? [];
+        var queuedIdeas = swarmBus?.QueuedIdeas ?? [];
+        var activeLocks = swarmBus?.ActiveLocks ?? [];
+        var recentMessages = swarmBus?.RecentMessages ?? [];
+        var allSubTasks = swarmBus?.SubTasks ?? [];
+
+        var updatedPods = new List<WorkspaceProjectPodInfo>(existing.Projects.Count);
+        foreach (var existingPod in existing.Projects)
+        {
+            var resolved = resolvedWorkspaces.FirstOrDefault(w =>
+                string.Equals(w.WorkspaceId, existingPod.WorkspaceId, StringComparison.OrdinalIgnoreCase));
+            var isDefault = resolved?.IsDefault ?? existing.Projects.Count <= 1;
+            var ws = resolved ?? new ResolvedWorkspace(
+                existingPod.WorkspaceId,
+                existingPod.DisplayName,
+                string.Empty,
+                existingPod.GitHubRepository,
+                isDefault,
+                existingPod.StatusNotice,
+                string.Empty,
+                0,
+                3);
+            var wsProjectState = projectsState.FirstOrDefault(p =>
+                WorkspaceMatches(p.WorkspaceId, ws.WorkspaceId, ws.IsDefault, totalPods));
+
+            updatedPods.Add(BuildWorkspacePodFromSwarmBus(
+                ws,
+                wsProjectState,
+                sessions,
+                queuedIdeas,
+                activeLocks,
+                recentMessages,
+                allSubTasks,
+                totalPods,
+                now,
+                existingPod.RepoAvailable,
+                existingPod.HeadShort,
+                existingPod.HeadSubject,
+                existingPod.HeadCommittedAtUtc,
+                existingPod.ActiveWorktrees,
+                existingPod.Commits24hCount,
+                existingPod.StatusNotice,
+                existingPod.CommitsSinceLastAudit));
+        }
+
+        var crossProjectMessages = recentMessages
+            .Where(static m =>
+                m.Topic.Contains("cross-project", StringComparison.OrdinalIgnoreCase) ||
+                m.Topic.Contains("cross-workspace", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        return existing with
+        {
+            GeneratedAtUtc = now,
+            Projects = updatedPods,
+            CrossProjectMessages = crossProjectMessages
+        };
+    }
+
+    private static WorkspaceProjectPodInfo BuildWorkspacePodFromSwarmBus(
+        ResolvedWorkspace ws,
+        SwarmBusProjectStateInfo? wsProjectState,
+        IReadOnlyList<SwarmBusSessionInfo> sessions,
+        IReadOnlyList<SwarmBusIdeaInfo> queuedIdeas,
+        IReadOnlyList<SwarmBusLockInfo> activeLocks,
+        IReadOnlyList<SwarmBusMessageInfo> recentMessages,
+        IReadOnlyList<ProjectSubTaskInfo> allSubTasks,
+        int totalPods,
+        DateTimeOffset now,
+        bool repoAvailable,
+        string? headShort,
+        string? headSubject,
+        DateTimeOffset? headCommittedAtUtc,
+        IReadOnlyList<WorktreeInfo> activeWorktrees,
+        int commits24hCount,
+        string? statusNotice,
+        int? commitsSinceLastAudit)
+    {
+        var wsSessions = sessions
+            .Where(s => WorkspaceMatches(s.WorkspaceId, ws.WorkspaceId, ws.IsDefault, totalPods))
+            .ToList();
+        var wsIdeas = queuedIdeas
+            .Where(idea => WorkspaceMatches(idea.WorkspaceId, ws.WorkspaceId, ws.IsDefault, totalPods))
+            .OrderBy(static idea => idea.Priority)
+            .ThenBy(static idea => idea.Id)
+            .ToList();
+        var wsLocks = activeLocks
+            .Where(l => WorkspaceMatches(l.WorkspaceId, ws.WorkspaceId, ws.IsDefault, totalPods))
+            .ToList();
+        var wsMessages = recentMessages
+            .Where(m => WorkspaceMatches(m.WorkspaceId, ws.WorkspaceId, ws.IsDefault, totalPods))
+            .ToList();
+
+        var seats = BuildSeats(wsSessions, wsProjectState, wsLocks, wsMessages, now);
+        var wsSubTasks = allSubTasks
+            .Where(t => WorkspaceMatches(t.WorkspaceId, ws.WorkspaceId, ws.IsDefault, totalPods))
+            .OrderBy(static t => string.Equals(t.Status, "done", StringComparison.OrdinalIgnoreCase) ? 1 : 0)
+            .ThenByDescending(static t => t.UpdatedAtUtc)
+            .ThenByDescending(static t => t.Id)
+            .ToList();
+        var familyCoverage = BuildFamilyCoverage(wsSubTasks, wsSessions);
+
+        return new WorkspaceProjectPodInfo(
+            WorkspaceId: ws.WorkspaceId,
+            DisplayName: ws.DisplayName,
+            GitHubRepository: ws.GitHubRepository,
+            RepoAvailable: repoAvailable,
+            HeadShort: headShort,
+            HeadSubject: headSubject,
+            HeadCommittedAtUtc: headCommittedAtUtc,
+            ActiveGoal: wsProjectState?.ActiveGoal,
+            CurrentSlice: wsProjectState?.CurrentSlice,
+            LeadAgent: wsProjectState?.LeadAgent,
+            IsLeadActive: wsProjectState?.IsLeadActive ?? false,
+            Decisions: wsProjectState?.Decisions ?? [],
+            Seats: seats,
+            ActiveWorktrees: activeWorktrees,
+            ActiveLockCount: wsLocks.Count,
+            QueuedIdeaCount: wsIdeas.Count,
+            QueuedIdeas: wsIdeas,
+            Commits24hCount: commits24hCount,
+            StatusNotice: statusNotice,
+            ActiveSubTasks: wsSubTasks,
+            FamilyCoverage: familyCoverage,
+            RoundState: wsProjectState?.RoundState,
+            LastAuditSha: wsProjectState?.LastAuditSha,
+            LastAuditAtUtc: wsProjectState?.LastAuditAtUtc,
+            CommitsSinceLastAudit: commitsSinceLastAudit,
+            AuditDue: commitsSinceLastAudit is >= SystemAuditCadenceCommitThreshold);
     }
 
     internal static TriFamilyCoverageInfo BuildFamilyCoverage(

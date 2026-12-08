@@ -138,7 +138,8 @@ public sealed partial class DashboardSnapshotService
                 selected,
                 forceRefresh,
                 cancellationToken,
-                prefetchedDefault: new PrefetchedDefaultPipeline(baseSnapshot.Pipeline, pipelineExpiresAtUtc, defaultPipelineGen, defaultPipelineKey))
+                prefetchedDefault: new PrefetchedDefaultPipeline(baseSnapshot.Pipeline, pipelineExpiresAtUtc, defaultPipelineGen, defaultPipelineKey),
+                allowStaleWhileRevalidate: !forceRefresh)
             .ConfigureAwait(false);
         var pipeline = pipelineResolution.Response;
         var view = await GetWorkspaceHygieneViewAsync(
@@ -151,7 +152,8 @@ public sealed partial class DashboardSnapshotService
                 resolvedPipeline: pipeline,
                 resolvedPipelineGeneration: pipelineResolution.Generation,
                 pipelineEpoch: pipelineResolution.ForceRefreshEpoch,
-                resolvedDefaultPipelineGeneration: pipelineResolution.DefaultGeneration)
+                resolvedDefaultPipelineGeneration: pipelineResolution.DefaultGeneration,
+                allowStaleWhileRevalidate: !forceRefresh)
             .ConfigureAwait(false);
         var finalPipeline = view.Pipeline ?? pipeline;
         var baseHygiene = baseSnapshot.Hygiene;

@@ -200,7 +200,11 @@ public sealed partial class DashboardSnapshotService
         _localLock.Wait();
         try
         {
-            _pipelineCacheExpiresAt = DateTimeOffset.MinValue;
+            var existingPipeline = Volatile.Read(ref _cachedDefaultPipeline);
+            if (existingPipeline is not null)
+            {
+                Volatile.Write(ref _cachedDefaultPipeline, existingPipeline with { ExpiresAtUtc = DateTimeOffset.MinValue });
+            }
             _localCacheExpiresAt = DateTimeOffset.MinValue;
             ClearWorkspaceCaches();
             _pathsProvider.Invalidate();

@@ -7,6 +7,14 @@ Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onwar
 
 ## [Unreleased]
 
+## [4.7.1] - 2026-12-08
+
+### Added
+- **Second-Accurate Live Telemetry & Stale-While-Revalidate Snapshot Cache (`#80`):**
+  - **Stale-While-Revalidate (`DashboardSnapshotService.Caching.cs`, `DashboardSnapshotService.BackgroundRefresh.cs`):** Replaced blocking lock-held default pipeline cache with lock-free `Volatile` reads and deduplicated background GitHub refreshes (with 5s failure backoff), so warm `GET /api/snapshot` calls return immediately without waiting on `gh` or git subprocesses.
+  - **1-Second Live Fast-Lane (`SwarmLiveBroadcastService.cs`, `SwarmLiveBroadcastService.Fingerprint.cs`, `DashboardSnapshotService.LiveTelemetry.cs`):** Added `LiveTelemetryIntervalSeconds = 1` evaluating local `Monitors`, `LiveSubagents`, `SwarmBus`, `MultiWorkspace` seats, and `SubagentCorrelationService` against the cached pipeline every second (and immediately on SQLite WAL writes) and pushing `SnapshotUpdated` over SignalR on any diff, while decoupling slow periodic full GitHub refreshes off the 1s loop.
+  - **Expanded Subagent-to-Issue Correlation (`AntigravityMonitorProvider.Subagents.cs`, `SubagentCorrelationService*.cs`):** Raised transcript head read window to `128 KB` with tail fallback and expanded branch/worktree/prompt issue matching (`fix/35-...`, `Refs #35`, `issue-77-...`, `feat/80-...`) so subagents correlate reliably even when role titles omit `#N`.
+
 ## [4.7.0] - 2026-12-08
 
 ### Added
