@@ -86,6 +86,39 @@ public sealed record SwarmStartWorkResult(
     IReadOnlyList<PathLockLease> ForeignLocks);
 
 /// <summary>
+/// Request payload for single-roundtrip <c>FinishWork</c> (release locks, idle/unregister session, update project state).
+/// </summary>
+public sealed record SwarmFinishWorkRequest(
+    string Agent,
+    string? WorkspaceId = null,
+    IReadOnlyList<string>? Paths = null,
+    int? PrNumber = null,
+    string? LifecyclePhase = "done",
+    string? Decision = null,
+    string? CurrentSlice = null,
+    string SessionAction = "idle",
+    bool ReleaseLead = true,
+    string? ExpectedSessionId = null);
+
+/// <summary>
+/// Result returned by <c>FinishWork</c> / <c>FinishWorkAsync</c>.
+/// </summary>
+public sealed record SwarmFinishWorkResult(
+    bool Ok,
+    string WorkspaceId,
+    string Agent,
+    int ReleasedLockCount,
+    IReadOnlyList<PathLockLease> RemainingLocks,
+    string SessionAction,
+    bool SessionChanged,
+    AgentSessionRecord? Session,
+    ProjectStateRecord? ProjectState,
+    bool LeadReleased,
+    string? PreviousLeadAgent,
+    bool ProjectStateUpdated = true,
+    string? ProjectStateNotice = null);
+
+/// <summary>
 /// Result returned by <c>QueueList</c>.
 /// </summary>
 public sealed record WorkQueueListResult(

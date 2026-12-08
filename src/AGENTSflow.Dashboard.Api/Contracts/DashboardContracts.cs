@@ -31,7 +31,8 @@ public sealed record MonitorInfo(
     string? AutomationStatus,
     SourceHealth Source,
     int ActiveSubAgentCount = 0,
-    IReadOnlyDictionary<string, int>? ActiveSubAgentsByModel = null);
+    IReadOnlyDictionary<string, int>? ActiveSubAgentsByModel = null,
+    IReadOnlyList<ActiveSubAgentInfo>? ActiveSubAgents = null);
 
 public sealed record SubAgentModelCount(
     string Model,
@@ -341,7 +342,8 @@ public sealed record ActiveIssueInfo(
     IReadOnlyList<TaskParticipantInfo> Participants,
     string? BoardDriftReason,
     string? WorkspaceId = null,
-    string? ProjectDisplayName = null);
+    string? ProjectDisplayName = null,
+    IReadOnlyList<ActiveSubAgentInfo>? ActiveSubAgents = null);
 
 public sealed record PullRequestInfo(
     int Number,

@@ -165,6 +165,20 @@ internal static partial class CliRunner
                 CopyOptionalString(flags, args, "workspace-id", "workspace_id");
                 return ("bus_start_work", args);
 
+            case "finish-work":
+            case "finish_work":
+                CopyOptionalString(flags, args, "agent", "agent");
+                CopyOptionalString(flags, args, "workspace-id", "workspace_id");
+                CopyPathsArray(flags, args);
+                CopyOptionalString(flags, args, "pr", "pr", "pr-number");
+                CopyOptionalString(flags, args, "lifecycle-phase", "lifecycle_phase", "phase");
+                CopyOptionalString(flags, args, "decision", "decision");
+                CopyOptionalString(flags, args, "current-slice", "current_slice");
+                CopyOptionalString(flags, args, "session-action", "session_action");
+                CopyOptionalBool(flags, args, "release-lead", "release_lead");
+                CopyOptionalString(flags, args, "expected-session-id", "expected_session_id");
+                return ("bus_finish_work", args);
+
             case "sessions":
                 args["action"] = GetSingle(flags, "action") ?? "list";
                 CopyOptionalString(flags, args, "agent", "agent");
@@ -240,7 +254,7 @@ internal static partial class CliRunner
                 }
 
                 throw new ArgumentException(
-                    $"Unknown CLI command '{subcommand}'. Expected: send, inbox, ack, locks, review-claim, queue, status, wait, start-work, sessions, project-sync, ideas, subtasks, flowdeck-event-append, flowdeck-approval-request, import-legacy.");
+                    $"Unknown CLI command '{subcommand}'. Expected: send, inbox, ack, locks, review-claim, queue, status, wait, start-work, finish-work, sessions, project-sync, ideas, subtasks, flowdeck-event-append, flowdeck-approval-request, import-legacy.");
         }
     }
 

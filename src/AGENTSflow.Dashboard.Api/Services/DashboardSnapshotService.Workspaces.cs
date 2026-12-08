@@ -166,10 +166,20 @@ public sealed partial class DashboardSnapshotService
             RepoHygieneGeneratedAtUtc = view.GeneratedAtUtc
         };
 
-        var (overallStatus, warningCount) = ComputeOverallStatus(baseSnapshot.Monitors, baseSnapshot.Governance, finalPipeline, hygiene);
+        var defaultWorkspaceId = ResolveDefaultWorkspaceId(options, paths);
+        var correlatedPipeline = SubagentCorrelationService.CorrelatePipeline(
+            finalPipeline,
+            baseSnapshot.Monitors,
+            hygiene,
+            baseSnapshot.SwarmBus,
+            baseSnapshot.MultiWorkspace,
+            defaultWorkspaceId,
+            _timeProvider.GetUtcNow());
+
+        var (overallStatus, warningCount) = ComputeOverallStatus(baseSnapshot.Monitors, baseSnapshot.Governance, correlatedPipeline, hygiene);
         return baseSnapshot with
         {
-            Pipeline = finalPipeline,
+            Pipeline = correlatedPipeline,
             Hygiene = hygiene,
             OverallStatus = overallStatus,
             WarningCount = warningCount,
@@ -212,6 +222,11 @@ public sealed partial class DashboardSnapshotService
 
     private static string CanonicalizeWorkspaceId(string id) =>
         WorkspaceIdAliases.Normalize(id);
+
+    private static string? ResolveDefaultWorkspaceId(DashboardOptions options, ResolvedDashboardPaths paths) =>
+        MultiWorkspaceProvider.ResolveWorkspaces(options, paths)
+            .FirstOrDefault(static w => w.IsDefault)?.WorkspaceId
+        ?? options.WorkspaceId;
 
     internal static IReadOnlyList<MultiWorkspaceProvider.ResolvedWorkspace> ResolveWorkspaceTargets(
         DashboardOptions options,

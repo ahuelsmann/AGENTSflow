@@ -24,6 +24,7 @@ import type {
   WorkflowRunInfo
 } from '../types/dashboard';
 import { AgentRoundTable } from './AgentRoundTable';
+import { LiveSubAgentsStrip } from './LiveSubAgentsStrip';
 import {
   isSafeHttpUrl,
   KanbanStatusBadge,
@@ -206,6 +207,10 @@ export function KanbanItemRow({
         </Text>
       </div>
 
+      {!isClosed && issue.activeSubAgents && issue.activeSubAgents.length > 0 && (
+        <LiveSubAgentsStrip subAgents={issue.activeSubAgents} isDark={isDark} />
+      )}
+
       <AgentRoundTable
         centerLabel={`${isPr ? 'PR' : 'Issue'} #${issue.number}`}
         centerSub={
@@ -225,6 +230,7 @@ export function KanbanItemRow({
         }
         isTerminal={isClosed}
         participants={normalizedParticipants}
+        activeSubAgents={issue.activeSubAgents}
         monitors={monitors}
         isDark={isDark}
       />

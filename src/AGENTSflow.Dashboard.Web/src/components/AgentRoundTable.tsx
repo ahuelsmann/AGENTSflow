@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { Badge, Text, makeStyles, tokens } from '@fluentui/react-components';
 import { Bot16Regular } from '@fluentui/react-icons';
 import { getToneStyles, type AccentTone } from '../theme/mobaFluentTheme';
-import type { MonitorInfo, TaskParticipantInfo } from '../types/dashboard';
+import type { ActiveSubAgentInfo, MonitorInfo, TaskParticipantInfo } from '../types/dashboard';
 import { isParticipantActivelyWorking } from './agentRoundTableActivity';
 import { computeTableLayout, R_ORBIT, R_TABLE, SVG_W } from './agentRoundTableLayout';
 import {
@@ -81,8 +81,62 @@ interface AgentRoundTableProps {
   centerTone: AccentTone;
   isTerminal?: boolean;
   participants: TaskParticipantInfo[];
+  activeSubAgents?: readonly ActiveSubAgentInfo[] | null;
   monitors?: readonly MonitorInfo[];
   isDark: boolean;
+}
+
+function resolveSubAgentTool(evidenceSource: string): string {
+  const lower = evidenceSource.toLowerCase();
+  if (lower.includes('codex') || lower.includes('gpt')) return 'ChatGPT Codex';
+  if (lower.includes('claude') || lower.includes('opus')) return 'Claude Code';
+  return 'Antigravity';
+}
+
+function subAgentSeatIdentity(participant: TaskParticipantInfo): string {
+  return `${participant.agent}|${participant.role}|${participant.profile}|${participant.model}`.toLowerCase();
+}
+
+function mergeParticipantsWithSubAgents(
+  participants: TaskParticipantInfo[],
+  activeSubAgents: readonly ActiveSubAgentInfo[] | null | undefined,
+  isTerminal: boolean
+): { merged: TaskParticipantInfo[]; liveSubAgentKeys: Set<string> } {
+  if (isTerminal || !activeSubAgents || activeSubAgents.length === 0) {
+    return { merged: participants, liveSubAgentKeys: new Set() };
+  }
+
+  const merged = [...participants];
+  const liveKeys = new Set<string>();
+
+  for (const sub of activeSubAgents) {
+    const roleLabel = sub.role && sub.role !== 'Subagent' ? sub.role : 'Subagent';
+    const candidateAgent = sub.shortId || sub.conversationId;
+    const duplicate = merged.find(
+      (p) =>
+        p.agent.toLowerCase() === candidateAgent.toLowerCase() &&
+        p.profile.toLowerCase() === sub.profile.toLowerCase() &&
+        p.model.toLowerCase() === sub.model.toLowerCase()
+    );
+    if (duplicate) {
+      liveKeys.add(subAgentSeatIdentity(duplicate));
+      continue;
+    }
+
+    const entry: TaskParticipantInfo = {
+      agent: candidateAgent,
+      tool: resolveSubAgentTool(sub.evidenceSource),
+      role: roleLabel,
+      profile: sub.profile,
+      model: sub.model,
+      status: sub.status || 'Active',
+      evidenceSource: sub.evidenceSource
+    };
+    merged.push(entry);
+    liveKeys.add(subAgentSeatIdentity(entry));
+  }
+
+  return { merged, liveSubAgentKeys: liveKeys };
 }
 
 export function AgentRoundTable({
@@ -92,6 +146,7 @@ export function AgentRoundTable({
   centerTone,
   isTerminal = false,
   participants,
+  activeSubAgents,
   monitors,
   isDark
 }: AgentRoundTableProps) {
@@ -100,10 +155,16 @@ export function AgentRoundTable({
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
 
-  const countLabel = participants.length === 1 ? '1 Agent' : `${participants.length} Agents`;
+  const { merged: effectiveParticipants, liveSubAgentKeys } = mergeParticipantsWithSubAgents(
+    participants,
+    activeSubAgents,
+    isTerminal
+  );
+  const countLabel =
+    effectiveParticipants.length === 1 ? '1 Agent' : `${effectiveParticipants.length} Agents`;
   const centerToneStyles = getToneStyles(centerTone, isDark);
 
-  if (participants.length === 0) {
+  if (effectiveParticipants.length === 0) {
     return (
       <div
         className={styles.emptyBar}
@@ -129,12 +190,13 @@ export function AgentRoundTable({
     );
   }
 
-  const { cx, cy, viewHeight, maxHeight, seats } = computeTableLayout(participants);
+  const { cx, cy, viewHeight, maxHeight, seats } = computeTableLayout(effectiveParticipants);
   const workflowSeats = seats.filter((s) => !s.isSteering);
   const liveWorkingByKey = new Map<string, boolean>(
     seats.map((seat) => [
       seat.key,
-      isParticipantActivelyWorking(seat.participant, monitors, centerStatus, isTerminal)
+      liveSubAgentKeys.has(subAgentSeatIdentity(seat.participant)) ||
+        isParticipantActivelyWorking(seat.participant, monitors, centerStatus, isTerminal)
     ])
   );
   const focusKey = hoveredKey ?? selectedKey;

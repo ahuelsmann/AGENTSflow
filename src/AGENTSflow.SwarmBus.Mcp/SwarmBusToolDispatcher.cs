@@ -36,6 +36,7 @@ internal static partial class SwarmBusToolDispatcher
         "bus_status" or
         "bus_wait" or
         "bus_start_work" or
+        "bus_finish_work" or
         "bus_sessions" or
         "bus_project_sync" or
         "bus_ideas" or
@@ -82,6 +83,10 @@ internal static partial class SwarmBusToolDispatcher
             case "bus_start_work":
                 var startRes = await ExecuteStartWorkAsync(store, args, cancellationToken).ConfigureAwait(false);
                 return (startRes, !startRes.Ok);
+
+            case "bus_finish_work":
+                var finishRes = await ExecuteFinishWorkAsync(store, args, cancellationToken).ConfigureAwait(false);
+                return (finishRes, !finishRes.Ok);
 
             case "bus_sessions":
                 return await ExecuteSessionsAsync(store, args, cancellationToken).ConfigureAwait(false);
@@ -318,5 +323,21 @@ internal static partial class SwarmBusToolDispatcher
             MessageLimit: GetOptionalInt32(args, "message_limit", "messageLimit") ?? 20,
             WorkspaceId: GetString(args, "workspace_id", "workspaceId"));
         return store.StartWorkAsync(request, ct);
+    }
+
+    private static Task<SwarmFinishWorkResult> ExecuteFinishWorkAsync(SwarmBusStore store, JsonElement args, CancellationToken ct)
+    {
+        var request = new SwarmFinishWorkRequest(
+            Agent: GetString(args, "agent") ?? string.Empty,
+            WorkspaceId: GetString(args, "workspace_id", "workspaceId"),
+            Paths: GetStringList(args, "paths"),
+            PrNumber: GetOptionalInt32(args, "pr", "pr_number", "prNumber"),
+            LifecyclePhase: GetString(args, "lifecycle_phase", "lifecyclePhase") ?? "done",
+            Decision: GetString(args, "decision"),
+            CurrentSlice: GetString(args, "current_slice", "currentSlice"),
+            SessionAction: GetString(args, "session_action", "sessionAction") ?? "idle",
+            ReleaseLead: GetBool(args, true, "release_lead", "releaseLead"),
+            ExpectedSessionId: GetString(args, "expected_session_id", "expectedSessionId"));
+        return store.FinishWorkAsync(request, ct);
     }
 }

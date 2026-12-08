@@ -131,12 +131,14 @@ public sealed partial class AntigravityMonitorProvider
                 summaryData.ExtraInScopeRoots,
                 argonSpawnedIds,
                 opusSpawnedIds);
-            var (argonSubAgentsByModel, opusSubAgentsByModel) = ClassifyAntigravitySubAgents(
-                paths.AntigravityHomePath,
-                subAgentIds,
-                hasOpusHead: opusSelected is not null,
-                argonSpawnedIds,
-                opusSpawnedIds);
+            var (argonSubAgentsByModel, opusSubAgentsByModel, argonSubAgents, opusSubAgents) =
+                ClassifyAntigravitySubAgentsWithDetails(
+                    paths.AntigravityHomePath,
+                    subAgentIds,
+                    hasOpusHead: opusSelected is not null,
+                    argonSpawnedIds,
+                    opusSpawnedIds,
+                    summaryData.TitleById);
 
             var extraSessionCount = Math.Max(0, summaryData.MobaDesktopConversations.Count - (argonSelected is not null ? 1 : 0) - (opusSelected is not null ? 1 : 0));
             var extraNotice = summaryData.MobaDesktopConversations.Count > 2
@@ -150,11 +152,13 @@ public sealed partial class AntigravityMonitorProvider
                 argonSelected,
                 extraSessionCount,
                 argonSubAgentsByModel,
+                argonSubAgents,
                 extraNotice);
             var opusInfo = BuildOpusHeadMonitor(
                 buildContext,
                 opusSelected,
-                opusSubAgentsByModel);
+                opusSubAgentsByModel,
+                opusSubAgents);
 
             IReadOnlyList<MonitorInfo> result = [argonInfo, opusInfo];
             return Task.FromResult(result);
@@ -191,11 +195,18 @@ public sealed partial class AntigravityMonitorProvider
         var argonSpawnedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var opusSpawnedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         AttributeSubAgentsByLineage(scopedActive, summaryData.ParentById, summaryData.KnownConversationIds, [], summaryData.HumanMonitorIds, summaryData.ExtraInScopeRoots, argonSpawnedIds, opusSpawnedIds);
-        var (argonByModel, opusByModel) = ClassifyAntigravitySubAgents(antigravityHomePath, scopedActive, hasOpusHead: false, argonSpawnedIds, opusSpawnedIds);
+        var (argonByModel, opusByModel, argonSubAgents, opusSubAgents) =
+            ClassifyAntigravitySubAgentsWithDetails(
+                antigravityHomePath,
+                scopedActive,
+                hasOpusHead: false,
+                argonSpawnedIds,
+                opusSpawnedIds,
+                summaryData.TitleById);
         return
         [
-            Ready(ArgonMonitorId, ArgonDisplayName, ArgonRole, ArgonProfile, now, DefaultArgonModel, argonByModel.Values.Sum(), argonByModel),
-            Ready(OpusMonitorId, OpusDisplayName, OpusRole, OpusProfile, now, DefaultOpusModel, opusByModel.Values.Sum(), opusByModel)
+            Ready(ArgonMonitorId, ArgonDisplayName, ArgonRole, ArgonProfile, now, DefaultArgonModel, argonByModel.Values.Sum(), argonByModel, argonSubAgents),
+            Ready(OpusMonitorId, OpusDisplayName, OpusRole, OpusProfile, now, DefaultOpusModel, opusByModel.Values.Sum(), opusByModel, opusSubAgents)
         ];
     }
 
@@ -204,6 +215,7 @@ public sealed partial class AntigravityMonitorProvider
         AntigravityConversationRecord? argonSelected,
         int extraSessionCount,
         IReadOnlyDictionary<string, int> argonSubAgentsByModel,
+        IReadOnlyList<ActiveSubAgentInfo> argonSubAgents,
         string? extraNotice)
     {
         if (argonSelected is null)
@@ -216,7 +228,8 @@ public sealed partial class AntigravityMonitorProvider
                 context.Now,
                 DefaultArgonModel,
                 argonSubAgentsByModel.Values.Sum(),
-                argonSubAgentsByModel);
+                argonSubAgentsByModel,
+                argonSubAgents);
         }
 
         var legacyMatched = string.Equals(argonSelected.Title.Trim(), LegacyDisplayName, StringComparison.OrdinalIgnoreCase);
@@ -242,6 +255,7 @@ public sealed partial class AntigravityMonitorProvider
             activeSessionCount: 1 + extraSessionCount,
             activeSubAgentCount: argonSubAgentsByModel.Values.Sum(),
             activeSubAgentsByModel: argonSubAgentsByModel,
+            activeSubAgents: argonSubAgents,
             context.Now,
             context.BusyIdleThreshold,
             extraNotice);
@@ -250,7 +264,8 @@ public sealed partial class AntigravityMonitorProvider
     private static MonitorInfo BuildOpusHeadMonitor(
         HeadBuildContext context,
         AntigravityConversationRecord? opusSelected,
-        IReadOnlyDictionary<string, int> opusSubAgentsByModel)
+        IReadOnlyDictionary<string, int> opusSubAgentsByModel,
+        IReadOnlyList<ActiveSubAgentInfo> opusSubAgents)
     {
         if (opusSelected is null)
         {
@@ -262,7 +277,8 @@ public sealed partial class AntigravityMonitorProvider
                 context.Now,
                 DefaultOpusModel,
                 opusSubAgentsByModel.Values.Sum(),
-                opusSubAgentsByModel);
+                opusSubAgentsByModel,
+                opusSubAgents);
         }
 
         var model = InspectConversationModel(
@@ -290,6 +306,7 @@ public sealed partial class AntigravityMonitorProvider
             activeSessionCount: 1,
             activeSubAgentCount: opusSubAgentsByModel.Values.Sum(),
             activeSubAgentsByModel: opusSubAgentsByModel,
+            activeSubAgents: opusSubAgents,
             context.Now,
             context.BusyIdleThreshold,
             notice: null);
@@ -313,6 +330,7 @@ public sealed partial class AntigravityMonitorProvider
         int activeSessionCount,
         int activeSubAgentCount,
         IReadOnlyDictionary<string, int> activeSubAgentsByModel,
+        IReadOnlyList<ActiveSubAgentInfo> activeSubAgents,
         DateTimeOffset now,
         TimeSpan busyIdleThreshold,
         string? notice)
@@ -342,7 +360,8 @@ public sealed partial class AntigravityMonitorProvider
             AutomationStatus: null,
             Source: new SourceHealth("ok", now, notice),
             ActiveSubAgentCount: activeSubAgentCount,
-            ActiveSubAgentsByModel: activeSubAgentsByModel);
+            ActiveSubAgentsByModel: activeSubAgentsByModel,
+            ActiveSubAgents: activeSubAgents);
     }
 
     private static DateTimeOffset? ParseLastActivityUtc(string? lastModifiedRaw)
@@ -379,7 +398,8 @@ public sealed partial class AntigravityMonitorProvider
         DateTimeOffset now,
         string defaultModel,
         int activeSubAgentCount = 0,
-        IReadOnlyDictionary<string, int>? activeSubAgentsByModel = null)
+        IReadOnlyDictionary<string, int>? activeSubAgentsByModel = null,
+        IReadOnlyList<ActiveSubAgentInfo>? activeSubAgents = null)
     {
         return new MonitorInfo(
             Id: id,
@@ -395,7 +415,8 @@ public sealed partial class AntigravityMonitorProvider
             AutomationStatus: null,
             Source: new SourceHealth("ok", now, activeSubAgentCount > 0 ? null : "Sessionless on-demand ready."),
             ActiveSubAgentCount: activeSubAgentCount,
-            ActiveSubAgentsByModel: activeSubAgentsByModel);
+            ActiveSubAgentsByModel: activeSubAgentsByModel,
+            ActiveSubAgents: activeSubAgents);
     }
 
     private static MonitorInfo Unavailable(

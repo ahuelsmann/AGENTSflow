@@ -23,9 +23,9 @@ Global Antigravity rule for all workspaces governed by `AGENTSflow` (configured 
 
 All Core and Sub-Agents communicate through `SwarmBus` (`AGENTSflow.SwarmBus.Mcp`, `%LOCALAPPDATA%\AGENTSflow\swarm-bus-v2.db`, dashboard `http://127.0.0.1:5179`). Always pass an explicit `workspace_id`.
 
-- **Step 1 (on input):** `bus_project_sync(action: "claim-turn", workspace_id, agent, tool, model, state: "planning", activity)` claims the lead baton and returns `activeGoal`, the last 20 `decisions`, sibling `sessions`, `queuedIdeas` and `unreadMessages`.
+- **Step 1 (on input):** `bus_project_sync(action: "claim-turn", workspace_id, agent, tool, model, state: "planning", activity)` claims the lead baton and returns `activeGoal`, the last 20 `decisions`, sibling `sessions`, `queuedIdeas` and `unreadMessages`; pair with `bus_start_work(workspace_id, agent, paths, pr)` to atomically claim path locks, fetch unread inbox messages, and inspect foreign locks.
 - **Step 2 (during work):** `bus_sessions(action: "heartbeat", state: "building" | "testing" | "reviewing", ...)`; delegate with `bus_send(workspace_id, from, to, topic, body, wake: true)` (wakes the workspace's registered Codex thread); pass `state` on recurring status messages so unchanged states deduplicate; reply with `reply_to` or `bus_ack`.
-- **Step 3 (on completion):** `bus_project_sync(action: "update", decision, release_lead: true)` and an `idle` heartbeat.
+- **Step 3 (on completion):** `bus_finish_work(workspace_id, agent, lifecycle_phase: "done" | "review", decision, session_action: "idle" | "unregister", release_lead: true)` atomically releases `agent` path locks, idles/unregisters the session, updates `project_state` (`lifecycle_phase`, `decision`), and releases the lead baton (or use `bus_project_sync(action: "update", decision, release_lead: true)` + an `idle` heartbeat).
 - **Decomposition:** `bus_subtasks` (`list` | `add` | `update` | `clear_done`) with `parallel`/`sequential` sub-tasks (`pending` -> `in_progress` -> `reviewing` -> `done`).
 - **Quick capture:** `bus_ideas(action: "add", ...)` for spontaneous ideas, confirm in one sentence and continue the active slice.
 - **Session start:** run `bus_inbox`, then `bus_queue(action: "next", agent)`; a still-valid claimed row is resumed and its lease renewed.

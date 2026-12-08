@@ -224,7 +224,17 @@ public sealed partial class DashboardSnapshotService
                 _localCacheExpiresAt = localExpiresAt;
             }
 
-            var (overallStatus, warningCount) = ComputeOverallStatus(monitors, governance, pipeline, hygiene);
+            var defaultWorkspaceId = ResolveDefaultWorkspaceId(options, paths);
+            var correlatedPipeline = SubagentCorrelationService.CorrelatePipeline(
+                pipeline,
+                monitors,
+                hygiene,
+                swarmBus,
+                multiWorkspace,
+                defaultWorkspaceId,
+                now);
+
+            var (overallStatus, warningCount) = ComputeOverallStatus(monitors, governance, correlatedPipeline, hygiene);
 
             snapshot = new DashboardSnapshot(
                 GeneratedAtUtc: now,
@@ -234,7 +244,7 @@ public sealed partial class DashboardSnapshotService
                 WarningCount: warningCount,
                 Monitors: monitors,
                 Governance: governance,
-                Pipeline: pipeline,
+                Pipeline: correlatedPipeline,
                 Hygiene: hygiene,
                 ChangelogVersion: changelogVersion,
                 SwarmBus: swarmBus,

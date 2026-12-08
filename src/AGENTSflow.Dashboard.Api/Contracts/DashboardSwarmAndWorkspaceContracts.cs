@@ -1,5 +1,19 @@
 namespace AGENTSflow.Dashboard.Api.Contracts;
 
+/// <summary>
+/// Live correlated subagent metadata surfaced on monitor cards and Kanban issue cards.
+/// </summary>
+public sealed record ActiveSubAgentInfo(
+    string ConversationId,
+    string ShortId,
+    string Model,
+    string Profile,
+    string Role,
+    string Status,
+    string? WorkspaceId = null,
+    int? IssueNumber = null,
+    string EvidenceSource = "Antigravity");
+
 public sealed record SwarmBusMessageInfo(
     long Id,
     DateTimeOffset CreatedAtUtc,

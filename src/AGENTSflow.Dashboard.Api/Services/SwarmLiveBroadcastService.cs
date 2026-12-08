@@ -240,8 +240,18 @@ public sealed class SwarmLiveBroadcastService(
                         .OrderBy(static kv => kv.Key, StringComparer.OrdinalIgnoreCase)
                         .Select(static kv => $"{kv.Key}={kv.Value}"))
                     : string.Empty;
-                return $"{m.Id}:{m.State}:{m.Model}:{m.ActiveSessionCount}:{m.ActiveSubAgentCount}:[{subSummary}]";
+                var subIds = m.ActiveSubAgents is { Count: > 0 }
+                    ? string.Join("+", m.ActiveSubAgents.Select(static s =>
+                        $"{s.ConversationId}:{s.ShortId}:{s.Model}:{s.Profile}:{s.Role}:{s.Status}:{s.WorkspaceId ?? string.Empty}:{s.IssueNumber}:{s.EvidenceSource}"))
+                    : string.Empty;
+                return $"{m.Id}:{m.State}:{m.Model}:{m.ActiveSessionCount}:{m.ActiveSubAgentCount}:[{subSummary}]:[{subIds}]";
             }))
+            : string.Empty;
+
+        var issueSubAgentKey = snapshot.Pipeline.ActiveIssues is { Count: > 0 } activeIssues
+            ? string.Join(",", activeIssues
+                .Where(static i => i.ActiveSubAgents is { Count: > 0 })
+                .Select(static i => $"{i.WorkspaceId ?? string.Empty}#{i.Number}=[{string.Join("+", i.ActiveSubAgents!.Select(static s => $"{s.ConversationId}:{s.ShortId}:{s.Model}:{s.Profile}:{s.Role}:{s.Status}:{s.EvidenceSource}"))}]"))
             : string.Empty;
 
         return string.Join('|',
@@ -250,6 +260,7 @@ public sealed class SwarmLiveBroadcastService(
             snapshot.Pipeline.PullRequests.Count,
             snapshot.Pipeline.RecentlyMerged.FirstOrDefault()?.Number ?? 0,
             snapshot.Pipeline.ActiveIssues.Count,
+            issueSubAgentKey,
             workflowKey,
             monitorKey,
             snapshot.SwarmBus?.UnreadCount ?? 0,

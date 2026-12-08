@@ -7,6 +7,18 @@ import type {
 
 export * from './swarmBusAndWorkspaceTypes';
 
+export interface ActiveSubAgentInfo {
+  conversationId: string;
+  shortId: string;
+  model: string;
+  profile: string;
+  role: string;
+  status: string;
+  workspaceId?: string | null;
+  issueNumber?: number | null;
+  evidenceSource: string;
+}
+
 export interface MonitorInfo {
   id: string;
   displayName: string;
@@ -22,6 +34,7 @@ export interface MonitorInfo {
   source: SourceHealth;
   activeSubAgentCount?: number;
   activeSubAgentsByModel?: Record<string, number> | null;
+  activeSubAgents?: ActiveSubAgentInfo[] | null;
 }
 
 export interface SubAgentModelCount {
@@ -197,6 +210,7 @@ export interface ActiveIssueInfo {
   boardDriftReason?: string | null;
   workspaceId?: string | null;
   projectDisplayName?: string | null;
+  activeSubAgents?: ActiveSubAgentInfo[] | null;
 }
 
 export interface PullRequestInfo {

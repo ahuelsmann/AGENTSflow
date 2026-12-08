@@ -157,6 +157,29 @@ internal static partial class SwarmBusToolCatalog
             ["agent"]),
 
         Tool(
+            "bus_finish_work",
+            "Single-roundtrip completion: release agent path locks, idle or unregister agent session, and update project_state lifecycle_phase ('done' or 'review') atomically.",
+            new JsonObject
+            {
+                ["agent"] = StringProp("Agent finishing work."),
+                ["workspace_id"] = StringProp("Optional workspace scope (defaults to 'default')."),
+                ["paths"] = new JsonObject
+                {
+                    ["type"] = "array",
+                    ["items"] = new JsonObject { ["type"] = "string" },
+                    ["description"] = "Optional repo-relative locked paths to release (defaults to all locks held by agent)."
+                },
+                ["pr"] = IntProp("Optional associated PR number filter for lock release."),
+                ["lifecycle_phase"] = EnumProp(["done", "review"], "done"),
+                ["decision"] = StringProp("Optional architectural/completion decision to append to project_state."),
+                ["current_slice"] = StringProp("Optional updated current_slice label."),
+                ["session_action"] = EnumProp(["idle", "unregister"], "idle"),
+                ["release_lead"] = BoolProp("When true, releases the active lead baton if owned by agent or expired.", true),
+                ["expected_session_id"] = StringProp("Optional fencing guard: only completes if the registered session_id matches.")
+            },
+            ["agent"]),
+
+        Tool(
             "bus_sessions",
             "Register, heartbeat, unregister, or list live 3x3 agent sessions scoped by workspace.",
             new JsonObject

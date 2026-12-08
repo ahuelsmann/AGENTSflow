@@ -33,6 +33,7 @@ public sealed partial class AntigravityMonitorProvider
         var humanMonitorIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var extraInScopeRoots = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         var mobaDesktopConversations = new List<AntigravityConversationRecord>();
+        var titleById = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         using var reader = command.ExecuteReader();
         while (reader.Read())
@@ -50,6 +51,11 @@ public sealed partial class AntigravityMonitorProvider
             if (!string.IsNullOrWhiteSpace(row.Id))
             {
                 knownConversationIds.Add(row.Id);
+                if (!string.IsNullOrWhiteSpace(row.Title))
+                {
+                    titleById[row.Id] = row.Title.Trim();
+                }
+
                 if (!string.IsNullOrWhiteSpace(row.ParentConversationId))
                 {
                     parentById[row.Id] = row.ParentConversationId;
@@ -74,7 +80,8 @@ public sealed partial class AntigravityMonitorProvider
             extraInScopeRoots,
             knownConversationIds,
             mobaDesktopConversations,
-            parentById);
+            parentById,
+            titleById);
     }
 
     private static void ClassifyConversationRow(
@@ -188,47 +195,8 @@ public sealed partial class AntigravityMonitorProvider
         Dictionary<string, bool> ExtraInScopeRoots,
         HashSet<string> KnownConversationIds,
         List<AntigravityConversationRecord> MobaDesktopConversations,
-        Dictionary<string, string> ParentById);
-
-    private static (IReadOnlyDictionary<string, int> ArgonByModel, IReadOnlyDictionary<string, int> OpusByModel) ClassifyAntigravitySubAgents(
-        string antigravityHomePath,
-        IReadOnlyList<string> subAgentIds,
-        bool hasOpusHead,
-        IReadOnlySet<string> argonSpawnedIds,
-        IReadOnlySet<string> opusSpawnedIds)
-    {
-        var argonCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        var opusCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var subId in subAgentIds)
-        {
-            var rawModel = InspectConversationModel(antigravityHomePath, subId, DefaultArgonModel);
-            var (canonicalModel, _) = SubAgentModelCatalog.Normalize(rawModel, DefaultArgonModel);
-
-            bool assignToOpus;
-            if (!SubAgentModelCatalog.IsClaudeModel(canonicalModel))
-            {
-                assignToOpus = false;
-            }
-            else if (opusSpawnedIds.Contains(subId) && !argonSpawnedIds.Contains(subId))
-            {
-                assignToOpus = true;
-            }
-            else if (argonSpawnedIds.Contains(subId))
-            {
-                assignToOpus = false;
-            }
-            else
-            {
-                assignToOpus = hasOpusHead;
-            }
-
-            var target = assignToOpus ? opusCounts : argonCounts;
-            target[canonicalModel] = target.GetValueOrDefault(canonicalModel) + 1;
-        }
-
-        return (argonCounts, opusCounts);
-    }
+        Dictionary<string, string> ParentById,
+        Dictionary<string, string> TitleById);
 
     private static bool IsMobaAntigravityTitle(string? title)
     {

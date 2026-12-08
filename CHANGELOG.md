@@ -7,6 +7,16 @@ Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onwar
 
 ## [Unreleased]
 
+## [4.6.0] - 2026-12-08
+
+### Added
+- **Live Subagent-to-Issue Correlation & Telemetry (`#78`):**
+  - **Atomic Lifecycle (`bus_finish_work`):** Added `SwarmBusStore.FinishWork`/`FinishWorkAsync`, MCP tool `bus_finish_work`, and `--cli finish-work` as the atomic counterpart to `bus_start_work` — releasing locks owned by `agent`, idling/unregistering its session, updating `project_state` (`lifecycle_phase: "done" | "review"`, optional `decision`/`current_slice`), and optionally releasing the lead baton in one SQLite `IMMEDIATE` transaction; documented `bus_start_work`/`bus_finish_work` in `agents/antigravity/rules/agentsflow-agent-network.md`.
+  - **Zero-Trust Live Correlation on Issue Cards:** `AntigravityMonitorProvider` now extracts structured `ActiveSubAgentInfo` (`Model`, `Role`, `ConversationId`/`ShortId`, and parsed `WorkspaceId` + `IssueNumber` e.g. `Civitas #22`, `AGENTSflow #78`, `MOBAflow #137`) into `MonitorInfo.ActiveSubAgents`. `SubagentCorrelationService` correlates live Antigravity subagents, active worktrees (`feat/<N>-*`, `issue-<N>-*`), active `bus_locks`, and strictly non-expired `agent_sessions` (`activityExpiresUtc > now`, never rendering expired sessions) onto `ActiveIssueInfo.ActiveSubAgents`; `LiveSubAgentsStrip` and `AgentRoundTable` render live subagent badges and pulsing nodes alongside parent `P3`/`P1`/`P2` seats on `In progress`/`In review` Issue Cards.
+  - **Opt-In Local Git-Hook Telemetry (`scripts/Install-SwarmGitHooks.ps1`):** Added a repo-agnostic, opt-in PowerShell installer for non-blocking `post-checkout` and `post-commit` hooks forwarding branch (`feat/<N>-*`) and commit activity to `SwarmBus` (`--cli project-sync --action update`), failing open (`exit 0`) if `SwarmBus` is unavailable.
+- **Visual Studio MCP Template & Export (`#74`):** Added [`examples/visual-studio/.mcp.json`](examples/visual-studio/.mcp.json), opt-in `scripts/Export-VisualStudioMcpConfig.ps1` script, and [`docs/visual-studio-mcp.md`](docs/visual-studio-mcp.md) for Visual Studio 18.12+ Agent Mode integration with `mobai-swarm-bus`.
+- **Daily Audit Checklist:** Added [`docs/daily_audit.md`](docs/daily_audit.md) (linked from [`README.md`](README.md)) covering the 6-point daily operational check across all active workspaces.
+
 ## [4.5.0] - 2026-12-06
 
 ### Added
