@@ -111,6 +111,7 @@ export function RoundTableSeatNode({
   const statusStroke = seat.statusDashed ? tokens.colorNeutralStroke1 : statusColors.solid;
 
   const statusText = shortStatusLabel(seat.participant.status);
+  const isAssignedIdle = !isLiveWorking && seat.statusDashed && statusText.toLowerCase() === 'assigned';
   const pillW = Math.max(48, statusText.length * 6.5 + 16);
   const pillX = seat.cardX + CARD_W - 8 - pillW;
   const pillY = seat.cardY + 29;
@@ -125,7 +126,8 @@ export function RoundTableSeatNode({
     <g
       className="roundtable-seat"
       data-live-working={isLiveWorking ? 'true' : 'false'}
-      style={{ cursor: 'pointer' }}
+      data-seat-status={statusText.toLowerCase()}
+      style={{ cursor: 'pointer', opacity: isAssignedIdle && !isFocused && !isSelected ? 0.78 : 1 }}
       tabIndex={0}
       role="button"
       aria-pressed={isSelected}
@@ -266,7 +268,13 @@ export function RoundTableSeatNode({
         height={CARD_H}
         rx={8}
         fill={tokens.colorNeutralBackground1}
-        stroke={isFocused ? profileColors.solid : tokens.colorNeutralStroke1}
+        stroke={
+          isFocused
+            ? profileColors.solid
+            : isAssignedIdle
+              ? tokens.colorNeutralStroke2
+              : tokens.colorNeutralStroke1
+        }
         strokeWidth={isFocused ? 1.8 : 1}
       />
 

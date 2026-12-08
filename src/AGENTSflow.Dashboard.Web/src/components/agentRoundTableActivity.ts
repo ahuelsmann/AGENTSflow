@@ -10,7 +10,10 @@ export function resolveSeatIdentityTone(participant: TaskParticipantInfo): Accen
   return resolveToolTone(participant.tool);
 }
 
-export function resolveParticipantStatusTone(status: string): {
+export function resolveParticipantStatusTone(
+  status: string,
+  isLiveWorking = false
+): {
   tone: StatusToneKey;
   dashed: boolean;
 } {
@@ -18,7 +21,7 @@ export function resolveParticipantStatusTone(status: string): {
   if (/\bnot\s+(?:pass|approved)\b|\bblocked\b|\bfail(?:ed|ing)?\b|\berror\b/.test(normalized)) {
     return { tone: STATUS_TONES.danger, dashed: false };
   }
-  if (/\b(?:pass|approved|reviewed)\b/.test(normalized)) {
+  if (/\b(?:pass|approved|reviewed)\b/.test(normalized) || (isLiveWorking && /\bactive\b/.test(normalized))) {
     return { tone: STATUS_TONES.ok, dashed: false };
   }
   if (
@@ -30,6 +33,59 @@ export function resolveParticipantStatusTone(status: string): {
     return { tone: STATUS_TONES.warn, dashed: false };
   }
   return { tone: STATUS_TONES.neutral, dashed: true };
+}
+
+const STATIC_BOARD_EVIDENCE_REGEX = /\b(?:kanban|project\s*board|board|coo\s*comment)\b/i;
+const UNCONFIRMED_ACTIVE_STATUS_REGEX = /^(?:active|in\s+progress|working)$/i;
+
+export function isStaticBoardParticipant(participant: TaskParticipantInfo): boolean {
+  return STATIC_BOARD_EVIDENCE_REGEX.test(participant.evidenceSource ?? '');
+}
+
+/**
+ * Enforces zero-trust separation between static board assignments (`Assigned`) and
+ * genuinely live correlated processes (`Active`): a board seat without a live correlated
+ * subagent/session on this issue never claims `Active` even if a global monitor is busy.
+ */
+export function resolveEffectiveParticipants(
+  participants: readonly TaskParticipantInfo[],
+  liveSubAgentIndices: ReadonlySet<number>,
+  monitors?: readonly MonitorInfo[],
+  centerStatus?: string,
+  isTerminal = false
+): { effectiveParticipants: TaskParticipantInfo[]; liveWorkingIndices: Set<number> } {
+  const effectiveParticipants: TaskParticipantInfo[] = [];
+  const liveWorkingIndices = new Set<number>();
+
+  participants.forEach((participant, index) => {
+    const isLiveSubAgent = !isTerminal && liveSubAgentIndices.has(index);
+    const isLiveWorking =
+      !isTerminal &&
+      (isLiveSubAgent ||
+        (!isStaticBoardParticipant(participant) &&
+          isParticipantActivelyWorking(participant, monitors, centerStatus, isTerminal)));
+
+    if (isLiveWorking) {
+      liveWorkingIndices.add(index);
+    }
+
+    const trimmedStatus = (participant.status ?? '').trim();
+    const shouldPromoteToActive =
+      isLiveWorking &&
+      (trimmedStatus.length === 0 || /^assigned$/i.test(trimmedStatus));
+    const shouldDowngradeToAssigned =
+      !isLiveWorking && UNCONFIRMED_ACTIVE_STATUS_REGEX.test(trimmedStatus);
+
+    effectiveParticipants.push(
+      shouldPromoteToActive
+        ? { ...participant, status: 'Active' }
+        : shouldDowngradeToAssigned
+          ? { ...participant, status: 'Assigned' }
+          : participant
+    );
+  });
+
+  return { effectiveParticipants, liveWorkingIndices };
 }
 
 type ToolFamily = 'codex' | 'claude' | 'antigravity';

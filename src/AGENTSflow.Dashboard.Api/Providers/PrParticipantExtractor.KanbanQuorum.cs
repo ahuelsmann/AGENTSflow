@@ -38,7 +38,7 @@ public static partial class PrParticipantExtractor
                 BuildWriterParticipant(
                     trimmed,
                     branch: string.Empty,
-                    status: "Active",
+                    status: "Assigned",
                     evidenceSource: "Kanban Writer")
             ];
         }
@@ -62,7 +62,7 @@ public static partial class PrParticipantExtractor
                 BuildWriterParticipant(
                     trimmed,
                     branch: string.Empty,
-                    status: "Active",
+                    status: "Assigned",
                     evidenceSource: "Kanban Writer")
             ];
     }
@@ -281,7 +281,7 @@ public static partial class PrParticipantExtractor
             Role: role,
             Profile: profile,
             Model: model,
-            Status: isWriter ? "Active" : "Assigned",
+            Status: "Assigned",
             EvidenceSource: "Kanban Quorum");
     }
 

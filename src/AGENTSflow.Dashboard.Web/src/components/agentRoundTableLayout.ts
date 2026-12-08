@@ -35,6 +35,7 @@ export interface PositionedSeat {
   connectorY2: number;
   statusTone: StatusToneKey;
   statusDashed: boolean;
+  isLiveWorking: boolean;
   iconKey: RoleIconKey;
 }
 
@@ -122,7 +123,10 @@ function resolveVerticalMetrics(count: number): {
   return { cy: 192, viewHeight: 392, maxHeight: 386 };
 }
 
-export function computeTableLayout(participants: TaskParticipantInfo[]): LayoutConfig {
+export function computeTableLayout(
+  participants: TaskParticipantInfo[],
+  liveWorkingIndices?: ReadonlySet<number>
+): LayoutConfig {
   const ordered = [...participants]
     .map((p, origIndex) => ({ participant: p, origIndex, meta: roleSortWeight(p) }))
     .sort((a, b) => a.meta.weight - b.meta.weight || a.origIndex - b.origIndex);
@@ -146,7 +150,8 @@ export function computeTableLayout(participants: TaskParticipantInfo[]): LayoutC
     const x = count === 1 ? 470 : cx + R_ORBIT * Math.cos(rad);
     const y = count === 1 ? cy : cy + R_ORBIT * Math.sin(rad);
 
-    const { tone, dashed } = resolveParticipantStatusTone(entry.participant.status);
+    const isLiveWorking = liveWorkingIndices?.has(entry.origIndex) ?? false;
+    const { tone, dashed } = resolveParticipantStatusTone(entry.participant.status, isLiveWorking);
     const identityTone = resolveSeatIdentityTone(entry.participant);
     const workflowStep = entry.meta.isSteering ? null : ++stepCounter;
     const key = `${entry.participant.role}-${entry.participant.tool}-${entry.participant.profile}-${idx}`;
@@ -207,6 +212,7 @@ export function computeTableLayout(participants: TaskParticipantInfo[]): LayoutC
       connectorY2: y,
       statusTone: tone,
       statusDashed: dashed,
+      isLiveWorking,
       iconKey: entry.meta.iconKey
     };
   });

@@ -148,7 +148,7 @@ public static partial class PrParticipantExtractor
                          text.Contains("**Go (COO", StringComparison.OrdinalIgnoreCase) ||
                          text.Contains("reviews clean", StringComparison.OrdinalIgnoreCase)
                 ? "Approved"
-                : "Active";
+                : "Involved";
 
             candidates.Add((1, new TaskParticipantInfo(
                 Agent: "Claude Monitor",

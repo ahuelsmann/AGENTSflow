@@ -92,7 +92,7 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
     expect(isParticipantActivelyWorking(codexWriter, busyCodexMonitors, 'In progress', true)).toBe(false);
   });
 
-  it('renders pulsing halo only on Round Table seats whose live monitor is actively working', async () => {
+  it('renders pulsing halo only on live correlated subagent/live seats and keeps static board writers Assigned', async () => {
     const busySnapshot = createSnapshotFixture();
     busySnapshot.monitors.monitors = busySnapshot.monitors.monitors.map((m) =>
       m.id === 'codex-monitor' ? { ...m, state: 'busy' as const } : m
@@ -101,7 +101,7 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
       {
         number: 47,
         itemKind: 'Issue',
-        title: 'Build feature with active Codex Writer',
+        title: 'Build feature with active Hydrogen Subagent and static Codex Writer',
         url: 'https://github.com/ahuelsmann/MOBAflow/issues/47',
         gitHubState: 'OPEN',
         kanbanStatus: 'In progress',
@@ -134,6 +134,19 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
             evidenceSource: 'Risk Class M rule'
           }
         ],
+        activeSubAgents: [
+          {
+            conversationId: 'hydrogen-47-live',
+            shortId: 'hydrogen-47',
+            model: 'Gemini 4 Hydrogen',
+            profile: 'P4',
+            role: 'Slice Builder',
+            status: 'Active',
+            workspaceId: 'mobaflow',
+            issueNumber: 47,
+            evidenceSource: 'Antigravity'
+          }
+        ],
         boardDriftReason: null
       }
     ];
@@ -141,17 +154,26 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
     stubDashboardFetch(busySnapshot);
     const { unmount } = render(<App />);
     try {
-      const writerSeat = await screen.findByRole('button', {
-        name: /P2 Writer · GPT-6\.2 Sol · Active · Live working/i
+      const liveSubSeat = await screen.findByRole('button', {
+        name: /P4 Slice Builder · Gemini 4 Hydrogen · Active · Live working/i
       });
-      expect(writerSeat).toHaveAttribute('data-live-working', 'true');
-      expect(writerSeat).toHaveAttribute('aria-pressed', 'false');
-      fireEvent.click(writerSeat);
-      expect(writerSeat).toHaveAttribute('aria-pressed', 'true');
-      expect(writerSeat.querySelector('.roundtable-pulse-halo')).not.toBeNull();
-      expect(writerSeat.querySelector('.roundtable-pulse-dot')).not.toBeNull();
-      const issueSvg = writerSeat.closest('svg') as SVGSVGElement;
+      expect(liveSubSeat).toHaveAttribute('data-live-working', 'true');
+      expect(liveSubSeat).toHaveAttribute('data-seat-status', 'active');
+      expect(liveSubSeat).toHaveAttribute('aria-pressed', 'false');
+      fireEvent.click(liveSubSeat);
+      expect(liveSubSeat).toHaveAttribute('aria-pressed', 'true');
+      expect(liveSubSeat.querySelector('.roundtable-pulse-halo')).not.toBeNull();
+      expect(liveSubSeat.querySelector('.roundtable-pulse-dot')).not.toBeNull();
+      const issueSvg = liveSubSeat.closest('svg') as SVGSVGElement;
       expect(issueSvg.querySelectorAll('.roundtable-flow-active[data-flow-active="true"]').length).toBeGreaterThanOrEqual(1);
+
+      const writerSeat = screen.getByRole('button', {
+        name: /P2 Writer · GPT-6\.2 Sol · Assigned$/i
+      });
+      expect(writerSeat).toHaveAttribute('data-live-working', 'false');
+      expect(writerSeat).toHaveAttribute('data-seat-status', 'assigned');
+      expect(writerSeat.querySelector('.roundtable-pulse-halo')).toBeNull();
+      expect(writerSeat.querySelector('.roundtable-pulse-dot')).toBeNull();
 
       const reviewerSeat = screen.getByRole('button', {
         name: /P1 Final Reviewer · Claude Opus 5\.5 · Assigned/i
@@ -166,14 +188,18 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
     standbySnapshot.monitors.monitors = standbySnapshot.monitors.monitors.map((m) =>
       m.id === 'codex-monitor' ? { ...m, state: 'standby' as const } : m
     );
-    standbySnapshot.pipeline.activeIssues = busySnapshot.pipeline.activeIssues;
+    standbySnapshot.pipeline.activeIssues = busySnapshot.pipeline.activeIssues.map((issue) => ({
+      ...issue,
+      activeSubAgents: []
+    }));
     stubDashboardFetch(standbySnapshot);
     render(<App />);
 
     const standbyWriterSeat = await screen.findByRole('button', {
-      name: /P2 Writer · GPT-6.2 Sol · Active$/i
+      name: /P2 Writer · GPT-6\.2 Sol · Assigned$/i
     });
     expect(standbyWriterSeat).toHaveAttribute('data-live-working', 'false');
+    expect(standbyWriterSeat).toHaveAttribute('data-seat-status', 'assigned');
     expect(standbyWriterSeat.querySelector('.roundtable-pulse-halo')).toBeNull();
     const standbySvg = standbyWriterSeat.closest('svg') as SVGSVGElement;
     expect(standbySvg.querySelectorAll('.roundtable-flow-active')).toHaveLength(0);
@@ -395,5 +421,122 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
     expect(writerSeat.querySelector('circle[r="27"]')).not.toBeNull();
     expect(roundTableSvg.parentElement?.children).toHaveLength(1);
     expect(screen.queryByText(/^Evidence:/i)).not.toBeInTheDocument();
+  });
+
+  it('downgrades static Kanban board Writers to Assigned when no live subagent is correlated even if standing monitor is busy', async () => {
+    const snap = createSnapshotFixture();
+    // Global antigravity-monitor (P3 Gemini 4 Carbon) is busy in fixture; neither #81 nor #82 has P3 live session.
+    snap.pipeline.activeIssues = [
+      {
+        number: 81,
+        itemKind: 'Issue',
+        title: 'Board Writer without live subagent',
+        url: 'https://github.com/ahuelsmann/AGENTSflow/issues/81',
+        gitHubState: 'OPEN',
+        kanbanStatus: 'In progress',
+        priority: 'P1',
+        area: 'UI',
+        issueType: 'Bug',
+        riskClass: 'M',
+        writer: 'Antigravity (P3 Gemini 4 Carbon)',
+        lockedAreas: [],
+        updatedAtUtc: snap.generatedAtUtc,
+        linkedPullRequests: [],
+        linkedIssues: [],
+        participants: [
+          {
+            agent: 'Antigravity Writer',
+            tool: 'Antigravity',
+            role: 'Writer',
+            profile: 'P3',
+            model: 'Gemini 4 Carbon',
+            status: 'Active',
+            evidenceSource: 'Kanban Quorum'
+          },
+          {
+            agent: 'Fresh Claude Reviewer',
+            tool: 'Claude Code',
+            role: 'Final Reviewer (Quorum)',
+            profile: 'P1',
+            model: 'Claude Opus 5.5',
+            status: 'Assigned',
+            evidenceSource: 'Kanban Quorum'
+          }
+        ],
+        activeSubAgents: [],
+        boardDriftReason: null
+      },
+      {
+        number: 82,
+        itemKind: 'Issue',
+        title: 'Board Writer with live correlated Hydrogen subagent',
+        url: 'https://github.com/ahuelsmann/AGENTSflow/issues/82',
+        gitHubState: 'OPEN',
+        kanbanStatus: 'In progress',
+        priority: 'P1',
+        area: 'UI',
+        issueType: 'Feature',
+        riskClass: 'L',
+        writer: 'Antigravity (P3 Gemini 4 Carbon)',
+        lockedAreas: [],
+        updatedAtUtc: snap.generatedAtUtc,
+        linkedPullRequests: [],
+        linkedIssues: [],
+        participants: [
+          {
+            agent: 'Antigravity Writer',
+            tool: 'Antigravity',
+            role: 'Writer',
+            profile: 'P3',
+            model: 'Gemini 4 Carbon',
+            status: 'Active',
+            evidenceSource: 'Kanban Writer'
+          }
+        ],
+        activeSubAgents: [
+          {
+            conversationId: 'live-hydrogen-82',
+            shortId: 'hydro-82',
+            model: 'Gemini 4 Hydrogen',
+            profile: 'P4',
+            role: 'Subagent',
+            status: 'Active',
+            workspaceId: 'agentsflow',
+            issueNumber: 82,
+            evidenceSource: 'Antigravity'
+          }
+        ],
+        boardDriftReason: null
+      }
+    ];
+
+    stubDashboardFetch(snap);
+    render(<App />);
+
+    const table81 = await screen.findByRole('img', { name: 'Round table of 2 Agents for Issue #81' });
+    const seat81Writer = within(table81 as unknown as HTMLElement).getByRole('button', {
+      name: /P3 Writer · Gemini 4 Carbon · Assigned$/i
+    });
+    expect(seat81Writer).toHaveAttribute('data-live-working', 'false');
+    expect(seat81Writer).toHaveAttribute('data-seat-status', 'assigned');
+    expect(seat81Writer.querySelector('.roundtable-pulse-dot')).toBeNull();
+    expect(within(table81 as unknown as HTMLElement).queryByText('Active')).not.toBeInTheDocument();
+    expect(screen.getByText('2 Assigned')).toBeInTheDocument();
+
+    const table82 = screen.getByRole('img', { name: 'Round table of 2 Agents for Issue #82' });
+    const seat82Parent = within(table82 as unknown as HTMLElement).getByRole('button', {
+      name: /P3 Writer · Gemini 4 Carbon · Assigned$/i
+    });
+    expect(seat82Parent).toHaveAttribute('data-live-working', 'false');
+    expect(seat82Parent).toHaveAttribute('data-seat-status', 'assigned');
+
+    const seat82LiveSub = within(table82 as unknown as HTMLElement).getByRole('button', {
+      name: /P4 Subagent · Gemini 4 Hydrogen · Active · Live working/i
+    });
+    expect(seat82LiveSub).toHaveAttribute('data-live-working', 'true');
+    expect(seat82LiveSub).toHaveAttribute('data-seat-status', 'active');
+    expect(seat82LiveSub.querySelector('.roundtable-pulse-dot')).not.toBeNull();
+    expect(screen.getByText('1 Active')).toBeInTheDocument();
+    expect(screen.getByText('1 Assigned')).toBeInTheDocument();
   });
 });

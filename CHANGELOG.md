@@ -7,6 +7,13 @@ Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onwar
 
 ## [Unreleased]
 
+## [4.8.1] - 2026-12-08
+
+### Fixed
+- **Zero-Trust `Assigned` vs `Active` Agent Distinction in `AgentRoundTable` (`#81`):**
+  - **Static Board Writers (`PrParticipantExtractor.KanbanQuorum.cs`, `agentRoundTableActivity.ts`):** Stopped marking static GitHub Project Board `Writer` entries (`Kanban Writer`, `Kanban Quorum`, `GitHub Kanban Assignee`) as `"Active"` when no live running subagent or non-expired session is correlated to that issue. Board writers without a live correlated session now resolve to **`Assigned`** even if a global standing monitor is `busy` on another task.
+  - **Calm `Assigned` vs Pulsing `Active` Seat & Header UI (`AgentRoundTable.tsx`, `AgentRoundTableSeatNode.tsx`, `agentRoundTableLayout.ts`):** Rendered `Assigned` seats with muted neutral styling (`data-seat-status="assigned"`, dashed neutral pill, calm `0.78` opacity, no pulsing dot/halo) while live correlated `ActiveSubAgents` render green pulsing **`Active`** seats (`data-live-working="true"`, `data-seat-status="active"`), and added explicit `{N} Active` / `{M} Assigned` breakdown badges in the Round Table header strip.
+
 ## [4.8.0] - 2026-12-08
 
 ### Added

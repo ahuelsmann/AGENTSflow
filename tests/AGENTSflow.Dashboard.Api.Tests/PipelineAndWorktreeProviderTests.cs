@@ -649,7 +649,7 @@ public sealed class PipelineAndWorktreeProviderTests
         Assert.Equal("P4", writer.Profile);
         Assert.Equal("Antigravity", writer.Tool);
         Assert.Equal("Gemini 4 Hydrogen", writer.Model);
-        Assert.Equal("Active", writer.Status);
+        Assert.Equal("Assigned", writer.Status);
         Assert.Equal("Kanban Writer", writer.EvidenceSource);
 
         var issue431 = result.ActiveIssues[0];
