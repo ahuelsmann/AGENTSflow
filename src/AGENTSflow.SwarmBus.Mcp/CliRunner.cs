@@ -37,6 +37,11 @@ internal static partial class CliRunner
                 return 0;
             }
 
+            if (subcommand == "prune")
+            {
+                return await RunPruneAsync(store, flags, output, cancellationToken).ConfigureAwait(false);
+            }
+
             var (toolName, argsObject) = MapSubcommandToTool(subcommand, flags);
 
             using var doc = JsonDocument.Parse(argsObject.ToJsonString());
@@ -254,7 +259,7 @@ internal static partial class CliRunner
                 }
 
                 throw new ArgumentException(
-                    $"Unknown CLI command '{subcommand}'. Expected: send, inbox, ack, locks, review-claim, queue, status, wait, start-work, finish-work, sessions, project-sync, ideas, subtasks, flowdeck-event-append, flowdeck-approval-request, import-legacy.");
+                    $"Unknown CLI command '{subcommand}'. Expected: send, inbox, ack, locks, review-claim, queue, status, wait, start-work, finish-work, sessions, project-sync, ideas, subtasks, flowdeck-event-append, flowdeck-approval-request, import-legacy, prune.");
         }
     }
 

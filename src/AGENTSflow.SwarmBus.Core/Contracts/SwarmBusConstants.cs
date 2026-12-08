@@ -29,6 +29,11 @@ public static class SwarmBusConstants
     public const int MinLeadTurnTtlMinutes = 1;
     public const int MaxLeadTurnTtlMinutes = 240;
     public const int MaxProjectDecisions = 20;
+    public const int CurrentSchemaVersion = 4;
+    public const long DefaultMessagesMaxBytes = 32L * 1024 * 1024;
+    public const long DefaultFlowDeckHistoryMaxBytes = 64L * 1024 * 1024;
+    public const string MessagesMaxBytesEnvVar = "AGENTSFLOW_SWARMBUS__MESSAGES_MAX_BYTES";
+    public const string FlowDeckMaxBytesEnvVar = "AGENTSFLOW_SWARMBUS__FLOWDECK_MAX_BYTES";
 
     public static readonly IReadOnlySet<string> HeadlessRecipients = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {

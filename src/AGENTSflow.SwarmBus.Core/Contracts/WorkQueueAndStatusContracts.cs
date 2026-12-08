@@ -136,6 +136,38 @@ public sealed record RecipientUnreadCount(
     int UnreadCount);
 
 /// <summary>
+/// Recorded SQLite schema migration entry in <c>schema_migrations</c>.
+/// </summary>
+public sealed record SchemaMigrationRecord(
+    int Version,
+    string Name,
+    DateTimeOffset AppliedAtUtc);
+
+/// <summary>
+/// Schema version diagnostics comparing <c>PRAGMA user_version</c> and <c>schema_migrations</c>.
+/// </summary>
+public sealed record SwarmSchemaDiagnostics(
+    int UserVersion,
+    int MigrationsTableVersion,
+    int SupportedVersion,
+    bool IsConsistent);
+
+/// <summary>
+/// Summary returned by byte-budgeted retention (<c>PruneToByteBudget</c> / <c>--cli prune</c>).
+/// </summary>
+public sealed record SwarmRetentionReport(
+    int PrunedMessages,
+    int PrunedTurns,
+    int PrunedEvents,
+    long RemainingMessageBytes,
+    long RemainingFlowDeckBytes,
+    long MessagesMaxBytes = 0,
+    long FlowDeckHistoryMaxBytes = 0,
+    bool IncrementalVacuumRan = false,
+    bool Ok = true,
+    string VacuumStatus = "skipped_no_deletions");
+
+/// <summary>
 /// Aggregated Swarm Bus status snapshot.
 /// </summary>
 public sealed record SwarmBusStatusSnapshot(
@@ -147,7 +179,8 @@ public sealed record SwarmBusStatusSnapshot(
     IReadOnlyList<SwarmMessageEnvelope> RecentMessages,
     IReadOnlyList<AgentSessionRecord>? Sessions = null,
     IReadOnlyList<ProjectStateRecord>? Projects = null,
-    int QueuedIdeaCount = 0);
+    int QueuedIdeaCount = 0,
+    int SchemaVersion = 0);
 
 /// <summary>
 /// Summary of a read-only import from a legacy single-repo <c>swarm-bus.db</c> into <c>swarm-bus-v2.db</c>.

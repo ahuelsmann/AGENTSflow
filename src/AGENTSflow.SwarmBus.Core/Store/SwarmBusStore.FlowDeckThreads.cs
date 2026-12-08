@@ -275,6 +275,12 @@ public sealed partial class SwarmBusStore
             return new FlowDeckTurnMutationResult(false, false, null, "not_found");
         }
 
+        if (FlowDeckConstants.ValidTerminalTurnStatuses.Contains(existing.Status))
+        {
+            throw new InvalidOperationException(
+                $"FlowDeck turn '{turnId}' is already finalized in terminal status '{existing.Status}' and cannot be mutated.");
+        }
+
         var nowIso = FormatUtc(_timeProvider.GetUtcNow());
         using var update = connection.CreateCommand();
         update.CommandText = """

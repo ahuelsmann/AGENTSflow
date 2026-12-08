@@ -82,7 +82,9 @@ public sealed partial class SwarmBusStore
         insert.CommandText = """
             INSERT INTO flowdeck_events (thread_id, turn_id, seq, kind, payload_json, truncated, created_at_utc)
             VALUES (@threadId, @turnId, @seq, @kind, @payloadJson, @truncated, @createdAt);
-            UPDATE flowdeck_turns SET updated_at_utc = @createdAt WHERE id = @turnId;
+            UPDATE flowdeck_turns
+            SET updated_at_utc = @createdAt
+            WHERE id = @turnId AND status NOT IN ('completed', 'failed', 'cancelled');
             SELECT last_insert_rowid();
             """;
         insert.Parameters.AddWithValue("@threadId", threadId);

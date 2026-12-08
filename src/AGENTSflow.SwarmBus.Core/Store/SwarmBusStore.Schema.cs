@@ -46,17 +46,8 @@ public sealed partial class SwarmBusStore
         };
     }
 
-    private static void MigrateAndCreateSchema(SqliteConnection connection)
-    {
-        EnsureMessagesTable(connection);
-        EnsureLocksTable(connection);
-        EnsureReviewClaimsTable(connection);
-        EnsureWorkQueueTable(connection);
-        EnsureMetaTable(connection);
-        EnsureVirtualMasterSchema(connection);
-        EnsureSubTaskSchema(connection);
-        EnsureFlowDeckSchema(connection);
-    }
+    private void MigrateAndCreateSchema(SqliteConnection connection) =>
+        ApplySchemaMigrations(connection, FormatUtc(_timeProvider.GetUtcNow()));
 
     private static void EnsureMessagesTable(SqliteConnection connection)
     {
@@ -114,18 +105,16 @@ public sealed partial class SwarmBusStore
             );
             """);
 
+        EnsureTableColumns(connection, TableLocks, [
+            (ColWorkspaceId, "ALTER TABLE locks ADD COLUMN workspace_id TEXT NOT NULL DEFAULT 'default';")
+        ]);
+
         ExecuteNonQuery(connection, """
             CREATE INDEX IF NOT EXISTS idx_locks_expires
               ON locks (expires_at_utc);
+            CREATE INDEX IF NOT EXISTS idx_locks_workspace
+              ON locks (workspace_id, expires_at_utc);
             """);
-
-        if (GetTableColumns(connection, TableLocks).Contains(ColWorkspaceId))
-        {
-            ExecuteNonQuery(connection, """
-                CREATE INDEX IF NOT EXISTS idx_locks_workspace
-                  ON locks (workspace_id, expires_at_utc);
-                """);
-        }
     }
 
     private static void EnsureReviewClaimsTable(SqliteConnection connection)
@@ -147,6 +136,7 @@ public sealed partial class SwarmBusStore
             """);
 
         EnsureTableColumns(connection, TableReviewClaims, [
+            (ColWorkspaceId, "ALTER TABLE review_claims ADD COLUMN workspace_id TEXT NOT NULL DEFAULT 'default';"),
             (ColStatus, "ALTER TABLE review_claims ADD COLUMN status TEXT NOT NULL DEFAULT 'claimed';"),
             ("expires_at_utc", "ALTER TABLE review_claims ADD COLUMN expires_at_utc TEXT;"),
             ("completed_at_utc", "ALTER TABLE review_claims ADD COLUMN completed_at_utc TEXT;")
@@ -172,13 +162,14 @@ public sealed partial class SwarmBusStore
             );
             """);
 
-        if (GetTableColumns(connection, TableWorkQueue).Contains(ColWorkspaceId))
-        {
-            ExecuteNonQuery(connection, """
-                CREATE INDEX IF NOT EXISTS idx_work_queue_status_priority
-                  ON work_queue (workspace_id, status, priority ASC, id ASC);
-                """);
-        }
+        EnsureTableColumns(connection, TableWorkQueue, [
+            (ColWorkspaceId, "ALTER TABLE work_queue ADD COLUMN workspace_id TEXT NOT NULL DEFAULT 'default';")
+        ]);
+
+        ExecuteNonQuery(connection, """
+            CREATE INDEX IF NOT EXISTS idx_work_queue_status_priority
+              ON work_queue (workspace_id, status, priority ASC, id ASC);
+            """);
     }
 
     private static void EnsureMetaTable(SqliteConnection connection)
@@ -192,6 +183,10 @@ public sealed partial class SwarmBusStore
               PRIMARY KEY (workspace_id, key)
             );
             """);
+
+        EnsureTableColumns(connection, TableMeta, [
+            (ColWorkspaceId, "ALTER TABLE meta ADD COLUMN workspace_id TEXT NOT NULL DEFAULT 'default';")
+        ]);
     }
 
     private static bool TableExists(SqliteConnection connection, string tableName)
@@ -245,6 +240,9 @@ public sealed partial class SwarmBusStore
                 break;
             case TableFlowDeckCommands:
                 cmd.CommandText = "PRAGMA table_info(flowdeck_commands);";
+                break;
+            case TableSchemaMigrations:
+                cmd.CommandText = "PRAGMA table_info(schema_migrations);";
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(tableName), $"Unsupported SwarmBus table '{tableName}'.");

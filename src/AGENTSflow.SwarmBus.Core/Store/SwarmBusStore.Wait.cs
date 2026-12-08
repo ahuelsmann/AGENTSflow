@@ -244,7 +244,8 @@ public sealed partial class SwarmBusStore
             RecentMessages: ReadRecentMessages(connection, allWorkspaces, normalizedWorkspace, clampedLimit),
             Sessions: ReadAgentSessionsInTx(connection, allWorkspaces, normalizedWorkspace, now),
             Projects: ReadProjectStatesInTx(connection, allWorkspaces, normalizedWorkspace, now),
-            QueuedIdeaCount: CountQueuedIdeasInTx(connection, allWorkspaces, normalizedWorkspace));
+            QueuedIdeaCount: CountQueuedIdeasInTx(connection, allWorkspaces, normalizedWorkspace),
+            SchemaVersion: ReadSchemaVersionInTx(connection));
     }
 
     private static List<RecipientUnreadCount> ReadUnreadByRecipient(SqliteConnection connection, bool allWorkspaces, string workspaceId)

@@ -7,6 +7,14 @@ Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onwar
 
 ## [Unreleased]
 
+## [4.7.0] - 2026-12-08
+
+### Added
+- **SwarmBus Durability, Byte-Budgeted Retention & Schema Versioning (`#77`):**
+  - **Versioned Zero-Downtime Schema Migrations (`SwarmBusStore.Migrations.cs`):** Added `schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at_utc TEXT NOT NULL)` and `PRAGMA user_version` (`4`) tracking over consolidated backward-compatible, expand-only migrations (`1..4`), exposing `GetSchemaVersion()`, `GetSchemaVersionAsync()`, `GetSchemaDiagnostics()`, `GetAppliedMigrations()`, `SchemaVersion`, and `SwarmBusStatusSnapshot.SchemaVersion` (failing closed on unsupported newer schema versions).
+  - **Byte-Budgeted Retention (`SwarmBusStore.Retention.cs` & `--cli prune`):** Added batched `PruneToByteBudget()` / `PruneToByteBudgetAsync()` returning `SwarmRetentionReport` (`PrunedMessages`, `PrunedTurns`, `PrunedEvents`, `RemainingMessageBytes`, `RemainingFlowDeckBytes`, `VacuumStatus`) with configurable UTF-8 payload byte budgets (defaults `32 MB` messages, `64 MB` FlowDeck history; overridable via `SwarmBusStoreOptions` or `AGENTSFLOW_SWARMBUS__MESSAGES_MAX_BYTES` / `AGENTSFLOW_SWARMBUS__FLOWDECK_MAX_BYTES`) and `PRAGMA incremental_vacuum` reclamation (new DBs enable `auto_vacuum = INCREMENTAL`; existing `auto_vacuum = NONE` DBs prune safely in-place with `VacuumStatus = "skipped_unsupported_auto_vacuum"`). Deterministically prunes oldest acknowledged `messages` and oldest unreferenced terminal `flowdeck_turns`/`flowdeck_events` while strictly preserving `unread` messages, active `locks`, open `flowdeck_approvals`, and `project_state`/`last_audit_sha`.
+  - **Sealed Append-Only History Invariants:** Added SQLite triggers (`trg_messages_sealed_payload`, `trg_flowdeck_turns_sealed_terminal`, `trg_flowdeck_events_append_only`) and store guards preventing in-place mutation of finalized message payloads/routing fields, terminal `flowdeck_turns`, and `flowdeck_events` while permitting legitimate read/ack/wake transitions and retention deletion.
+
 ## [4.6.0] - 2026-12-08
 
 ### Added

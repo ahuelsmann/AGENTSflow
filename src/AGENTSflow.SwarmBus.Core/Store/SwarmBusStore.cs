@@ -34,6 +34,23 @@ public sealed class SwarmBusStoreOptions
     /// Timeout applied to each wake dispatch attempt. Defaults to 15 seconds.
     /// </summary>
     public TimeSpan WakeDispatchTimeout { get; init; } = TimeSpan.FromSeconds(15);
+
+    /// <summary>
+    /// Optional UTF-8 payload byte budget for retained acknowledged <c>messages</c>.
+    /// Overrides <c>AGENTSFLOW_SWARMBUS__MESSAGES_MAX_BYTES</c> (defaults to 32 MB).
+    /// </summary>
+    public long? MessagesMaxBytes { get; init; }
+
+    /// <summary>
+    /// Optional UTF-8 payload byte budget for retained terminal <c>flowdeck_turns</c> and <c>flowdeck_events</c>.
+    /// Overrides <c>AGENTSFLOW_SWARMBUS__FLOWDECK_MAX_BYTES</c> (defaults to 64 MB).
+    /// </summary>
+    public long? FlowDeckHistoryMaxBytes { get; init; }
+
+    /// <summary>
+    /// When true (default), runs <c>PRAGMA incremental_vacuum</c> after retention pruning deletes rows.
+    /// </summary>
+    public bool EnableIncrementalVacuum { get; init; } = true;
 }
 
 /// <summary>
@@ -88,6 +105,7 @@ public sealed partial class SwarmBusStore
     private const string TableFlowDeckEvents = "flowdeck_events";
     private const string TableFlowDeckApprovals = "flowdeck_approvals";
     private const string TableFlowDeckCommands = "flowdeck_commands";
+    private const string TableSchemaMigrations = "schema_migrations";
 
     private const string ParamWorkspaceId = "@workspaceId";
     private const string ParamWorkspaceIdAlias1 = "@workspaceIdAlias1";
@@ -135,6 +153,9 @@ public sealed partial class SwarmBusStore
     private readonly Func<SwarmWakeContext, CancellationToken, Task<SwarmWakeResult>>? _wakeDispatcher;
     private readonly int _maxBusyRetries;
     private readonly TimeSpan _wakeDispatchTimeout;
+    private readonly long _messagesMaxBytes;
+    private readonly long _flowDeckHistoryMaxBytes;
+    private readonly bool _enableIncrementalVacuum;
     private readonly SemaphoreSlim _initGate = new(1, 1);
     private volatile bool _initialized;
 
@@ -154,9 +175,30 @@ public sealed partial class SwarmBusStore
         _wakeDispatchTimeout = resolved.WakeDispatchTimeout < TimeSpan.FromMilliseconds(50)
             ? TimeSpan.FromMilliseconds(50)
             : resolved.WakeDispatchTimeout;
+        _messagesMaxBytes = ResolveByteBudget(
+            resolved.MessagesMaxBytes,
+            SwarmBusConstants.MessagesMaxBytesEnvVar,
+            SwarmBusConstants.DefaultMessagesMaxBytes,
+            nameof(options));
+        _flowDeckHistoryMaxBytes = ResolveByteBudget(
+            resolved.FlowDeckHistoryMaxBytes,
+            SwarmBusConstants.FlowDeckMaxBytesEnvVar,
+            SwarmBusConstants.DefaultFlowDeckHistoryMaxBytes,
+            nameof(options));
+        _enableIncrementalVacuum = resolved.EnableIncrementalVacuum;
     }
 
     public string DatabasePath => _dbPath;
+
+    public long MessagesMaxBytes => _messagesMaxBytes;
+
+    public long FlowDeckHistoryMaxBytes => _flowDeckHistoryMaxBytes;
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Naming",
+        "CA1721:Property names should not match get methods",
+        Justification = "Both SchemaVersion property and GetSchemaVersion() method are exposed for SwarmBusStore diagnostics (#77).")]
+    public int SchemaVersion => GetSchemaVersion();
 
     /// <summary>
     /// Resolves the default v2 Swarm Bus database path (<c>AGENTSFLOW_SWARM_BUS_V2_DB</c>, deprecated
@@ -318,4 +360,27 @@ public sealed partial class SwarmBusStore
 
     private static DateTimeOffset ParseUtcOrMin(string? raw) =>
         ParseUtcNullable(raw) ?? DateTimeOffset.MinValue;
+
+    private static long ResolveByteBudget(long? optionValue, string envVarName, long defaultValue, string paramName)
+    {
+        if (optionValue.HasValue)
+        {
+            if (optionValue.Value < 0)
+            {
+                throw new ArgumentOutOfRangeException(paramName, "Retention byte budget cannot be negative.");
+            }
+
+            return optionValue.Value;
+        }
+
+        var rawEnv = AgentsFlowEnvironment.GetVariable(envVarName);
+        if (!string.IsNullOrWhiteSpace(rawEnv) &&
+            long.TryParse(rawEnv, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) &&
+            parsed >= 0)
+        {
+            return parsed;
+        }
+
+        return defaultValue;
+    }
 }

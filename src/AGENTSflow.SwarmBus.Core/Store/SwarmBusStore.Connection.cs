@@ -82,6 +82,11 @@ public sealed partial class SwarmBusStore
     private void InitializeDatabaseOnConnection()
     {
         using var connection = OpenConnectionCore();
+        if (!HasAnyUserTables(connection))
+        {
+            ExecuteNonQuery(connection, "PRAGMA auto_vacuum = INCREMENTAL;");
+        }
+
         ExecuteNonQuery(connection, "PRAGMA journal_mode = WAL;");
 
         RunInImmediateTransactionCore(connection, () =>
@@ -137,7 +142,11 @@ public sealed partial class SwarmBusStore
         return ExecuteWithBusyRetry(() =>
         {
             using var connection = OpenConnectionCore();
-            return RunInImmediateTransactionCore(connection, () => action(connection));
+            return RunInImmediateTransactionCore(connection, () =>
+            {
+                EnsureSupportedSchemaVersion(connection);
+                return action(connection);
+            });
         });
     }
 
@@ -147,7 +156,11 @@ public sealed partial class SwarmBusStore
         return await ExecuteWithBusyRetryAsync(_ =>
         {
             using var connection = OpenConnectionCore();
-            return Task.FromResult(RunInImmediateTransactionCore(connection, () => action(connection)));
+            return Task.FromResult(RunInImmediateTransactionCore(connection, () =>
+            {
+                EnsureSupportedSchemaVersion(connection);
+                return action(connection);
+            }));
         }, cancellationToken).ConfigureAwait(false);
     }
 
