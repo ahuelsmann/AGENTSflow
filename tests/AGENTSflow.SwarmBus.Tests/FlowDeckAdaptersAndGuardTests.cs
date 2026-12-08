@@ -391,6 +391,59 @@ public sealed class FlowDeckAdaptersAndGuardTests
     }
 
     [Fact]
+    public async Task Cancellation_WhenProcessExitsConcurrentlyWithEof_StillThrowsOperationCanceledException()
+    {
+        using var fx = new TempBusFixture();
+        var (repoRoot, worktreePath) = CreateIsolatedWorktreeFixture(fx.RootPath, "70-cancel-eof-race");
+
+        var exitEarlyScriptPath = Path.Combine(fx.RootPath, "fake-exit-early.mjs");
+        await File.WriteAllTextAsync(exitEarlyScriptPath, """
+            console.log(JSON.stringify({ type: 'system', pid: process.pid }));
+            process.exit(1);
+            """);
+
+        foreach (var adapter in new IAgentTurnAdapter[]
+                 {
+                     new ClaudeStreamJsonTurnAdapter(new ClaudeStreamJsonTurnAdapterOptions { ExecutablePath = exitEarlyScriptPath }),
+                     new CodexExecTurnAdapter(new CodexExecTurnAdapterOptions { ExecutablePath = exitEarlyScriptPath }),
+                 })
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            var pidSeen = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var releaseEvent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            var runTask = adapter.ExecuteTurnAsync(
+                new AgentTurnRequest(
+                    TurnId: $"turn-eof-{adapter.AdapterId}",
+                    ThreadId: "thr-eof-race",
+                    WorkspaceId: "agentsflow",
+                    TargetAgentId: adapter.AdapterId,
+                    Mode: "review",
+                    PromptMarkdown: "Trigger exit-vs-cancel race",
+                    WorkingDirectory: worktreePath,
+                    RepositoryRootPath: repoRoot,
+                    RequireIsolatedWorktree: true),
+                async (ev, _) =>
+                {
+                    using var doc = JsonDocument.Parse(ev.PayloadJson);
+                    if (doc.RootElement.TryGetProperty("pid", out var pidProp))
+                    {
+                        pidSeen.TrySetResult(pidProp.GetInt32());
+                        await releaseEvent.Task;
+                    }
+                },
+                cts.Token);
+
+            var pid = await pidSeen.Task.WaitAsync(TimeSpan.FromSeconds(8));
+            await WaitForProcessExitAsync(pid, TimeSpan.FromSeconds(5));
+            await cts.CancelAsync();
+            releaseEvent.TrySetResult();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => runTask);
+        }
+    }
+
+    [Fact]
     public async Task Coordinator_EnforcesGlobalSemaphore3Cap_PerFamilyCap1_CoalescesEvents_AndFinalizesAggregateExceptions()
     {
         using var fx = new TempBusFixture();

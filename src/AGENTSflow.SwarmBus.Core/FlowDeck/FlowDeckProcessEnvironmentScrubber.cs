@@ -187,6 +187,78 @@ public static class FlowDeckProcessEnvironmentScrubber
         }
     }
 
+    internal static async Task<(int ExitCode, string Stderr)> RunCliProcessAsync(
+        ProcessStartInfo startInfo,
+        string cliDisplayName,
+        string promptMarkdown,
+        Func<string, CancellationToken, ValueTask> onStdoutLine,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(startInfo);
+        ArgumentNullException.ThrowIfNull(onStdoutLine);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        using var process = Process.Start(startInfo)
+            ?? throw new InvalidOperationException($"Failed to start {cliDisplayName} CLI process '{startInfo.FileName}'.");
+
+        using var killRegistration = cancellationToken.Register(
+            static state => TryKillProcessTree((Process?)state),
+            process);
+
+        try
+        {
+            var writeStdinTask = WritePromptAndCloseStdinAsync(
+                process,
+                promptMarkdown,
+                cancellationToken);
+            var stderrTask = process.StandardError.ReadToEndAsync(CancellationToken.None);
+
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var line = await process.StandardOutput.ReadLineAsync(cancellationToken).ConfigureAwait(false);
+                if (line is null)
+                {
+                    break;
+                }
+
+                if (string.IsNullOrWhiteSpace(line))
+                {
+                    continue;
+                }
+
+                await onStdoutLine(line, cancellationToken).ConfigureAwait(false);
+            }
+
+            // Re-check cancellation after EOF and WaitForExitAsync: killing the process tree can close
+            // stdout with EOF and mark HasExited=true before ReadLineAsync/WaitForExitAsync observes ct.
+            cancellationToken.ThrowIfCancellationRequested();
+            await writeStdinTask.ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            var stderr = (await stderrTask.ConfigureAwait(false)).Trim();
+            cancellationToken.ThrowIfCancellationRequested();
+
+            return (process.ExitCode, stderr);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            TryKillProcessTree(process);
+            throw;
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException && cancellationToken.IsCancellationRequested)
+        {
+            TryKillProcessTree(process);
+            cancellationToken.ThrowIfCancellationRequested();
+            throw;
+        }
+        finally
+        {
+            TryKillProcessTree(process);
+        }
+    }
+
     private static bool IsAllowedCliExecutable(string executablePath, string extension)
     {
         if (string.Equals(extension, ".exe", StringComparison.OrdinalIgnoreCase) ||

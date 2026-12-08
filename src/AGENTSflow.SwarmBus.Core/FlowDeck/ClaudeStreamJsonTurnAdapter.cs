@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using AGENTSflow.SwarmBus.Core.Contracts;
@@ -84,38 +83,16 @@ public sealed class ClaudeStreamJsonTurnAdapter : IAgentTurnAdapter
             args,
             _options.ExtraEnvironment);
 
-        using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException($"Failed to start Claude CLI process '{startInfo.FileName}'.");
-
-        using var killRegistration = cancellationToken.Register(
-            static state => FlowDeckProcessEnvironmentScrubber.TryKillProcessTree((Process?)state),
-            process);
-
         var summaryBuilder = new StringBuilder();
         string? resultFallbackText = null;
         string? lastErrorDetail = null;
 
-        try
-        {
-            var writeStdinTask = FlowDeckProcessEnvironmentScrubber.WritePromptAndCloseStdinAsync(
-                process,
-                request.PromptMarkdown,
-                cancellationToken);
-            var stderrTask = process.StandardError.ReadToEndAsync(CancellationToken.None);
-
-            while (true)
+        var (exitCode, stderr) = await FlowDeckProcessEnvironmentScrubber.RunCliProcessAsync(
+            startInfo,
+            "Claude",
+            request.PromptMarkdown,
+            async (line, ct) =>
             {
-                var line = await process.StandardOutput.ReadLineAsync(cancellationToken).ConfigureAwait(false);
-                if (line is null)
-                {
-                    break;
-                }
-
-                if (string.IsNullOrWhiteSpace(line))
-                {
-                    continue;
-                }
-
                 foreach (var parsedEvent in ParseStreamJsonLine(line, ref resultFallbackText, ref lastErrorDetail))
                 {
                     if (!string.IsNullOrEmpty(parsedEvent.TextDelta))
@@ -123,49 +100,36 @@ public sealed class ClaudeStreamJsonTurnAdapter : IAgentTurnAdapter
                         summaryBuilder.Append(parsedEvent.TextDelta);
                     }
 
-                    await onEvent(parsedEvent, cancellationToken).ConfigureAwait(false);
+                    await onEvent(parsedEvent, ct).ConfigureAwait(false);
                 }
-            }
+            },
+            cancellationToken).ConfigureAwait(false);
 
-            await writeStdinTask.ConfigureAwait(false);
-            await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
-            var stderr = (await stderrTask.ConfigureAwait(false)).Trim();
+        var summary = summaryBuilder.Length > 0
+            ? summaryBuilder.ToString()
+            : resultFallbackText ?? string.Empty;
 
-            var summary = summaryBuilder.Length > 0
-                ? summaryBuilder.ToString()
-                : resultFallbackText ?? string.Empty;
-
-            if (process.ExitCode == 0)
-            {
-                return new AgentTurnResult(
-                    Status: "completed",
-                    ExitCode: 0,
-                    SummaryMarkdown: summary);
-            }
-
-            var errMsg = !string.IsNullOrEmpty(stderr)
-                ? stderr
-                : lastErrorDetail ?? $"Claude CLI exited with code {process.ExitCode}.";
-
-            await onEvent(
-                new AgentTurnEvent("error", JsonSerializer.Serialize(new { exitCode = process.ExitCode, error = errMsg })),
-                cancellationToken).ConfigureAwait(false);
-
+        if (exitCode == 0)
+        {
             return new AgentTurnResult(
-                Status: "failed",
-                ExitCode: process.ExitCode,
-                SummaryMarkdown: summary.Length > 0 ? summary : errMsg,
-                ErrorMessage: errMsg);
+                Status: "completed",
+                ExitCode: 0,
+                SummaryMarkdown: summary);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            FlowDeckProcessEnvironmentScrubber.TryKillProcessTree(process);
-            throw;
-        }
-        finally
-        {
-            FlowDeckProcessEnvironmentScrubber.TryKillProcessTree(process);
-        }
+
+        var errMsg = !string.IsNullOrEmpty(stderr)
+            ? stderr
+            : lastErrorDetail ?? $"Claude CLI exited with code {exitCode}.";
+
+        await onEvent(
+            new AgentTurnEvent("error", JsonSerializer.Serialize(new { exitCode, error = errMsg })),
+            cancellationToken).ConfigureAwait(false);
+
+        return new AgentTurnResult(
+            Status: "failed",
+            ExitCode: exitCode,
+            SummaryMarkdown: summary.Length > 0 ? summary : errMsg,
+            ErrorMessage: errMsg);
     }
 
     internal static IReadOnlyList<AgentTurnEvent> ParseStreamJsonLine(
