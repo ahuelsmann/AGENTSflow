@@ -42,6 +42,7 @@ All Core and Sub-Agents communicate through `SwarmBus` (`AGENTSflow.SwarmBus.Mcp
 ## 5. N-Project Scopes & Kanban Sync
 
 - One `workspace_id` per configured project in `swarm.config.json`; disjoint slices run in parallel across projects within each workspace's `codeWipLimit` (default `<= 3`).
+- **Human-friendly issue references:** Always pair every issue or PR number in user-facing messages with a brief title or keyword in parentheses (e.g., `#38 (Pause-Menü & Async Save/Load)`, never a bare `#38`), so the maintainer recognizes the topic immediately without looking it up.
 - **GitHub Kanban board sync:** Flow `Planned` -> `Ready` (maintainer start trigger) -> `In progress` -> `In review` -> `Done`. Move to `In progress` only when starting active work within the configured WIP limit (updating `Writer` / `Locked areas`), move parked/paused issues back to `Ready` or `Planned`, move implemented slices awaiting maintainer acceptance to `In review`, and verify `Done` upon issue closure.
 
 ## 6. Safety, Locks & Direct-to-Main Gates
