@@ -201,7 +201,7 @@ export function HygieneAndSyncPanel({
           onClick={() => onOpenMatrixSync(driftTotal > 0)}
           style={{ justifyContent: 'space-between' }}
         >
-          {driftTotal > 0 ? 'Review Drift' : 'Open Matrix & Rules'}
+          {driftTotal > 0 ? 'Review Drift' : 'Open Rules'}
         </Button>
       </Card>
 

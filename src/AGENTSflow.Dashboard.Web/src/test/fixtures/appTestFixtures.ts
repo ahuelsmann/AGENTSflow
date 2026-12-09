@@ -11,6 +11,9 @@ export function resetAppTestEnvironment() {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   window.localStorage.clear();
+  if (window.location.hash) {
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+  }
   clearMonitorGridCookie();
 }
 

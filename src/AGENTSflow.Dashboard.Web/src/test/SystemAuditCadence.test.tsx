@@ -183,7 +183,7 @@ describe('System Audit lifecycle phase, cadence indicator, and v4.5.0 UX polish'
           onRefresh={() => {}}
           themePreference="light"
           onThemeChange={() => {}}
-          activeTab="flowdeck"
+          activeTab="live"
           onTabChange={() => {}}
           driftBadgeCount={0}
           isDark={false}

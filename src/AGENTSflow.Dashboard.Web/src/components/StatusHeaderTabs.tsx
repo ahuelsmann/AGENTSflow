@@ -52,8 +52,7 @@ export function StatusHeaderTabs({
           selectedValue={activeTab}
           onTabSelect={(_, data) => onTabChange(data.value as DashboardTab)}
         >
-          <Tab value="live">Live Operations</Tab>
-          <Tab value="flowdeck">FlowDeck</Tab>
+          <Tab value="live">Live</Tab>
           <Tab value="communication">
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <span>Communication</span>
@@ -73,13 +72,13 @@ export function StatusHeaderTabs({
           <Tab value="architecture">Architecture</Tab>
           <Tab value="matrix">
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <span>Matrix &amp; Rules</span>
+              <span>Rules</span>
               {driftBadgeCount > 0 && (
                 <CounterBadge count={driftBadgeCount} color="important" size="small" />
               )}
             </span>
           </Tab>
-          <Tab value="agentsflow-docs">Configuration</Tab>
+          <Tab value="agentsflow-docs">Manifest</Tab>
         </TabList>
       </nav>
       {rightSlot && <div className={styles.rightSlot}>{rightSlot}</div>}

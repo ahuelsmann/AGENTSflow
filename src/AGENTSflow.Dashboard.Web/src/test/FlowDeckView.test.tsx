@@ -1,7 +1,9 @@
+import { FluentProvider } from '@fluentui/react-components';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../App';
+import { FlowDeckView } from '../components/flowdeck/FlowDeckView';
+import { mobaDarkTheme } from '../theme/mobaFluentTheme';
 import type { DashboardSnapshot } from '../types/dashboard';
 import type {
   FlowDeckEventDto,
@@ -78,7 +80,6 @@ describe('AGENTSflow — FlowDeck 3-Pane Orchestrator Cockpit (#70)', () => {
   });
 
   it('renders 3-pane cockpit, synthesizes threads from snapshot.swarmBus on 404, supports keyboard thread nav, and shows Read-Only Telemetry banner', async () => {
-    const user = userEvent.setup();
     const snapshot = createFlowDeckSnapshot();
 
     vi.stubGlobal(
@@ -92,13 +93,11 @@ describe('AGENTSflow — FlowDeck 3-Pane Orchestrator Cockpit (#70)', () => {
       })
     );
 
-    render(<App />);
-
-    // Default tab remains Live Operations so existing tests and UX stay intact
-    expect(await screen.findByRole('region', { name: 'Live Monitor Status' })).toBeInTheDocument();
-
-    const flowDeckTab = screen.getByRole('tab', { name: 'FlowDeck' });
-    await user.click(flowDeckTab);
+    render(
+      <FluentProvider theme={mobaDarkTheme}>
+        <FlowDeckView snapshot={snapshot} selectedWorkspace="all" nowMs={Date.now()} isDark />
+      </FluentProvider>
+    );
 
     // 3-pane regions
     const navigatorPane = await screen.findByRole('complementary', {
@@ -343,9 +342,11 @@ describe('AGENTSflow — FlowDeck 3-Pane Orchestrator Cockpit (#70)', () => {
       })
     );
 
-    const { container } = render(<App />);
-    await screen.findByRole('region', { name: 'Live Monitor Status' });
-    await user.click(screen.getByRole('tab', { name: 'FlowDeck' }));
+    const { container } = render(
+      <FluentProvider theme={mobaDarkTheme}>
+        <FlowDeckView snapshot={snapshot} selectedWorkspace="all" nowMs={Date.now()} isDark />
+      </FluentProvider>
+    );
 
     const streamPane = await screen.findByRole('region', {
       name: 'Orchestrator Conversation Stream'
@@ -357,7 +358,7 @@ describe('AGENTSflow — FlowDeck 3-Pane Orchestrator Cockpit (#70)', () => {
     expect(within(navigatorPane).getByLabelText('Pending Approvals: 2')).toBeInTheDocument();
 
     // Coalesced agent events accordion rendered
-    expect(within(streamPane).getByText('2 Agent Events')).toBeInTheDocument();
+    expect(await within(streamPane).findByText('2 Agent Events')).toBeInTheDocument();
     expect(within(streamPane).getByText('bus_locks claim')).toBeInTheDocument();
 
     // XSS verification: literal text is visible, zero <script>, zero [onerror], zero javascript: hrefs in DOM!
@@ -528,9 +529,11 @@ describe('AGENTSflow — FlowDeck 3-Pane Orchestrator Cockpit (#70)', () => {
       })
     );
 
-    render(<App />);
-    await screen.findByRole('region', { name: 'Live Monitor Status' });
-    await user.click(screen.getByRole('tab', { name: 'FlowDeck' }));
+    render(
+      <FluentProvider theme={mobaDarkTheme}>
+        <FlowDeckView snapshot={snapshot} selectedWorkspace="all" nowMs={Date.now()} isDark />
+      </FluentProvider>
+    );
 
     const streamPane = await screen.findByRole('region', { name: 'Orchestrator Conversation Stream' });
     await within(streamPane).findByText('Live Command Mode');
@@ -570,7 +573,6 @@ describe('AGENTSflow — FlowDeck 3-Pane Orchestrator Cockpit (#70)', () => {
   });
 
   it('keeps Approve/Reject and composer safely disabled when actionsEnabled is true without Slice 4/5 capabilities', async () => {
-    const user = userEvent.setup();
     const nowIso = new Date().toISOString();
     const snapshot = createFlowDeckSnapshot();
 
@@ -600,9 +602,11 @@ describe('AGENTSflow — FlowDeck 3-Pane Orchestrator Cockpit (#70)', () => {
       })
     );
 
-    render(<App />);
-    await screen.findByRole('region', { name: 'Live Monitor Status' });
-    await user.click(screen.getByRole('tab', { name: 'FlowDeck' }));
+    render(
+      <FluentProvider theme={mobaDarkTheme}>
+        <FlowDeckView snapshot={snapshot} selectedWorkspace="all" nowMs={Date.now()} isDark />
+      </FluentProvider>
+    );
 
     const streamPane = await screen.findByRole('region', { name: 'Orchestrator Conversation Stream' });
     expect(await within(streamPane).findByText('Live Command Mode')).toBeInTheDocument();

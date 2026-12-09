@@ -81,7 +81,7 @@ describe('AGENTSflow — Governance, Hygiene, Architecture & Configuration Docs'
       render(<App />);
       await screen.findByRole('heading', { name: 'AGENTSflow — Autonomous Dev Engine' });
 
-      const configTab = screen.getByRole('tab', { name: 'Configuration' });
+      const configTab = screen.getByRole('tab', { name: 'Manifest' });
       expect(configTab.querySelector('svg')).toBeNull();
       await user.click(configTab);
       expect(await screen.findByRole('heading', { name: 'AGENTSflow Manifest' })).toBeInTheDocument();
@@ -441,8 +441,8 @@ describe('AGENTSflow — Governance, Hygiene, Architecture & Configuration Docs'
     await user.click(screen.getByRole('button', { name: 'Select Claude Opus 5.5' }));
     expect(screen.queryByText(/<synthetic>/)).not.toBeInTheDocument();
 
-    // B-06: Configuration error -> single Retry in sidebar recovers, opens skill doc, and Header Refresh invalidates stale doc cache
-    await user.click(screen.getByRole('tab', { name: 'Configuration' }));
+    // B-06: Manifest error -> single Retry in sidebar recovers, opens skill doc, and Header Refresh invalidates stale doc cache
+    await user.click(screen.getByRole('tab', { name: 'Manifest' }));
     const retryBtn = await screen.findByRole('button', { name: 'Retry' });
     expect(screen.queryByText('Loading document…')).not.toBeInTheDocument();
     await user.click(retryBtn);

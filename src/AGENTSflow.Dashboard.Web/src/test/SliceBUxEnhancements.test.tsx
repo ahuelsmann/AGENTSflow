@@ -35,7 +35,7 @@ describe('AGENTSflow v4.4.0 Slice B — UX-1..UX-6 enhancements', () => {
     await user.click(screen.getByRole('tab', { name: 'Architecture' }));
     expect(
       await screen.findByText(
-        /Global view · Project scope applies on Live, FlowDeck, Communication & Hygiene/i
+        /Global view · Project scope applies on Live, Communication & Hygiene/i
       )
     ).toBeInTheDocument();
 

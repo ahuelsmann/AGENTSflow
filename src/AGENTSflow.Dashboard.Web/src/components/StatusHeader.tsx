@@ -33,7 +33,6 @@ export type { WarningTarget };
 
 const SCOPED_TABS: ReadonlySet<DashboardTab> = new Set([
   'live',
-  'flowdeck',
   'communication',
   'hygiene'
 ]);
@@ -174,7 +173,7 @@ export function StatusHeader({
       </ContextChip>
     ) : (
       <Text size={100} className={styles.scopeHintMuted}>
-        Global view · Project scope applies on Live, FlowDeck, Communication &amp; Hygiene
+        Global view · Project scope applies on Live, Communication &amp; Hygiene
       </Text>
     )
   ) : undefined;

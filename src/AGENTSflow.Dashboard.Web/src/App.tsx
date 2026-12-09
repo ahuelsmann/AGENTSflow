@@ -5,7 +5,6 @@ import {
 import { ArrowUp16Regular } from '@fluentui/react-icons';
 import { ArchitectureDiagramsView } from './components/ArchitectureDiagramsView';
 import { ConfigDocsView } from './components/ConfigDocsView';
-import { FlowDeckView } from './components/flowdeck/FlowDeckView';
 import { GovernanceMatrixView } from './components/GovernanceMatrixView';
 import { HygieneAndSyncPanel } from './components/HygieneAndSyncPanel';
 import { MainLandingTickerCard } from './components/MainLandingTickerCard';
@@ -57,6 +56,23 @@ const useStyles = makeStyles({
   }
 });
 
+const HASH_TO_TAB: Record<string, DashboardTab> = {
+  live: 'live',
+  communication: 'communication',
+  hygiene: 'hygiene',
+  architecture: 'architecture',
+  rules: 'matrix',
+  matrix: 'matrix',
+  manifest: 'agentsflow-docs',
+  'agentsflow-docs': 'agentsflow-docs',
+  configuration: 'agentsflow-docs'
+};
+
+export function resolveDashboardTabFromHash(hash: string): DashboardTab {
+  const normalized = hash.replace(/^#\/?/, '').trim().toLowerCase();
+  return HASH_TO_TAB[normalized] ?? 'live';
+}
+
 export function App() {
   const styles = useStyles();
   const {
@@ -65,13 +81,23 @@ export function App() {
     warningBreakdown, driftBadgeCount, hygieneWarningCount, scope
   } = useDashboardSnapshot();
 
-  const [activeTab, setActiveTab] = useState<DashboardTab>('live');
+  const [activeTab, setActiveTab] = useState<DashboardTab>(() =>
+    resolveDashboardTabFromHash(window.location.hash)
+  );
   const [onlyDrift, setOnlyDrift] = useState(false);
   const [docsRefreshToken, setDocsRefreshToken] = useState(0);
   const [requestedDoc, setRequestedDoc] = useState<{ scope: ConfigDocsScope; path: string } | null>(null);
   const shouldFocusCommunicationRef = useRef(false);
   const communicationSectionRef = useRef<HTMLElement | null>(null);
   const pendingScrollIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      setActiveTab(resolveDashboardTabFromHash(window.location.hash));
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
 
   useEffect(() => {
     if (activeTab !== 'communication' || !shouldFocusCommunicationRef.current || !snapshot) return;
@@ -232,16 +258,6 @@ export function App() {
                 </Link>
               </div>
             </>
-          )}
-
-          {snapshot && activeTab === 'flowdeck' && (
-            <FlowDeckView
-              snapshot={snapshot}
-              selectedWorkspace={selectedWorkspace}
-              scope={scope}
-              nowMs={nowMs}
-              isDark={isDark}
-            />
           )}
 
           {snapshot && activeTab === 'communication' && (

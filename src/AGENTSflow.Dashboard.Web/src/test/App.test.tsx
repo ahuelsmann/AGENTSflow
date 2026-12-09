@@ -523,4 +523,21 @@ describe('AGENTSflow — Live Operations, Monitors & Grid Layout', () => {
       /Local dashboard backend unreachable/i
     );
   });
+
+  it('renders the 6 renamed header tabs without FlowDeck and falls back #flowdeck hash to Live', async () => {
+    window.history.replaceState(null, '', '#flowdeck');
+    stubDashboardFetch();
+
+    render(<App />);
+
+    expect(await screen.findByRole('region', { name: 'Live Monitor Status' })).toBeInTheDocument();
+
+    const tabs = screen.getAllByRole('tab');
+    const tabLabels = tabs.map((tab) =>
+      tab.querySelector('.fui-Tab__content')?.textContent?.replace(/\d+$/, '').trim()
+    );
+    expect(tabLabels).toEqual(['Live', 'Communication', 'Hygiene', 'Architecture', 'Rules', 'Manifest']);
+    expect(screen.queryByRole('tab', { name: /FlowDeck/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Live' })).toHaveAttribute('aria-selected', 'true');
+  });
 });

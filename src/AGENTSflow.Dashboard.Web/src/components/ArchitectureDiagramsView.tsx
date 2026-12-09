@@ -121,7 +121,7 @@ export function ArchitectureDiagramsView({
               iconPosition="after"
               onClick={onOpenLive}
             >
-              Back to Live Operations
+              Back to Live
             </Button>
           </div>
         </div>

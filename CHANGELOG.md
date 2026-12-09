@@ -7,6 +7,13 @@ Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onwar
 
 ## [Unreleased]
 
+## [4.8.2] - 2026-12-09
+
+### Changed
+- **Dashboard Header Tab Cleanup (`#83`):**
+  - **Renamed Top Navigation Tabs (`StatusHeaderTabs.tsx`, `ArchitectureDiagramsView.tsx`, `HygieneAndSyncPanel.tsx`):** Renamed `Live Operations` -> **`Live`**, `Matrix & Rules` -> **`Rules`**, and `Configuration` -> **`Manifest`**.
+  - **Removed `FlowDeck` Tab from Web Navigation (`StatusHeaderTabs.tsx`, `StatusHeader.tsx`, `App.tsx`, `dashboard.ts`):** Removed `FlowDeck` from the header tab bar (`Live`, `Communication`, `Hygiene`, `Architecture`, `Rules`, `Manifest`), updated the global scope hint, and added `resolveDashboardTabFromHash` fallback routing so `#flowdeck` falls back cleanly to `live` while preserving all backend FlowDeck APIs and tests.
+
 ## [4.8.1] - 2026-12-08
 
 ### Fixed

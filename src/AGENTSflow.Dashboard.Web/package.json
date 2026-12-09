@@ -1,7 +1,7 @@
 {
   "name": "agentsflow-dashboard-web",
   "private": true,
-  "version": "4.8.1",
+  "version": "4.8.2",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173",

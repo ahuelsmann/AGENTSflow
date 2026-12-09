@@ -214,7 +214,7 @@ describe('Slice A Pass 14 polling coalescing & initial-load live SwarmBus buffer
 
     render(<App />);
     await screen.findByRole('heading', { name: 'AGENTSflow — Autonomous Dev Engine' });
-    await user.click(screen.getByRole('tab', { name: 'Configuration' }));
+    await user.click(screen.getByRole('tab', { name: 'Manifest' }));
     await user.click(await screen.findByRole('button', { name: 'sample-skill/SKILL.md' }));
 
     // Doc #1 fetch is still pending -> click Header Refresh before doc #1 settles.
@@ -390,7 +390,7 @@ describe('Slice A Pass 14 polling coalescing & initial-load live SwarmBus buffer
     await act(async () => {
       resolveInitialRest?.({ ok: true, json: async () => initialT2Snap });
     });
-    await user.click(screen.getByRole('tab', { name: /Live Operations/i }));
+    await user.click(screen.getByRole('tab', { name: /^Live$/i }));
     await user.click(screen.getByRole('button', { name: /Open PRs/i }));
     expect((await screen.findAllByText('Old PR 22')).length).toBeGreaterThanOrEqual(1);
 
@@ -471,7 +471,7 @@ describe('Slice A Pass 14 polling coalescing & initial-load live SwarmBus buffer
     window.localStorage.setItem('agentsflow-workspace', 'mobaflow');
 
     render(<App />);
-    await user.click(await screen.findByRole('tab', { name: 'Configuration' }));
+    await user.click(await screen.findByRole('tab', { name: 'Manifest' }));
     expect(await screen.findByRole('heading', { name: 'Doc A Cached' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'b.md' }));
