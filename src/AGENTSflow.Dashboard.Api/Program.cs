@@ -87,6 +87,7 @@ builder.Services.AddSingleton<IResolvedPathsProvider, CachedResolvedPathsProvide
 builder.Services.AddSingleton<ISwarmBusReadModel, SqliteSwarmBusReadModel>();
 builder.Services.AddSingleton<SwarmBusProvider>();
 builder.Services.AddSingleton<MultiWorkspaceProvider>();
+builder.Services.AddSingleton<ReviewFindingsProvider>();
 builder.Services.AddSingleton<DashboardSnapshotService>();
 builder.Services.AddFlowDeckServices();
 builder.Services.AddHostedService<SwarmLiveBroadcastService>();
@@ -259,6 +260,26 @@ api.MapGet("/hygiene", async (DashboardSnapshotService service, bool? refresh, s
     try
     {
         return Results.Ok(await service.GetHygieneAsync(refresh ?? false, workspace, ct));
+    }
+    catch (ArgumentException ex) when (ex.ParamName == nameof(workspace))
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+    catch (WorkspacePipelineContentionException ex)
+    {
+        response.Headers.RetryAfter = "1";
+        return Results.Problem(
+            title: "All Projects pipeline refresh superseded by concurrent refresh",
+            detail: ex.Message,
+            statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+});
+
+api.MapGet("/review-findings", async (DashboardSnapshotService service, bool? refresh, string? workspace, HttpResponse response, CancellationToken ct) =>
+{
+    try
+    {
+        return Results.Ok(await service.GetReviewFindingsAsync(refresh ?? false, workspace, ct));
     }
     catch (ArgumentException ex) when (ex.ParamName == nameof(workspace))
     {

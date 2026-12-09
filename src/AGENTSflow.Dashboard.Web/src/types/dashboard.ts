@@ -194,6 +194,57 @@ export interface LinkedPullRequestRef {
   isMerged: boolean;
 }
 
+export interface ReviewFindingInfo {
+  id: string;
+  repo: string;
+  issueNumber: number;
+  modelFamily: string;
+  role: string;
+  severity: 'high' | 'medium' | 'low' | 'nit' | string;
+  category: string;
+  summary: string;
+  status: 'fixed' | 'open' | string;
+  round: number;
+  timestampUtc: string;
+  source: 'swarmbus' | 'git-log' | 'review-ledger' | string;
+}
+
+export interface IssueReviewFindingsSummary {
+  repo: string;
+  issueNumber: number;
+  issueTitle?: string | null;
+  workspaceId?: string | null;
+  totalCount: number;
+  highCount: number;
+  mediumCount: number;
+  lowCount: number;
+  nitCount: number;
+  fixedCount: number;
+  openCount: number;
+  modelFamilies: string[];
+  findings: ReviewFindingInfo[];
+}
+
+export interface ModelCatchSummary {
+  modelFamily: string;
+  totalFindings: number;
+  highCount: number;
+  mediumCount: number;
+  lowCount: number;
+  nitCount: number;
+  fixedCount: number;
+  openCount: number;
+  issuesReviewed: number;
+}
+
+export interface MultiModelCatchSummary {
+  totalFindings: number;
+  fixedCount: number;
+  openCount: number;
+  reviewedIssueCount: number;
+  byModel: ModelCatchSummary[];
+}
+
 export interface ActiveIssueInfo {
   number: number;
   itemKind?: 'Issue' | 'PullRequest' | string;
@@ -215,6 +266,7 @@ export interface ActiveIssueInfo {
   workspaceId?: string | null;
   projectDisplayName?: string | null;
   activeSubAgents?: ActiveSubAgentInfo[] | null;
+  reviewFindings?: IssueReviewFindingsSummary | null;
 }
 
 export interface PullRequestInfo {
@@ -287,6 +339,8 @@ export interface PipelineResponse {
   projectBoardUrl?: string | null;
   source: SourceHealth;
   projectBoards?: WorkspaceBoardLink[] | null;
+  reviewFindingsSummary?: MultiModelCatchSummary | null;
+  reviewedIssues?: IssueReviewFindingsSummary[] | null;
 }
 
 export interface DashboardSnapshot {

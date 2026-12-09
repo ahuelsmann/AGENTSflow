@@ -122,7 +122,7 @@ public sealed partial class DashboardSnapshotService
 
         var (options, paths) = CaptureOptionsAndPaths();
         var selected = NormalizeWorkspace(workspace, options, paths);
-        var (baseSnapshot, pipelineExpiresAtUtc, defaultPipelineGen, defaultPipelineKey) =
+        var (baseSnapshot, pipelineExpiresAtUtc, defaultPipelineGen, defaultPipelineKey, reviewFindings) =
             await GetSnapshotWithDefaultGenerationAsync(forceRefresh, cancellationToken, options, paths).ConfigureAwait(false);
         if (selected is null)
         {
@@ -177,6 +177,13 @@ public sealed partial class DashboardSnapshotService
             baseSnapshot.MultiWorkspace,
             defaultWorkspaceId,
             _timeProvider.GetUtcNow());
+        var selectedWorkspaceIds = SelectTargets(targets, selected)
+            .Select(static w => w.WorkspaceId)
+            .ToList();
+        correlatedPipeline = Providers.ReviewFindingsProvider.AttachToPipeline(
+            correlatedPipeline,
+            reviewFindings,
+            selectedWorkspaceIds);
 
         var (overallStatus, warningCount) = ComputeOverallStatus(baseSnapshot.Monitors, baseSnapshot.Governance, correlatedPipeline, hygiene);
         return baseSnapshot with
@@ -220,6 +227,44 @@ public sealed partial class DashboardSnapshotService
     {
         var snapshot = await GetSnapshotAsync(forceRefresh, workspace, cancellationToken).ConfigureAwait(false);
         return snapshot.Hygiene;
+    }
+
+    public async Task<ReviewFindingsResponse> GetReviewFindingsAsync(
+        bool forceRefresh,
+        string? workspace,
+        CancellationToken cancellationToken)
+    {
+        if (forceRefresh)
+        {
+            _pathsProvider.Invalidate();
+        }
+
+        var (options, paths) = CaptureOptionsAndPaths();
+        var selected = NormalizeWorkspace(workspace, options, paths);
+        var (baseSnapshot, _, _, _, reviewFindings) =
+            await GetSnapshotWithDefaultGenerationAsync(forceRefresh, cancellationToken, options, paths).ConfigureAwait(false);
+
+        IReadOnlyCollection<string>? selectedWorkspaceIds;
+        if (selected is not null)
+        {
+            var targets = ResolveWorkspaceTargets(options, paths);
+            selectedWorkspaceIds = SelectTargets(targets, selected).Select(static w => w.WorkspaceId).ToList();
+        }
+        else
+        {
+            var defaultWs = ResolveDefaultWorkspaceId(options, paths);
+            selectedWorkspaceIds = string.IsNullOrWhiteSpace(defaultWs) ? null : [defaultWs];
+        }
+
+        var pipeline = Providers.ReviewFindingsProvider.AttachToPipeline(baseSnapshot.Pipeline, reviewFindings, selectedWorkspaceIds);
+        var issues = pipeline.ReviewedIssues ?? [];
+        var summary = pipeline.ReviewFindingsSummary
+                      ?? Providers.ReviewFindingsProvider.BuildMultiModelCatchSummary(issues);
+        return new ReviewFindingsResponse(
+            GeneratedAtUtc: reviewFindings.GeneratedAtUtc,
+            Summary: summary,
+            Issues: issues,
+            Source: reviewFindings.Source);
     }
 
     private static string CanonicalizeWorkspaceId(string id) =>

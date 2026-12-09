@@ -223,6 +223,7 @@ export function App() {
               />
               <RecentShippedTimelineCard
                 multiWorkspace={snapshot.multiWorkspace}
+                reviewedIssues={snapshot.pipeline.reviewedIssues}
                 nowMs={nowMs}
                 isDark={isDark}
                 selectedWorkspace={selectedWorkspace}

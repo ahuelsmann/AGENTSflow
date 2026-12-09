@@ -25,6 +25,7 @@ import type {
 } from '../types/dashboard';
 import { AgentRoundTable } from './AgentRoundTable';
 import { LiveSubAgentsStrip } from './LiveSubAgentsStrip';
+import { IssueReviewFindingsBlock } from './ReviewFindingsDrawer';
 import {
   isSafeHttpUrl,
   KanbanStatusBadge,
@@ -209,6 +210,10 @@ export function KanbanItemRow({
 
       {!isClosed && issue.activeSubAgents && issue.activeSubAgents.length > 0 && (
         <LiveSubAgentsStrip subAgents={issue.activeSubAgents} isDark={isDark} />
+      )}
+
+      {issue.reviewFindings && issue.reviewFindings.totalCount > 0 && (
+        <IssueReviewFindingsBlock summary={issue.reviewFindings} isDark={isDark} />
       )}
 
       <AgentRoundTable

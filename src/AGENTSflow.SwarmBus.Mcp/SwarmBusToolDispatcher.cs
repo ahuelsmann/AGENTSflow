@@ -41,6 +41,7 @@ internal static partial class SwarmBusToolDispatcher
         "bus_project_sync" or
         "bus_ideas" or
         "bus_subtasks" or
+        "bus_review_finding" or
         "flowdeck_event_append" or
         "flowdeck_approval_request" => true,
         _ => false
@@ -99,6 +100,9 @@ internal static partial class SwarmBusToolDispatcher
 
             case "bus_subtasks":
                 return await ExecuteSubTasksAsync(store, args, cancellationToken).ConfigureAwait(false);
+
+            case "bus_review_finding":
+                return await ExecuteReviewFindingAsync(store, args, cancellationToken).ConfigureAwait(false);
 
             case "flowdeck_event_append":
                 return await ExecuteFlowDeckEventAppendAsync(store, args, cancellationToken).ConfigureAwait(false);

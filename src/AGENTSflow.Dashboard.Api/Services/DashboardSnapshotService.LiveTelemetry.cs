@@ -39,6 +39,7 @@ public sealed partial class DashboardSnapshotService
         GovernanceResponse? cachedGovernance;
         HygieneResponse? cachedHygiene;
         MultiWorkspaceSummary? cachedMultiWorkspace;
+        Providers.ReviewFindingsSnapshot? cachedReviewFindings;
         string? cachedChangelogVersion;
         long observedEpoch;
 
@@ -53,6 +54,7 @@ public sealed partial class DashboardSnapshotService
             cachedGovernance = _cachedGovernance;
             cachedHygiene = _cachedHygiene;
             cachedMultiWorkspace = _cachedMultiWorkspace;
+            cachedReviewFindings = _cachedReviewFindings;
             cachedChangelogVersion = _cachedChangelogVersion;
             observedEpoch = _swarmBusCacheEpoch;
         }
@@ -197,6 +199,7 @@ public sealed partial class DashboardSnapshotService
                 monitors = _cachedMonitors ?? monitors;
                 swarmBus = _cachedSwarmBus ?? swarmBus;
                 multiWorkspace = _cachedMultiWorkspace ?? multiWorkspace;
+                cachedReviewFindings = _cachedReviewFindings ?? cachedReviewFindings;
             }
         }
         finally
@@ -213,6 +216,13 @@ public sealed partial class DashboardSnapshotService
             multiWorkspace,
             defaultWorkspaceId,
             refreshedAt);
+        var selectedWorkspaceIds = selected is not null && targets is not null
+            ? SelectTargets(targets, selected).Select(static w => w.WorkspaceId).ToList()
+            : (string.IsNullOrWhiteSpace(defaultWorkspaceId) ? null : new List<string> { defaultWorkspaceId });
+        correlatedPipeline = Providers.ReviewFindingsProvider.AttachToPipeline(
+            correlatedPipeline,
+            cachedReviewFindings,
+            selectedWorkspaceIds);
 
         var (overallStatus, warningCount) = ComputeOverallStatus(monitors, cachedGovernance, correlatedPipeline, effectiveHygiene);
 

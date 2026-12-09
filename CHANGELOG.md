@@ -7,6 +7,14 @@ Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onwar
 
 ## [Unreleased]
 
+## [4.10.0] - 2026-12-09
+
+### Added
+- **Per-Issue Cross-Family Review Findings & AI Model Attribution (`#85`):**
+  - **SwarmBus Ledger Helper (`ReviewFindingContracts.cs`, `SwarmBusStore.ReviewFindings.cs`, `SwarmBusToolCatalog.cs`):** Added `bus_review_finding` (`record`, `mark-fixed`, `list`) persisting structured findings in the sibling `review-findings.jsonl` ledger without altering SQLite schema v4.
+  - **Fail-Closed `ReviewFindingsProvider` (`ReviewFindingsProvider*.cs`, `DashboardContracts.cs`, `DashboardSnapshotService*.cs`):** Added `ReviewFindingInfo`, `IssueReviewFindingsSummary`, `ModelCatchSummary`, and `MultiModelCatchSummary` contracts, `GET /api/review-findings`, and bounded, containment-guarded aggregation across SwarmBus review messages, structured JSONL review ledgers & read-only review verdicts, and git commit trailers/history with `SanitizeModelName` normalization and status resolution (`open` / `fixed`).
+  - **Dashboard Model-Attribution UI (`ReviewFindingsDrawer.tsx`, `MultiModelReviewSummaryStrip.tsx`, `PipelineCard.tsx`, `PipelineKanbanAndWorkflowSections.tsx`, `RecentShippedTimelineCard.tsx`):** Added the **Multi-Model Review Value** summary strip, compact per-issue/per-commit model badges (`GPT-6.2 Sol`, `Claude Opus 5.5`, `Gemini 4 Carbon`), expandable findings drawer with severity/status/round pills and model filters, and a `Reviewed` view inside `Task & CI Pipeline`, backed by .NET and Vitest test suites.
+
 ## [4.9.0] - 2026-12-09
 
 ### Changed

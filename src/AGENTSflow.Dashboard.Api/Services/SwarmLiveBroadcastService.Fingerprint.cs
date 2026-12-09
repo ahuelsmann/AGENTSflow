@@ -43,6 +43,8 @@ public sealed partial class SwarmLiveBroadcastService
                 .Select(static i => $"{i.WorkspaceId ?? string.Empty}#{i.Number}=[{string.Join("+", i.ActiveSubAgents!.Select(static s => $"{s.ConversationId}:{s.ShortId}:{s.Model}:{s.Profile}:{s.Role}:{s.Status}:{s.WorkspaceId ?? string.Empty}:{s.IssueNumber}:{s.EvidenceSource}"))}]"))
             : string.Empty;
 
+        var reviewKey = BuildReviewFindingsFingerprint(snapshot.Pipeline);
+
         return string.Join('|',
             snapshot.OverallStatus,
             snapshot.WarningCount,
@@ -52,6 +54,7 @@ public sealed partial class SwarmLiveBroadcastService
             snapshot.Pipeline.ActiveIssues.Count,
             issueStateKey,
             issueSubAgentKey,
+            reviewKey,
             workflowKey,
             monitorKey,
             snapshot.SwarmBus?.UnreadCount ?? 0,
@@ -59,6 +62,78 @@ public sealed partial class SwarmLiveBroadcastService
             snapshot.SwarmBus?.RecentMessages.FirstOrDefault()?.Id ?? 0,
             snapshot.SwarmBus?.Sessions?.Count ?? 0,
             BuildMultiWorkspaceFingerprint(snapshot.MultiWorkspace));
+    }
+
+    private static string BuildReviewFindingsFingerprint(PipelineResponse pipeline)
+    {
+        var sb = new StringBuilder();
+        if (pipeline.ReviewFindingsSummary is { } summary)
+        {
+            sb.Append(summary.TotalFindings)
+              .Append(':').Append(summary.FixedCount)
+              .Append(':').Append(summary.OpenCount)
+              .Append(':').Append(summary.ReviewedIssueCount);
+            foreach (var model in summary.ByModel)
+            {
+                sb.Append('|').Append(model.ModelFamily)
+                  .Append(':').Append(model.TotalFindings)
+                  .Append(':').Append(model.HighCount)
+                  .Append(':').Append(model.MediumCount)
+                  .Append(':').Append(model.LowCount)
+                  .Append(':').Append(model.NitCount)
+                  .Append(':').Append(model.FixedCount)
+                  .Append(':').Append(model.OpenCount);
+            }
+        }
+
+        foreach (var issue in pipeline.ReviewedIssues ?? [])
+        {
+            AppendIssueReviewFindings(sb, issue);
+        }
+
+        foreach (var issue in pipeline.ActiveIssues ?? [])
+        {
+            if (issue.ReviewFindings is { } activeReview)
+            {
+                sb.Append(";active:");
+                AppendIssueReviewFindings(sb, activeReview);
+            }
+        }
+
+        if (sb.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString()));
+        return Convert.ToHexString(hash);
+    }
+
+    private static void AppendIssueReviewFindings(StringBuilder sb, IssueReviewFindingsSummary issue)
+    {
+        sb.Append("||").Append(issue.Repo).Append('#').Append(issue.IssueNumber)
+          .Append(':').Append(issue.WorkspaceId ?? string.Empty)
+          .Append(':').Append(issue.TotalCount)
+          .Append(':').Append(issue.HighCount)
+          .Append(':').Append(issue.MediumCount)
+          .Append(':').Append(issue.LowCount)
+          .Append(':').Append(issue.NitCount)
+          .Append(':').Append(issue.FixedCount)
+          .Append(':').Append(issue.OpenCount);
+
+        foreach (var finding in issue.Findings)
+        {
+            sb.Append(';').Append(finding.Id)
+              .Append(':').Append(finding.ModelFamily)
+              .Append(':').Append(finding.Role)
+              .Append(':').Append(finding.Severity)
+              .Append(':').Append(finding.Category)
+              .Append(':').Append(finding.Status)
+              .Append(':').Append(finding.Round)
+              .Append(':').Append(finding.TimestampUtc.UtcTicks)
+              .Append(':').Append(finding.Source)
+              .Append(':').Append(finding.Summary);
+        }
     }
 
     internal static string BuildMultiWorkspaceFingerprint(MultiWorkspaceSummary? summary)

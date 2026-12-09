@@ -271,6 +271,26 @@ internal static partial class SwarmBusToolCatalog
             },
             ["action"]),
 
+        Tool(
+            "bus_review_finding",
+            "Record, resolve (mark-fixed), or list structured cross-family review findings with AI model attribution in the SwarmBus JSONL ledger.",
+            new JsonObject
+            {
+                ["action"] = EnumProp(["record", "mark-fixed", "list"], "record"),
+                ["id"] = StringProp("Finding ID (optional for record; required for mark-fixed)."),
+                ["repo"] = StringProp("Repository slug, e.g. owner/repo (required for record)."),
+                ["issue_number"] = IntProp("GitHub issue number (required for record)."),
+                ["model_family"] = StringProp("Reviewing AI model family, e.g. GPT-6.2 Sol, Claude Opus 5.5, Gemini 4 Carbon (required for record)."),
+                ["role"] = StringProp("Reviewer role label, e.g. Cross-Family Reviewer."),
+                ["severity"] = EnumProp(["high", "medium", "low", "nit"], "medium"),
+                ["category"] = StringProp("Finding category, e.g. Security, Concurrency, UI/UX, Persistence."),
+                ["summary"] = StringProp("Concise finding summary (<= 240 chars, required for record)."),
+                ["status"] = EnumProp(["open", "fixed"], "open"),
+                ["round"] = IntProp("Review round number (>= 1).", 1),
+                ["workspace_id"] = StringProp("Optional workspace scope (defaults to 'default', or '*' for list).")
+            },
+            ["action"]),
+
         ..BuildFlowDeckToolDefinitions()
     ];
 

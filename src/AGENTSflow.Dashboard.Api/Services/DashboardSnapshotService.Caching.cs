@@ -24,6 +24,9 @@ public sealed partial class DashboardSnapshotService
     private HygieneResponse? _cachedHygiene;
     private SwarmBusResponse? _cachedSwarmBus;
     private MultiWorkspaceSummary? _cachedMultiWorkspace;
+    private Providers.ReviewFindingsSnapshot? _cachedReviewFindings;
+    private DateTimeOffset _reviewFindingsCacheExpiresAt = DateTimeOffset.MinValue;
+    private string? _cachedReviewFindingsKey;
     private string? _cachedChangelogVersion;
     private string? _cachedLocalKey;
     private long _swarmBusCacheEpoch;
@@ -127,6 +130,32 @@ public sealed partial class DashboardSnapshotService
         {
             _localLock.Release();
         }
+    }
+
+    internal async Task<Providers.ReviewFindingsSnapshot> GetOrRefreshReviewFindingsAsync(
+        DashboardOptions options,
+        ResolvedDashboardPaths paths,
+        SwarmBusResponse swarmBus,
+        string localCacheKey,
+        bool forceRefresh,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        if (!forceRefresh &&
+            _cachedReviewFindings is not null &&
+            string.Equals(_cachedReviewFindingsKey, localCacheKey, StringComparison.OrdinalIgnoreCase) &&
+            now < _reviewFindingsCacheExpiresAt)
+        {
+            return _cachedReviewFindings;
+        }
+
+        var fresh = await _reviewFindingsProvider
+            .GetFindingsAsync(options, paths, swarmBus, cancellationToken)
+            .ConfigureAwait(false);
+        _cachedReviewFindings = fresh;
+        _cachedReviewFindingsKey = localCacheKey;
+        _reviewFindingsCacheExpiresAt = now.AddSeconds(Math.Max(30, options.GitHubCacheTtlSeconds));
+        return fresh;
     }
 
     internal Task<(PipelineResponse? Response, DateTimeOffset ExpiresAtUtc, long Generation)> TryGetWarmDefaultPipelineAsync(

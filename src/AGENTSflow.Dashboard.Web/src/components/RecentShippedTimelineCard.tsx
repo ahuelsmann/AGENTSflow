@@ -10,16 +10,32 @@ import {
 } from '@fluentui/react-components';
 import { Filter16Regular, History16Regular } from '@fluentui/react-icons';
 import { formatAbsoluteEn, formatRelativeTimeEn } from '../api/dashboardClient';
-import type { MultiWorkspaceSummary, WorkspaceScope } from '../types/dashboard';
+import type {
+  IssueReviewFindingsSummary,
+  MultiWorkspaceSummary,
+  WorkspaceScope
+} from '../types/dashboard';
+import { IssueReviewFindingsBlock } from './ReviewFindingsDrawer';
 import { ContextChip } from './shared/ContextChip';
 import { normalizeWorkspaceScope, scopeLabel } from './shared/projectScope';
 import { StatusBadge } from './shared/StatusBadge';
 
 interface RecentShippedTimelineCardProps {
   multiWorkspace?: MultiWorkspaceSummary | null;
+  reviewedIssues?: readonly IssueReviewFindingsSummary[] | null;
   nowMs: number;
   isDark?: boolean;
   selectedWorkspace?: WorkspaceScope;
+}
+
+function extractCommitIssueNumber(subject: string): number | null {
+  const match = /\b(?:Close[ds]?|Fix(?:es|ed)?|Resolves?)\s+#(\d{1,6})\b/i.exec(subject);
+  if (!match) {
+    return null;
+  }
+
+  const num = Number.parseInt(match[1], 10);
+  return Number.isFinite(num) && num > 0 ? num : null;
 }
 
 const DEFAULT_VISIBLE_LIMIT = 8;
@@ -109,7 +125,9 @@ const useStyles = makeStyles({
 
 export function RecentShippedTimelineCard({
   multiWorkspace,
+  reviewedIssues,
   nowMs,
+  isDark = false,
   selectedWorkspace
 }: RecentShippedTimelineCardProps) {
   const styles = useStyles();
@@ -138,6 +156,14 @@ export function RecentShippedTimelineCard({
     }
     return options;
   }, [multiWorkspace]);
+
+  const reviewByRepoIssue = useMemo(() => {
+    const map = new Map<string, IssueReviewFindingsSummary>();
+    for (const item of reviewedIssues ?? []) {
+      map.set(`${item.repo.toLowerCase()}|${item.issueNumber}`, item);
+    }
+    return map;
+  }, [reviewedIssues]);
 
   if (!multiWorkspace) {
     return null;
@@ -194,28 +220,53 @@ export function RecentShippedTimelineCard({
           </Text>
         ) : (
           <ul className={styles.list} aria-label="Commits shipped in the last 24 hours">
-            {visibleCommits.map((item) => (
-              <li key={`${item.workspaceId}-${item.commitSha}`} className={styles.row}>
-                <div className={styles.rowLeft}>
-                  <ContextChip size="small">{item.projectName}</ContextChip>
-                  <Link
-                    href={item.commitUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className={`${styles.shaLink} mono`}
-                    aria-label={`Commit ${item.shortSha} in ${item.projectName}: ${item.subject} (opens in new tab)`}
+            {visibleCommits.map((item) => {
+              const issueNumber = extractCommitIssueNumber(item.subject);
+              const matchedReview =
+                issueNumber !== null
+                  ? reviewByRepoIssue.get(`${item.githubRepository.toLowerCase()}|${issueNumber}`)
+                  : undefined;
+
+              return (
+                <li
+                  key={`${item.workspaceId}-${item.commitSha}`}
+                  className={styles.row}
+                  style={{ flexDirection: 'column', alignItems: 'stretch' }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '10px',
+                      flexWrap: 'wrap'
+                    }}
                   >
-                    {item.shortSha}
-                  </Link>
-                  <Text className={styles.subject}>{item.subject}</Text>
-                </div>
-                <Tooltip content={formatAbsoluteEn(item.committedAtUtc)} relationship="description">
-                  <span className={`${styles.timestamp} tabular`}>
-                    {formatRelativeTimeEn(item.committedAtUtc, nowMs)}
-                  </span>
-                </Tooltip>
-              </li>
-            ))}
+                    <div className={styles.rowLeft}>
+                      <ContextChip size="small">{item.projectName}</ContextChip>
+                      <Link
+                        href={item.commitUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className={`${styles.shaLink} mono`}
+                        aria-label={`Commit ${item.shortSha} in ${item.projectName}: ${item.subject} (opens in new tab)`}
+                      >
+                        {item.shortSha}
+                      </Link>
+                      <Text className={styles.subject}>{item.subject}</Text>
+                    </div>
+                    <Tooltip content={formatAbsoluteEn(item.committedAtUtc)} relationship="description">
+                      <span className={`${styles.timestamp} tabular`}>
+                        {formatRelativeTimeEn(item.committedAtUtc, nowMs)}
+                      </span>
+                    </Tooltip>
+                  </div>
+                  {matchedReview && (
+                    <IssueReviewFindingsBlock summary={matchedReview} isDark={isDark} />
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
 

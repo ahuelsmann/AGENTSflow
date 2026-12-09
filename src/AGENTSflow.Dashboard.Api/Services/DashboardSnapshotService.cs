@@ -23,6 +23,7 @@ public sealed partial class DashboardSnapshotService
     private readonly Providers.WorktreeProvider _worktreeProvider;
     private readonly Providers.SwarmBusProvider _swarmBusProvider;
     private readonly Providers.MultiWorkspaceProvider _multiWorkspaceProvider;
+    private readonly Providers.ReviewFindingsProvider _reviewFindingsProvider;
     private readonly TimeProvider _timeProvider;
 
     public DashboardSnapshotService(
@@ -37,7 +38,8 @@ public sealed partial class DashboardSnapshotService
         Providers.SwarmBusProvider swarmBusProvider,
         Providers.MultiWorkspaceProvider? multiWorkspaceProvider = null,
         IResolvedPathsProvider? pathsProvider = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        Providers.ReviewFindingsProvider? reviewFindingsProvider = null)
     {
         _optionsMonitor = optionsMonitor;
         _pathsProvider = pathsProvider ?? new OptionsMonitorResolvedPathsProvider(optionsMonitor);
@@ -51,6 +53,7 @@ public sealed partial class DashboardSnapshotService
         _swarmBusProvider = swarmBusProvider;
         _multiWorkspaceProvider = multiWorkspaceProvider ?? new Providers.MultiWorkspaceProvider(new Providers.ProcessCommandRunner());
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _reviewFindingsProvider = reviewFindingsProvider ?? new Providers.ReviewFindingsProvider(new Providers.ProcessCommandRunner(), _timeProvider);
     }
 
     public async Task<MonitorsResponse> GetMonitorsAsync(bool forceRefresh, CancellationToken cancellationToken)
@@ -107,11 +110,11 @@ public sealed partial class DashboardSnapshotService
 
     public async Task<DashboardSnapshot> GetSnapshotAsync(bool forceRefresh, CancellationToken cancellationToken)
     {
-        var (snapshot, _, _, _) = await GetSnapshotWithDefaultGenerationAsync(forceRefresh, cancellationToken).ConfigureAwait(false);
+        var (snapshot, _, _, _, _) = await GetSnapshotWithDefaultGenerationAsync(forceRefresh, cancellationToken).ConfigureAwait(false);
         return snapshot;
     }
 
-    private async Task<(DashboardSnapshot Snapshot, DateTimeOffset PipelineExpiresAtUtc, long DefaultPipelineGeneration, string PipelineCacheKey)> GetSnapshotWithDefaultGenerationAsync(
+    private async Task<(DashboardSnapshot Snapshot, DateTimeOffset PipelineExpiresAtUtc, long DefaultPipelineGeneration, string PipelineCacheKey, Providers.ReviewFindingsSnapshot ReviewFindings)> GetSnapshotWithDefaultGenerationAsync(
         bool forceRefresh,
         CancellationToken cancellationToken,
         DashboardOptions? capturedOptions = null,
@@ -143,6 +146,7 @@ public sealed partial class DashboardSnapshotService
         HygieneResponse hygiene;
         SwarmBusResponse swarmBus;
         MultiWorkspaceSummary multiWorkspace;
+        Providers.ReviewFindingsSnapshot reviewFindings;
         string? changelogVersion;
         DateTimeOffset localExpiresAt;
 
@@ -158,6 +162,7 @@ public sealed partial class DashboardSnapshotService
                 _cachedHygiene is not null &&
                 _cachedSwarmBus is not null &&
                 _cachedMultiWorkspace is not null &&
+                _cachedReviewFindings is not null &&
                 now < _localCacheExpiresAt)
             {
                 monitors = _cachedMonitors;
@@ -165,6 +170,7 @@ public sealed partial class DashboardSnapshotService
                 hygiene = _cachedHygiene;
                 swarmBus = _cachedSwarmBus;
                 multiWorkspace = _cachedMultiWorkspace;
+                reviewFindings = _cachedReviewFindings;
                 changelogVersion = _cachedChangelogVersion;
                 localExpiresAt = _localCacheExpiresAt;
             }
@@ -209,9 +215,13 @@ public sealed partial class DashboardSnapshotService
                     StaleRemoteBranchCount: staleRemoteBranches,
                     RepoHygieneGeneratedAtUtc: now);
                 swarmBus = busTask.Result;
-                multiWorkspace = await _multiWorkspaceProvider
-                    .GetMultiWorkspaceAsync(options, paths, swarmBus, cancellationToken)
-                    .ConfigureAwait(false);
+                var multiWorkspaceTask = _multiWorkspaceProvider
+                    .GetMultiWorkspaceAsync(options, paths, swarmBus, cancellationToken);
+                var reviewFindingsTask = GetOrRefreshReviewFindingsAsync(
+                    options, paths, swarmBus, localCacheKey, forceRefresh, now, cancellationToken);
+                await Task.WhenAll(multiWorkspaceTask, reviewFindingsTask).ConfigureAwait(false);
+                multiWorkspace = multiWorkspaceTask.Result;
+                reviewFindings = reviewFindingsTask.Result;
                 changelogVersion = ReadLatestChangelogVersion(paths.AgentsFlowRepoPath);
 
                 _cachedMonitors = monitors;
@@ -219,6 +229,7 @@ public sealed partial class DashboardSnapshotService
                 _cachedHygiene = hygiene;
                 _cachedSwarmBus = swarmBus;
                 _cachedMultiWorkspace = multiWorkspace;
+                _cachedReviewFindings = reviewFindings;
                 _cachedChangelogVersion = changelogVersion;
                 _cachedLocalKey = localCacheKey;
                 _swarmBusCacheEpoch++;
@@ -237,6 +248,10 @@ public sealed partial class DashboardSnapshotService
                 multiWorkspace,
                 defaultWorkspaceId,
                 now);
+            correlatedPipeline = Providers.ReviewFindingsProvider.AttachToPipeline(
+                correlatedPipeline,
+                reviewFindings,
+                string.IsNullOrWhiteSpace(defaultWorkspaceId) ? null : [defaultWorkspaceId]);
 
             var (overallStatus, warningCount) = ComputeOverallStatus(monitors, governance, correlatedPipeline, hygiene);
 
@@ -270,7 +285,7 @@ public sealed partial class DashboardSnapshotService
             _localLock.Release();
         }
 
-        return (snapshot, pipelineExpiresAt, defaultPipelineGen, pipelineCacheKey);
+        return (snapshot, pipelineExpiresAt, defaultPipelineGen, pipelineCacheKey, reviewFindings);
     }
 
     private static ActiveAgentsSummary ComputeActiveAgentsSummary(IReadOnlyList<MonitorInfo> monitors)

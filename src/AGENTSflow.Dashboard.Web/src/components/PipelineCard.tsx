@@ -19,9 +19,11 @@ import { formatRelativeTimeEn } from '../api/dashboardClient';
 import { getStatusStyles, type StatusKey } from '../theme/mobaFluentTheme';
 import type {
   ActiveIssueInfo,
+  IssueReviewFindingsSummary,
   MonitorInfo,
   PipelineResponse
 } from '../types/dashboard';
+import { MultiModelReviewSummaryStrip } from './MultiModelReviewSummaryStrip';
 import { isSafeHttpUrl } from './PipelineBadgesAndPills';
 import { usePipelineStyles } from './pipelineCardStyles';
 import {
@@ -29,6 +31,7 @@ import {
   WorkflowRunsStrip
 } from './PipelineKanbanAndWorkflowSections';
 import { PullRequestRow } from './PipelinePullRequestRow';
+import { IssueReviewFindingsBlock } from './ReviewFindingsDrawer';
 import { ContextChip } from './shared/ContextChip';
 import type { ProjectScopeInfo } from './shared/projectScope';
 import { StatusBadge } from './shared/StatusBadge';
@@ -41,7 +44,7 @@ interface PipelineCardProps {
   scope?: ProjectScopeInfo;
 }
 
-type PipelineViewMode = 'open' | 'issues';
+type PipelineViewMode = 'open' | 'issues' | 'reviewed';
 
 interface KanbanColumnGroup {
   key: 'active' | 'other';
@@ -96,7 +99,14 @@ export function PipelineCard({ pipeline, monitors, nowMs, isDark, scope }: Pipel
   );
   const activePrList = pipeline.pullRequests;
   const hasPullRequests = activePrList.length > 0;
-  const effectiveViewMode: PipelineViewMode = hasPullRequests ? viewMode : 'issues';
+  const reviewedIssues = pipeline.reviewedIssues ?? [];
+  const hasReviewedIssues = reviewedIssues.length > 0;
+  const effectiveViewMode: PipelineViewMode =
+    viewMode === 'open' && !hasPullRequests
+      ? 'issues'
+      : viewMode === 'reviewed' && !hasReviewedIssues
+        ? 'issues'
+        : viewMode;
 
   return (
     <Card className={styles.card} appearance="filled" aria-label="Task and CI Pipeline">
@@ -111,7 +121,7 @@ export function PipelineCard({ pipeline, monitors, nowMs, isDark, scope }: Pipel
           )}
         </div>
 
-        {hasPullRequests ? (
+        {hasPullRequests || hasReviewedIssues ? (
           <div className={styles.filterGroup} role="group" aria-label="Filter pipeline view">
             <ToggleButton
               size="small"
@@ -121,14 +131,26 @@ export function PipelineCard({ pipeline, monitors, nowMs, isDark, scope }: Pipel
             >
               <span className="tabular">Open Issues ({visibleKanbanItems.length})</span>
             </ToggleButton>
-            <ToggleButton
-              size="small"
-              appearance={effectiveViewMode === 'open' ? 'primary' : 'subtle'}
-              checked={effectiveViewMode === 'open'}
-              onClick={() => setViewMode('open')}
-            >
-              <span className="tabular">Open PRs ({activePrList.length})</span>
-            </ToggleButton>
+            {hasReviewedIssues && (
+              <ToggleButton
+                size="small"
+                appearance={effectiveViewMode === 'reviewed' ? 'primary' : 'subtle'}
+                checked={effectiveViewMode === 'reviewed'}
+                onClick={() => setViewMode('reviewed')}
+              >
+                <span className="tabular">Reviewed ({reviewedIssues.length})</span>
+              </ToggleButton>
+            )}
+            {hasPullRequests && (
+              <ToggleButton
+                size="small"
+                appearance={effectiveViewMode === 'open' ? 'primary' : 'subtle'}
+                checked={effectiveViewMode === 'open'}
+                onClick={() => setViewMode('open')}
+              >
+                <span className="tabular">Open PRs ({activePrList.length})</span>
+              </ToggleButton>
+            )}
           </div>
         ) : (
           <Badge appearance="tint" color="subtle" shape="rounded" className="tabular">
@@ -170,6 +192,10 @@ export function PipelineCard({ pipeline, monitors, nowMs, isDark, scope }: Pipel
         />
       )}
 
+      {pipeline.reviewFindingsSummary && pipeline.reviewFindingsSummary.totalFindings > 0 && (
+        <MultiModelReviewSummaryStrip summary={pipeline.reviewFindingsSummary} isDark={isDark} />
+      )}
+
       {pipeline.source.status !== 'unavailable' &&
         effectiveViewMode === 'open' &&
         activePrList.length === 0 && (
@@ -188,6 +214,19 @@ export function PipelineCard({ pipeline, monitors, nowMs, isDark, scope }: Pipel
               pr={pr}
               monitors={monitors}
               nowMs={nowMs}
+              isDark={isDark}
+              styles={styles}
+            />
+          ))}
+        </div>
+      )}
+
+      {effectiveViewMode === 'reviewed' && reviewedIssues.length > 0 && (
+        <div className={styles.prList} aria-label="Reviewed issues with cross-family findings">
+          {reviewedIssues.map((summary) => (
+            <ReviewedIssueRow
+              key={`${summary.repo}-${summary.issueNumber}`}
+              summary={summary}
               isDark={isDark}
               styles={styles}
             />
@@ -315,5 +354,52 @@ export function PipelineCard({ pipeline, monitors, nowMs, isDark, scope }: Pipel
         </>
       )}
     </Card>
+  );
+}
+
+function ReviewedIssueRow({
+  summary,
+  isDark,
+  styles
+}: {
+  summary: IssueReviewFindingsSummary;
+  isDark: boolean;
+  styles: ReturnType<typeof usePipelineStyles>;
+}) {
+  const repoShort = summary.repo.split('/').pop() ?? summary.repo;
+  const safeIssueUrl = `https://github.com/${summary.repo}/issues/${summary.issueNumber}`;
+  return (
+    <div className={styles.prRow}>
+      <div className={styles.prTop}>
+        <div className={styles.prTitleWrap}>
+          <ContextChip appearance="tint" size="small">
+            {repoShort}
+          </ContextChip>
+          {isSafeHttpUrl(safeIssueUrl) ? (
+            <Link
+              href={safeIssueUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="mono"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                fontWeight: tokens.fontWeightSemibold,
+                flexShrink: 0
+              }}
+            >
+              #{summary.issueNumber} <Open16Regular style={{ width: 12, height: 12 }} aria-hidden="true" />
+            </Link>
+          ) : (
+            <span className="mono" style={{ fontWeight: tokens.fontWeightSemibold }}>
+              #{summary.issueNumber}
+            </span>
+          )}
+          <Text weight="semibold">{summary.issueTitle ?? `Issue #${summary.issueNumber}`}</Text>
+        </div>
+      </div>
+      <IssueReviewFindingsBlock summary={summary} isDark={isDark} defaultExpanded />
+    </div>
   );
 }
