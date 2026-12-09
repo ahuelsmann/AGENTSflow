@@ -56,16 +56,24 @@ const SOL_TOKEN = /(?:^|[\s\-_/])sol(?:$|[\s\-_/0-9.])/i;
 export function resolveModelVisual(model: string | null | undefined): ResolvedVisual {
   const normalized = (model ?? '').trim().toLowerCase();
 
-  // P4 fast delivery: pink + Flash glyph (never gold/amber). Claude Sonnet 5.5 replaces banned Fable 5.2.
-  if (
-    normalized.includes('sonnet') ||
-    normalized.includes('haiku') ||
-    normalized.includes('hydrogen') ||
-    normalized.includes('fable')
-  ) {
-    return { icon: <Flash16Regular aria-hidden="true" />, tone: IDENTITY_TONES.p4 };
+  // Claude family color ladder: Opus = red, Sonnet = orange, Haiku = gold/yellow.
+  if (normalized.includes('opus')) {
+    return {
+      icon: <BrainCircuit20Regular style={{ width: 16, height: 16 }} aria-hidden="true" />,
+      tone: 'red'
+    };
   }
-  if (normalized.includes('opus') || normalized.includes('claude')) {
+  if (normalized.includes('sonnet') || normalized.includes('fable')) {
+    return { icon: <Flash16Regular aria-hidden="true" />, tone: 'orange' };
+  }
+  if (normalized.includes('haiku')) {
+    return { icon: <Flash16Regular aria-hidden="true" />, tone: 'gold' };
+  }
+  // Gemini Hydrogen: blue-green (teal) instead of magenta.
+  if (normalized.includes('hydrogen')) {
+    return { icon: <Flash16Regular aria-hidden="true" />, tone: 'teal' };
+  }
+  if (normalized.includes('claude')) {
     return {
       icon: <BrainCircuit20Regular style={{ width: 16, height: 16 }} aria-hidden="true" />,
       tone: IDENTITY_TONES.p1

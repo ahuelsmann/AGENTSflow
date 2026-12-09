@@ -157,11 +157,12 @@ describe('AGENTSflow 2-Axis Color System & Accessibility Gates', () => {
     expect(resolveRoleVisual('Technical Director & CPM').tone).toBe('teal');
     expect(resolveRoleVisual('Head of AI Strategy').tone).toBe('blue');
 
-    // P4 fast-delivery models resolve to pink (never gold/amber)
+    // P4 profile badge resolves to pink; individual models use distinct family hues
     expect(resolveProfileTone('P4')).toBe('pink');
-    expect(resolveModelVisual('Claude Sonnet 5.5').tone).toBe('pink');
-    expect(resolveModelVisual('Claude Haiku 4.5').tone).toBe('pink');
-    expect(resolveModelVisual('Gemini 4 Hydrogen').tone).toBe('pink');
+    expect(resolveModelVisual('Claude Opus 5.5').tone).toBe('red');
+    expect(resolveModelVisual('Claude Sonnet 5.5').tone).toBe('orange');
+    expect(resolveModelVisual('Claude Haiku 4.5').tone).toBe('gold');
+    expect(resolveModelVisual('Gemini 4 Hydrogen').tone).toBe('teal');
     expect(resolveModelVisual('GPT-6.2-astra').tone).toBe('teal');
 
     // Tool identity families
