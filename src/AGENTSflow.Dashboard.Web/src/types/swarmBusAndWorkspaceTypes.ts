@@ -191,7 +191,8 @@ export interface VirtualMasterSeatInfo {
 export interface WorkspaceProjectPodInfo {
   workspaceId: string;
   displayName: string;
-  githubRepository: string;
+  gitHubRepository?: string;
+  githubRepository?: string;
   repoAvailable: boolean;
   headShort?: string | null;
   headSubject?: string | null;
@@ -220,7 +221,8 @@ export interface WorkspaceProjectPodInfo {
 export interface ShippedCommitInfo {
   workspaceId: string;
   projectName: string;
-  githubRepository: string;
+  gitHubRepository?: string;
+  githubRepository?: string;
   commitSha: string;
   shortSha: string;
   subject: string;

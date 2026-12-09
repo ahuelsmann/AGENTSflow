@@ -227,7 +227,7 @@ describe('AGENTSflow #85 — Cross-Family Review Findings & AI Model Attribution
               {
                 workspaceId: 'civitas',
                 projectName: 'Civitas',
-                githubRepository: 'ahuelsmann/Civitas',
+                gitHubRepository: 'ahuelsmann/Civitas',
                 commitSha: '585eb2c000000000000000000000000000000000',
                 shortSha: '585eb2c',
                 subject: 'feat(i18n): localization architecture (Closes #41)',

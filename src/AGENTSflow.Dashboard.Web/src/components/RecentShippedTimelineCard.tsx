@@ -222,9 +222,10 @@ export function RecentShippedTimelineCard({
           <ul className={styles.list} aria-label="Commits shipped in the last 24 hours">
             {visibleCommits.map((item) => {
               const issueNumber = extractCommitIssueNumber(item.subject);
+              const repoSlug = (item.gitHubRepository ?? item.githubRepository ?? '').trim().toLowerCase();
               const matchedReview =
-                issueNumber !== null
-                  ? reviewByRepoIssue.get(`${item.githubRepository.toLowerCase()}|${issueNumber}`)
+                issueNumber !== null && repoSlug.length > 0
+                  ? reviewByRepoIssue.get(`${repoSlug}|${issueNumber}`)
                   : undefined;
 
               return (
