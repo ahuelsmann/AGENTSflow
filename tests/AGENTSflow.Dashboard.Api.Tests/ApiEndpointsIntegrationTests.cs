@@ -30,8 +30,8 @@ public sealed class ApiEndpointsIntegrationTests
         var localAgyDir = Path.Combine(fx.GeminiConfigPath, "agents");
         Directory.CreateDirectory(repoAgyDir);
         Directory.CreateDirectory(localAgyDir);
-        await File.WriteAllTextAsync(Path.Combine(repoAgyDir, "head-of-ai-strategy.md"), "Line A\n");
-        await File.WriteAllTextAsync(Path.Combine(localAgyDir, "head-of-ai-strategy.md"), "Line A\nLine B\n");
+        await File.WriteAllTextAsync(Path.Combine(repoAgyDir, "orchestrator.md"), "Line A\n");
+        await File.WriteAllTextAsync(Path.Combine(localAgyDir, "orchestrator.md"), "Line A\nLine B\n");
 
         var runner = new PipelineAndWorktreeProviderTests.FakeCommandRunner((fileName, args) =>
         {
@@ -112,7 +112,7 @@ public sealed class ApiEndpointsIntegrationTests
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/hygiene")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/bus")).StatusCode);
 
-        var diffRes = await client.GetAsync("/api/governance/diff?tool=Antigravity&kind=agent&fileName=head-of-ai-strategy.md");
+        var diffRes = await client.GetAsync("/api/governance/diff?tool=Antigravity&kind=agent&fileName=orchestrator.md");
         Assert.Equal(HttpStatusCode.OK, diffRes.StatusCode);
         var diffPayload = await diffRes.Content.ReadFromJsonAsync<RuleDiffResponse>();
         Assert.NotNull(diffPayload);

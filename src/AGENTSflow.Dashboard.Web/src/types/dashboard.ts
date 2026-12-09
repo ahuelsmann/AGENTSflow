@@ -70,6 +70,8 @@ export interface RoleDefinitionInfo {
   role: string;
   profiles: string;
   responsibility: string;
+  tier?: 'core' | 'on-demand' | string | null;
+  eligibleModels?: string[] | null;
 }
 
 export interface RiskClassInfo {
@@ -90,6 +92,8 @@ export interface AgentSyncItem {
   repoHash?: string | null;
   localHash?: string | null;
   driftSummary?: string | null;
+  tier?: 'core' | 'on-demand' | string | null;
+  eligibleModels?: string[] | null;
 }
 
 export interface SkillInfo {

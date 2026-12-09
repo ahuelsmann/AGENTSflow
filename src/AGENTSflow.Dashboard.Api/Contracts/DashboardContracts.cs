@@ -216,13 +216,11 @@ public sealed record CapabilityProfileInfo(
 public sealed record RoleDefinitionInfo(
     string Role,
     string Profiles,
-    string Responsibility);
+    string Responsibility,
+    string? Tier = null,
+    IReadOnlyList<string>? EligibleModels = null);
 
-public sealed record RiskClassInfo(
-    string Code,
-    string Name,
-    string Areas,
-    string RequiredDiversity);
+public sealed record RiskClassInfo(string Code, string Name, string Areas, string RequiredDiversity);
 
 public sealed record AgentSyncItem(
     string Tool,
@@ -234,13 +232,11 @@ public sealed record AgentSyncItem(
     string SyncStatus,
     string? RepoHash,
     string? LocalHash,
-    string? DriftSummary);
+    string? DriftSummary,
+    string? Tier = null,
+    IReadOnlyList<string>? EligibleModels = null);
 
-public sealed record SkillInfo(
-    string Name,
-    string Description,
-    string SourceRepo,
-    string RelativePath);
+public sealed record SkillInfo(string Name, string Description, string SourceRepo, string RelativePath);
 
 public sealed record GovernanceResponse(
     DateTimeOffset GeneratedAtUtc,

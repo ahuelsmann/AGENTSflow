@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.RegularExpressions;
 using AGENTSflow.Dashboard.Api.Configuration;
 using AGENTSflow.Dashboard.Api.Contracts;
@@ -17,7 +18,9 @@ public sealed partial class GovernanceProvider
         var now = DateTimeOffset.UtcNow;
 
         var profiles = ParseProfiles(paths.MobaFlowRepoPath);
-        var (roles, riskClasses) = ParseMasterCoordination(paths.MobaFlowRepoPath);
+        var matrixRoles = ParseAgentsFlowRoleMatrix(paths.AgentsFlowRepoPath);
+        var (legacyRoles, riskClasses) = ParseMasterCoordination(paths.MobaFlowRepoPath);
+        var roles = matrixRoles.Count > 0 ? matrixRoles : legacyRoles;
         var agents = ScanAgentSyncItems(paths);
         var skills = ScanSkills(paths);
 
@@ -27,7 +30,8 @@ public sealed partial class GovernanceProvider
 
         string? notice = null;
         var sourceStatus = "ok";
-        if (profiles.Count == 0 && roles.Count == 0)
+        var hasWorkspaceGovernanceDocs = profiles.Count > 0 || legacyRoles.Count > 0 || riskClasses.Count > 0;
+        if (!hasWorkspaceGovernanceDocs)
         {
             sourceStatus = "degraded";
             var workspaceLabel = WorktreeProvider.ResolvePrimaryWorkspaceLabel(paths);
@@ -139,6 +143,107 @@ public sealed partial class GovernanceProvider
         }
 
         return (roles, riskClasses);
+    }
+
+    private static List<RoleDefinitionInfo> ParseAgentsFlowRoleMatrix(string agentsFlowRepoPath)
+    {
+        if (string.IsNullOrWhiteSpace(agentsFlowRepoPath))
+        {
+            return [];
+        }
+
+        var filePath = Path.Combine(agentsFlowRepoPath, "agents", "roles", "README.md");
+        if (!PathWhitelistGuard.IsAllowedContainedFilePath(filePath, agentsFlowRepoPath))
+        {
+            return [];
+        }
+
+        string[] lines;
+        try
+        {
+            using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (!PathWhitelistGuard.IsOpenedFileHandleContained(stream.SafeFileHandle, agentsFlowRepoPath))
+            {
+                return [];
+            }
+
+            using var reader = new StreamReader(stream, Encoding.UTF8);
+            var list = new List<string>();
+            while (reader.ReadLine() is { } line)
+            {
+                list.Add(line);
+                if (list.Count >= 500)
+                {
+                    break;
+                }
+            }
+
+            lines = [.. list];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+
+        var rows = ExtractMarkdownTable(lines, "## Role assignments", "| Role");
+        var result = new List<RoleDefinitionInfo>();
+
+        foreach (var row in rows)
+        {
+            if (row.Count < 5)
+            {
+                continue;
+            }
+
+            var role = CleanMarkdown(row[0]);
+            var tier = NormalizeRoleTier(CleanMarkdown(row[1]));
+            var eligibleModels = SanitizeEligibleModels(
+                CleanMarkdown(row[2]).Split(',', StringSplitOptions.RemoveEmptyEntries));
+            var profiles = CleanMarkdown(row[3]);
+            var responsibility = CleanMarkdown(row[4]);
+
+            result.Add(new RoleDefinitionInfo(
+                Role: role,
+                Profiles: profiles,
+                Responsibility: responsibility,
+                Tier: tier,
+                EligibleModels: eligibleModels));
+        }
+
+        return result;
+    }
+
+    internal static string? NormalizeRoleTier(string? rawTier)
+    {
+        var trimmed = rawTier?.Trim().Trim('"', '\'');
+        if (string.IsNullOrWhiteSpace(trimmed))
+        {
+            return null;
+        }
+
+        if (string.Equals(trimmed, "core", StringComparison.OrdinalIgnoreCase))
+        {
+            return "core";
+        }
+
+        if (string.Equals(trimmed, "on-demand", StringComparison.OrdinalIgnoreCase))
+        {
+            return "on-demand";
+        }
+
+        return "unknown";
+    }
+
+    internal static IReadOnlyList<string>? SanitizeEligibleModels(IEnumerable<string> rawModels)
+    {
+        var list = rawModels
+            .Select(static m => m.Trim().Trim('"', '\''))
+            .Where(static m => !string.IsNullOrWhiteSpace(m))
+            .Select(GovernanceModelSanitizer.SanitizeDeprecatedModels)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        return list.Count > 0 ? list : null;
     }
 
     private static List<List<string>> ExtractMarkdownTable(

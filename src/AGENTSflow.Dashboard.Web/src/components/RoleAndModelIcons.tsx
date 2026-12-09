@@ -95,10 +95,10 @@ export function resolveModelVisual(model: string | null | undefined): ResolvedVi
 }
 
 /**
- * Role tones: only the standing Triad roles carry an identity tone
- * (Triad = purple, COO = orange, TD & CPM = teal, Head of AI Strategy = blue).
- * Every task-dynamic role is neutral — never red/gold/green — and may be tinted by the
- * participant's known identity via RoleBadge `identityTone`.
+ * Role tones: only the standing Triad council seats carry an identity tone
+ * (Triad = purple, COO = orange, TD & CPM = teal, P3 Strategy = blue).
+ * Multi-model Smart 4+4 roles and task-dynamic roles stay neutral — never red/gold/green —
+ * and may be tinted by the participant's known identity via RoleBadge `identityTone`.
  */
 export function resolveRoleVisual(role: string | null | undefined): ResolvedVisual {
   const normalized = (role ?? '').trim().toLowerCase().replace(/[-_]+/g, ' ');
@@ -108,6 +108,24 @@ export function resolveRoleVisual(role: string | null | undefined): ResolvedVisu
   }
   if (normalized.includes('cross family') || normalized.includes('verifier')) {
     return { icon: <ShieldCheckmark16Regular aria-hidden="true" />, tone: 'neutral' };
+  }
+  if (normalized.includes('security auditor') || normalized.includes('system auditor')) {
+    return { icon: <ShieldCheckmark16Regular aria-hidden="true" />, tone: 'neutral' };
+  }
+  if (normalized.includes('legal')) {
+    return { icon: <Scales16Regular aria-hidden="true" />, tone: 'neutral' };
+  }
+  if (normalized.includes('orchestrator')) {
+    return { icon: <PeopleTeam16Regular aria-hidden="true" />, tone: 'neutral' };
+  }
+  if (normalized.includes('slice builder')) {
+    return {
+      icon: <WindowConsole20Regular style={{ width: 16, height: 16 }} aria-hidden="true" />,
+      tone: 'neutral'
+    };
+  }
+  if (normalized.includes('technical writer')) {
+    return { icon: <Book16Regular aria-hidden="true" />, tone: 'neutral' };
   }
   if (/\bcoo\b/.test(normalized) || normalized.includes('chief operating')) {
     return { icon: <Briefcase16Regular aria-hidden="true" />, tone: IDENTITY_TONES.p1 };

@@ -6,7 +6,7 @@ This workflow applies to every project governed by `AGENTSflow` (`MOBAflow`, `MO
 
 - **Level Human:** optional `AGENTSflow Monitor` sessions are the maintainer's entry layer; they are not agents.
 - **4 Sessionless Core Agents:** `GPT-6.2 Sol` (`P2`, `codex exec`), `Claude Opus 5.5` (`P1`, `claude -p`), `Claude Opus 5.5 (Fallback)` (`P1`, Antigravity Reserve), `Gemini 4 Carbon` (`P3`, Antigravity). No standing GUI/CLI sessions are required. They steer slice cutting, risk classes and the design Go; the COO (`Claude Opus 5.5`) is the sole intake and merge owner and the CPM/TD role (`GPT-6.2 Sol`) can veto a slice or lock.
-- **Dynamic Sub-Agents:** writers, reviewers and [software-product specialists](../agents/roles/README.md) are spawned per issue and sub-task and removed with their worktree afterwards. The Head of AI Strategy role (`Gemini 4 Carbon`) guards [manifest.md](../manifest.md) and the agent backups ([ai-strategy-and-pilots.md](ai-strategy-and-pilots.md)).
+- **Smart `4+4` Multi-Model Role Architecture (`4 Core + 4 On-Demand`):** Daily execution uses `orchestrator`, `slice-builder`, `cross-family-reviewer`, and `system-auditor`, while on-demand gate specialists (`security-auditor`, `legal-and-licensing`, `head-of-ui-ux`, `technical-writer`) are invoked only at release, design, OSS, security, legal, or doc gates ([Smart 4+4 Role Matrix](../agents/roles/README.md)). Every role defines `>= 2` eligible model families — zero single-model lock-in.
 
 ### Risk classes
 

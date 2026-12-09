@@ -142,9 +142,9 @@ public sealed partial class GovernanceProvider
                 };
 
                 var primaryText = repoContent ?? localContent ?? string.Empty;
-                var (frontmatterName, description) = ParseFrontmatter(primaryText);
-                var displayName = !string.IsNullOrWhiteSpace(frontmatterName)
-                    ? frontmatterName
+                var metadata = ParseAgentMetadata(primaryText);
+                var displayName = !string.IsNullOrWhiteSpace(metadata.Name)
+                    ? metadata.Name
                     : Path.GetFileNameWithoutExtension(fileName);
 
                 var profileHint = InferProfileHint(fileName, primaryText);
@@ -154,12 +154,14 @@ public sealed partial class GovernanceProvider
                     Kind: target.Kind,
                     Name: displayName,
                     FileName: fileName,
-                    Description: description,
+                    Description: metadata.Description,
                     ProfileHint: profileHint,
                     SyncStatus: syncStatus,
                     RepoHash: repoHash,
                     LocalHash: localHash,
-                    DriftSummary: driftSummary));
+                    DriftSummary: driftSummary,
+                    Tier: metadata.Tier,
+                    EligibleModels: metadata.EligibleModels));
             }
         }
 
@@ -324,22 +326,36 @@ public sealed partial class GovernanceProvider
         return $"Content differs (+{localOnly}/-{repoOnly} lines)";
     }
 
+    private sealed record AgentFrontmatterMetadata(
+        string? Name,
+        string? Description,
+        string? Tier,
+        IReadOnlyList<string>? EligibleModels);
+
     private static (string? Name, string? Description) ParseFrontmatter(string markdown)
+    {
+        var metadata = ParseAgentMetadata(markdown);
+        return (metadata.Name, metadata.Description);
+    }
+
+    private static AgentFrontmatterMetadata ParseAgentMetadata(string markdown)
     {
         var normalized = markdown.Replace("\r\n", "\n", StringComparison.Ordinal);
         if (!normalized.StartsWith("---\n", StringComparison.Ordinal))
         {
-            return (null, null);
+            return new AgentFrontmatterMetadata(null, null, null, null);
         }
 
         var endIdx = normalized.IndexOf("\n---\n", 4, StringComparison.Ordinal);
         if (endIdx < 0)
         {
-            return (null, null);
+            return new AgentFrontmatterMetadata(null, null, null, null);
         }
 
         string? name = null;
         string? description = null;
+        string? tier = null;
+        IReadOnlyList<string>? eligibleModels = null;
         foreach (var line in normalized[4..endIdx].Split('\n'))
         {
             if (line.StartsWith("name:", StringComparison.OrdinalIgnoreCase))
@@ -350,9 +366,19 @@ public sealed partial class GovernanceProvider
             {
                 description = line[12..].Trim().Trim('"', '\'');
             }
+            else if (line.StartsWith("tier:", StringComparison.OrdinalIgnoreCase))
+            {
+                tier = NormalizeRoleTier(line[5..]);
+            }
+            else if (line.StartsWith("eligibleModels:", StringComparison.OrdinalIgnoreCase))
+            {
+                var rawList = line[15..].Trim().Trim('[', ']');
+                eligibleModels = SanitizeEligibleModels(
+                    rawList.Split(',', StringSplitOptions.RemoveEmptyEntries));
+            }
         }
 
-        return (name, description);
+        return new AgentFrontmatterMetadata(name, description, tier, eligibleModels);
     }
 
     private static string? InferProfileHint(string fileName, string content)

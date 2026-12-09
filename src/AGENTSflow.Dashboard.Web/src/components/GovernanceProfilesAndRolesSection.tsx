@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import {
   Badge,
   Card,
@@ -17,6 +18,7 @@ import type {
   SkillInfo
 } from '../types/dashboard';
 import { GlossaryTooltip } from './GlossaryTooltip';
+import { formatRoleTierLabel } from './GovernanceMatrixView';
 import { ModelBadge, ProfileBadge, RoleBadge } from './RoleAndModelIcons';
 
 export interface GovernanceTablesStyles {
@@ -50,6 +52,30 @@ export function GovernanceProfilesAndRolesSection({
   isDark,
   styles
 }: GovernanceProfilesAndRolesSectionProps) {
+  const coreRoles = filteredRoles.filter((r) => (r.tier ?? '').toLowerCase() === 'core');
+  const onDemandRoles = filteredRoles.filter((r) => (r.tier ?? '').toLowerCase() === 'on-demand');
+  const otherRoles = filteredRoles.filter((r) => {
+    const t = (r.tier ?? '').toLowerCase();
+    return t !== 'core' && t !== 'on-demand';
+  });
+  const roleGroups = [
+    ...(coreRoles.length > 0 ? [{ key: 'core', label: 'Core Roles (Daily)', roles: coreRoles }] : []),
+    ...(onDemandRoles.length > 0
+      ? [{ key: 'on-demand', label: 'On-Demand Gate Specialists', roles: onDemandRoles }]
+      : []),
+    ...(otherRoles.length > 0
+      ? [
+          {
+            key: 'other',
+            label: coreRoles.length > 0 || onDemandRoles.length > 0 ? 'Other / Unclassified Roles' : '',
+            roles: otherRoles
+          }
+        ]
+      : [])
+  ];
+  const coreCount = coreRoles.length;
+  const onDemandCount = onDemandRoles.length;
+
   return (
     <>
       {/* Capability Profiles (P1-P4) & Model Mapping */}
@@ -99,28 +125,78 @@ export function GovernanceProfilesAndRolesSection({
         <Card className={styles.card} appearance="filled" aria-label="Roles and Responsibilities">
           <div className={styles.cardHeader}>
             <h2 className={styles.title}>Roles &amp; Responsibilities</h2>
+            {(coreCount > 0 || onDemandCount > 0) && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                <Badge appearance="tint" color="subtle" shape="rounded">
+                  Smart 4+4 Multi-Model
+                </Badge>
+                <Badge appearance="tint" color="subtle" shape="rounded">
+                  <span className="tabular">{coreCount} Core</span>
+                </Badge>
+                <Badge appearance="outline" color="subtle" shape="rounded">
+                  <span className="tabular">{onDemandCount} On-Demand</span>
+                </Badge>
+              </div>
+            )}
           </div>
 
           <div className={styles.tableScroll}>
             <Table size="small" aria-label="Roles matrix table">
               <TableHeader>
                 <TableRow>
-                  <TableHeaderCell style={{ width: '26%' }}>Role</TableHeaderCell>
-                  <TableHeaderCell style={{ width: '22%' }}>Profile</TableHeaderCell>
-                  <TableHeaderCell style={{ width: '52%' }}>Responsibility</TableHeaderCell>
+                  <TableHeaderCell style={{ width: '22%' }}>Role</TableHeaderCell>
+                  <TableHeaderCell style={{ width: '16%' }}>Tier &amp; Profile</TableHeaderCell>
+                  <TableHeaderCell style={{ width: '26%' }}>Eligible Models (&gt;= 2)</TableHeaderCell>
+                  <TableHeaderCell style={{ width: '36%' }}>Responsibility</TableHeaderCell>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredRoles.map((role) => (
-                  <TableRow key={role.role}>
-                    <TableCell className={styles.tableCell}>
-                      <RoleBadge role={role.role} isDark={isDark} compact />
-                    </TableCell>
-                    <TableCell className={styles.tableCell}>
-                      <span className={styles.wrapPill}>{role.profiles}</span>
-                    </TableCell>
-                    <TableCell className={styles.tableCell}>{role.responsibility}</TableCell>
-                  </TableRow>
+                {roleGroups.map((group) => (
+                  <Fragment key={group.key}>
+                    {group.label && (
+                      <TableRow>
+                        <TableCell colSpan={4} className={styles.tableCell}>
+                          <Text size={200} weight="semibold" style={{ color: tokens.colorNeutralForeground2 }}>
+                            {group.label} ({group.roles.length})
+                          </Text>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                    {group.roles.map((role) => {
+                      const tierLabel = formatRoleTierLabel(role.tier);
+                      return (
+                        <TableRow key={role.role}>
+                          <TableCell className={styles.tableCell}>
+                            <RoleBadge role={role.role} isDark={isDark} compact />
+                          </TableCell>
+                          <TableCell className={styles.tableCell}>
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
+                              {tierLabel && (
+                                <Badge appearance="outline" color="subtle" shape="rounded" size="small">
+                                  {tierLabel}
+                                </Badge>
+                              )}
+                              <span className={styles.wrapPill}>{role.profiles}</span>
+                            </div>
+                          </TableCell>
+                          <TableCell className={styles.tableCell}>
+                            {role.eligibleModels && role.eligibleModels.length > 0 ? (
+                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                                {role.eligibleModels.map((model, idx) => (
+                                  <ModelBadge key={`${model}-${idx}`} model={model} isDark={isDark} mono={false} />
+                                ))}
+                              </div>
+                            ) : (
+                              <Text size={200} style={{ color: tokens.colorNeutralForeground2 }}>
+                                –
+                              </Text>
+                            )}
+                          </TableCell>
+                          <TableCell className={styles.tableCell}>{role.responsibility}</TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </Fragment>
                 ))}
               </TableBody>
             </Table>

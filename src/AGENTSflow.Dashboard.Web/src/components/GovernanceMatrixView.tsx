@@ -33,7 +33,7 @@ import { GlossaryTooltip } from './GlossaryTooltip';
 import { useGovernanceMatrixStyles } from './governanceMatrixStyles';
 import { GovernanceProfilesAndRolesSection } from './GovernanceProfilesAndRolesSection';
 import { RuleDiffPreview, SyncBadge } from './GovernanceRuleDiffPreview';
-import { ProfileBadge, RoleBadge } from './RoleAndModelIcons';
+import { ModelBadge, ProfileBadge, RoleBadge } from './RoleAndModelIcons';
 
 interface GovernanceMatrixViewProps {
   governance: GovernanceResponse;
@@ -46,7 +46,7 @@ interface GovernanceMatrixViewProps {
 const GIT_STRATEGY_INVARIANTS = [
   {
     title: '1. Small Batches on main',
-    detail: '1 Draft PR = 1 focused slice (~25 files / ~400 lines); no long-running branches.'
+    detail: '1 worktree slice = 1 focused concern (~25 files / ~400 lines); no long-running branches.'
   },
   {
     title: '2. Worktree Isolation',
@@ -61,10 +61,31 @@ const GIT_STRATEGY_INVARIANTS = [
     detail: 'Single writer per branch, non-overlapping locks, max 3 open code slices (Class L docs excluded).'
   },
   {
-    title: '5. Head-Bound Squash Auto-Merge',
-    detail: 'Armed by COO (--squash --auto --match-head-commit) only after green CI, Sonar = 0, P1 Final & Cross-Family PASS.'
+    title: '5. Verified Direct-to-Main Integration',
+    detail: 'Integrated directly to main only after green CI/Release/lint gates, Sonar = 0, and unanimous 3-family PASS.'
   }
 ];
+
+export function formatRoleTierLabel(tier: string | null | undefined): 'Core' | 'On-Demand' | 'Unknown' | null {
+  const normalized = (tier ?? '').trim().toLowerCase();
+  if (!normalized) {
+    return null;
+  }
+  if (normalized === 'core') {
+    return 'Core';
+  }
+  if (normalized === 'on-demand') {
+    return 'On-Demand';
+  }
+  return 'Unknown';
+}
+
+function matchesProfileFilter(profilesText: string | null | undefined, profileFilter: string): boolean {
+  if (profileFilter === 'ALL') {
+    return true;
+  }
+  return (profilesText ?? '').toUpperCase().includes(profileFilter);
+}
 
 function rowKey(agent: AgentSyncItem): string {
   return `${agent.tool}::${agent.kind}::${agent.fileName}`;
@@ -79,6 +100,7 @@ export function GovernanceMatrixView({
 }: GovernanceMatrixViewProps) {
   const styles = useGovernanceMatrixStyles();
   const [profileFilter, setProfileFilter] = useState<string>('ALL');
+  const [tierFilter, setTierFilter] = useState<string>('ALL');
   const [riskFilter, setRiskFilter] = useState<string>('ALL');
 
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
@@ -88,21 +110,41 @@ export function GovernanceMatrixView({
 
   const driftTotal = governance.driftCount + governance.missingCount;
 
+  const roleProfilesById = new Map<string, string>();
+  for (const role of governance.roles) {
+    const match = /\(([^)]+)\)\s*$/.exec(role.role);
+    if (match?.[1]) {
+      roleProfilesById.set(match[1].trim().toLowerCase(), role.profiles);
+    }
+  }
+
   const filteredAgents = governance.agents.filter((agent) => {
     if (onlyDrift && agent.syncStatus === 'synced') {
       return false;
     }
-    if (profileFilter !== 'ALL' && agent.profileHint !== profileFilter) {
+    if (profileFilter !== 'ALL') {
+      const mappedProfiles = roleProfilesById.get(agent.name.trim().toLowerCase());
+      const profileMatches = mappedProfiles !== undefined
+        ? matchesProfileFilter(mappedProfiles, profileFilter)
+        : agent.profileHint === profileFilter;
+      if (!profileMatches) {
+        return false;
+      }
+    }
+    if (tierFilter !== 'ALL' && (agent.tier ?? '').toLowerCase() !== tierFilter) {
       return false;
     }
     return true;
   });
 
   const filteredRoles = governance.roles.filter((role) => {
-    if (profileFilter === 'ALL') {
-      return true;
+    if (!matchesProfileFilter(role.profiles, profileFilter)) {
+      return false;
     }
-    return role.profiles.toUpperCase().includes(profileFilter);
+    if (tierFilter !== 'ALL' && (role.tier ?? '').toLowerCase() !== tierFilter) {
+      return false;
+    }
+    return true;
   });
 
   const filteredRiskClasses = governance.riskClasses.filter((rc) => {
@@ -231,6 +273,27 @@ export function GovernanceMatrixView({
 
         <div className={styles.filterGroup}>
           <Text size={200} weight="semibold" style={{ color: tokens.colorNeutralForeground2 }}>
+            Tier:
+          </Text>
+          {[
+            { id: 'ALL', label: 'All' },
+            { id: 'core', label: 'Core' },
+            { id: 'on-demand', label: 'On-Demand' }
+          ].map((t) => (
+            <ToggleButton
+              key={t.id}
+              size="small"
+              appearance={tierFilter === t.id ? 'primary' : 'subtle'}
+              checked={tierFilter === t.id}
+              onClick={() => setTierFilter(t.id)}
+            >
+              {t.label}
+            </ToggleButton>
+          ))}
+        </div>
+
+        <div className={styles.filterGroup}>
+          <Text size={200} weight="semibold" style={{ color: tokens.colorNeutralForeground2 }}>
             Risk Class:
           </Text>
           {['ALL', 'H', 'M', 'L'].map((r) => (
@@ -301,16 +364,30 @@ export function GovernanceMatrixView({
                     <Fragment key={key}>
                       <TableRow>
                         <TableCell className={styles.tableCell}>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                            <RoleBadge
-                              role={agent.kind === 'rule' ? 'rule' : agent.name}
-                              label={agent.name}
-                              isDark={isDark}
-                              compact
-                            />
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+                              <RoleBadge
+                                role={agent.kind === 'rule' ? 'rule' : agent.name}
+                                label={agent.name}
+                                isDark={isDark}
+                                compact
+                              />
+                              {formatRoleTierLabel(agent.tier) && (
+                                <Badge appearance="outline" color="subtle" shape="rounded" size="small">
+                                  {formatRoleTierLabel(agent.tier)}
+                                </Badge>
+                              )}
+                            </div>
                             <Text size={200} className="mono" style={{ color: tokens.colorNeutralForeground2 }}>
                               {agent.fileName}
                             </Text>
+                            {agent.eligibleModels && agent.eligibleModels.length > 0 && (
+                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                                {agent.eligibleModels.map((model, idx) => (
+                                  <ModelBadge key={`${model}-${idx}`} model={model} isDark={isDark} mono={false} />
+                                ))}
+                              </div>
+                            )}
                             {agent.description && (
                               <Text size={200} style={{ color: tokens.colorNeutralForeground2 }}>
                                 {agent.description}

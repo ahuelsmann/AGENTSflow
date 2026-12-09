@@ -119,15 +119,18 @@ export function createSnapshotFixture(overrides?: Partial<DashboardSnapshot>): D
       ],
       roles: [
         {
-          role: 'Decision & Steering Triad',
-          profiles: 'P1 (COO) + P2 (CPM/TD) + P3 (Product/UX)',
-          responsibility:
-            'Cross-model steering for slice cutting, risk classification, design Go and escalations'
+          role: 'Swarm Orchestrator (orchestrator)',
+          profiles: 'P3 / P1 / P2',
+          tier: 'core',
+          eligibleModels: ['Gemini 4 Carbon', 'Claude Opus 5.5', 'GPT-6.2 Sol'],
+          responsibility: 'Coordinates swarm delegation, isolated worktrees, and Kanban sync'
         },
         {
-          role: 'Chief Operating Officer (COO)',
-          profiles: 'P1 (Claude)',
-          responsibility: 'Operational steering'
+          role: 'Security & Supply Chain (security-auditor)',
+          profiles: 'P2 / P1',
+          tier: 'on-demand',
+          eligibleModels: ['GPT-6.2 Sol', 'Claude Opus 5.5'],
+          responsibility: 'Threat models, loopback trust, path boundaries, and secrets gates'
         }
       ],
       riskClasses: [
@@ -142,10 +145,12 @@ export function createSnapshotFixture(overrides?: Partial<DashboardSnapshot>): D
         {
           tool: 'Antigravity',
           kind: 'agent',
-          name: 'head-of-ai-strategy',
-          fileName: 'head-of-ai-strategy.md',
-          description: 'Strategic lead',
+          name: 'orchestrator',
+          fileName: 'orchestrator.md',
+          description: 'Core multi-model orchestrator',
           profileHint: 'P3',
+          tier: 'core',
+          eligibleModels: ['Gemini 4 Carbon', 'Claude Opus 5.5', 'GPT-6.2 Sol'],
           syncStatus: 'drift',
           repoHash: '5df3fc1eba23',
           localHash: '4c75aab1d12b',
@@ -489,7 +494,7 @@ export function createDiffFixture(): RuleDiffResponse {
   return {
     tool: 'Antigravity',
     kind: 'agent',
-    fileName: 'head-of-ai-strategy.md',
+    fileName: 'orchestrator.md',
     syncStatus: 'drift',
     targetHash: '5df3fc1eba23',
     actualHash: '4c75aab1d12b',

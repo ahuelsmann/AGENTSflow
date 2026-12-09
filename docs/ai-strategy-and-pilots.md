@@ -1,13 +1,13 @@
 # AI Strategy and Orchestration Pilots
 
-The **Head of AI Strategy** (`P3`, `Gemini 4 Carbon` in Antigravity) continuously evaluates and refines the multi-model agent network across **Antigravity**, **Claude Code** and **ChatGPT Codex** under the maxim **"Quality, Quality, Quality"**. The role guards [manifest.md](../manifest.md) and keeps sanitized setup backups versioned in `ahuelsmann/AGENTSflow`.
+The **`orchestrator`** core role (rotating across `Gemini 4 Carbon` `P3`, `Claude Opus 5.5` `P1`, and `GPT-6.2 Sol` `P2` under the Smart `4+4` Multi-Model Role Architecture) evaluates and refines the multi-model agent network across **Antigravity**, **Claude Code** and **ChatGPT Codex** under the maxim **"Quality, Quality, Quality"**. It guards [manifest.md](../manifest.md) and keeps sanitized setup backups versioned in `ahuelsmann/AGENTSflow`.
 
 ## 1. System Hierarchy (Level Human -> 4 Core Agents -> Sub-Agents)
 
 - **Level Human:** optional `AGENTSflow Monitor` sessions in Codex, Claude Code and Antigravity (human input layer only).
 - **4 Sessionless Core Agents** (no standing GUI/CLI sessions; invoked on demand): `GPT-6.2 Sol` (`P2`, `codex exec`), `Claude Opus 5.5` (`P1`, `claude -p`), `Claude Opus 5.5 (Fallback)` (`P1`, Antigravity Reserve), `Gemini 4 Carbon` (`P3`).
 - **Dynamic Sub-Agents:** spawned per issue and sub-task from the [8-model allowlist](allowed-models.md), archived or removed with their worktree on completion (`--no-session-persistence`, `codex archive`, ephemeral `agy --agent`).
-- The Head of AI Strategy applies the scorecard in section 2 whenever a new model, reasoning tier or orchestration mode is considered.
+- The `orchestrator` role (with cross-family `cross-family-reviewer` input) applies the scorecard in section 2 whenever a new model, reasoning tier or orchestration mode is considered.
 
 ## 2. Iterative Tri-Family Rounds (evaluation scorecard)
 

@@ -35,8 +35,7 @@ design prompts. Consult the three Frontier Families in parallel through sessionl
   `@solo` forces a direct response. Delivery gates apply in either prompt mode.
 - Invoke the Core Agents on demand. The Opus reserve fills the same Anthropic seat. Use the approved models and
   subscriptions. [Model allowlist](docs/allowed-models.md)
-- Sub-agents consult the applicable specialists on demand. The ten roles cover Product, Architecture, UI/UX, QA,
-  Security, DevOps, Legal/Licensing, Marketing, Documentation and AI Strategy. [Specialist role matrix](agents/roles/README.md)
+- Sub-agents use the **Smart 4+4 Multi-Model Role Architecture** (`4 Core + 4 On-Demand`: `orchestrator`, `slice-builder`, `cross-family-reviewer`, `system-auditor`, plus on-demand gates `security-auditor`, `legal-and-licensing`, `head-of-ui-ux`, `technical-writer`), with `>= 2` eligible model families per role. [Smart 4+4 Multi-Model Role Matrix](agents/roles/README.md)
 
 ## Iterative Tri-Family delivery
 

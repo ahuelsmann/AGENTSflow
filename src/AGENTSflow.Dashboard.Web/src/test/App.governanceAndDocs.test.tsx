@@ -43,7 +43,13 @@ describe('AGENTSflow — Governance, Hygiene, Architecture & Configuration Docs'
       expect(screen.getByText('1 Entry')).toBeInTheDocument();
       expect(screen.getByText('Actual: 4c75aab1d12b')).toBeInTheDocument();
       expect(screen.getByText('Target: 5df3fc1eba23')).toBeInTheDocument();
-      expect(screen.getByText('head-of-ai-strategy.md')).toBeInTheDocument();
+      expect(screen.getByText('orchestrator.md')).toBeInTheDocument();
+      expect(screen.getByText('Smart 4+4 Multi-Model')).toBeInTheDocument();
+      expect(screen.getByText('1 Core')).toBeInTheDocument();
+      expect(screen.getByText('1 On-Demand')).toBeInTheDocument();
+      expect(screen.getByText('Core Roles (Daily) (1)')).toBeInTheDocument();
+      expect(screen.getByText('On-Demand Gate Specialists (1)')).toBeInTheDocument();
+      expect(screen.getByText('Eligible Models (>= 2)')).toBeInTheDocument();
 
       await user.click(screen.getByRole('button', { name: 'Show Diff' }));
       expect(await screen.findByText('Target (AGENTSflow) vs. Actual (Local)')).toBeInTheDocument();

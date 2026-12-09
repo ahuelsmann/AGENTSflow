@@ -28,7 +28,7 @@ public sealed class PathWhitelistGuardTests
 
     [Theory]
     [InlineData(@"C:\synthetic\AGENTSflow\manifest.md")]
-    [InlineData(@"C:\synthetic\AGENTSflow\agents\antigravity\agents\head-of-ai-strategy.md")]
+    [InlineData(@"C:\synthetic\AGENTSflow\agents\antigravity\agents\orchestrator.md")]
     [InlineData(@"C:\synthetic\.codex\state_5.sqlite")]
     [InlineData(@"C:\synthetic\.codex\automations\td\automation.toml")]
     [InlineData(@"C:\synthetic\.claude\sessions\100.json")]

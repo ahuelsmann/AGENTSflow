@@ -7,6 +7,14 @@ Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onwar
 
 ## [Unreleased]
 
+## [4.9.0] - 2026-12-09
+
+### Changed
+- **Smart `4+4` Multi-Model Role Architecture (`4 Core + 4 On-Demand`, `#84`):**
+  - **Eliminated Single-Model Lock-In (`agents/roles/README.md`, `agents/antigravity/agents/`, `agents/claude/agents/`):** Consolidated 26 legacy corporate/duplicate role files (`product-manager`, `product-marketing`, `devops-release-engineer`, `qa-test-engineer`, `head-of-ai-strategy`, `software-architect`, `p1-companion-reviewer`, `p1-final-reviewer`, `p1-safety-architect`, `p4-fast-slice-builder`) into **8 multi-model roles** mirrored across Antigravity and Claude Code (16 role cards total): **4 Daily Core Roles** (`orchestrator`, `slice-builder`, `cross-family-reviewer`, `system-auditor`) and **4 On-Demand Gate Specialists** (`security-auditor`, `legal-and-licensing`, `head-of-ui-ux`, `technical-writer`), distilling QA/architecture/safety checklists into the core cards and enforcing `>= 2` eligible model families per role.
+  - **Cross-Family Review & Network Rules (`agents/antigravity/rules/agentsflow-agent-network.md`, `agents/README.md`, `examples/mobaflow/`):** Enforced mandatory read-only `cross-family-reviewer` checks by foreign model families before every `Class M`/`H` commit, aligned `examples/mobaflow/` overlays with the Smart `4+4` role architecture, and preserved the human-friendly `#N (short title)` issue reference convention.
+  - **Dashboard `Rules` Tab & `GovernanceProvider` (`GovernanceProvider*.cs`, `GovernanceMatrixView.tsx`, `GovernanceProfilesAndRolesSection.tsx`):** Parsed `agents/roles/README.md` (`Tier` + `EligibleModels`) and YAML frontmatter metadata (`tier`, `eligibleModels`) into `GovernanceResponse`, added a `Tier` filter (`All` / `Core` / `On-Demand`) and multi-model eligibility pills in the `Rules` tab, and updated .NET/Architecture/Vitest test suites.
+
 ## [4.8.2] - 2026-12-09
 
 ### Changed

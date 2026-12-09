@@ -138,7 +138,14 @@ describe('AGENTSflow 2-Axis Color System & Accessibility Gates', () => {
       'Domain Lead',
       'MOBAnews Editorial',
       'Rule',
-      'Human (maintainer)'
+      'Human (maintainer)',
+      'Swarm Orchestrator (orchestrator)',
+      'Slice Builder (slice-builder)',
+      'Cross-Family Reviewer (cross-family-reviewer)',
+      'System & Product Auditor (system-auditor)',
+      'Security & Supply Chain (security-auditor)',
+      'Legal, Licensing & Compliance (legal-and-licensing)',
+      'Editorial & Technical Documentation (technical-writer)'
     ];
     for (const role of neutralRoles) {
       expect(resolveRoleVisual(role).tone).toBe('neutral');

@@ -48,7 +48,7 @@ The config contract is defined by [`schemas/swarm.config.schema.json`](schemas/s
 
 ## What belongs here
 
-- **Roles and agents** define responsibilities, decision rights, and skill assignments.
+- **Roles and agents** follow the **Smart `4+4` Multi-Model Role Architecture** (`4 Core + 4 On-Demand`, `>= 2` eligible model families per role; see [`agents/roles/README.md`](agents/roles/README.md)), defining responsibilities, decision rights, and skill assignments.
 - **Skills** describe repeatable procedures in reusable `SKILL.md` files.
 - **Tool configuration** records how each supported tool discovers agent definitions and skills.
 - **Workflows** document how the team assigns work, hands off evidence, reviews changes, and verifies acceptance.
@@ -65,7 +65,7 @@ For repository work, see the [agent instructions](AGENTS.md) and [architecture d
 - [Allowed AI models](docs/allowed-models.md) — binding allowlist of permitted models across Codex, Claude Code, and Antigravity
 - [Hygiene & zero-token automation](docs/hygiene-and-automation.md) — lossless worktree/branch pruning (`Invoke-RepoHygiene.ps1`) and zero-token Kanban/PR watchdog (`Invoke-SwarmWatchdog.ps1`)
 - [Daily audit checklist](docs/daily_audit.md) — 6-point operational check across all active workspaces (`CHANGELOG`, CI/CodeQL, Kanban drift, hygiene, `SwarmBus`, and `<= 8`-commit audit cadence)
-- [AI strategy and orchestration pilots](docs/ai-strategy-and-pilots.md) (Head of AI Strategy, `Gemini 4 Carbon`, quota failover and parked cloud pilot)
+- [AI strategy and orchestration pilots](docs/ai-strategy-and-pilots.md) (`orchestrator` multi-model routing, quota failover and parked cloud pilot)
 - [Visual Studio MCP integration](docs/visual-studio-mcp.md) — connect Visual Studio 18.12+ Agent Mode to `mobai-swarm-bus` via `.mcp.json` and [`examples/visual-studio/.mcp.json`](examples/visual-studio/.mcp.json)
 - [AGENTSflow dashboard design concept](dashboard/DESIGN.md) (read-only local ASP.NET Core + React cockpit in Microsoft Fluent Design 2 — launch detached via `.\dashboard\Start-Dashboard.ps1 -Background` or enable Windows logon autostart via `.\dashboard\Start-Dashboard.ps1 -RegisterAutoStart`)
 - [Changelog](CHANGELOG.md) — versioned history of `AGENTSflow` and its dashboard

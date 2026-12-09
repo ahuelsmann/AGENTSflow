@@ -79,16 +79,16 @@ public sealed class GovernanceProviderTests
 
         // Drift
         await File.WriteAllTextAsync(
-            Path.Combine(repoAgyDir, "head-of-ai-strategy.md"),
-            "---\nname: head-of-ai-strategy\ndescription: Strategic lead\n---\nLine A\n");
+            Path.Combine(repoAgyDir, "orchestrator.md"),
+            "---\nname: orchestrator\ntier: core\neligibleModels: [Gemini 4 Carbon, Claude Opus 5.5, GPT-6.2 Sol]\ndescription: Core swarm orchestrator (P3)\n---\nLine A\n");
         await File.WriteAllTextAsync(
-            Path.Combine(localAgyDir, "head-of-ai-strategy.md"),
-            "---\nname: head-of-ai-strategy\ndescription: Strategic lead\n---\nLine A\nLine B modified\n");
+            Path.Combine(localAgyDir, "orchestrator.md"),
+            "---\nname: orchestrator\ntier: core\neligibleModels: [Gemini 4 Carbon, Claude Opus 5.5, GPT-6.2 Sol]\ndescription: Core swarm orchestrator (P3)\n---\nLine A\nLine B modified\n");
 
         // Missing locally
         await File.WriteAllTextAsync(
-            Path.Combine(repoClaudeDir, "p1-final-reviewer.md"),
-            "---\nname: p1-final-reviewer\ndescription: Fresh P1 reviewer\n---\n");
+            Path.Combine(repoClaudeDir, "cross-family-reviewer.md"),
+            "---\nname: cross-family-reviewer\ntier: core\neligibleModels: [GPT-6.2 Sol, Claude Opus 5.5, Gemini 4 Carbon]\ndescription: Fresh P1 cross-family reviewer\n---\n");
 
         // Skill
         var skillDir = Path.Combine(fx.AgentsFlowPath, "skills", "mobaflow-delivery-handoff");
@@ -123,13 +123,17 @@ public sealed class GovernanceProviderTests
         var syncedRule = Assert.Single(result.Agents, a => a.FileName == "mobaflow-agent-network.md");
         Assert.Equal("synced", syncedRule.SyncStatus);
 
-        var driftedAgent = Assert.Single(result.Agents, a => a.FileName == "head-of-ai-strategy.md");
+        var driftedAgent = Assert.Single(result.Agents, a => a.FileName == "orchestrator.md");
         Assert.Equal("drift", driftedAgent.SyncStatus);
         Assert.Equal("P3", driftedAgent.ProfileHint);
+        Assert.Equal("core", driftedAgent.Tier);
+        Assert.NotNull(driftedAgent.EligibleModels);
+        Assert.Equal(3, driftedAgent.EligibleModels.Count);
 
-        var missingClaude = Assert.Single(result.Agents, a => a.FileName == "p1-final-reviewer.md");
+        var missingClaude = Assert.Single(result.Agents, a => a.FileName == "cross-family-reviewer.md");
         Assert.Equal("missing_local", missingClaude.SyncStatus);
         Assert.Equal("P1", missingClaude.ProfileHint);
+        Assert.Equal("core", missingClaude.Tier);
         Assert.Equal("Claude Code", result.Agents[0].Tool);
     }
 
@@ -143,12 +147,12 @@ public sealed class GovernanceProviderTests
         Directory.CreateDirectory(localAgyDir);
 
         await File.WriteAllTextAsync(
-            Path.Combine(repoAgyDir, "head-of-ai-strategy.md"),
-            $"# Head of AI Strategy\nWorkspace: `{fx.MobaFlowPath}`\nLine Old\nFooter\n");
+            Path.Combine(repoAgyDir, "orchestrator.md"),
+            $"# Swarm Orchestrator\nWorkspace: `{fx.MobaFlowPath}`\nLine Old\nFooter\n");
 
         await File.WriteAllTextAsync(
-            Path.Combine(localAgyDir, "head-of-ai-strategy.md"),
-            $"# Head of AI Strategy\nWorkspace: `{fx.MobaFlowPath.Replace('\\', '/')}`\nLine New\nExtra Line\nFooter\n");
+            Path.Combine(localAgyDir, "orchestrator.md"),
+            $"# Swarm Orchestrator\nWorkspace: `{fx.MobaFlowPath.Replace('\\', '/')}`\nLine New\nExtra Line\nFooter\n");
 
         var provider = new GovernanceProvider();
         var paths = new ResolvedDashboardPaths(
@@ -159,7 +163,7 @@ public sealed class GovernanceProviderTests
             paths,
             "Antigravity",
             "agent",
-            "head-of-ai-strategy.md",
+            "orchestrator.md",
             CancellationToken.None);
 
         Assert.NotNull(diff);
