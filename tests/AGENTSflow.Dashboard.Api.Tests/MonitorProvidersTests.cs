@@ -414,7 +414,7 @@ public sealed class MonitorProvidersTests
     }
 
     [Fact]
-    public async Task AntigravityMonitorProvider_AttributesSubAgentsByParentTranscriptAndRecognizesGptOss120B()
+    public async Task AntigravityMonitorProvider_AttributesSubAgentsByModelFamilyAndRecognizesGptOss120B()
     {
         using var fx = new TempDashboardFixture();
         var paths = new ResolvedDashboardPaths(
@@ -458,13 +458,16 @@ public sealed class MonitorProvidersTests
         Assert.Equal(2, heads.Count);
         Assert.Equal("Gemini 4 Carbon", heads[0].DisplayName);
         Assert.Equal("Gemini 4 Carbon", heads[0].Model);
-        Assert.Equal(2, heads[0].ActiveSubAgentCount);
+        Assert.Equal(1, heads[0].ActiveSubAgentCount);
         Assert.NotNull(heads[0].ActiveSubAgentsByModel);
-        Assert.Equal(1, heads[0].ActiveSubAgentsByModel!["Claude Opus 5.5"]);
         Assert.Equal(1, heads[0].ActiveSubAgentsByModel!["GPT-OSS 120B"]);
+        Assert.False(heads[0].ActiveSubAgentsByModel!.ContainsKey("Claude Opus 5.5"));
 
         Assert.Equal("Claude Opus 5.5 (Fallback)", heads[1].DisplayName);
-        Assert.Equal(0, heads[1].ActiveSubAgentCount);
+        Assert.Equal("busy", heads[1].State);
+        Assert.Equal(1, heads[1].ActiveSubAgentCount);
+        Assert.NotNull(heads[1].ActiveSubAgentsByModel);
+        Assert.Equal(1, heads[1].ActiveSubAgentsByModel!["Claude Opus 5.5"]);
     }
 
     [Fact]

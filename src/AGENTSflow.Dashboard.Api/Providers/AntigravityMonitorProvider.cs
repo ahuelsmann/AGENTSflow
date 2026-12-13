@@ -107,37 +107,20 @@ public sealed partial class AntigravityMonitorProvider
 
         try
         {
-            var summaryData = LoadConversations(dbPath, now);
-            if (summaryData.MobaDesktopConversations.Count == 0)
-            {
-                return Task.FromResult(BuildEmptyMonitorsResponse(paths.AntigravityHomePath, summaryData, now));
-            }
-
+            var summaryData = LoadConversations(dbPath, paths.AntigravityHomePath, now);
             var (argonSelected, opusSelected) = SelectRootHeads(summaryData.MobaDesktopConversations);
             var rootIds = BuildRootIdSet(summaryData.ForeignRootIds, summaryData.MobaDesktopConversations);
             var inScopeRootIds = BuildInScopeRootIdSet(summaryData.MobaDesktopConversations, summaryData.HumanMonitorIds, summaryData.ExtraInScopeRoots);
 
-            var argonSpawnedIds = ExtractSpawnedSubAgentIds(paths.AntigravityHomePath, argonSelected?.Id);
-            var opusSpawnedIds = ExtractSpawnedSubAgentIds(paths.AntigravityHomePath, opusSelected?.Id);
             var subAgentIds = summaryData.ActiveConversationIds
-                .Where(id => !rootIds.Contains(id) && !IsExcludedSubAgent(id, summaryData.ParentById, summaryData.KnownConversationIds, summaryData.ForeignRootIds, inScopeRootIds))
+                .Where(id => IsValidConversationIdSegment(id) &&
+                             !rootIds.Contains(id) &&
+                             !IsExcludedSubAgent(id, summaryData.ParentById, summaryData.KnownConversationIds, summaryData.ForeignRootIds, inScopeRootIds))
                 .ToList();
-            AttributeSubAgentsByLineage(
-                subAgentIds,
-                summaryData.ParentById,
-                summaryData.KnownConversationIds,
-                summaryData.MobaDesktopConversations,
-                summaryData.HumanMonitorIds,
-                summaryData.ExtraInScopeRoots,
-                argonSpawnedIds,
-                opusSpawnedIds);
-            var (argonSubAgentsByModel, opusSubAgentsByModel, argonSubAgents, opusSubAgents) =
+            var (argonSubAgentsByModel, opusSubAgentsByModel, argonSubAgents, opusSubAgents, hasAffirmativeGeminiSubAgent) =
                 ClassifyAntigravitySubAgentsWithDetails(
                     paths.AntigravityHomePath,
                     subAgentIds,
-                    hasOpusHead: opusSelected is not null,
-                    argonSpawnedIds,
-                    opusSpawnedIds,
                     summaryData.TitleById);
 
             var extraSessionCount = Math.Max(0, summaryData.MobaDesktopConversations.Count - (argonSelected is not null ? 1 : 0) - (opusSelected is not null ? 1 : 0));
@@ -145,14 +128,24 @@ public sealed partial class AntigravityMonitorProvider
                 ? $"{summaryData.MobaDesktopConversations.Count} Antigravity sessions found in summaries (target: 2: {ArgonDisplayName} + {OpusDisplayName})."
                 : null;
 
-            var candidateIds = BuildCandidateRootIds(argonSelected?.Id, opusSelected?.Id);
-            var buildContext = new HeadBuildContext(paths.AntigravityHomePath, candidateIds, now, effectiveThreshold);
+            var candidateIds = BuildCandidateRootIds(
+                argonSelected?.Id,
+                opusSelected?.Id,
+                summaryData.HumanMonitorConversations.Select(static h => h.Id));
+            var hostState = ResolveHostModelRuntimeState(
+                paths.AntigravityHomePath,
+                argonSelected,
+                summaryData.HumanMonitorConversations,
+                now,
+                effectiveThreshold);
+            var buildContext = new HeadBuildContext(paths.AntigravityHomePath, candidateIds, now, effectiveThreshold, hostState);
             var argonInfo = BuildArgonHeadMonitor(
                 buildContext,
                 argonSelected,
                 extraSessionCount,
                 argonSubAgentsByModel,
                 argonSubAgents,
+                hasAffirmativeGeminiSubAgent,
                 extraNotice);
             var opusInfo = BuildOpusHeadMonitor(
                 buildContext,
@@ -183,187 +176,6 @@ public sealed partial class AntigravityMonitorProvider
         }
     }
 
-    private static IReadOnlyList<MonitorInfo> BuildEmptyMonitorsResponse(
-        string antigravityHomePath,
-        ConversationSummarySnapshot summaryData,
-        DateTimeOffset now)
-    {
-        var inScopeRootIds = BuildInScopeRootIdSet([], summaryData.HumanMonitorIds, summaryData.ExtraInScopeRoots);
-        var scopedActive = summaryData.ActiveConversationIds
-            .Where(id => !summaryData.ForeignRootIds.Contains(id) && !IsExcludedSubAgent(id, summaryData.ParentById, summaryData.KnownConversationIds, summaryData.ForeignRootIds, inScopeRootIds))
-            .ToList();
-        var argonSpawnedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var opusSpawnedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        AttributeSubAgentsByLineage(scopedActive, summaryData.ParentById, summaryData.KnownConversationIds, [], summaryData.HumanMonitorIds, summaryData.ExtraInScopeRoots, argonSpawnedIds, opusSpawnedIds);
-        var (argonByModel, opusByModel, argonSubAgents, opusSubAgents) =
-            ClassifyAntigravitySubAgentsWithDetails(
-                antigravityHomePath,
-                scopedActive,
-                hasOpusHead: false,
-                argonSpawnedIds,
-                opusSpawnedIds,
-                summaryData.TitleById);
-        return
-        [
-            Ready(ArgonMonitorId, ArgonDisplayName, ArgonRole, ArgonProfile, now, DefaultArgonModel, argonByModel.Values.Sum(), argonByModel, argonSubAgents),
-            Ready(OpusMonitorId, OpusDisplayName, OpusRole, OpusProfile, now, DefaultOpusModel, opusByModel.Values.Sum(), opusByModel, opusSubAgents)
-        ];
-    }
-
-    private static MonitorInfo BuildArgonHeadMonitor(
-        HeadBuildContext context,
-        AntigravityConversationRecord? argonSelected,
-        int extraSessionCount,
-        IReadOnlyDictionary<string, int> argonSubAgentsByModel,
-        IReadOnlyList<ActiveSubAgentInfo> argonSubAgents,
-        string? extraNotice)
-    {
-        if (argonSelected is null)
-        {
-            return Ready(
-                ArgonMonitorId,
-                ArgonDisplayName,
-                ArgonRole,
-                ArgonProfile,
-                context.Now,
-                DefaultArgonModel,
-                argonSubAgentsByModel.Values.Sum(),
-                argonSubAgentsByModel,
-                argonSubAgents);
-        }
-
-        var legacyMatched = string.Equals(argonSelected.Title.Trim(), LegacyDisplayName, StringComparison.OrdinalIgnoreCase);
-        var fallbackModel = legacyMatched ? LegacyDesktopModel : DefaultArgonModel;
-        var model = InspectConversationModel(context.AntigravityHomePath, argonSelected.Id, fallbackModel);
-        var lastActivityUtc = ParseLastActivityUtc(argonSelected.LastModifiedRaw);
-        var rateLimitResetLabel = DetectAntigravityRateLimit(
-            context.AntigravityHomePath,
-            argonSelected.Id,
-            model,
-            lastActivityUtc,
-            context.CandidateIds,
-            context.Now);
-        return BuildMonitorInfo(
-            ArgonMonitorId,
-            ArgonDisplayName,
-            ArgonRole,
-            ArgonProfile,
-            argonSelected,
-            model,
-            lastActivityUtc,
-            rateLimitResetLabel,
-            activeSessionCount: 1 + extraSessionCount,
-            activeSubAgentCount: argonSubAgentsByModel.Values.Sum(),
-            activeSubAgentsByModel: argonSubAgentsByModel,
-            activeSubAgents: argonSubAgents,
-            context.Now,
-            context.BusyIdleThreshold,
-            extraNotice);
-    }
-
-    private static MonitorInfo BuildOpusHeadMonitor(
-        HeadBuildContext context,
-        AntigravityConversationRecord? opusSelected,
-        IReadOnlyDictionary<string, int> opusSubAgentsByModel,
-        IReadOnlyList<ActiveSubAgentInfo> opusSubAgents)
-    {
-        if (opusSelected is null)
-        {
-            return Ready(
-                OpusMonitorId,
-                OpusDisplayName,
-                OpusRole,
-                OpusProfile,
-                context.Now,
-                DefaultOpusModel,
-                opusSubAgentsByModel.Values.Sum(),
-                opusSubAgentsByModel,
-                opusSubAgents);
-        }
-
-        var model = InspectConversationModel(
-            context.AntigravityHomePath,
-            opusSelected.Id,
-            DefaultOpusModel,
-            claudeFamilyOnly: true);
-        var lastActivityUtc = ParseLastActivityUtc(opusSelected.LastModifiedRaw);
-        var rateLimitResetLabel = DetectAntigravityRateLimit(
-            context.AntigravityHomePath,
-            opusSelected.Id,
-            model,
-            lastActivityUtc,
-            context.CandidateIds,
-            context.Now);
-        return BuildMonitorInfo(
-            OpusMonitorId,
-            OpusDisplayName,
-            OpusRole,
-            OpusProfile,
-            opusSelected,
-            model,
-            lastActivityUtc,
-            rateLimitResetLabel,
-            activeSessionCount: 1,
-            activeSubAgentCount: opusSubAgentsByModel.Values.Sum(),
-            activeSubAgentsByModel: opusSubAgentsByModel,
-            activeSubAgents: opusSubAgents,
-            context.Now,
-            context.BusyIdleThreshold,
-            notice: null);
-    }
-
-    private sealed record HeadBuildContext(
-        string AntigravityHomePath,
-        IReadOnlyList<string> CandidateIds,
-        DateTimeOffset Now,
-        TimeSpan BusyIdleThreshold);
-
-    private static MonitorInfo BuildMonitorInfo(
-        string id,
-        string displayName,
-        string role,
-        string profile,
-        AntigravityConversationRecord selected,
-        string model,
-        DateTimeOffset? lastActivityUtc,
-        string? rateLimitResetLabel,
-        int activeSessionCount,
-        int activeSubAgentCount,
-        IReadOnlyDictionary<string, int> activeSubAgentsByModel,
-        IReadOnlyList<ActiveSubAgentInfo> activeSubAgents,
-        DateTimeOffset now,
-        TimeSpan busyIdleThreshold,
-        string? notice)
-    {
-        var isRunning = (!selected.Killed &&
-                         string.Equals(selected.Status, "CASCADE_RUN_STATUS_RUNNING", StringComparison.OrdinalIgnoreCase))
-            || activeSubAgentCount > 0;
-        var activityForState = activeSubAgentCount > 0 ? now : lastActivityUtc;
-        var (state, effectiveRateLimitResetLabel) = MonitorStateRules.ResolveState(
-            isRunning,
-            rateLimitResetLabel,
-            activityForState,
-            now,
-            busyIdleThreshold);
-
-        return new MonitorInfo(
-            Id: id,
-            DisplayName: displayName,
-            Role: role,
-            Profile: profile,
-            Tool: Tool,
-            State: state,
-            Model: model,
-            LastActivityUtc: lastActivityUtc,
-            RateLimitResetLabel: effectiveRateLimitResetLabel,
-            ActiveSessionCount: activeSessionCount,
-            AutomationStatus: null,
-            Source: new SourceHealth("ok", now, notice),
-            ActiveSubAgentCount: activeSubAgentCount,
-            ActiveSubAgentsByModel: activeSubAgentsByModel,
-            ActiveSubAgents: activeSubAgents);
-    }
-
     private static DateTimeOffset? ParseLastActivityUtc(string? lastModifiedRaw)
     {
         return DateTimeOffset.TryParse(
@@ -375,11 +187,14 @@ public sealed partial class AntigravityMonitorProvider
             : null;
     }
 
-    private static IReadOnlyList<string> BuildCandidateRootIds(params string?[] ids)
+    private static IReadOnlyList<string> BuildCandidateRootIds(
+        string? argonId,
+        string? opusId,
+        IEnumerable<string> humanMonitorIds)
     {
-        var list = new List<string>(ids.Length);
+        var list = new List<string>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var id in ids)
+        foreach (var id in new[] { argonId, opusId }.Concat(humanMonitorIds))
         {
             if (!string.IsNullOrWhiteSpace(id) && seen.Add(id))
             {
@@ -399,21 +214,23 @@ public sealed partial class AntigravityMonitorProvider
         string defaultModel,
         int activeSubAgentCount = 0,
         IReadOnlyDictionary<string, int>? activeSubAgentsByModel = null,
-        IReadOnlyList<ActiveSubAgentInfo>? activeSubAgents = null)
+        IReadOnlyList<ActiveSubAgentInfo>? activeSubAgents = null,
+        bool? isBusy = null)
     {
+        var effectiveBusy = isBusy ?? activeSubAgentCount > 0;
         return new MonitorInfo(
             Id: id,
             DisplayName: displayName,
             Role: role,
             Profile: profile,
             Tool: Tool,
-            State: activeSubAgentCount > 0 ? "busy" : "idle",
+            State: effectiveBusy ? "busy" : "idle",
             Model: defaultModel,
             LastActivityUtc: null,
             RateLimitResetLabel: null,
             ActiveSessionCount: 0,
             AutomationStatus: null,
-            Source: new SourceHealth("ok", now, activeSubAgentCount > 0 ? null : "Sessionless on-demand ready."),
+            Source: new SourceHealth("ok", now, effectiveBusy ? null : "Sessionless on-demand ready."),
             ActiveSubAgentCount: activeSubAgentCount,
             ActiveSubAgentsByModel: activeSubAgentsByModel,
             ActiveSubAgents: activeSubAgents);

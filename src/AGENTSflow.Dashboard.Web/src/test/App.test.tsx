@@ -120,14 +120,14 @@ describe('AGENTSflow — Live Operations, Monitors & Grid Layout', () => {
       expect(screen.queryByText('Opus Root')).not.toBeInTheDocument();
       expect(resolveModelVisual('Orchestrator (Neon)').tone).toBe('blue');
       expect(resolveModelVisual('Orchestrator · Gemini 4 Argon').tone).toBe('blue');
-      expect(resolveModelVisual('Orchestrator · Claude Opus 5.5').tone).toBe('orange');
+      expect(resolveModelVisual('Orchestrator · Claude Opus 5.5').tone).toBe('red');
       expect(resolveModelVisual('Gemini 4 Argon').tone).toBe('blue');
       expect(resolveRoleVisual('Head of AI Strategy').tone).toBe('blue');
       expect(resolveModelVisual('gpt-6.2-sol').tone).toBe('teal');
       expect(resolveRoleVisual('Technical Director & CPM').tone).toBe('teal');
       expect(resolveProfileTone('P2')).toBe('teal');
       expect(resolveProfileTone('P4')).toBe('pink');
-      expect(resolveModelVisual('Gemini 4 Hydrogen').tone).toBe('pink');
+      expect(resolveModelVisual('Gemini 4 Hydrogen').tone).toBe('teal');
       expect(resolveRoleVisual('Final Reviewer').tone).toBe('neutral');
 
       await user.click(screen.getByRole('button', { name: /Open PRs \(1\)/i }));

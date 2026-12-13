@@ -16,25 +16,35 @@ public sealed partial class AntigravityMonitorProvider
         IReadOnlyDictionary<string, int> ArgonByModel,
         IReadOnlyDictionary<string, int> OpusByModel,
         IReadOnlyList<ActiveSubAgentInfo> ArgonSubAgents,
-        IReadOnlyList<ActiveSubAgentInfo> OpusSubAgents)
+        IReadOnlyList<ActiveSubAgentInfo> OpusSubAgents,
+        bool HasAffirmativeGeminiSubAgent)
         ClassifyAntigravitySubAgentsWithDetails(
             string antigravityHomePath,
             IReadOnlyList<string> subAgentIds,
-            bool hasOpusHead,
-            IReadOnlySet<string> argonSpawnedIds,
-            IReadOnlySet<string> opusSpawnedIds,
             IReadOnlyDictionary<string, string> titleById)
     {
         var argonCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var opusCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var argonDetails = new List<ActiveSubAgentInfo>();
         var opusDetails = new List<ActiveSubAgentInfo>();
+        var hasAffirmativeGeminiSubAgent = false;
 
         foreach (var subId in subAgentIds)
         {
-            var rawModel = InspectConversationModel(antigravityHomePath, subId, DefaultArgonModel);
-            var (canonicalModel, profile) = SubAgentModelCatalog.Normalize(rawModel, DefaultArgonModel);
-            var assignToOpus = ShouldAssignSubagentToOpus(canonicalModel, subId, hasOpusHead, argonSpawnedIds, opusSpawnedIds);
+            var detectedModel = TryInspectConversationModel(antigravityHomePath, subId);
+            var rawModel = detectedModel ?? DefaultArgonModel;
+            var assignToOpus = ShouldAssignSubagentToOpus(rawModel);
+            var isAffirmativeGemini = !assignToOpus &&
+                !string.IsNullOrWhiteSpace(detectedModel) &&
+                IsRecognizedGeminiOrOssModel(detectedModel);
+            if (isAffirmativeGemini)
+            {
+                hasAffirmativeGeminiSubAgent = true;
+            }
+
+            var (canonicalModel, profile) = assignToOpus || isAffirmativeGemini
+                ? SubAgentModelCatalog.Normalize(rawModel, DefaultArgonModel)
+                : (rawModel, "P3");
 
             var targetCounts = assignToOpus ? opusCounts : argonCounts;
             targetCounts[canonicalModel] = targetCounts.GetValueOrDefault(canonicalModel) + 1;
@@ -48,32 +58,12 @@ public sealed partial class AntigravityMonitorProvider
             (assignToOpus ? opusDetails : argonDetails).Add(detail);
         }
 
-        return (argonCounts, opusCounts, argonDetails, opusDetails);
+        return (argonCounts, opusCounts, argonDetails, opusDetails, hasAffirmativeGeminiSubAgent);
     }
 
-    private static bool ShouldAssignSubagentToOpus(
-        string canonicalModel,
-        string subId,
-        bool hasOpusHead,
-        IReadOnlySet<string> argonSpawnedIds,
-        IReadOnlySet<string> opusSpawnedIds)
+    private static bool ShouldAssignSubagentToOpus(string? model)
     {
-        if (!SubAgentModelCatalog.IsClaudeModel(canonicalModel))
-        {
-            return false;
-        }
-
-        if (opusSpawnedIds.Contains(subId) && !argonSpawnedIds.Contains(subId))
-        {
-            return true;
-        }
-
-        if (argonSpawnedIds.Contains(subId))
-        {
-            return false;
-        }
-
-        return hasOpusHead;
+        return IsRecognizedClaudeModel(model);
     }
 
     internal static ActiveSubAgentInfo BuildActiveSubAgentInfo(
@@ -342,54 +332,19 @@ public sealed partial class AntigravityMonitorProvider
 
     private static string? ReadTranscriptHeadText(string antigravityHomePath, string? conversationId)
     {
-        if (string.IsNullOrWhiteSpace(antigravityHomePath) || string.IsNullOrWhiteSpace(conversationId))
+        if (TryBuildContainedTranscriptPath(antigravityHomePath, conversationId, "transcript.jsonl", out var compactPath) &&
+            compactPath is not null)
         {
-            return null;
+            return ReadFileSliceText(compactPath, antigravityHomePath, fromTail: false, SubagentHeadReadBytes);
         }
 
-        var logsDir = Path.Combine(antigravityHomePath, "brain", conversationId, ".system_generated", "logs");
-        var compactPath = Path.Combine(logsDir, "transcript.jsonl");
-        var fullPath = Path.Combine(logsDir, "transcript_full.jsonl");
-
-        var chosenPath = File.Exists(compactPath) && PathWhitelistGuard.IsAllowedFilePath(compactPath)
-            ? compactPath
-            : File.Exists(fullPath) && PathWhitelistGuard.IsAllowedFilePath(fullPath)
-                ? fullPath
-                : null;
-
-        if (chosenPath is null)
+        if (TryBuildContainedTranscriptPath(antigravityHomePath, conversationId, "transcript_full.jsonl", out var fullPath) &&
+            fullPath is not null)
         {
-            return null;
+            return ReadFileSliceText(fullPath, antigravityHomePath, fromTail: false, SubagentHeadReadBytes);
         }
 
-        try
-        {
-            using var stream = new FileStream(chosenPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            var toRead = (int)Math.Min(SubagentHeadReadBytes, stream.Length);
-            if (toRead <= 0)
-            {
-                return null;
-            }
-
-            var buffer = new byte[toRead];
-            var totalRead = 0;
-            while (totalRead < toRead)
-            {
-                var read = stream.Read(buffer, totalRead, toRead - totalRead);
-                if (read == 0)
-                {
-                    break;
-                }
-
-                totalRead += read;
-            }
-
-            return Encoding.UTF8.GetString(buffer, 0, totalRead);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
+        return null;
     }
 
     [GeneratedRegex(@"\b(?<ws>AGENTSflow|MOBAflow|MONEYflow|Civitas|MOBAdev|AiSwarmX|SentiX)\s*(?:#|issue\s*#?)(?<num>\d{1,6})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

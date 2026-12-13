@@ -7,6 +7,14 @@ Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onwar
 
 ## [Unreleased]
 
+## [4.10.1] - 2026-12-13
+
+### Fixed
+- **Antigravity Sub-Agent Model-Family Attribution & Fallback Host State (`#86`):**
+  - **Model-Family Routing (`AntigravityMonitorProvider.Subagents.cs`, `AntigravityMonitorProvider.Transcripts.cs`):** Routed Antigravity sub-agent counts and live details strictly by model family (`Claude Opus` / `Sonnet` / `Haiku` -> `Claude Opus 5.5 (Fallback)` P1 card; `Gemini` / `GPT-OSS 120B` and unknown-model fail-closed fallback -> `Gemini 4 Carbon` P3 card) instead of parent-lineage/tool matching.
+  - **Host Active-Model Fallback State (`AntigravityMonitorProvider.cs`, `AntigravityMonitorProvider.Heads.cs`, `AntigravityMonitorProvider.Lineage.cs`, `AntigravityMonitorProvider.Conversations.cs`):** Detected when the active Antigravity host (`AGENTSflow Antigravity Gemini` or `AGENTSflow Monitor`) is running on Claude (`claude-opus-*` / `claude-sonnet-*` / `claude-haiku-*`), promoting `Claude Opus 5.5 (Fallback)` to `Active / Busy` with fresh host activity and keeping `Gemini 4 Carbon` out of `Active / Busy` (`Standby` or `Quota Pause` when `gemini-4-carbon` quota is exhausted; failing closed to existing behavior when unknown).
+  - **Tests (`AntigravitySubagentLineageTests.cs`, `MonitorProvidersTests.cs`, `LiveSubagentCorrelation.test.tsx`, `App.test.tsx`):** Added and updated .NET and Vitest tests covering model-family sub-agent routing, active Claude host fallback, Gemini quota pause under fallback, physical transcript containment, unknown-model/stale-host fail-closed behavior, `#81` Zero-Trust Round Table consistency, and `resolveModelVisual` color test alignment from `66d84e0`.
+
 ## [4.10.0] - 2026-12-09
 
 ### Added

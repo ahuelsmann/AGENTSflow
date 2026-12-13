@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Data.Sqlite;
+using AGENTSflow.Dashboard.Api.Contracts;
 
 namespace AGENTSflow.Dashboard.Api.Providers;
 
@@ -90,10 +91,10 @@ public sealed partial class AntigravityMonitorProvider
     private static HashSet<string> BuildInScopeRootIdSet(
         IReadOnlyList<AntigravityConversationRecord> mobaDesktopConversations,
         IReadOnlySet<string> humanMonitorIds,
-        IReadOnlyDictionary<string, bool> extraInScopeRoots)
+        IReadOnlySet<string> extraInScopeRoots)
     {
         var inScopeRootIds = new HashSet<string>(humanMonitorIds, StringComparer.OrdinalIgnoreCase);
-        foreach (var id in extraInScopeRoots.Keys)
+        foreach (var id in extraInScopeRoots)
         {
             inScopeRootIds.Add(id);
         }
@@ -109,58 +110,87 @@ public sealed partial class AntigravityMonitorProvider
         return inScopeRootIds;
     }
 
-    private static void AttributeSubAgentsByLineage(
-        IReadOnlyList<string> subAgentIds,
-        IReadOnlyDictionary<string, string> parentById,
-        IReadOnlySet<string> knownConversationIds,
-        IReadOnlyList<AntigravityConversationRecord> mobaDesktopConversations,
-        IReadOnlySet<string> humanMonitorIds,
-        IReadOnlyDictionary<string, bool> extraInScopeRoots,
-        HashSet<string> argonSpawnedIds,
-        HashSet<string> opusSpawnedIds)
+    private sealed record HostModelRuntimeState(
+        string? ArgonDetectedModel,
+        bool HostFallbackRunning,
+        DateTimeOffset? HostFallbackActivityUtc,
+        string? HostFallbackModel,
+        string? HostFallbackConversationId);
+
+    private static bool IsHostConversationRunning(AntigravityConversationRecord conversation)
     {
-        var argonRootIds = new HashSet<string>(humanMonitorIds, StringComparer.OrdinalIgnoreCase);
-        var opusRootIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (id, isOpus) in extraInScopeRoots)
+        return !conversation.Killed &&
+               string.Equals(conversation.Status, "CASCADE_RUN_STATUS_RUNNING", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsFreshRunningHost(
+        AntigravityConversationRecord conversation,
+        DateTimeOffset now,
+        TimeSpan busyIdleThreshold,
+        out DateTimeOffset? activityUtc)
+    {
+        activityUtc = ParseLastActivityUtc(conversation.LastModifiedRaw);
+        return IsHostConversationRunning(conversation) &&
+               activityUtc.HasValue &&
+               (now - activityUtc.Value) <= busyIdleThreshold;
+    }
+
+    private static HostModelRuntimeState ResolveHostModelRuntimeState(
+        string antigravityHomePath,
+        AntigravityConversationRecord? argonSelected,
+        IReadOnlyList<AntigravityConversationRecord> humanMonitorConversations,
+        DateTimeOffset now,
+        TimeSpan busyIdleThreshold)
+    {
+        string? argonDetectedModel = null;
+        DateTimeOffset? fallbackActivityUtc = null;
+        string? fallbackModel = null;
+        string? fallbackConversationId = null;
+        var fallbackRunning = false;
+
+        if (argonSelected is not null)
         {
-            _ = (isOpus ? opusRootIds : argonRootIds).Add(id);
+            argonDetectedModel = TryInspectConversationModel(antigravityHomePath, argonSelected.Id);
+            if (IsFreshRunningHost(argonSelected, now, busyIdleThreshold, out var argonActivityUtc) &&
+                IsRecognizedClaudeModel(argonDetectedModel))
+            {
+                fallbackRunning = true;
+                fallbackActivityUtc = argonActivityUtc;
+                fallbackModel = SubAgentModelCatalog.Normalize(argonDetectedModel, DefaultOpusModel).Model;
+                fallbackConversationId = argonSelected.Id;
+            }
         }
 
-        foreach (var conversation in mobaDesktopConversations)
+        foreach (var humanConv in humanMonitorConversations)
         {
-            if (string.IsNullOrWhiteSpace(conversation.Id))
+            if (!IsFreshRunningHost(humanConv, now, busyIdleThreshold, out var activityUtc))
             {
                 continue;
             }
 
-            if (IsOpusCandidateTitle(conversation.Title))
-            {
-                opusRootIds.Add(conversation.Id);
-            }
-            else
-            {
-                argonRootIds.Add(conversation.Id);
-            }
-        }
-
-        foreach (var subId in subAgentIds)
-        {
-            if (!TryResolveRootAncestorId(subId, parentById, out var rootAncestorId, knownConversationIds))
+            var detectedModel = TryInspectConversationModel(antigravityHomePath, humanConv.Id);
+            if (!IsRecognizedClaudeModel(detectedModel))
             {
                 continue;
             }
 
-            if (opusRootIds.Contains(rootAncestorId))
+            if (!fallbackRunning ||
+                !fallbackActivityUtc.HasValue ||
+                activityUtc!.Value > fallbackActivityUtc.Value)
             {
-                opusSpawnedIds.Add(subId);
-                argonSpawnedIds.Remove(subId);
-            }
-            else if (argonRootIds.Contains(rootAncestorId))
-            {
-                argonSpawnedIds.Add(subId);
-                opusSpawnedIds.Remove(subId);
+                fallbackRunning = true;
+                fallbackActivityUtc = activityUtc;
+                fallbackModel = SubAgentModelCatalog.Normalize(detectedModel, DefaultOpusModel).Model;
+                fallbackConversationId = humanConv.Id;
             }
         }
+
+        return new HostModelRuntimeState(
+            ArgonDetectedModel: argonDetectedModel,
+            HostFallbackRunning: fallbackRunning,
+            HostFallbackActivityUtc: fallbackActivityUtc,
+            HostFallbackModel: fallbackModel,
+            HostFallbackConversationId: fallbackConversationId);
     }
 
     private static HashSet<string> ReadConversationSummaryColumns(SqliteConnection connection)

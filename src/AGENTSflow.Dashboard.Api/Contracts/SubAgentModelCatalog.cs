@@ -1,6 +1,8 @@
+using System.Text.RegularExpressions;
+
 namespace AGENTSflow.Dashboard.Api.Contracts;
 
-public static class SubAgentModelCatalog
+public static partial class SubAgentModelCatalog
 {
     public static readonly IReadOnlyList<(string Model, string Profile)> CanonicalModels =
     [
@@ -25,54 +27,48 @@ public static class SubAgentModelCatalog
             : trimmed;
 
         var lower = candidate.ToLowerInvariant();
-        if (lower.Contains("opus", StringComparison.Ordinal))
+        if (TokenOpusRegex().IsMatch(lower))
         {
             return ("Claude Opus 5.5", "P1");
         }
 
-        if (lower.Contains("sonnet", StringComparison.Ordinal) || lower.Contains("fable", StringComparison.Ordinal))
+        if (TokenSonnetRegex().IsMatch(lower))
         {
             return ("Claude Sonnet 5.5", "P4");
         }
 
-        if (lower.Contains("haiku", StringComparison.Ordinal))
+        if (TokenHaikuRegex().IsMatch(lower))
         {
             return ("Claude Haiku 4.5", "P4");
         }
 
-        if (lower.Contains("claude", StringComparison.Ordinal))
+        if (ExactClaudeTokenRegex().IsMatch(lower))
         {
             return ("Claude Opus 5.5", "P1");
         }
 
-        if (lower.Contains("hydrogen", StringComparison.Ordinal))
+        if (TokenHydrogenRegex().IsMatch(lower))
         {
             return ("Gemini 4 Hydrogen", "P4");
         }
 
-        if (lower.Contains("argon", StringComparison.Ordinal) ||
-            lower.Contains("carbon", StringComparison.Ordinal) ||
-            lower.Contains("neon", StringComparison.Ordinal) ||
-            lower.Contains("gemini", StringComparison.Ordinal) ||
-            lower.Contains("antigravity", StringComparison.Ordinal))
+        if (TokenGeminiCarbonRegex().IsMatch(lower))
         {
             return ("Gemini 4 Carbon", "P3");
         }
 
-        if (lower.Contains("gpt-oss", StringComparison.Ordinal) ||
-            lower.Contains("120b", StringComparison.Ordinal))
+        if (TokenGptOssRegex().IsMatch(lower))
         {
             return ("GPT-OSS 120B", "P2");
         }
 
-        if (lower.Contains("astra", StringComparison.Ordinal))
+        if (TokenAstraRegex().IsMatch(lower))
         {
             return ("GPT-6.2-astra", "P2");
         }
 
-        if (lower.Contains("gpt", StringComparison.Ordinal) ||
-            lower.Contains("sol", StringComparison.Ordinal) ||
-            lower.Contains("codex", StringComparison.Ordinal))
+        if (TokenGptOrCodexRegex().IsMatch(lower) ||
+            TokenSolRegex().IsMatch(lower))
         {
             return ("GPT-6.2-sol", "P2");
         }
@@ -87,11 +83,11 @@ public static class SubAgentModelCatalog
             return false;
         }
 
-        var lower = model.ToLowerInvariant();
-        return lower.Contains("claude", StringComparison.Ordinal) ||
-               lower.Contains("opus", StringComparison.Ordinal) ||
-               lower.Contains("sonnet", StringComparison.Ordinal) ||
-               lower.Contains("haiku", StringComparison.Ordinal);
+        var lower = model.Trim().ToLowerInvariant();
+        return TokenOpusRegex().IsMatch(lower) ||
+               TokenSonnetRegex().IsMatch(lower) ||
+               TokenHaikuRegex().IsMatch(lower) ||
+               ExactClaudeTokenRegex().IsMatch(lower);
     }
 
     public static IReadOnlyList<SubAgentModelCount> BuildSummaryList(IReadOnlyList<MonitorInfo> monitors)
@@ -152,4 +148,34 @@ public static class SubAgentModelCatalog
 
         return result;
     }
+
+    [GeneratedRegex(@"(?:^|[\s\-_./])opus(?:$|[\s\-_./]|\d+(?:$|[\s\-_./]))", RegexOptions.CultureInvariant)]
+    private static partial Regex TokenOpusRegex();
+
+    [GeneratedRegex(@"(?:^|[\s\-_./])(?:sonnet|fable)(?:$|[\s\-_./]|\d+(?:$|[\s\-_./]))", RegexOptions.CultureInvariant)]
+    private static partial Regex TokenSonnetRegex();
+
+    [GeneratedRegex(@"(?:^|[\s\-_./])haiku(?:$|[\s\-_./]|\d+(?:$|[\s\-_./]))", RegexOptions.CultureInvariant)]
+    private static partial Regex TokenHaikuRegex();
+
+    [GeneratedRegex(@"(?:^|/)claude(?:$|[\s\-_./]|\d+(?:$|[\s\-_./]))", RegexOptions.CultureInvariant)]
+    private static partial Regex ExactClaudeTokenRegex();
+
+    [GeneratedRegex(@"(?:^|[\s\-_./])hydrogen(?:$|[\s\-_./]|\d+(?:$|[\s\-_./]))", RegexOptions.CultureInvariant)]
+    private static partial Regex TokenHydrogenRegex();
+
+    [GeneratedRegex(@"(?:^|[\s\-_./])(?:argon|carbon|neon|gemini|antigravity)(?:$|[\s\-_./]|\d+(?:$|[\s\-_./]))", RegexOptions.CultureInvariant)]
+    private static partial Regex TokenGeminiCarbonRegex();
+
+    [GeneratedRegex(@"(?:^|[\s\-_./])gpt-oss(?:$|[\s\-_./]|\d+(?:$|[\s\-_./]))|^120b$", RegexOptions.CultureInvariant)]
+    private static partial Regex TokenGptOssRegex();
+
+    [GeneratedRegex(@"(?:^|[\s\-_./()])astra(?:$|[\s\-_./()]|\d+(?:$|[\s\-_./()]))", RegexOptions.CultureInvariant)]
+    private static partial Regex TokenAstraRegex();
+
+    [GeneratedRegex(@"(?:^|[\s\-_./()])(?:gpt|codex)(?:$|[\s\-_./()]|\d+(?:$|[\s\-_./()]))", RegexOptions.CultureInvariant)]
+    private static partial Regex TokenGptOrCodexRegex();
+
+    [GeneratedRegex(@"(?:^|[\s\-_./])sol(?:$|[\s\-_./]|\d+(?:$|[\s\-_./]))", RegexOptions.CultureInvariant)]
+    private static partial Regex TokenSolRegex();
 }

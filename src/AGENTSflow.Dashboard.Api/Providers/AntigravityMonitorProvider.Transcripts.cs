@@ -39,7 +39,8 @@ public sealed partial class AntigravityMonitorProvider
                 foreach (Match match in AntigravityQuotaEntryRegex().Matches(text))
                 {
                     var entryModel = match.Groups["model"].Value;
-                    if (entryModel.StartsWith(quotaPrefix, StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(entryModel, quotaPrefix, StringComparison.OrdinalIgnoreCase) ||
+                        entryModel.StartsWith(quotaPrefix + "-", StringComparison.OrdinalIgnoreCase))
                     {
                         lastMatchingEntry = match;
                     }
@@ -98,19 +99,20 @@ public sealed partial class AntigravityMonitorProvider
 
     private static string? InspectConversationDbRateLimit(string antigravityHomePath, string conversationId)
     {
-        if (string.IsNullOrWhiteSpace(antigravityHomePath) || string.IsNullOrWhiteSpace(conversationId))
-        {
-            return null;
-        }
-
-        var convDbPath = Path.Combine(antigravityHomePath, "conversations", $"{conversationId}.db");
-        if (!File.Exists(convDbPath) || !PathWhitelistGuard.IsAllowedFilePath(convDbPath))
+        if (!TryBuildContainedConversationDbPath(antigravityHomePath, conversationId, out var convDbPath) ||
+            convDbPath is null)
         {
             return null;
         }
 
         try
         {
+            using var guardStream = new FileStream(convDbPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            if (!PathWhitelistGuard.IsOpenedFileHandleContained(guardStream.SafeFileHandle, antigravityHomePath))
+            {
+                return null;
+            }
+
             using var connection = SqliteReadOnlyHelper.OpenReadOnly(convDbPath);
             using var command = connection.CreateCommand();
             command.CommandText = "SELECT step_type, step_payload FROM steps WHERE step_type IN (15, 17) ORDER BY idx DESC LIMIT 1";
@@ -164,64 +166,43 @@ public sealed partial class AntigravityMonitorProvider
             return null;
         }
 
-        if (model.Contains("Opus", StringComparison.OrdinalIgnoreCase))
+        var lower = model.Trim().ToLowerInvariant();
+        if (RecognizedOpusRegex().IsMatch(lower))
         {
             return "claude-opus-5-5";
         }
 
-        if (model.Contains("Sonnet", StringComparison.OrdinalIgnoreCase))
+        if (RecognizedSonnetRegex().IsMatch(lower))
         {
             return "claude-sonnet-5-5";
         }
 
-        if (model.Contains("GPT-OSS", StringComparison.OrdinalIgnoreCase) ||
-            model.Contains("120B", StringComparison.OrdinalIgnoreCase))
+        if (RecognizedGptOssRegex().IsMatch(lower))
         {
             return "gpt-oss-120b";
         }
 
-        if (model.Contains("Carbon", StringComparison.OrdinalIgnoreCase))
+        if (RecognizedCarbonRegex().IsMatch(lower))
         {
             return "gemini-4-carbon";
         }
 
-        if (model.Contains("Argon", StringComparison.OrdinalIgnoreCase))
+        if (RecognizedArgonRegex().IsMatch(lower))
         {
             return "gemini-4-argon";
         }
 
-        if (model.Contains("Hydrogen", StringComparison.OrdinalIgnoreCase))
+        if (RecognizedHydrogenRegex().IsMatch(lower))
         {
             return "gemini-4-hydrogen";
         }
 
-        if (model.Contains("Neon", StringComparison.OrdinalIgnoreCase))
+        if (RecognizedNeonRegex().IsMatch(lower))
         {
             return "gemini-4-neon";
         }
 
         return null;
-    }
-
-    private static HashSet<string> ExtractSpawnedSubAgentIds(string antigravityHomePath, string? rootConversationId)
-    {
-        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var tail = ReadTranscriptTailText(antigravityHomePath, rootConversationId);
-        if (string.IsNullOrEmpty(tail))
-        {
-            return ids;
-        }
-
-        foreach (Match match in SpawnedConversationIdRegex().Matches(tail))
-        {
-            var id = match.Groups["id"].Value;
-            if (!string.IsNullOrWhiteSpace(id))
-            {
-                ids.Add(id);
-            }
-        }
-
-        return ids;
     }
 
     internal static string InspectConversationModel(
@@ -230,10 +211,19 @@ public sealed partial class AntigravityMonitorProvider
         string fallbackModel,
         bool claudeFamilyOnly = false)
     {
+        return TryInspectConversationModel(antigravityHomePath, conversationId, claudeFamilyOnly)
+            ?? fallbackModel;
+    }
+
+    internal static string? TryInspectConversationModel(
+        string antigravityHomePath,
+        string conversationId,
+        bool claudeFamilyOnly = false)
+    {
         var tail = ReadTranscriptTailText(antigravityHomePath, conversationId);
         if (string.IsNullOrEmpty(tail))
         {
-            return fallbackModel;
+            return null;
         }
 
         string? primaryModel = null;
@@ -246,17 +236,14 @@ public sealed partial class AntigravityMonitorProvider
                 continue;
             }
 
-            if (claudeFamilyOnly &&
-                !candidate.Contains("opus", StringComparison.OrdinalIgnoreCase) &&
-                !candidate.Contains("sonnet", StringComparison.OrdinalIgnoreCase) &&
-                !candidate.Contains("claude", StringComparison.OrdinalIgnoreCase))
+            if (claudeFamilyOnly && !IsRecognizedClaudeModel(candidate))
             {
                 continue;
             }
 
             lastAnyModel = candidate;
             // Prefer the primary Head model over inner Gemini Hydrogen execution helper turns.
-            if (!candidate.Contains("hydrogen", StringComparison.OrdinalIgnoreCase))
+            if (!RecognizedHydrogenRegex().IsMatch(candidate.ToLowerInvariant()))
             {
                 primaryModel = candidate;
             }
@@ -264,46 +251,44 @@ public sealed partial class AntigravityMonitorProvider
 
         var selectedModel = primaryModel ?? lastAnyModel;
         return string.IsNullOrWhiteSpace(selectedModel)
-            ? fallbackModel
-            : FormatAntigravityModel(selectedModel, fallbackModel);
+            ? null
+            : FormatAntigravityModel(selectedModel, string.Empty);
     }
 
     private static string? ReadTranscriptTailText(string antigravityHomePath, string? conversationId)
     {
-        if (string.IsNullOrWhiteSpace(antigravityHomePath) || string.IsNullOrWhiteSpace(conversationId))
+        // Prefer compact transcript.jsonl for model-tag scanning; fall back to transcript_full.jsonl only when absent.
+        if (TryBuildContainedTranscriptPath(antigravityHomePath, conversationId, "transcript.jsonl", out var compactPath) &&
+            compactPath is not null)
         {
-            return null;
+            return ReadFileSliceText(compactPath, antigravityHomePath, fromTail: true, TailReadBytes);
         }
 
-        var transcriptPath = Path.Combine(
-            antigravityHomePath,
-            "brain",
-            conversationId,
-            ".system_generated",
-            "logs",
-            "transcript.jsonl");
+        if (TryBuildContainedTranscriptPath(antigravityHomePath, conversationId, "transcript_full.jsonl", out var fullPath) &&
+            fullPath is not null)
+        {
+            return ReadFileSliceText(fullPath, antigravityHomePath, fromTail: true, TailReadBytes);
+        }
 
-        return ReadFileTailText(transcriptPath);
+        return null;
     }
 
     private static (string? Text, DateTimeOffset? LastWriteUtc) ReadBestTranscriptTailText(
         string antigravityHomePath,
         string? conversationId)
     {
-        if (string.IsNullOrWhiteSpace(antigravityHomePath) || string.IsNullOrWhiteSpace(conversationId))
+        // Prefer transcript_full.jsonl for quota snapshots because Antigravity writes quota payloads there.
+        string? chosenPath = null;
+        if (TryBuildContainedTranscriptPath(antigravityHomePath, conversationId, "transcript_full.jsonl", out var fullPath) &&
+            fullPath is not null)
         {
-            return (null, null);
+            chosenPath = fullPath;
         }
-
-        var logsDir = Path.Combine(antigravityHomePath, "brain", conversationId, ".system_generated", "logs");
-        var fullPath = Path.Combine(logsDir, "transcript_full.jsonl");
-        var compactPath = Path.Combine(logsDir, "transcript.jsonl");
-
-        var chosenPath = File.Exists(fullPath) && PathWhitelistGuard.IsAllowedFilePath(fullPath)
-            ? fullPath
-            : File.Exists(compactPath) && PathWhitelistGuard.IsAllowedFilePath(compactPath)
-                ? compactPath
-                : null;
+        else if (TryBuildContainedTranscriptPath(antigravityHomePath, conversationId, "transcript.jsonl", out var compactPath) &&
+                 compactPath is not null)
+        {
+            chosenPath = compactPath;
+        }
 
         if (chosenPath is null)
         {
@@ -320,90 +305,11 @@ public sealed partial class AntigravityMonitorProvider
             // Continue with null timestamp if file metadata is transiently inaccessible.
         }
 
-        return (ReadFileTailText(chosenPath), lastWriteUtc);
-    }
-
-    private static string? ReadFileTailText(string filePath)
-    {
-        if (!File.Exists(filePath) || !PathWhitelistGuard.IsAllowedFilePath(filePath))
-        {
-            return null;
-        }
-
-        try
-        {
-            using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            var length = stream.Length;
-            var offset = Math.Max(0, length - TailReadBytes);
-            stream.Seek(offset, SeekOrigin.Begin);
-            var buffer = new byte[(int)(length - offset)];
-            var totalRead = 0;
-            while (totalRead < buffer.Length)
-            {
-                var read = stream.Read(buffer, totalRead, buffer.Length - totalRead);
-                if (read == 0)
-                {
-                    break;
-                }
-
-                totalRead += read;
-            }
-
-            return Encoding.UTF8.GetString(buffer, 0, totalRead);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
-    }
-
-    internal static string FormatAntigravityModel(string rawModel, string fallbackModel)
-    {
-        var normalized = rawModel.Trim().ToLowerInvariant();
-        if (normalized.Contains("gpt-oss", StringComparison.Ordinal) ||
-            normalized.Contains("120b", StringComparison.Ordinal))
-        {
-            return "GPT-OSS 120B";
-        }
-
-        if (normalized.Contains("opus", StringComparison.Ordinal))
-        {
-            return "Claude Opus 5.5";
-        }
-
-        if (normalized.Contains("sonnet", StringComparison.Ordinal))
-        {
-            return "Claude Sonnet 5.5";
-        }
-
-        if (normalized.Contains("carbon", StringComparison.Ordinal))
-        {
-            return "Gemini 4 Carbon";
-        }
-
-        if (normalized.Contains("argon", StringComparison.Ordinal))
-        {
-            return "Gemini 4 Argon";
-        }
-
-        if (normalized.Contains("hydrogen", StringComparison.Ordinal))
-        {
-            return "Gemini 4 Hydrogen";
-        }
-
-        if (normalized.Contains("neon", StringComparison.Ordinal))
-        {
-            return "Gemini 4 Neon";
-        }
-
-        return string.IsNullOrWhiteSpace(rawModel) ? fallbackModel : rawModel;
+        return (ReadFileSliceText(chosenPath, antigravityHomePath, fromTail: true, TailReadBytes), lastWriteUtc);
     }
 
     [GeneratedRegex("\"model\"\\s*:\\s*\"(?<m>[^\"]+)\"", RegexOptions.CultureInvariant)]
     private static partial Regex ModelFieldRegex();
-
-    [GeneratedRegex(@"\\?""conversationId\\?""\s*:\s*\\?""(?<id>[A-Za-z0-9\-_]+)\\?""", RegexOptions.CultureInvariant)]
-    private static partial Regex SpawnedConversationIdRegex();
 
     [GeneratedRegex(@"(?:\\)*""(?<model>[a-z0-9.\-]+)(?:\\)*""\s*:\s*\{\s*(?:\\)*""quota_remaining(?:\\)*""\s*:\s*(?:\\)*""(?<rem>\d+)%(?:\\)*""\s*,\s*(?:\\)*""quota_resets(?:\\)*""\s*:\s*(?:\\)*""(?<reset>[^""\\]+)(?:\\)*""\s*\}", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex AntigravityQuotaEntryRegex();

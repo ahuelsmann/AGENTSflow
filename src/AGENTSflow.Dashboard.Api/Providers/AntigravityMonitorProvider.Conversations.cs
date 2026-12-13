@@ -10,8 +10,19 @@ public sealed partial class AntigravityMonitorProvider
         "Security",
         "CA2100:Review SQL queries for security vulnerabilities",
         Justification = "Selects strictly from hardcoded column and fallback literals based on PRAGMA table_info column presence.")]
-    private static ConversationSummarySnapshot LoadConversations(string dbPath, DateTimeOffset now)
+    private static ConversationSummarySnapshot LoadConversations(string dbPath, string antigravityHomePath, DateTimeOffset now)
     {
+        if (!IsContainedSqliteDbWithSidecars(dbPath, antigravityHomePath))
+        {
+            throw new IOException("Antigravity conversation summaries database failed physical containment check.");
+        }
+
+        using var guardStream = new FileStream(dbPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        if (!Security.PathWhitelistGuard.IsOpenedFileHandleContained(guardStream.SafeFileHandle, antigravityHomePath))
+        {
+            throw new IOException("Antigravity conversation summaries database handle failed physical containment check.");
+        }
+
         using var connection = SqliteReadOnlyHelper.OpenReadOnly(dbPath);
         var columns = ReadConversationSummaryColumns(connection);
         var hasParentConversationId = columns.Contains("parent_conversation_id");
@@ -31,7 +42,8 @@ public sealed partial class AntigravityMonitorProvider
         var activeConversationIds = new List<string>();
         var foreignRootIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var humanMonitorIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var extraInScopeRoots = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        var extraInScopeRoots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var humanMonitorConversations = new List<AntigravityConversationRecord>();
         var mobaDesktopConversations = new List<AntigravityConversationRecord>();
         var titleById = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
@@ -69,6 +81,7 @@ public sealed partial class AntigravityMonitorProvider
                 activeConversationIds,
                 foreignRootIds,
                 humanMonitorIds,
+                humanMonitorConversations,
                 extraInScopeRoots,
                 mobaDesktopConversations);
         }
@@ -77,6 +90,7 @@ public sealed partial class AntigravityMonitorProvider
             activeConversationIds,
             foreignRootIds,
             humanMonitorIds,
+            humanMonitorConversations,
             extraInScopeRoots,
             knownConversationIds,
             mobaDesktopConversations,
@@ -91,20 +105,27 @@ public sealed partial class AntigravityMonitorProvider
         List<string> activeConversationIds,
         HashSet<string> foreignRootIds,
         HashSet<string> humanMonitorIds,
-        Dictionary<string, bool> extraInScopeRoots,
+        List<AntigravityConversationRecord> humanMonitorConversations,
+        HashSet<string> extraInScopeRoots,
         List<AntigravityConversationRecord> mobaDesktopConversations)
     {
-        if (HumanMonitorSessions.IsHumanMonitorName(row.Title))
+        var hasParent = !string.IsNullOrWhiteSpace(row.ParentConversationId);
+        if (!hasParent && HumanMonitorSessions.IsHumanMonitorName(row.Title))
         {
-            if (!string.IsNullOrWhiteSpace(row.Id))
+            if (hasParentConversationId && !string.IsNullOrWhiteSpace(row.Id))
             {
                 humanMonitorIds.Add(row.Id);
+                humanMonitorConversations.Add(new AntigravityConversationRecord(
+                    row.Id,
+                    row.Title,
+                    row.Status,
+                    row.LastModifiedRaw,
+                    row.Killed));
             }
 
             return;
         }
 
-        var hasParent = !string.IsNullOrWhiteSpace(row.ParentConversationId);
         var isCliSource = string.Equals(row.Source, "CORTEX_TRAJECTORY_SOURCE_CLI", StringComparison.OrdinalIgnoreCase);
 
         if (!hasParent)
@@ -127,7 +148,7 @@ public sealed partial class AntigravityMonitorProvider
             {
                 if (!string.IsNullOrWhiteSpace(row.Id))
                 {
-                    extraInScopeRoots[row.Id] = IsOpusCandidateTitle(row.Title);
+                    extraInScopeRoots.Add(row.Id);
                 }
 
                 return;
@@ -192,7 +213,8 @@ public sealed partial class AntigravityMonitorProvider
         List<string> ActiveConversationIds,
         HashSet<string> ForeignRootIds,
         HashSet<string> HumanMonitorIds,
-        Dictionary<string, bool> ExtraInScopeRoots,
+        List<AntigravityConversationRecord> HumanMonitorConversations,
+        HashSet<string> ExtraInScopeRoots,
         HashSet<string> KnownConversationIds,
         List<AntigravityConversationRecord> MobaDesktopConversations,
         Dictionary<string, string> ParentById,
