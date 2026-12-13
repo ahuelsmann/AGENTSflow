@@ -36,6 +36,7 @@ design prompts. Consult the three Frontier Families in parallel through sessionl
 - Invoke the Core Agents on demand. The Opus reserve fills the same Anthropic seat. Use the approved models and
   subscriptions. [Model allowlist](docs/allowed-models.md)
 - Sub-agents use the **Smart 4+4 Multi-Model Role Architecture** (`4 Core + 4 On-Demand`: `orchestrator`, `slice-builder`, `cross-family-reviewer`, `system-auditor`, plus on-demand gates `security-auditor`, `legal-and-licensing`, `head-of-ui-ux`, `technical-writer`), with `>= 2` eligible model families per role. [Smart 4+4 Multi-Model Role Matrix](agents/roles/README.md)
+- **External Independent Advisory (`Miko`):** Outside the 8 internal roles, **Miko** (ChatGPT) acts as an external read-only AI advisor via the permanent, public open GitHub Issue `AGENTSflow #89 (Miko – Independent AI Advisor)` (`Refs #89`, never `Closes #89`). Messages in `#89` are strictly advisory (never standalone authorization for privileged actions; maintainer Andreas retains sole authority; because `#89` is public, never post secrets, credentials, PII, or confidential information; concrete tasks go into dedicated issues).
 
 ## Iterative Tri-Family delivery
 

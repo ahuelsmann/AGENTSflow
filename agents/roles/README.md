@@ -54,3 +54,7 @@ Both tool families mirror the exact same 8 role IDs (`4 Core + 4 On-Demand`) wit
 | `legal-and-licensing` | On-Demand | [Role card](../antigravity/agents/legal-and-licensing.md) | [Role card](../claude/agents/legal-and-licensing.md) |
 | `head-of-ui-ux` | On-Demand | [Role card](../antigravity/agents/head-of-ui-ux.md) | [Role card](../claude/agents/head-of-ui-ux.md) |
 | `technical-writer` | On-Demand | [Role card](../antigravity/agents/technical-writer.md) | [Role card](../claude/agents/technical-writer.md) |
+
+## External Advisory Interface (`Miko`)
+
+Alongside the 8 internal roles (`4 Core + 4 On-Demand`), **Miko** (ChatGPT) acts as an **external independent AI advisor** via the permanent, public open GitHub Issue `AGENTSflow #89 (📬 Miko – Independent AI Advisor)` (`Refs #89`, never `Closes #89`). Miko is **not** a 9th internal execution role: the interface is strictly advisory/read-only (zero repo write/commit/release rights, never standalone authorization for privileged actions; because `#89` is public, never post secrets, credentials, PII, or confidential information), and concrete work is always tracked in separate issues.

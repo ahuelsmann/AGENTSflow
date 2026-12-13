@@ -38,6 +38,7 @@ All Core and Sub-Agents communicate through `SwarmBus` (`AGENTSflow.SwarmBus.Mcp
 - **Decomposition & Capture:** `bus_subtasks` (`list` | `add` | `update` | `clear_done`); `bus_ideas(action: "add", ...)` for spontaneous ideas; `bus_inbox` + `bus_queue(action: "next", agent)` at session start; `bus_send(workspace_id: "<target>", topic: "cross-project-insight", ...)` advisory only (never edit foreign repos).
 - **Dashboard auto-start:** if `http://127.0.0.1:5179/api/health` is unreachable, run `pwsh -NoProfile -File <repo-root>\dashboard\Start-Dashboard.ps1 -Background`.
 - GitHub Issues remain the durable audit mailbox for design notes, blockers, and delivery records.
+- **External Independent Advisory (`Miko`, `AGENTSflow #89`):** Permanent, public open GitHub Issue `AGENTSflow #89 (Miko – Independent AI Advisor)` hosts asynchronous advisory exchange (sender, recipient, project, issue refs; always `Refs #89`, never `Closes #89`, with concrete work in separate issues). Strictly **advisory / read-only**: zero repo write/commit/release privileges, **never** standalone authorization for privileged actions (maintainer remains sole authority), and because `#89` is public, never post secrets, credentials, PII, or confidential information.
 
 ## 4. Model Allowlist & Flat-Rate Budget
 

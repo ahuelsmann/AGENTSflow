@@ -17,6 +17,14 @@ AGENTSflow is built on a simple conviction: **software development never works w
 3. **Small Batches & Disjoint Ownership:** Work lands in small, verified slices directly to `main` using isolated worktrees and disjoint `SwarmBus` path locks.
 4. **Evidence Before Claims:** Every `PASS`, status transition, or release claim must cite observed test, build, CI, or manual verification evidence.
 
+## External Independent Advisory (`Miko`)
+
+Alongside the human maintainer and the internal Smart `4+4` swarm, `AGENTSflow` supports an optional **external independent advisory interface**:
+
+- **Role & Purpose:** **Miko** (external ChatGPT advisor) provides independent architectural impulses, product feedback, cross-project reviews, and handovers **outside** the swarm's internal execution loop — it is an external advisory interface, not a 9th internal execution role.
+- **Communication Channel:** Asynchronous comment exchange takes place on the permanent, public open GitHub Issue **`AGENTSflow #89` (`📬 Miko – Independent AI Advisor`)** with clear sender, recipient, project, and issue references (`Refs #89`, never `Closes #89`). Concrete implementation or spike work is always tracked in separate dedicated issues.
+- **Security & Trust Boundary:** The interface is **strictly advisory and read-only** with zero direct repository write, commit, or release privileges. Messages posted on `#89` are **never** standalone authorization for privileged actions, configuration changes, or releases — the human maintainer (Andreas) remains the sole authority. Because `#89` is public, never post secrets, credentials, tokens, PII, or confidential information in the channel.
+
 Use the [agent instructions](AGENTS.md) for operating rules, including the review round limits, and the [architecture decision records](docs/adr/README.md) for their rationale.
 
 See [README.md](README.md), the [delivery workflow](docs/delivery-workflow.md), and the [Tri-Family Specialist Role Matrix](agents/roles/README.md).
