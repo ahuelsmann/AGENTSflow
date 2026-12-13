@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using AGENTSflow.Dashboard.Api.Configuration;
 using AGENTSflow.Dashboard.Api.FlowDeck;
@@ -22,14 +23,40 @@ if (args.Length > 0)
 }
 
 var dashboardSection = builder.Configuration.GetSection(DashboardOptions.SectionName);
+var allowLan = LanAccessPolicy.IsLanAllowed(builder.Configuration);
+if (string.Equals(builder.Configuration["FORWARDEDHEADERS_ENABLED"], "true", StringComparison.OrdinalIgnoreCase) ||
+    string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_FORWARDEDHEADERS_ENABLED"), "true", StringComparison.OrdinalIgnoreCase))
+{
+    throw new InvalidOperationException(
+        "ASPNETCORE_FORWARDEDHEADERS_ENABLED is prohibited because client classification must use the direct transport peer.");
+}
+
+builder.Services.Configure<ForwardedHeadersOptions>(forwarded =>
+{
+    forwarded.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.None;
+    forwarded.KnownProxies.Clear();
+    forwarded.KnownIPNetworks.Clear();
+});
+
 if (!string.Equals(builder.Environment.EnvironmentName, "Testing", StringComparison.OrdinalIgnoreCase))
 {
     var startupExplicitKeys = DashboardOptions.CaptureExplicitOverrideKeys(builder.Configuration);
     var startupOptions = (dashboardSection.Get<DashboardOptions>() ?? new DashboardOptions())
         .ResolveWithSwarmConfig(explicitOverrideKeys: startupExplicitKeys);
-    var safeBindUrl = LoopbackBindingGuard.EnsureLoopbackUrl(startupOptions.BindUrl);
+    var configuredServerUrls = builder.Configuration[WebHostDefaults.ServerUrlsKey];
+    var candidateBindUrl = !string.IsNullOrWhiteSpace(configuredServerUrls)
+        ? configuredServerUrls
+        : startupOptions.BindUrl;
+    var safeBindUrl = LanAccessPolicy.EnsureAllowedBindUrl(candidateBindUrl, allowLan);
+    LanAccessPolicy.ValidateConfiguredKestrelEndpoints(builder.Configuration, allowLan);
+    builder.WebHost.ConfigureKestrel((context, kestrel) =>
+    {
+        kestrel.Configure(context.Configuration.GetSection("Kestrel"), reloadOnChange: false);
+    });
     builder.WebHost.UseUrls(safeBindUrl);
 }
+
+builder.Services.AddSingleton(sp => LanAccessPolicy.FromConfiguration(sp.GetRequiredService<IConfiguration>()));
 
 builder.Services.Configure<DashboardOptions>(dashboardSection);
 builder.Services.Configure<DashboardOptions>(options =>
@@ -98,72 +125,102 @@ var app = builder.Build();
 
 app.UseFlowDeckSecurityHeaders();
 
-var allowedLoopbackOrigins = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-{
-    "http://127.0.0.1:5173",
-    "http://localhost:5173",
-    "http://127.0.0.1:5179",
-    "http://localhost:5179"
-};
+var lanPolicy = app.Services.GetRequiredService<LanAccessPolicy>();
+var effectiveOptions = app.Services
+    .GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<DashboardOptions>>()
+    .CurrentValue;
+LanAccessPolicy.EnsureAllowedBindUrl(effectiveOptions.BindUrl, lanPolicy.AllowLan);
+var allowedLoopbackOrigins = FlowDeckSecurityHeaders.GetAllowedLoopbackOrigins(effectiveOptions, app.Environment);
+const string ClientScopeItemKey = "AGENTSflow.ClientAddressScope";
+
+var isTestServer = string.Equals(
+    app.Services.GetService<Microsoft.AspNetCore.Hosting.Server.IServer>()?.GetType().FullName,
+    "Microsoft.AspNetCore.TestHost.TestServer",
+    StringComparison.Ordinal);
 
 app.Use(async (context, next) =>
 {
-    if (context.Request.Path.StartsWithSegments("/hubs", StringComparison.OrdinalIgnoreCase) ||
-        context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
+    var remoteIp = context.Connection.RemoteIpAddress;
+    if (remoteIp is null &&
+        isTestServer &&
+        context.Connection.LocalIpAddress is null &&
+        context.Connection.RemotePort == 0)
     {
-        var host = context.Request.Host.Host;
-        var isLoopbackHost = string.Equals(host, "127.0.0.1", StringComparison.OrdinalIgnoreCase) ||
-                             string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase) ||
-                             string.Equals(host, "::1", StringComparison.OrdinalIgnoreCase);
-        if (!isLoopbackHost)
-        {
-            context.Response.StatusCode = StatusCodes.Status403Forbidden;
-            return;
-        }
-
-        if (context.Request.Path.StartsWithSegments("/hubs", StringComparison.OrdinalIgnoreCase) &&
-            context.Request.Headers.TryGetValue("Origin", out var originValues))
-        {
-            var origin = originValues.FirstOrDefault();
-            if (!string.IsNullOrWhiteSpace(origin) && !allowedLoopbackOrigins.Contains(origin))
-            {
-                context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                return;
-            }
-        }
+        remoteIp = IPAddress.Loopback;
     }
 
+    var decision = lanPolicy.Evaluate(
+        remoteIp,
+        context.Request.Host,
+        context.Request.Scheme,
+        context.Request.Method,
+        context.Request.Path,
+        context.Request.Headers.Origin,
+        context.Request.Headers[FlowDeckSecurityHeaders.SecFetchSiteHeaderName],
+        allowedLoopbackOrigins,
+        context.Request.Query.ContainsKey("id"));
+
+    if (!decision.IsAllowed)
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return;
+    }
+
+    context.Items[ClientScopeItemKey] = decision.ClientScope;
     await next();
 });
 
 app.UseCors("LocalFrontendOnly");
 
-var effectiveOptions = app.Services
-    .GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<DashboardOptions>>()
-    .CurrentValue;
-LoopbackBindingGuard.EnsureLoopbackUrl(effectiveOptions.BindUrl);
+static bool CanForceRefresh(HttpContext httpContext, bool? requestedRefresh) =>
+    (requestedRefresh ?? false) &&
+    httpContext.Items.TryGetValue(ClientScopeItemKey, out var scopeObj) &&
+    scopeObj is ClientAddressScope scope &&
+    scope == ClientAddressScope.Loopback;
 var resolvedPaths = app.Services.GetRequiredService<IResolvedPathsProvider>().GetResolvedPaths();
 if (!string.IsNullOrWhiteSpace(resolvedPaths.StaticWebRootPath) &&
     Directory.Exists(resolvedPaths.StaticWebRootPath))
 {
     var fileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(resolvedPaths.StaticWebRootPath);
+    var contentTypeProvider = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
+    contentTypeProvider.Mappings[".webmanifest"] = "application/manifest+json";
     app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = fileProvider });
-    app.UseStaticFiles(new StaticFileOptions { FileProvider = fileProvider });
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        FileProvider = fileProvider,
+        ContentTypeProvider = contentTypeProvider
+    });
 }
 
 var api = app.MapGroup("/api");
 
-api.MapGet("/health/live", (Microsoft.Extensions.Options.IOptionsMonitor<DashboardOptions> opts) =>
-    Results.Ok(new { status = "live", readOnly = true, bindAddress = opts.CurrentValue.BindUrl }));
+api.MapGet("/health/live", (
+    Microsoft.Extensions.Options.IOptionsMonitor<DashboardOptions> opts,
+    LanAccessPolicy policy,
+    Microsoft.AspNetCore.Hosting.Server.IServer server) =>
+{
+    var addresses = server.Features
+        .Get<Microsoft.AspNetCore.Hosting.Server.Features.IServerAddressesFeature>()?
+        .Addresses?
+        .ToArray() ?? [];
+    return Results.Ok(new
+    {
+        status = "live",
+        readOnly = true,
+        bindAddress = opts.CurrentValue.BindUrl,
+        allowLan = policy.AllowLan,
+        listeningAddresses = addresses,
+    });
+});
 
 api.MapGet("/health", async (DashboardSnapshotService service, CancellationToken ct) =>
     Results.Ok(await service.GetHealthAsync(ct)));
 
-api.MapGet("/snapshot", async (DashboardSnapshotService service, bool? refresh, string? workspace, HttpResponse response, CancellationToken ct) =>
+api.MapGet("/snapshot", async (HttpContext httpContext, DashboardSnapshotService service, bool? refresh, string? workspace, HttpResponse response, CancellationToken ct) =>
 {
     try
     {
-        return Results.Ok(await service.GetSnapshotAsync(refresh ?? false, workspace, ct));
+        return Results.Ok(await service.GetSnapshotAsync(CanForceRefresh(httpContext, refresh), workspace, ct));
     }
     catch (ArgumentException ex) when (ex.ParamName == nameof(workspace))
     {
@@ -179,8 +236,8 @@ api.MapGet("/snapshot", async (DashboardSnapshotService service, bool? refresh, 
     }
 });
 
-api.MapGet("/monitors", async (DashboardSnapshotService service, bool? refresh, CancellationToken ct) =>
-    Results.Ok(await service.GetMonitorsAsync(refresh ?? false, ct)));
+api.MapGet("/monitors", async (HttpContext httpContext, DashboardSnapshotService service, bool? refresh, CancellationToken ct) =>
+    Results.Ok(await service.GetMonitorsAsync(CanForceRefresh(httpContext, refresh), ct)));
 
 api.MapGet("/governance", async (DashboardSnapshotService service, bool? refresh, CancellationToken ct) =>
     Results.Ok(await service.GetGovernanceAsync(refresh ?? false, ct)));
@@ -235,11 +292,11 @@ api.MapGet("/docs/content", async (
     }
 });
 
-api.MapGet("/pipeline", async (DashboardSnapshotService service, bool? refresh, string? workspace, HttpResponse response, CancellationToken ct) =>
+api.MapGet("/pipeline", async (HttpContext httpContext, DashboardSnapshotService service, bool? refresh, string? workspace, HttpResponse response, CancellationToken ct) =>
 {
     try
     {
-        return Results.Ok(await service.GetPipelineAsync(refresh ?? false, workspace, ct));
+        return Results.Ok(await service.GetPipelineAsync(CanForceRefresh(httpContext, refresh), workspace, ct));
     }
     catch (ArgumentException ex) when (ex.ParamName == nameof(workspace))
     {
@@ -275,11 +332,11 @@ api.MapGet("/hygiene", async (DashboardSnapshotService service, bool? refresh, s
     }
 });
 
-api.MapGet("/review-findings", async (DashboardSnapshotService service, bool? refresh, string? workspace, HttpResponse response, CancellationToken ct) =>
+api.MapGet("/review-findings", async (HttpContext httpContext, DashboardSnapshotService service, bool? refresh, string? workspace, HttpResponse response, CancellationToken ct) =>
 {
     try
     {
-        return Results.Ok(await service.GetReviewFindingsAsync(refresh ?? false, workspace, ct));
+        return Results.Ok(await service.GetReviewFindingsAsync(CanForceRefresh(httpContext, refresh), workspace, ct));
     }
     catch (ArgumentException ex) when (ex.ParamName == nameof(workspace))
     {

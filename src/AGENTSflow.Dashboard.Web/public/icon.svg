@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="AGENTSflow">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#252526" />
+      <stop offset="100%" stop-color="#1F1F1F" />
+    </linearGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0078D4" />
+      <stop offset="100%" stop-color="#2DD4C0" />
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#bg)" stroke="#0078D4" stroke-width="16" />
+  <circle cx="256" cy="256" r="144" fill="none" stroke="url(#ring)" stroke-width="10" stroke-opacity="0.35" />
+  <line x1="256" y1="120" x2="138" y2="334" stroke="#62B8FF" stroke-width="14" stroke-linecap="round" stroke-opacity="0.7" />
+  <line x1="256" y1="120" x2="374" y2="334" stroke="#2DD4C0" stroke-width="14" stroke-linecap="round" stroke-opacity="0.7" />
+  <line x1="138" y1="334" x2="374" y2="334" stroke="#FF9A52" stroke-width="14" stroke-linecap="round" stroke-opacity="0.7" />
+  <line x1="256" y1="256" x2="256" y2="120" stroke="#0078D4" stroke-width="10" stroke-linecap="round" />
+  <line x1="256" y1="256" x2="138" y2="334" stroke="#0078D4" stroke-width="10" stroke-linecap="round" />
+  <line x1="256" y1="256" x2="374" y2="334" stroke="#0078D4" stroke-width="10" stroke-linecap="round" />
+  <circle cx="256" cy="120" r="34" fill="#62B8FF" stroke="#1F1F1F" stroke-width="8" />
+  <circle cx="138" cy="334" r="34" fill="#FF9A52" stroke="#1F1F1F" stroke-width="8" />
+  <circle cx="374" cy="334" r="34" fill="#2DD4C0" stroke="#1F1F1F" stroke-width="8" />
+  <circle cx="256" cy="256" r="32" fill="#0078D4" stroke="#FFFFFF" stroke-width="8" />
+</svg>

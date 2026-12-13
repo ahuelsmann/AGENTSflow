@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  FluentProvider, Link, MessageBar, MessageBarBody, Skeleton, SkeletonItem, makeStyles, tokens
+  Button, FluentProvider, Link, MessageBar, MessageBarBody, Skeleton, SkeletonItem, Text, makeStyles, tokens
 } from '@fluentui/react-components';
-import { ArrowUp16Regular } from '@fluentui/react-icons';
+import { ArrowUp16Regular, Phone16Regular } from '@fluentui/react-icons';
 import { ArchitectureDiagramsView } from './components/ArchitectureDiagramsView';
 import { ConfigDocsView } from './components/ConfigDocsView';
 import { GovernanceMatrixView } from './components/GovernanceMatrixView';
 import { HygieneAndSyncPanel } from './components/HygieneAndSyncPanel';
 import { MainLandingTickerCard } from './components/MainLandingTickerCard';
+import { MOBILE_VIEWPORT_MEDIA_QUERY, MobileCompanionView } from './components/MobileCompanionView';
 import { MonitorCards } from './components/MonitorCards';
 import { PipelineCard } from './components/PipelineCard';
 import { RecentShippedTimelineCard } from './components/RecentShippedTimelineCard';
@@ -53,6 +54,15 @@ const useStyles = makeStyles({
     gap: '6px',
     fontSize: tokens.fontSizeBase200,
     fontWeight: tokens.fontWeightSemibold
+  },
+  mobileReturnBanner: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '8px',
+    padding: '6px 12px',
+    backgroundColor: tokens.colorNeutralBackground3,
+    borderBottom: `1px solid ${tokens.colorNeutralStroke2}`
   }
 });
 
@@ -87,9 +97,40 @@ export function App() {
   const [onlyDrift, setOnlyDrift] = useState(false);
   const [docsRefreshToken, setDocsRefreshToken] = useState(0);
   const [requestedDoc, setRequestedDoc] = useState<{ scope: ConfigDocsScope; path: string } | null>(null);
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia(MOBILE_VIEWPORT_MEDIA_QUERY).matches
+  );
+  const [preferDesktopView, setPreferDesktopView] = useState<boolean>(() => {
+    try {
+      return window.sessionStorage.getItem('agentsflow-mobile-view-mode') === 'desktop';
+    } catch {
+      return false;
+    }
+  });
+
+  const updatePreferDesktopView = (preferDesktop: boolean) => {
+    setPreferDesktopView(preferDesktop);
+    try {
+      window.sessionStorage.setItem('agentsflow-mobile-view-mode', preferDesktop ? 'desktop' : 'mobile');
+    } catch {
+      // Ignore storage access errors.
+    }
+  };
   const shouldFocusCommunicationRef = useRef(false);
   const communicationSectionRef = useRef<HTMLElement | null>(null);
   const pendingScrollIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return undefined;
+    }
+    const mediaQuery = window.matchMedia(MOBILE_VIEWPORT_MEDIA_QUERY);
+    const onChange = (event: MediaQueryListEvent) => setIsMobileViewport(event.matches);
+    mediaQuery.addEventListener?.('change', onChange);
+    return () => mediaQuery.removeEventListener?.('change', onChange);
+  }, []);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -160,9 +201,48 @@ export function App() {
     setActiveTab('agentsflow-docs');
   };
 
+  if (isMobileViewport && !preferDesktopView) {
+    return (
+      <FluentProvider theme={isDark ? mobaDarkTheme : mobaLightTheme}>
+        <MobileCompanionView
+          snapshot={snapshot}
+          loading={loading}
+          refreshing={refreshing}
+          apiError={apiError}
+          themePreference={themePreference}
+          onThemeChange={setThemePreference}
+          isDark={isDark}
+          selectedWorkspace={selectedWorkspace}
+          onWorkspaceChange={handleWorkspaceChange}
+          nowMs={nowMs}
+          liveConnectionState={liveConnectionState}
+          onRefresh={() => {
+            setDocsRefreshToken((token) => token + 1);
+            void loadSnapshot(true);
+          }}
+          onSwitchToDesktop={() => updatePreferDesktopView(true)}
+        />
+      </FluentProvider>
+    );
+  }
+
   return (
     <FluentProvider theme={isDark ? mobaDarkTheme : mobaLightTheme}>
       <div id="live-top" className={styles.appShell}>
+        {isMobileViewport && preferDesktopView && (
+          <div className={styles.mobileReturnBanner}>
+            <Text size={200}>Desktop view active on narrow screen</Text>
+            <Button
+              size="small"
+              appearance="subtle"
+              icon={<Phone16Regular aria-hidden="true" />}
+              onClick={() => updatePreferDesktopView(false)}
+              aria-label="Switch to mobile view"
+            >
+              Mobile view
+            </Button>
+          </div>
+        )}
         <StatusHeader
           overallStatus={snapshot?.overallStatus}
           warningCount={snapshot?.warningCount ?? 0}

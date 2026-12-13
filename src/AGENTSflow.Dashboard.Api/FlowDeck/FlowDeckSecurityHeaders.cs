@@ -1,5 +1,6 @@
 using System.Globalization;
 using AGENTSflow.Dashboard.Api.Configuration;
+using AGENTSflow.Dashboard.Api.Security;
 using AGENTSflow.SwarmBus.Core.FlowDeck;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -83,15 +84,39 @@ public static class FlowDeckSecurityHeaders
 
         return app.Use(static async (context, next) =>
         {
-            ApplySecurityHeaders(context.Response.Headers);
+            var lanPolicy = context.RequestServices.GetService<LanAccessPolicy>();
+            var csp = BuildContentSecurityPolicy(context.Request.Host, lanPolicy?.AllowLan ?? false);
+            ApplySecurityHeaders(context.Response.Headers, csp);
             context.Response.OnStarting(static state =>
             {
-                ApplySecurityHeaders(((HttpContext)state).Response.Headers);
+                var (httpContext, headerCsp) = ((HttpContext, string))state;
+                ApplySecurityHeaders(httpContext.Response.Headers, headerCsp);
                 return Task.CompletedTask;
-            }, context);
+            }, (context, csp));
 
             await next();
         });
+    }
+
+    public static string BuildContentSecurityPolicy(HostString host, bool allowLan)
+    {
+        if (!allowLan || !LanAccessPolicy.TryGetPrivateLanHost(host, out var lanIp))
+        {
+            return ContentSecurityPolicy;
+        }
+
+        var portSuffix = host.Port is > 0
+            ? $":{host.Port.Value.ToString(CultureInfo.InvariantCulture)}"
+            : string.Empty;
+        return "default-src 'self'; " +
+               "script-src 'self'; " +
+               "style-src 'self' 'unsafe-inline'; " +
+               "img-src 'self' data:; " +
+               "font-src 'self' data:; " +
+               $"connect-src 'self' ws://{lanIp}{portSuffix} http://{lanIp}{portSuffix} ws://127.0.0.1:* ws://localhost:* http://127.0.0.1:* http://localhost:*; " +
+               "object-src 'none'; " +
+               "base-uri 'self'; " +
+               "frame-ancestors 'none'";
     }
 
     public static bool IsStrictIpv4LoopbackHost(HostString hostString)
@@ -149,11 +174,11 @@ public static class FlowDeckSecurityHeaders
         return origins;
     }
 
-    private static void ApplySecurityHeaders(IHeaderDictionary headers)
+    private static void ApplySecurityHeaders(IHeaderDictionary headers, string contentSecurityPolicy)
     {
         headers.TryAdd("X-Content-Type-Options", "nosniff");
         headers.TryAdd("X-Frame-Options", "DENY");
         headers.TryAdd("Referrer-Policy", "no-referrer");
-        headers.TryAdd("Content-Security-Policy", ContentSecurityPolicy);
+        headers.TryAdd("Content-Security-Policy", contentSecurityPolicy);
     }
 }

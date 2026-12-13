@@ -28,7 +28,7 @@ interface RecentShippedTimelineCardProps {
   selectedWorkspace?: WorkspaceScope;
 }
 
-function extractCommitIssueNumber(subject: string): number | null {
+export function extractCommitIssueNumber(subject: string): number | null {
   const match = /\b(?:Close[ds]?|Fix(?:es|ed)?|Resolves?)\s+#(\d{1,6})\b/i.exec(subject);
   if (!match) {
     return null;

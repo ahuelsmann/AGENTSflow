@@ -1,9 +1,10 @@
 ﻿<#
 .SYNOPSIS
-    Startet das lokale, strikt lesende AGENTSflow Agent Network Dashboard (127.0.0.1).
+    Startet das lokale, strikt lesende AGENTSflow Agent Network Dashboard (Standard: 127.0.0.1; optional -Lan Read-Only).
 .DESCRIPTION
     Startet die ASP.NET Core Minimal API (.NET 10) und liefert das React-Frontend lokal unter
-    http://127.0.0.1:<Port> aus. Im -DevMode wird zusätzlich der Vite Dev-Server auf Port 5173 gestartet.
+    http://127.0.0.1:<Port> aus. Mit -Lan wird AGENTSFLOW_DASHBOARD_ALLOW_LAN=1 gesetzt und
+    strikt lesend auf 0.0.0.0:<Port> für RFC-1918 Heim-WLAN-Clients gebunden.
 #>
 [CmdletBinding()]
 param(
@@ -11,6 +12,7 @@ param(
     [switch]$RebuildFrontend,
     [switch]$OpenBrowser,
     [switch]$Background,
+    [switch]$Lan,
     [switch]$RegisterAutoStart,
     [switch]$UnregisterAutoStart,
     [int]$Port = 5179
@@ -43,21 +45,37 @@ if (-not (Test-Path (Join-Path $WebRoot 'package.json'))) {
     }
 }
 $WebDistIndex = Join-Path $WebRoot 'dist\index.html'
-$BindUrl = "http://127.0.0.1:$Port"
-$LiveHealthUrl = "$BindUrl/api/health/live"
-$HealthUrl = "$BindUrl/api/health"
+$ProbeBaseUrl = "http://127.0.0.1:$Port"
+$BindUrl = if ($Lan) { "http://0.0.0.0:$Port" } else { $ProbeBaseUrl }
+$LiveHealthUrl = "$ProbeBaseUrl/api/health/live"
+$HealthUrl = "$ProbeBaseUrl/api/health"
 
 if ($Port -lt 1024 -or $Port -gt 65535) {
     throw "Ungültiger Port $Port. Bitte einen Port zwischen 1024 und 65535 wählen."
 }
 
+if ($RegisterAutoStart -and $Lan) {
+    throw 'Cannot combine -Lan with -RegisterAutoStart; Scheduled AutoStart is restricted to local loopback (127.0.0.1).'
+}
+
+$AllowLanFlag = if ($Lan) { 'true' } else { 'false' }
+$ApiCliArguments = "--urls=$BindUrl --Dashboard:BindUrl=$BindUrl --Dashboard:AllowLan=$AllowLanFlag"
+
+$script:LastHealthProbeContent = $null
+
 function Get-HttpProbeStatusCode {
     param([string]$ProbeUrl)
     try {
         $res = Invoke-WebRequest -Uri $ProbeUrl -UseBasicParsing -TimeoutSec 4 -ErrorAction Stop
+        $script:LastHealthProbeContent = if ($null -ne $res -and $res.PSObject.Properties['Content']) {
+            [string]$res.Content
+        } else {
+            $null
+        }
         return [int]$res.StatusCode
     }
     catch {
+        $script:LastHealthProbeContent = $null
         $ex = $_.Exception
         if ($null -ne $ex -and $ex.PSObject.Properties['Response']) {
             $resp = $ex.Response
@@ -66,6 +84,18 @@ function Get-HttpProbeStatusCode {
             }
         }
         return 0
+    }
+}
+
+function ConvertFrom-LastLiveHealthContent {
+    if ([string]::IsNullOrWhiteSpace($script:LastHealthProbeContent)) {
+        return $null
+    }
+    try {
+        return ($script:LastHealthProbeContent | ConvertFrom-Json -ErrorAction Stop)
+    }
+    catch {
+        return $null
     }
 }
 
@@ -97,7 +127,18 @@ function Ensure-DashboardBuilt {
         if ($LASTEXITCODE -ne 0) { throw 'Frontend-Build fehlgeschlagen.' }
     }
 
-    if (-not (Test-Path $ApiExe)) {
+    $needsApiBuild = -not (Test-Path $ApiExe)
+    if (-not $needsApiBuild -and (Test-Path $ApiDir)) {
+        $exeTime = (Get-Item $ApiExe).LastWriteTimeUtc
+        $newerSource = Get-ChildItem -Path $ApiDir -Filter '*.cs' -Recurse -ErrorAction SilentlyContinue |
+            Where-Object { $_.LastWriteTimeUtc -gt $exeTime } |
+            Select-Object -First 1
+        if ($null -ne $newerSource) {
+            $needsApiBuild = $true
+        }
+    }
+
+    if ($needsApiBuild) {
         Write-Host 'Baue AGENTSflow Dashboard API (Release)...' -ForegroundColor Cyan
         dotnet build $ApiProject --configuration Release --nologo
         if ($LASTEXITCODE -ne 0) { throw 'dotnet build fehlgeschlagen.' }
@@ -136,7 +177,7 @@ function Remove-VerifiedScheduledTask {
 
 function Register-DashboardAutoStartTask {
     $hadNewTask = $null -ne (Find-ScheduledTask -TaskName $AutoStartTaskName)
-    $action = New-ScheduledTaskAction -Execute $ApiExe -Argument "--urls=$BindUrl" -WorkingDirectory $ApiDir
+    $action = New-ScheduledTaskAction -Execute $ApiExe -Argument "--urls=$ProbeBaseUrl" -WorkingDirectory $ApiDir
     $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
     $settings = New-ScheduledTaskSettingsSet `
         -AllowStartIfOnBatteries `
@@ -205,7 +246,7 @@ function Migrate-LegacyAutoStartIfPresent {
 if ($RegisterAutoStart) {
     Ensure-DashboardBuilt
     Register-DashboardAutoStartTask
-    Write-Host "Registered Windows Scheduled Task '$AutoStartTaskName' (AtLogOn -> $BindUrl)." -ForegroundColor Green
+    Write-Host "Registered Windows Scheduled Task '$AutoStartTaskName' (AtLogOn -> $ProbeBaseUrl)." -ForegroundColor Green
     exit 0
 }
 
@@ -263,7 +304,174 @@ function Start-BrowserWhenReady {
     } -ArgumentList $ProbeUrl, $FallbackProbeUrl, $TargetUrl
 }
 
-$env:Dashboard__BindUrl = $BindUrl
+function Test-PrivateRfc1918Ipv4 {
+    param([string]$IpAddress)
+    if ([string]::IsNullOrWhiteSpace($IpAddress)) {
+        return $false
+    }
+    return ($IpAddress -match '^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$') -or
+           ($IpAddress -match '^172\.(1[6-9]|2[0-9]|3[0-1])\.\d{1,3}\.\d{1,3}$') -or
+           ($IpAddress -match '^192\.168\.\d{1,3}\.\d{1,3}$')
+}
+
+function Get-PrimaryPrivateLanIp {
+    $virtualAliasPattern = 'vEthernet|WSL|Hyper-V|Loopback|VirtualBox|VMware|Docker|Tailscale|ZeroTier|NordLynx|\btun\b|\btap\b'
+    $preferredAliasPattern = 'Wi-Fi|WLAN|Ethernet'
+
+    try {
+        $configs = @(Get-NetIPConfiguration -ErrorAction Stop | Where-Object {
+            $null -ne $_.IPv4DefaultGateway -and
+            $_.InterfaceAlias -notmatch $virtualAliasPattern
+        })
+        $orderedConfigs = @(
+            $configs | Sort-Object `
+                @{ Expression = { if ($_.InterfaceAlias -match $preferredAliasPattern) { 0 } else { 1 } } }, `
+                @{ Expression = { if ($null -ne $_.IPv4DefaultGateway.RouteMetric) { [int]$_.IPv4DefaultGateway.RouteMetric } else { 9999 } } }
+        )
+        foreach ($cfg in $orderedConfigs) {
+            foreach ($addr in @($cfg.IPv4Address)) {
+                if ($null -ne $addr -and (Test-PrivateRfc1918Ipv4 -IpAddress $addr.IPAddress)) {
+                    return $addr.IPAddress
+                }
+            }
+        }
+    }
+    catch {
+        # Fallback below if Get-NetIPConfiguration is unavailable.
+    }
+
+    try {
+        $ips = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop | Where-Object {
+            $_.AddressState -eq 'Preferred' -and
+            $_.InterfaceAlias -notmatch $virtualAliasPattern -and
+            (Test-PrivateRfc1918Ipv4 -IpAddress $_.IPAddress)
+        })
+        $preferred = $ips | Where-Object { $_.InterfaceAlias -match $preferredAliasPattern } | Select-Object -First 1
+        if ($null -ne $preferred) {
+            return $preferred.IPAddress
+        }
+        $first = $ips | Select-Object -First 1
+        if ($null -ne $first) {
+            return $first.IPAddress
+        }
+    }
+    catch {
+        return $null
+    }
+
+    return $null
+}
+
+function Test-PrivateLanFirewallRule {
+    param([int]$TargetPort)
+    try {
+        $portFilters = @(Get-NetFirewallPortFilter -Protocol TCP -ErrorAction Stop | Where-Object {
+            "$($_.LocalPort)" -eq "$TargetPort"
+        })
+        if ($portFilters.Count -eq 0) {
+            return $false
+        }
+
+        $rules = @($portFilters | Get-NetFirewallRule -ErrorAction Stop)
+        foreach ($rule in $rules) {
+            if ("$($rule.Enabled)" -ne 'True' -or
+                "$($rule.Direction)" -ne 'Inbound' -or
+                "$($rule.Action)" -ne 'Allow' -or
+                "$($rule.Profile)" -notmatch 'Private|Any') {
+                continue
+            }
+
+            if (Get-Command Get-NetFirewallApplicationFilter -ErrorAction SilentlyContinue) {
+                $appFilter = $rule | Get-NetFirewallApplicationFilter -ErrorAction SilentlyContinue | Select-Object -First 1
+                if ($null -ne $appFilter -and
+                    -not [string]::IsNullOrWhiteSpace($appFilter.Program) -and
+                    $appFilter.Program -ne 'Any' -and
+                    -not [string]::Equals($appFilter.Program, $ApiExe, [System.StringComparison]::OrdinalIgnoreCase)) {
+                    continue
+                }
+            }
+
+            return $true
+        }
+    }
+    catch {
+        return $false
+    }
+
+    return $false
+}
+
+function Test-HasNonLoopbackListeningAddress {
+    param($LiveStatus)
+    if ($null -eq $LiveStatus -or -not $LiveStatus.PSObject.Properties['listeningAddresses']) {
+        return $false
+    }
+    foreach ($addr in @($LiveStatus.listeningAddresses)) {
+        $text = [string]$addr
+        if ([string]::IsNullOrWhiteSpace($text)) { continue }
+        $uri = $null
+        if (-not [System.Uri]::TryCreate($text.Trim(), [System.UriKind]::Absolute, [ref]$uri)) { continue }
+        if ($uri.Scheme -notin @('http', 'https')) { continue }
+        $hostName = $uri.DnsSafeHost
+        if ([string]::Equals($hostName, 'localhost', [System.StringComparison]::OrdinalIgnoreCase)) { continue }
+        $ip = $null
+        if (-not [System.Net.IPAddress]::TryParse($hostName, [ref]$ip)) { continue }
+        if ($ip.IsIPv4MappedToIPv6) { $ip = $ip.MapToIPv4() }
+        if ([System.Net.IPAddress]::IsLoopback($ip)) { continue }
+        if ($ip.Equals([System.Net.IPAddress]::Any) -or (Test-PrivateRfc1918Ipv4 -IpAddress $ip.ToString())) {
+            return $true
+        }
+    }
+    return $false
+}
+
+function Test-StrictLanLiveStatus {
+    param($LiveStatus)
+    if ($null -eq $LiveStatus) {
+        return $false
+    }
+    $hasBoolAllowLan = $LiveStatus.PSObject.Properties['allowLan'] -and
+        ($LiveStatus.allowLan -is [bool]) -and
+        ($LiveStatus.allowLan -eq $true)
+    return $hasBoolAllowLan -and (Test-HasNonLoopbackListeningAddress -LiveStatus $LiveStatus)
+}
+
+function Test-LiveStatusIsLan {
+    param($LiveStatus)
+    if ($null -eq $LiveStatus) {
+        return $false
+    }
+
+    if (Test-HasNonLoopbackListeningAddress -LiveStatus $LiveStatus) {
+        return $true
+    }
+    if ($LiveStatus.PSObject.Properties['allowLan'] -and ($LiveStatus.allowLan -is [bool]) -and ($LiveStatus.allowLan -eq $true)) {
+        return $true
+    }
+    if ($LiveStatus.PSObject.Properties['bindAddress'] -and
+        -not [string]::IsNullOrWhiteSpace([string]$LiveStatus.bindAddress) -and
+        ([string]$LiveStatus.bindAddress) -notmatch '127\.\d{1,3}\.\d{1,3}\.\d{1,3}|localhost|\[::1\]|::1') {
+        return $true
+    }
+    return $false
+}
+
+function Write-LanConnectionHint {
+    param([int]$TargetPort)
+    $lanIp = Get-PrimaryPrivateLanIp
+    if (-not [string]::IsNullOrWhiteSpace($lanIp)) {
+        Write-Host "Phone URL (same Wi-Fi, read-only): http://${lanIp}:${TargetPort}" -ForegroundColor Cyan
+        Write-Host "Android Chrome tip: open URL -> menu -> 'Add to Home screen' (HTTP LAN creates a home-screen shortcut)." -ForegroundColor DarkGray
+    }
+    else {
+        Write-Host "LAN read-only mode enabled on 0.0.0.0:${TargetPort} (no primary private RFC-1918 Wi-Fi/Ethernet IPv4 detected)." -ForegroundColor Yellow
+    }
+
+    if (-not (Test-PrivateLanFirewallRule -TargetPort $TargetPort)) {
+        Write-Host "Firewall hint (run once in elevated Admin PowerShell if phone cannot connect):" -ForegroundColor Yellow
+        Write-Host "  New-NetFirewallRule -DisplayName `"AGENTSflow Dashboard LAN ($TargetPort)`" -Direction Inbound -Protocol TCP -LocalPort $TargetPort -Profile Private -Action Allow" -ForegroundColor DarkYellow
+    }
+}
 
 function Stop-LegacyDashboardForTarget {
     foreach ($legacyApiName in $LegacyApiNames) {
@@ -323,21 +531,57 @@ function Stop-LegacyDashboardProcess {
 }
 
 if ($Background) {
-    Migrate-LegacyAutoStartIfPresent
+    if (-not $Lan) {
+        Migrate-LegacyAutoStartIfPresent
+    }
+    Ensure-DashboardBuilt
     Stop-LegacyDashboardForTarget
 
     if (Test-DashboardHealth -ProbeUrl $LiveHealthUrl -FallbackProbeUrl $HealthUrl) {
-        Write-Host "AGENTSflow Dashboard already running at $BindUrl" -ForegroundColor Green
-        if ($OpenBrowser) {
-            Start-Process $BindUrl
+        $liveStatus = ConvertFrom-LastLiveHealthContent
+        $modeMismatch = if ($Lan) {
+            -not (Test-StrictLanLiveStatus -LiveStatus $liveStatus)
         }
-        exit 0
+        else {
+            Test-LiveStatusIsLan -LiveStatus $liveStatus
+        }
+        if ($modeMismatch) {
+            $targetModeLabel = if ($Lan) { '-Lan' } else { 'loopback-only' }
+            $stoppedCurrent = $false
+            $listenerPids = @(
+                Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
+                Select-Object -ExpandProperty OwningProcess -Unique
+            )
+            $expectedApiPrefix = ([System.IO.Path]::GetFullPath($ApiDir)).TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
+            foreach ($proc in @(Get-Process -Name 'AGENTSflow.Dashboard.Api' -ErrorAction SilentlyContinue)) {
+                if ($listenerPids -notcontains $proc.Id) { continue }
+                $procPath = try { $proc.Path } catch { $null }
+                if (-not [string]::IsNullOrWhiteSpace($procPath) -and
+                    ([System.IO.Path]::GetFullPath($procPath)).StartsWith($expectedApiPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+                    Stop-Process -Id $proc.Id -Force -ErrorAction Stop
+                    Write-Host "Stopped AGENTSflow.Dashboard.Api (PID=$($proc.Id)) to restart in $targetModeLabel mode." -ForegroundColor Yellow
+                    $stoppedCurrent = $true
+                }
+            }
+            if (-not $stoppedCurrent) {
+                throw "Another dashboard instance is already running at $ProbeBaseUrl in a different mode. Stop it first before starting in $targetModeLabel mode."
+            }
+            Start-Sleep -Milliseconds 300
+        }
+        else {
+            Write-Host "AGENTSflow Dashboard already running at $ProbeBaseUrl" -ForegroundColor Green
+            if ($Lan) {
+                Write-LanConnectionHint -TargetPort $Port
+            }
+            if ($OpenBrowser) {
+                Start-Process $ProbeBaseUrl
+            }
+            exit 0
+        }
     }
 
-    Ensure-DashboardBuilt
-
     $launchedVia = 'Start-Process'
-    $task = if ($Port -eq 5179) {
+    $task = if ($Port -eq 5179 -and -not $Lan) {
         Find-ScheduledTask -TaskName $AutoStartTaskName
     } else {
         $null
@@ -352,17 +596,17 @@ if ($Background) {
             $cimResult = Invoke-CimMethod `
                 -ClassName Win32_Process `
                 -MethodName Create `
-                -Arguments @{ CommandLine = "`"$ApiExe`" --urls=$BindUrl"; CurrentDirectory = $ApiDir } `
+                -Arguments @{ CommandLine = "`"$ApiExe`" $ApiCliArguments"; CurrentDirectory = $ApiDir } `
                 -ErrorAction Stop
             if ($cimResult.ReturnValue -eq 0) {
                 $launchedVia = "Win32_Process(PID=$($cimResult.ProcessId))"
             }
             else {
-                Start-Process -FilePath $ApiExe -ArgumentList "--urls=$BindUrl" -WorkingDirectory $ApiDir -WindowStyle Hidden | Out-Null
+                Start-Process -FilePath $ApiExe -ArgumentList $ApiCliArguments -WorkingDirectory $ApiDir -WindowStyle Hidden | Out-Null
             }
         }
         catch {
-            Start-Process -FilePath $ApiExe -ArgumentList "--urls=$BindUrl" -WorkingDirectory $ApiDir -WindowStyle Hidden | Out-Null
+            Start-Process -FilePath $ApiExe -ArgumentList $ApiCliArguments -WorkingDirectory $ApiDir -WindowStyle Hidden | Out-Null
         }
     }
 
@@ -379,9 +623,22 @@ if ($Background) {
         throw "AGENTSflow Dashboard did not become healthy at $LiveHealthUrl within 30s (via $launchedVia)."
     }
 
+    $postLive = ConvertFrom-LastLiveHealthContent
+    if ($Lan) {
+        if (-not (Test-StrictLanLiveStatus -LiveStatus $postLive)) {
+            throw "AGENTSflow Dashboard started at $ProbeBaseUrl, but /api/health/live did not confirm both allowLan=true and an active non-loopback listening address."
+        }
+    }
+    elseif ($null -ne $postLive -and (Test-LiveStatusIsLan -LiveStatus $postLive)) {
+        throw "AGENTSflow Dashboard started at $ProbeBaseUrl, but /api/health/live unexpectedly reported active LAN mode."
+    }
+
     Write-Host "AGENTSflow Dashboard started detached ($launchedVia) at $BindUrl" -ForegroundColor Green
+    if ($Lan) {
+        Write-LanConnectionHint -TargetPort $Port
+    }
     if ($OpenBrowser) {
-        Start-Process $BindUrl
+        Start-Process $ProbeBaseUrl
     }
     exit 0
 }
@@ -391,6 +648,9 @@ if ($DevMode) {
     Write-Host '=== AGENTSflow Agent Network Dashboard (Dev-Modus · Nur Lesen) ===' -ForegroundColor Cyan
     Write-Host "API:      $BindUrl"
     Write-Host 'Frontend: http://127.0.0.1:5173 (Proxy -> API)'
+    if ($Lan) {
+        Write-LanConnectionHint -TargetPort $Port
+    }
     Write-Host ''
 
     if (-not (Test-Path (Join-Path $WebRoot 'node_modules'))) {
@@ -409,7 +669,7 @@ if ($DevMode) {
         if ($OpenBrowser) {
             $browserJob = Start-BrowserWhenReady -ProbeUrl $LiveHealthUrl -FallbackProbeUrl $HealthUrl -TargetUrl 'http://127.0.0.1:5173'
         }
-        dotnet run --project $ApiProject --configuration Release --no-launch-profile
+        dotnet run --project $ApiProject --configuration Release --no-launch-profile -- --urls=$BindUrl "--Dashboard:BindUrl=$BindUrl" "--Dashboard:AllowLan=$AllowLanFlag"
     }
     finally {
         if ($browserJob) {
@@ -434,8 +694,16 @@ if ($RebuildFrontend -or -not (Test-Path $WebDistIndex)) {
 }
 
 Write-Host ''
-Write-Host '=== AGENTSflow Agent Network Dashboard (Nur Lesen · Loopback) ===' -ForegroundColor Green
-Write-Host "URL: $BindUrl"
+if ($Lan) {
+    Write-Host '=== AGENTSflow Agent Network Dashboard (Nur Lesen · Home-LAN) ===' -ForegroundColor Green
+    Write-Host "Bind: $BindUrl"
+    Write-Host "PC:   $ProbeBaseUrl"
+    Write-LanConnectionHint -TargetPort $Port
+}
+else {
+    Write-Host '=== AGENTSflow Agent Network Dashboard (Nur Lesen · Loopback) ===' -ForegroundColor Green
+    Write-Host "URL: $BindUrl"
+}
 Write-Host 'Warte auf Kestrel-Start; Browser öffnet automatisch sobald bereit.' -ForegroundColor DarkGray
 Write-Host 'Zum Beenden Strg+C drücken.'
 Write-Host ''
@@ -443,9 +711,9 @@ Write-Host ''
 $browserJob = $null
 try {
     if ($OpenBrowser) {
-        $browserJob = Start-BrowserWhenReady -ProbeUrl $LiveHealthUrl -FallbackProbeUrl $HealthUrl -TargetUrl $BindUrl
+        $browserJob = Start-BrowserWhenReady -ProbeUrl $LiveHealthUrl -FallbackProbeUrl $HealthUrl -TargetUrl $ProbeBaseUrl
     }
-    dotnet run --project $ApiProject --configuration Release --no-launch-profile
+    dotnet run --project $ApiProject --configuration Release --no-launch-profile -- --urls=$BindUrl "--Dashboard:BindUrl=$BindUrl" "--Dashboard:AllowLan=$AllowLanFlag"
 }
 finally {
     if ($browserJob) {

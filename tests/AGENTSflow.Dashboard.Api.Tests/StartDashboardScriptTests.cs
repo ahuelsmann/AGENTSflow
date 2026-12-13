@@ -360,6 +360,107 @@ public sealed class StartDashboardScriptTests
         return null;
     }
 
+    [Fact]
+    public void StartDashboard_LanFlag_SetsAllowLanBindsZeroZeroZeroZeroPrintsPhoneUrlAndFirewallHint()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var fx = new TempDashboardScriptSandbox();
+        var pwsh = ResolvePwshPath();
+        if (pwsh is null)
+        {
+            return;
+        }
+
+        var lanResult = RunMockedScript(
+            pwsh,
+            fx.ScriptPath,
+            """
+            $probes = New-Object System.Collections.Generic.List[string]
+            $launchArgs = New-Object System.Collections.Generic.List[string]
+            function Get-ScheduledTask { [CmdletBinding()] param([string]$TaskName) if ($TaskName -eq 'AGENTSflow-Dashboard-AutoStart') { return @{ TaskName = $TaskName } }; return $null }
+            function Start-ScheduledTask { param([string]$TaskName) throw 'ScheduledTask must not run in -Lan mode' }
+            function Get-Process { param([string]$Name) return @() }
+            function Start-Sleep { param([int]$Milliseconds) }
+            function Get-NetIPConfiguration {
+              return @(
+                [pscustomobject]@{ InterfaceAlias = 'vEthernet (WSL)'; IPv4DefaultGateway = @{ NextHop = '172.22.80.1' }; IPv4Address = @([pscustomobject]@{ IPAddress = '172.22.80.1' }) },
+                [pscustomobject]@{ InterfaceAlias = 'WLAN'; IPv4DefaultGateway = @{ NextHop = '192.168.0.1' }; IPv4Address = @([pscustomobject]@{ IPAddress = '192.168.0.73' }) }
+              )
+            }
+            function Get-NetFirewallPortFilter { param([string]$Protocol) return @() }
+            function Invoke-CimMethod {
+              param([string]$ClassName, [string]$MethodName, [hashtable]$Arguments)
+              $launchArgs.Add("CMD:$($Arguments.CommandLine)")
+              return [pscustomobject]@{ ReturnValue = 0; ProcessId = 4242 }
+            }
+            function Invoke-WebRequest {
+              param([string]$Uri, [switch]$UseBasicParsing, [int]$TimeoutSec)
+              $probes.Add($Uri)
+              if ($launchArgs.Count -gt 0 -and $Uri -eq 'http://127.0.0.1:5179/api/health/live') {
+                return [pscustomobject]@{ StatusCode = 200; Content = '{"status":"live","allowLan":true,"bindAddress":"http://0.0.0.0:5179","listeningAddresses":["http://0.0.0.0:5179"]}' }
+              }
+              throw 'not ready'
+            }
+            & $env:TARGET_SCRIPT -Lan -Background
+            Write-Output ('PROBES:' + ($probes -join ','))
+            Write-Output ('LAUNCH:' + ($launchArgs -join ','))
+            try {
+              & $env:TARGET_SCRIPT -RegisterAutoStart -Lan
+              Write-Output 'UNEXPECTED_AUTOSTART_LAN_SUCCESS'
+            }
+            catch {
+              Write-Output ('CAUGHT_AUTOSTART_LAN:' + $_.Exception.Message)
+            }
+            """);
+
+        Assert.Equal(0, lanResult.ExitCode);
+        Assert.Contains("PROBES:http://127.0.0.1:5179/api/health/live", lanResult.StdOut, StringComparison.Ordinal);
+        Assert.Contains("--urls=http://0.0.0.0:5179 --Dashboard:BindUrl=http://0.0.0.0:5179 --Dashboard:AllowLan=true", lanResult.StdOut, StringComparison.Ordinal);
+        Assert.Contains("Phone URL (same Wi-Fi, read-only): http://192.168.0.73:5179", lanResult.StdOut, StringComparison.Ordinal);
+        Assert.Contains("New-NetFirewallRule -DisplayName \"AGENTSflow Dashboard LAN (5179)\" -Direction Inbound -Protocol TCP -LocalPort 5179 -Profile Private -Action Allow", lanResult.StdOut, StringComparison.Ordinal);
+        Assert.DoesNotContain("UNEXPECTED_AUTOSTART_LAN_SUCCESS", lanResult.StdOut, StringComparison.Ordinal);
+        Assert.Contains("CAUGHT_AUTOSTART_LAN:Cannot combine -Lan with -RegisterAutoStart", lanResult.StdOut, StringComparison.Ordinal);
+
+        // Incomplete /api/health/live payloads in -Lan mode must fail closed
+        foreach (var badPayload in new[]
+        {
+            "{\"status\":\"live\",\"allowLan\":true,\"listeningAddresses\":[]}",
+            "{\"status\":\"live\",\"listeningAddresses\":[\"http://0.0.0.0:5179\"]}"
+        })
+        {
+            var badRes = RunMockedScript(
+                pwsh,
+                fx.ScriptPath,
+                $$"""
+                $script:launched = $false
+                function Get-ScheduledTask { [CmdletBinding()] param([string]$TaskName) return $null }
+                function Get-Process { param([string]$Name) return @() }
+                function Invoke-CimMethod { param([string]$ClassName, [string]$MethodName, [hashtable]$Arguments) $script:launched = $true; return [pscustomobject]@{ ReturnValue = 0; ProcessId = 4343 } }
+                function Invoke-WebRequest {
+                  param([string]$Uri, [switch]$UseBasicParsing, [int]$TimeoutSec)
+                  if ($script:launched -and $Uri -eq 'http://127.0.0.1:5179/api/health/live') {
+                    return [pscustomobject]@{ StatusCode = 200; Content = '{{badPayload}}' }
+                  }
+                  throw 'not ready'
+                }
+                try {
+                  & $env:TARGET_SCRIPT -Lan -Background
+                  Write-Output 'UNEXPECTED_PASS'
+                }
+                catch {
+                  Write-Output ('REJECTED:' + $_.Exception.Message)
+                }
+                """);
+
+            Assert.DoesNotContain("UNEXPECTED_PASS", badRes.StdOut, StringComparison.Ordinal);
+            Assert.Contains("did not confirm both allowLan=true and an active non-loopback listening address", badRes.StdOut, StringComparison.Ordinal);
+        }
+    }
+
     private static (int ExitCode, string StdOut) RunMockedScript(string pwsh, string scriptPath, string harnessBody)
     {
         var tempHarness = Path.Combine(Path.GetDirectoryName(scriptPath)!, $"harness-{Guid.NewGuid():N}.ps1");
