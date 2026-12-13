@@ -2,6 +2,15 @@ using System.Text.RegularExpressions;
 
 namespace AGENTSflow.Dashboard.Api.Contracts;
 
+/// <summary>
+/// Canonical sub-agent model catalog and normalization helpers.
+/// <list type="bullet">
+/// <item><description><c>Gemini 4 Carbon</c> (<c>P3</c>): active Frontier Gemini model (<c>orchestrator</c>, <c>cross-family-reviewer</c>, <c>system-auditor</c>, On-Demand specialists).</description></item>
+/// <item><description><c>Gemini 4 Neon</c> (<c>P3</c>, Orchestrator alias): permitted/active <c>P3</c> Frontier Orchestrator variant/alias normalized onto <c>Gemini 4 Carbon</c> (<c>P3</c>) — never forbidden.</description></item>
+/// <item><description><c>Gemini 4 Hydrogen</c> (<c>P4</c>): active fast-delivery <c>slice-builder</c> model (never gives final sign-off on Class M/H gates).</description></item>
+/// <item><description>ONLY <c>Claude Fable 5.2</c> is strictly prohibited everywhere (normalized onto <c>Claude Sonnet 5.5</c> in telemetry counts).</description></item>
+/// </list>
+/// </summary>
 public static partial class SubAgentModelCatalog
 {
     public static readonly IReadOnlyList<(string Model, string Profile)> CanonicalModels =
@@ -52,7 +61,7 @@ public static partial class SubAgentModelCatalog
             return ("Gemini 4 Hydrogen", "P4");
         }
 
-        if (TokenGeminiCarbonRegex().IsMatch(lower))
+        if (TokenGeminiCarbonAliasRegex().IsMatch(lower))
         {
             return ("Gemini 4 Carbon", "P3");
         }
@@ -71,6 +80,11 @@ public static partial class SubAgentModelCatalog
             TokenSolRegex().IsMatch(lower))
         {
             return ("GPT-6.2-sol", "P2");
+        }
+
+        if (TokenGeminiFallbackRegex().IsMatch(lower))
+        {
+            return ("Gemini 4 Carbon", "P3");
         }
 
         return (candidate, "P3");
@@ -161,11 +175,15 @@ public static partial class SubAgentModelCatalog
     [GeneratedRegex(@"(?:^|/)claude(?:$|[\s\-_./]|\d+(?:$|[\s\-_./]))", RegexOptions.CultureInvariant)]
     private static partial Regex ExactClaudeTokenRegex();
 
-    [GeneratedRegex(@"(?:^|[\s\-_./])hydrogen(?:$|[\s\-_./]|\d+(?:$|[\s\-_./]))", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:^|[\s\-_./()])hydrogen(?:$|[\s\-_./()]|\d+(?:$|[\s\-_./()]))", RegexOptions.CultureInvariant)]
     private static partial Regex TokenHydrogenRegex();
 
-    [GeneratedRegex(@"(?:^|[\s\-_./])(?:argon|carbon|neon|gemini|antigravity)(?:$|[\s\-_./]|\d+(?:$|[\s\-_./]))", RegexOptions.CultureInvariant)]
-    private static partial Regex TokenGeminiCarbonRegex();
+    // Permitted P3 Orchestrator alias "Gemini 4 Neon" ("Orchestrator (Neon)") and legacy "Argon" normalize onto Gemini 4 Carbon (P3).
+    [GeneratedRegex(@"(?:^|[\s\-_./()])(?:argon|carbon|neon)(?:$|[\s\-_./()]|\d+(?:$|[\s\-_./()]))", RegexOptions.CultureInvariant)]
+    private static partial Regex TokenGeminiCarbonAliasRegex();
+
+    [GeneratedRegex(@"(?:^|[\s\-_./()])(?:gemini|antigravity)(?:$|[\s\-_./()]|\d+(?:$|[\s\-_./()]))", RegexOptions.CultureInvariant)]
+    private static partial Regex TokenGeminiFallbackRegex();
 
     [GeneratedRegex(@"(?:^|[\s\-_./])gpt-oss(?:$|[\s\-_./]|\d+(?:$|[\s\-_./]))|^120b$", RegexOptions.CultureInvariant)]
     private static partial Regex TokenGptOssRegex();

@@ -277,6 +277,17 @@ public sealed class MonitorProvidersTests
         Assert.Contains(summary, x => x.Model == "Claude Haiku 4.5" && x.Profile == "P4" && x.Count == 0);
         Assert.Equal(("GPT-6.2-astra", "P2"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("gpt-6.2-astra"));
         Assert.Equal(("Claude Haiku 4.5", "P4"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("claude-haiku-4-5-20251001"));
+        Assert.Equal(("Gemini 4 Carbon", "P3"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("Gemini 4 Neon"));
+        Assert.Equal(("Gemini 4 Carbon", "P3"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("gemini-4-neon"));
+        Assert.Equal(("Gemini 4 Carbon", "P3"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("gemini-pro-orchestrator-neon"));
+        Assert.Equal(("Gemini 4 Carbon", "P3"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("Orchestrator (Neon)"));
+        Assert.Equal(("Gemini 4 Carbon", "P3"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("Gemini 4 Carbon"));
+        Assert.Equal(("Gemini 4 Hydrogen", "P4"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("Gemini 4 Hydrogen"));
+        Assert.Equal(("Gemini 4 Hydrogen", "P4"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("gemini-4-hydrogen-xhigh"));
+        Assert.Equal(("GPT-OSS 120B", "P2"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("GPT-OSS 120B (Antigravity)"));
+        Assert.Equal(("GPT-6.2-sol", "P2"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("GPT-6.2-sol (Antigravity)"));
+        Assert.Equal(("GPT-6.2-astra", "P2"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("GPT-6.2-astra (Antigravity)"));
+        Assert.Equal(("Claude Sonnet 5.5", "P4"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("Claude Fable 5.2"));
         Assert.Equal(8, summary.Count);
     }
 

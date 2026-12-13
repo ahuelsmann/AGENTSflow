@@ -52,6 +52,14 @@ const useStyles = makeStyles({
   }
 });
 
+/**
+ * Canonical 8-model dashboard catalog & normalizer:
+ * - Gemini 4 Carbon (P3): active Frontier Gemini model.
+ * - Gemini 4 Neon (P3, Orchestrator Alias): permitted/active P3 Frontier Orchestrator variant
+ *   normalized onto Gemini 4 Carbon (P3) — NOT forbidden.
+ * - Gemini 4 Hydrogen (P4): active fast-delivery Slice Builder model (never final sign-off).
+ * - ONLY Claude Fable 5.2 is strictly prohibited everywhere.
+ */
 const CANONICAL_SUBAGENT_MODELS: ReadonlyArray<{ model: string; profile: string }> = [
   { model: 'GPT-6.2-sol', profile: 'P2' },
   { model: 'GPT-6.2-astra', profile: 'P2' },
@@ -91,13 +99,7 @@ export function normalizeSubAgentModel(
   if (lower.includes('hydrogen')) {
     return { model: 'Gemini 4 Hydrogen', profile: 'P4' };
   }
-  if (
-    lower.includes('argon') ||
-    lower.includes('carbon') ||
-    lower.includes('neon') ||
-    lower.includes('gemini') ||
-    lower.includes('antigravity')
-  ) {
+  if (lower.includes('argon') || lower.includes('carbon') || lower.includes('neon')) {
     return { model: 'Gemini 4 Carbon', profile: 'P3' };
   }
   if (lower.includes('gpt-oss') || lower.includes('120b')) {
@@ -108,6 +110,9 @@ export function normalizeSubAgentModel(
   }
   if (lower.includes('gpt') || /\bsol\b/i.test(lower) || lower.includes('codex')) {
     return { model: 'GPT-6.2-sol', profile: 'P2' };
+  }
+  if (lower.includes('gemini') || lower.includes('antigravity')) {
+    return { model: 'Gemini 4 Carbon', profile: 'P3' };
   }
 
   return { model: candidate, profile: 'P3' };

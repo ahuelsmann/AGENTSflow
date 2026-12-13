@@ -15,8 +15,8 @@ Only the **8 approved AI models** listed in this catalog may be selected or disp
 | **`Opus 5.5`** | `claude-opus-5-5` / `Claude Opus 5.5` | Anthropic (`C`) | `P1` | Claude Code (`claude -p`), Antigravity (Fallback) | COO / Fallback COO, deep architecture, concurrency/safety invariants; Antigravity `Opus 5.5` (Google AI plan) handles Fresh Independent `P1` Final Reviews by default when quota is available to shield the Claude Code quota (Anthropic plan), failing back to Claude Code when Antigravity partner quota hits `0%` |
 | **`Sonnet 5.5`** | `claude-sonnet-5-5` / `Claude Sonnet 5.5` | Anthropic (`C`) | `P4` | Claude Code, Antigravity | Fast routine code/test/doc slices and triage |
 | **`Claude Haiku 4.5`** | `claude-haiku-4-5` | Anthropic (`C`) | `P4` Read-Only Explore | Claude Code | **Strictly read-only repository search & `Explore` triage only — never permitted for code edits or reviews** |
-| **`Gemini 4 Carbon`** | `gemini-4-carbon-medium` / `Gemini 4 Carbon` | Google (`G`) | `P3` | Antigravity | Head of AI Strategy, system context, Product & UI/UX architecture, `G`-family orchestration & cross-family review |
-| **`Gemini 4 Hydrogen`** | `gemini-4-hydrogen-xhigh` | Google (`G`) | `P4` | Antigravity | Fast inner execution turns, bounded inspections, and routine worker tasks *(never used as standalone final sign-off reviewer)* |
+| **`Gemini 4 Carbon`** | `gemini-4-carbon-medium` / `Gemini 4 Carbon` *(alias: `Gemini 4 Neon` / `gemini-4-neon` / `gemini-pro-orchestrator-neon`)* | Google (`G`) | `P3` | Antigravity | Active Frontier Gemini model (`orchestrator`, `cross-family-reviewer`, `system-auditor`, On-Demand specialists); `Gemini 4 Neon` is a permitted/active `P3` Frontier Orchestrator variant/alias normalized onto `Gemini 4 Carbon` (`P3`) in telemetry & dashboard catalogs — **NOT forbidden** |
+| **`Gemini 4 Hydrogen`** | `gemini-4-hydrogen-xhigh` | Google (`G`) | `P4` | Antigravity | Active fast-delivery `slice-builder` model for inner execution turns, bounded inspections, and routine worker tasks *(never gives final sign-off on `Class M`/`H` gates)* |
 | **`GPT-OSS 120B`** | `gpt-oss-120b` | Open-weight (`X`-family failover) | `P2` (Failover) | Antigravity | Cross-family `P2` failover verification and worker tasks inside Antigravity during ChatGPT Codex quota pauses |
 
 ---
@@ -34,7 +34,8 @@ Only the **8 approved AI models** listed in this catalog may be selected or disp
 
 ---
 
-## Prohibited & Superseded Models
+## Prohibited Model & Permitted Aliases
 
-- **`Claude Fable 5.2` (Strictly Prohibited):** Never use `Claude Fable 5.2` anywhere. `Opus 5.5` is the maximum permitted Claude tier (`P1`), `Sonnet 5.5` covers `P4`, and `Claude Haiku 4.5` is restricted solely to Claude Code read-only `Explore` searches.
-- **Superseded / Unlisted Models:** Models outside the 8-model table above (e.g., `Gemini 4 Argon`, `Gemini 4 Neon`, `GPT-6 Astra`, `GPT-6.1 Sol`) must not be selected for new sessions, sub-agents, or reviews unless explicitly added to this allowlist by the maintainer (`GPT-6 Astra` / `gpt-6-astra` and `GPT-6.1 Sol` are superseded by `GPT-6.2 Astra` and `GPT-6.2 Sol`).
+- **ONLY `Claude Fable 5.2` is strictly prohibited everywhere:** Never use `Claude Fable 5.2` (`claude-fable-5-2`) anywhere. `Opus 5.5` is the maximum permitted Claude tier (`P1`), `Sonnet 5.5` covers `P4`, and `Claude Haiku 4.5` is restricted solely to Claude Code read-only `Explore` searches.
+- **`Gemini 4 Neon` (`P3`, Orchestrator Alias) — Permitted / Active (NOT forbidden):** `Gemini 4 Neon` (`Orchestrator (Neon)`, `gemini-4-neon`, `gemini-pro-orchestrator-neon`) is a **permitted / active** `P3` Frontier Orchestrator variant/alias normalized onto `Gemini 4 Carbon` (`P3`) in telemetry and dashboard catalogs (`SubAgentModelCatalog`, `ActiveAgentsStrip`, `FlowDeckModelAllowlist`). It is **never** on the prohibited/forbidden list.
+- **Superseded Legacy Identifiers:** Legacy models outside the 8-model table above (e.g., `Gemini 4 Argon`, `GPT-6 Astra`, `GPT-6.1 Sol`) are superseded (`Gemini 4 Argon` -> `Gemini 4 Carbon`; `GPT-6 Astra` / `GPT-6.1 Sol` -> `GPT-6.2 Astra` / `GPT-6.2 Sol`) and are not selected for new sessions, sub-agents, or reviews unless explicitly added to this allowlist by the maintainer.

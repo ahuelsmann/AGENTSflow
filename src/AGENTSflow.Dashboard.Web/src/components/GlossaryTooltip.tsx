@@ -5,8 +5,8 @@ import { QuestionCircle16Regular } from '@fluentui/react-icons';
 const GLOSSARY_ENTRIES: Record<string, string> = {
   P1: 'Profile P1 (Depth, Architecture & Safety): Claude Opus 5.5 for deep architecture, safety invariants, and cross-family verification.',
   P2: 'Profile P2 (Repo, Build & Fact Precision): GPT-6.2 Sol / GPT-6.2 Astra for solution build graph, CI/Sonar checks, and technical cross-verification.',
-  P3: 'Profile P3 (System Context, Product & UI/UX): Gemini 4 Carbon (Antigravity Gemini) for large multi-file context, UI/UX design, and holistic audits.',
-  P4: 'Profile P4 (Cadence & Fast Delivery — Magenta-Orchid): Fast models (Claude Sonnet 5.5 / Gemini 4 Hydrogen; Claude Fable 5.2 prohibited) for routine slices, documentation, and quick triage.',
+  P3: 'Profile P3 (System Context, Product & UI/UX): Gemini 4 Carbon (Antigravity Gemini; including permitted Gemini 4 Neon P3 Orchestrator alias) for large multi-file context, UI/UX design, and holistic audits.',
+  P4: 'Profile P4 (Cadence & Fast Delivery — Magenta-Orchid): Fast models (Claude Sonnet 5.5 / Gemini 4 Hydrogen; ONLY Claude Fable 5.2 strictly prohibited) for routine slices, documentation, and quick triage.',
   H: 'Risk Class H (High): Safety-critical areas (Backend, protocol, runtime). Requires Design Go, pre-commit cross-family review, and unanimous 3-family PASS.',
   M: 'Risk Class M (Medium): Product features, UI, or modular refactors. Requires Design Go (or approved Spec Kit plan), pre-commit cross-family review, and unanimous 3-family PASS.',
   L: 'Risk Class L (Low): Documentation, wiki, or <=3-file non-behavioral fixes. Uses single-family fast path with an independent check (outside Release/OSS/Security/Legal gates).',

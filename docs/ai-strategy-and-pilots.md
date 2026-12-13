@@ -24,10 +24,10 @@ Strategy work, pilots and evaluations are recorded on the bus (`bus_project_sync
 
 ## 4. Model Allowlist & Flat-Rate Budget
 
-- **Claude ceiling:** `Claude Fable 5.2` is **prohibited** across all tools and profiles because of disproportionate token and budget burn. The maximum Claude tier is `Claude Opus 5.5` (`P1`); `Claude Sonnet 5.5` serves `P4` routine work; `Claude Haiku 4.5` is read-only `Explore` only.
+- **Claude ceiling:** **ONLY `Claude Fable 5.2` is strictly prohibited** across all tools and profiles because of disproportionate token and budget burn. The maximum Claude tier is `Claude Opus 5.5` (`P1`); `Claude Sonnet 5.5` serves `P4` routine work; `Claude Haiku 4.5` is read-only `Explore` only.
 - **Budget:** existing flat-rate plans only (**ChatGPT Plus**, **Claude Pro**, **Google AI Ultra**), `0 €` extra API spend. New subscriptions or pay-as-you-go spend need explicit maintainer approval.
 - **Quota shield and failover:** `Claude Opus 5.5` (Claude Code) focuses on intake, steering and `H` safety architecture; bulk writing goes to `GPT-6.2 Sol` / `GPT-6.2 Astra` and `Gemini 4 Carbon` / `Gemini 4 Hydrogen` / `Claude Sonnet 5.5`. During a Claude Code quota pause, `Claude Opus 5.5 (Fallback)` in Antigravity takes over `P1` architecture and final review, `GPT-OSS 120B` serves `P2` failover, and cross-family diversity is kept.
-- **Model decision record:** `Gemini 4 Carbon` is an allowlisted core model on the existing Google AI Ultra plan; superseded models (`Gemini 4 Argon`, `Gemini 4 Neon`, `GPT-6 Astra`, `GPT-6.1 Sol`) are not used.
+- **Model decision record:** `Gemini 4 Carbon` (`P3`) is the active Frontier Gemini core model (`orchestrator`, `cross-family-reviewer`, `system-auditor`, On-Demand specialists) on the existing Google AI Ultra plan; `Gemini 4 Neon` (`P3`, Orchestrator alias) is a **permitted / active** P3 Frontier Orchestrator variant/alias normalized onto `Gemini 4 Carbon` (`P3`) in telemetry and dashboard catalogs (**NOT forbidden**); `Gemini 4 Hydrogen` (`P4`) is the active fast-delivery `slice-builder` model (never gives final sign-off on `Class M`/`H` gates); legacy superseded models (`Gemini 4 Argon`, `GPT-6 Astra`, `GPT-6.1 Sol`) are not selected for new runs.
 
 ## 5. N-Project Scopes & Private Kanban
 

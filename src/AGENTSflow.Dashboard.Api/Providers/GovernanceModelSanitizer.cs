@@ -2,6 +2,12 @@ using System.Text.RegularExpressions;
 
 namespace AGENTSflow.Dashboard.Api.Providers;
 
+/// <summary>
+/// Sanitizes active occurrences of the ONLY strictly prohibited model (<c>Claude Fable 5.2</c>)
+/// while preserving explicit prohibition notices. Permitted active Gemini models and aliases
+/// (<c>Gemini 4 Carbon</c> <c>P3</c>, <c>Gemini 4 Neon</c> <c>P3</c> Orchestrator alias, and
+/// <c>Gemini 4 Hydrogen</c> <c>P4</c>) are never flagged or rewritten as prohibited.
+/// </summary>
 internal static partial class GovernanceModelSanitizer
 {
     public static string SanitizeDeprecatedModels(string models) =>
@@ -13,6 +19,11 @@ internal static partial class GovernanceModelSanitizer
         var (start, end, left, right) = FindModelClauseBounds(text, matchIndex, matchLength);
         var before = text.AsSpan(start, left - start);
         if (HasPrefixProhibition(before))
+        {
+            return true;
+        }
+
+        if (left < matchIndex && HasParentheticalSiblingProhibition(before))
         {
             return true;
         }
@@ -47,6 +58,37 @@ internal static partial class GovernanceModelSanitizer
         }
 
         return false;
+    }
+
+    private static bool HasParentheticalSiblingProhibition(ReadOnlySpan<char> before)
+    {
+        var beforeStr = before.ToString();
+        var contrastMatches = ContrastConjunctionRegex().Matches(beforeStr);
+        if (contrastMatches.Count > 0)
+        {
+            var lastContrast = contrastMatches[^1];
+            beforeStr = beforeStr[(lastContrast.Index + lastContrast.Length)..];
+        }
+
+        Match? lastActiveMatch = null;
+        foreach (Match match in PostfixProhibitionRegex().Matches(beforeStr))
+        {
+            if (NegatableProhibitionWordRegex().IsMatch(match.Value) &&
+                NegationPrefixRegex().IsMatch(beforeStr.AsSpan(0, match.Index)))
+            {
+                continue;
+            }
+
+            lastActiveMatch = match;
+        }
+
+        if (lastActiveMatch is null)
+        {
+            return false;
+        }
+
+        var tail = beforeStr.AsSpan(lastActiveMatch.Index + lastActiveMatch.Length);
+        return !ParentheticalOverrideRegex().IsMatch(tail);
     }
 
     private static bool HasEnclosingParentheticalPrefixProhibition(string text, int clauseStart)
@@ -248,14 +290,17 @@ internal static partial class GovernanceModelSanitizer
         return !DisallowedListItemTokenRegex().IsMatch(prefixBeforeConjunction);
     }
 
-    [GeneratedRegex(@"Claude Fable 5\.2(?![0-9])(?:\s*/\s*Sonnet-class)?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:Claude Fable 5\.2(?![0-9])(?:\s*/\s*Sonnet-class)?|claude-fable-5-2(?![0-9]))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex DeprecatedFableModelRegex();
 
-    [GeneratedRegex(@"(?:\b(?:do\s+not(?:\s+use)?|don't(?:\s+use)?|must\s+not\s+use|should\s+not\s+use|shouldn't\s+use|never\s+use|avoid)\b|\b(?:prohibited|banned|forbidden|disallowed)\b(?:\s+(?!writer\b|active\b|allowed\b|preferred\b)[a-z][a-z\-/]*){0,3}\s*[:\-–—])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.RightToLeft)]
+    [GeneratedRegex(@"(?:\b(?:do\s+not(?:\s+(?:use|select|pick|choose|allow|permit|enable|run))?|don't(?:\s+(?:use|select|pick|choose|allow|permit|enable|run))?|must\s+not\s+(?:use|select|pick|choose|allow|permit|enable|run)|should\s+not\s+(?:use|select|pick|choose|allow|permit|enable|run)|shouldn't\s+(?:use|select|pick|choose|allow|permit|enable|run)|never\s+(?:use|select|pick|choose|allow|permit|enable|run)|avoid)\b|\b(?:prohibited|banned|forbidden|disallowed)\b(?:\s+(?!writer\b|active\b|allowed\b|preferred\b)[a-z][a-z\-/]*){0,3}\s*[:\-–—])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.RightToLeft)]
     private static partial Regex PrefixProhibitionRegex();
 
     [GeneratedRegex(@"\b(?:writer|active|allowed|preferred|use|prefer|instead)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PositiveOverrideRegex();
+
+    [GeneratedRegex(@"\b(?:(?:writer|active|allowed|preferred)\s*:|use|prefer|instead|(?:is|are)\s+(?:active|allowed|preferred))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ParentheticalOverrideRegex();
 
     [GeneratedRegex(@"\b(?:not|never|no\s+longer|isn't|aren't|wasn't|weren't)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex NegationPrefixRegex();
@@ -278,6 +323,6 @@ internal static partial class GovernanceModelSanitizer
     [GeneratedRegex(@"\b(?:whereas|while|although|though|but|unless|except)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ContrastConjunctionRegex();
 
-    [GeneratedRegex(@"\b(?:prohibited|banned|forbidden|must\s+not|should\s+not|shouldn't|never|do\s+not(?:\s+use)?|don't(?:\s+use)?|avoid|disallowed|(?:not|no\s+longer)\s+(?:allowed|permitted))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?:prohibited|banned|forbidden|must\s+not|should\s+not|shouldn't|never|do\s+not(?:\s+(?:use|select|pick|choose|allow|permit|enable|run))?|don't(?:\s+(?:use|select|pick|choose|allow|permit|enable|run))?|avoid|disallowed|(?:not|no\s+longer)\s+(?:allowed|permitted))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PostfixProhibitionRegex();
 }

@@ -105,15 +105,17 @@
       "description": "System Context, Product & UI/UX Architecture",
       "allowedModels": [
         "Gemini 4 Carbon",
-        "gemini-4-carbon-medium"
+        "gemini-4-carbon-medium",
+        "Gemini 4 Neon",
+        "gemini-4-neon",
+        "gemini-pro-orchestrator-neon",
+        "Orchestrator (Neon)"
       ],
       "prohibitedModels": [
         "Claude Fable 5.2",
         "claude-fable-5-2",
         "Gemini 4 Argon",
-        "gemini-4-argon",
-        "Gemini 4 Neon",
-        "gemini-4-neon"
+        "gemini-4-argon"
       ]
     },
     "P4": {

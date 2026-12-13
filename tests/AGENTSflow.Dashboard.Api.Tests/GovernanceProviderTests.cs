@@ -252,6 +252,55 @@ public sealed class GovernanceProviderTests
     }
 
     [Fact]
+    public async Task GetGovernanceAsync_PreservesPermittedGemini4NeonAndHydrogenWhileOnlyClaudeFable52IsProhibited()
+    {
+        using var fx = new TempDashboardFixture();
+        var developerDocsDir = Path.Combine(fx.MobaFlowPath, "docs", "developer");
+        Directory.CreateDirectory(developerDocsDir);
+
+        await File.WriteAllTextAsync(Path.Combine(developerDocsDir, "AI-DEVELOPMENT.md"), """
+            ## Capability profiles and models
+
+            | Profile | Active models and clients | Strengths and typical assignments |
+            | --- | --- | --- |
+            | `P3` System Context, Product & UI/UX | **Gemini 4 Carbon**, **Gemini 4 Neon** (Orchestrator alias) | Strategy and UI/UX |
+            | `P4` Cadence, Triage & Fast Delivery | **Claude Sonnet 5.5**, **Gemini 4 Hydrogen** (`ONLY Claude Fable 5.2 (claude-fable-5-2) is strictly prohibited`; Claude Fable 5.2 is strictly prohibited (claude-fable-5-2); Claude Fable 5.2 is strictly prohibited as a writer model (claude-fable-5-2); Claude Fable 5.2 is strictly prohibited, but the fallback remains (claude-fable-5-2); Never select claude-fable-5-2; active fallback: Claude Fable 5.2; secondary fallback: claude-fable-5-2) | Fast routine slices |
+            """);
+
+        var provider = new GovernanceProvider();
+        var paths = new ResolvedDashboardPaths(
+            fx.AgentsFlowPath, fx.MobaFlowPath, fx.ClaudeHomePath, fx.CodexHomePath,
+            fx.AntigravityHomePath, fx.GeminiConfigPath, string.Empty);
+
+        var result = await provider.GetGovernanceAsync(paths, CancellationToken.None);
+
+        var p3 = Assert.Single(result.Profiles, p => p.Profile == "P3");
+        Assert.Contains("Gemini 4 Carbon", p3.Models, StringComparison.Ordinal);
+        Assert.Contains("Gemini 4 Neon", p3.Models, StringComparison.Ordinal);
+
+        var p4 = Assert.Single(result.Profiles, p => p.Profile == "P4");
+        Assert.Contains("Gemini 4 Hydrogen", p4.Models, StringComparison.Ordinal);
+        Assert.Contains("ONLY Claude Fable 5.2 (claude-fable-5-2) is strictly prohibited", p4.Models, StringComparison.Ordinal);
+        Assert.Contains("Claude Fable 5.2 is strictly prohibited (claude-fable-5-2)", p4.Models, StringComparison.Ordinal);
+        Assert.Contains("Claude Fable 5.2 is strictly prohibited as a writer model (claude-fable-5-2)", p4.Models, StringComparison.Ordinal);
+        Assert.Contains("Claude Fable 5.2 is strictly prohibited, but the fallback remains (Claude Sonnet 5.5)", p4.Models, StringComparison.Ordinal);
+        Assert.Contains("Never select claude-fable-5-2", p4.Models, StringComparison.Ordinal);
+        Assert.Contains("active fallback: Claude Sonnet 5.5", p4.Models, StringComparison.Ordinal);
+        Assert.Contains("secondary fallback: Claude Sonnet 5.5", p4.Models, StringComparison.Ordinal);
+
+        var presetPath = Path.Combine(FindWorktreeRoot(), "presets", "mobaflow.swarm.json");
+        var presetConfig = SwarmWorkspaceConfigLoader.LoadFromFile(presetPath, new Dictionary<string, string?>());
+        var p3Config = presetConfig.CapabilityProfiles["P3"];
+        Assert.Contains("Gemini 4 Neon", p3Config.AllowedModels);
+        Assert.Contains("gemini-4-neon", p3Config.AllowedModels);
+        Assert.Contains("gemini-pro-orchestrator-neon", p3Config.AllowedModels);
+        Assert.Contains("Orchestrator (Neon)", p3Config.AllowedModels);
+        Assert.DoesNotContain("Gemini 4 Neon", p3Config.ProhibitedModels, StringComparer.OrdinalIgnoreCase);
+        Assert.DoesNotContain("gemini-4-neon", p3Config.ProhibitedModels, StringComparer.OrdinalIgnoreCase);
+        Assert.Contains("Claude Fable 5.2", p3Config.ProhibitedModels);
+    }
+
+    [Fact]
     public async Task GetGovernanceAsync_GenericOssMode_ScansOnlyTopLevelTemplatesAndNormalizesCustomWorkspacePath()
     {
         using var fx = new TempDashboardFixture();

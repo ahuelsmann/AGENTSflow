@@ -70,8 +70,10 @@ public sealed record FlowDeckApprovedModelSpec(
     bool ExploreReadOnlyOnly = false);
 
 /// <summary>
-/// Enforces the binding 8-model <c>AGENTSflow</c> allowlist (<c>docs/allowed-models.md</c>)
-/// and strictly prohibits <c>Claude Fable 5.2</c> and unlisted/superseded models.
+/// Enforces the binding 8-model <c>AGENTSflow</c> allowlist (<c>docs/allowed-models.md</c>):
+/// <c>Gemini 4 Carbon</c> (<c>P3</c>) and its permitted <c>P3</c> Orchestrator alias <c>Gemini 4 Neon</c>
+/// resolve to <c>gemini-4-carbon-medium</c>, <c>Gemini 4 Hydrogen</c> (<c>P4</c>) resolves to
+/// <c>gemini-4-hydrogen-xhigh</c>, and ONLY <c>Claude Fable 5.2</c> is strictly prohibited everywhere.
 /// </summary>
 public static class FlowDeckModelAllowlist
 {
@@ -208,6 +210,11 @@ public static class FlowDeckModelAllowlist
         map["Claude Opus 5.5"] = map["claude-opus-5-5"];
         map["Claude Sonnet 5.5"] = map["claude-sonnet-5-5"];
         map["Haiku 4.5"] = map["claude-haiku-4-5"];
+        // Gemini 4 Neon is a permitted/active P3 Frontier Orchestrator alias normalized onto Gemini 4 Carbon (NOT forbidden).
+        map["Gemini 4 Neon"] = map["gemini-4-carbon-medium"];
+        map["gemini-4-neon"] = map["gemini-4-carbon-medium"];
+        map["gemini-pro-orchestrator-neon"] = map["gemini-4-carbon-medium"];
+        map["Orchestrator (Neon)"] = map["gemini-4-carbon-medium"];
         return map;
     }
 }

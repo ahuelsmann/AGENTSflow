@@ -9,8 +9,10 @@ export function isSafeHttpUrl(url?: string | null): boolean {
 }
 
 const PREFIX_PROHIBITION_REGEX =
-  /(?:\b(?:do\s+not(?:\s+use)?|don't(?:\s+use)?|must\s+not\s+use|should\s+not\s+use|shouldn't\s+use|never\s+use|avoid)\b|\b(?:prohibited|banned|forbidden|disallowed)\b(?:\s+(?!writer\b|active\b|allowed\b|preferred\b)[a-z][a-z\-/]*){0,3}\s*[:\-\u2013\u2014])/gi;
+  /(?:\b(?:do\s+not(?:\s+(?:use|select|pick|choose|allow|permit|enable|run))?|don't(?:\s+(?:use|select|pick|choose|allow|permit|enable|run))?|must\s+not\s+(?:use|select|pick|choose|allow|permit|enable|run)|should\s+not\s+(?:use|select|pick|choose|allow|permit|enable|run)|shouldn't\s+(?:use|select|pick|choose|allow|permit|enable|run)|never\s+(?:use|select|pick|choose|allow|permit|enable|run)|avoid)\b|\b(?:prohibited|banned|forbidden|disallowed)\b(?:\s+(?!writer\b|active\b|allowed\b|preferred\b)[a-z][a-z\-/]*){0,3}\s*[:\-\u2013\u2014])/gi;
 const POSITIVE_OVERRIDE_REGEX = /\b(?:writer|active|allowed|preferred|use|prefer|instead)\b/i;
+const PARENTHETICAL_OVERRIDE_REGEX =
+  /\b(?:(?:writer|active|allowed|preferred)\s*:|use|prefer|instead|(?:is|are)\s+(?:active|allowed|preferred))\b/i;
 const NEGATION_PREFIX_REGEX = /\b(?:not|never|no\s+longer|isn't|aren't|wasn't|weren't)\s*$/i;
 const NEGATABLE_PROHIBITION_WORD_REGEX = /^(?:prohibited|banned|forbidden|disallowed)$/i;
 const COMMA_CONTINUATION_REGEX =
@@ -23,7 +25,7 @@ const DISALLOWED_LIST_ITEM_TOKEN_REGEX =
   /[:;()[\]]|\b(?:is|are|was|were|be|use|uses|prefer|prefers|writer|active|allowed|preferred|whereas|while|but)\b/i;
 const CONTRAST_CONJUNCTION_REGEX = /\b(?:whereas|while|although|though|but|unless|except)\b/i;
 const POSTFIX_PROHIBITION_REGEX =
-  /\b(?:prohibited|banned|forbidden|must\s+not|should\s+not|shouldn't|never|do\s+not(?:\s+use)?|don't(?:\s+use)?|avoid|disallowed|(?:not|no\s+longer)\s+(?:allowed|permitted))\b/gi;
+  /\b(?:prohibited|banned|forbidden|must\s+not|should\s+not|shouldn't|never|do\s+not(?:\s+(?:use|select|pick|choose|allow|permit|enable|run))?|don't(?:\s+(?:use|select|pick|choose|allow|permit|enable|run))?|avoid|disallowed|(?:not|no\s+longer)\s+(?:allowed|permitted))\b/gi;
 
 function findModelClauseBounds(
   text: string,
@@ -156,6 +158,43 @@ function findOuterClauseStart(text: string, openParenIndex: number): number {
   return 0;
 }
 
+function hasParentheticalSiblingProhibition(before: string): boolean {
+  let segment = before;
+  const contrastGlobal = new RegExp(CONTRAST_CONJUNCTION_REGEX.source, 'gi');
+  let contrastMatch: RegExpExecArray | null = contrastGlobal.exec(segment);
+  let lastContrastEnd = 0;
+  while (contrastMatch !== null) {
+    lastContrastEnd = contrastMatch.index + contrastMatch[0].length;
+    contrastMatch = contrastGlobal.exec(segment);
+  }
+  if (lastContrastEnd > 0) {
+    segment = segment.slice(lastContrastEnd);
+  }
+
+  POSTFIX_PROHIBITION_REGEX.lastIndex = 0;
+  let lastActiveMatch: RegExpExecArray | null = null;
+  let match: RegExpExecArray | null = POSTFIX_PROHIBITION_REGEX.exec(segment);
+  while (match !== null) {
+    if (
+      NEGATABLE_PROHIBITION_WORD_REGEX.test(match[0]) &&
+      NEGATION_PREFIX_REGEX.test(segment.slice(0, match.index))
+    ) {
+      match = POSTFIX_PROHIBITION_REGEX.exec(segment);
+      continue;
+    }
+
+    lastActiveMatch = match;
+    match = POSTFIX_PROHIBITION_REGEX.exec(segment);
+  }
+
+  if (!lastActiveMatch) {
+    return false;
+  }
+
+  const tail = segment.slice(lastActiveMatch.index + lastActiveMatch[0].length);
+  return !PARENTHETICAL_OVERRIDE_REGEX.test(tail);
+}
+
 function hasEnclosingParentheticalPrefixProhibition(text: string, clauseStart: number): boolean {
   let probeStart = clauseStart;
   while (probeStart > 0 && (text[probeStart - 1] === '(' || text[probeStart - 1] === '[')) {
@@ -241,11 +280,17 @@ function sliceAfterToContrast(after: string): string {
 export function sanitizeKanbanWriterText(raw: string): string {
   return raw
     .replace(/Gemini 4 Argon/gi, 'Gemini 4 Carbon')
-    .replace(/Orchestrator\s*\(Neon\)/gi, 'Gemini 4 Carbon')
-    .replace(/Claude Fable 5\.2(?![0-9])/gi, (match, offset: number, full: string) => {
+    .replace(
+      /(?<![a-z0-9-])(?:Orchestrator\s*\(Neon\)|Gemini 4 Neon|gemini-pro-orchestrator-neon|gemini-4-neon)(?![a-z0-9-])/gi,
+      'Gemini 4 Carbon'
+    )
+    .replace(/(?:Claude Fable 5\.2(?![0-9])|claude-fable-5-2(?![0-9]))/gi, (match, offset: number, full: string) => {
       const [start, end, left, right] = findModelClauseBounds(full, offset, match.length);
       const before = full.slice(start, left);
       if (hasPrefixProhibition(before)) {
+        return match;
+      }
+      if (left < offset && hasParentheticalSiblingProhibition(before)) {
         return match;
       }
       if (!POSITIVE_OVERRIDE_REGEX.test(before) && hasEnclosingParentheticalPrefixProhibition(full, start)) {

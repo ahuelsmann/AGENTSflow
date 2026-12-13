@@ -41,7 +41,7 @@ All Core and Sub-Agents communicate through `SwarmBus` (`mobai-swarm-bus`, `%LOC
 
 ## 4. Model Allowlist & Flat-Rate Budget
 
-- **Allowlist (8):** `GPT-6.2 Sol`, `GPT-6.2 Astra`, `Claude Opus 5.5`, `Claude Sonnet 5.5`, `Claude Haiku 4.5` (read-only `Explore` only), `Gemini 4 Carbon`, `Gemini 4 Hydrogen`, `GPT-OSS 120B`. **`Claude Fable 5.2` is strictly prohibited everywhere.** `Gemini 4 Hydrogen` never gives a final sign-off.
+- **Allowlist (8):** `GPT-6.2 Sol`, `GPT-6.2 Astra`, `Claude Opus 5.5`, `Claude Sonnet 5.5`, `Claude Haiku 4.5` (read-only `Explore` only), `Gemini 4 Carbon` (`P3`, active Frontier Gemini model), `Gemini 4 Hydrogen` (`P4`, active fast-delivery `slice-builder` model; never gives final sign-off on `Class M`/`H` gates), `GPT-OSS 120B`. **`Gemini 4 Neon` (`P3`, Orchestrator Alias)** (`Orchestrator (Neon)` / `gemini-4-neon` / `gemini-pro-orchestrator-neon`) is a **permitted / active** P3 Frontier Orchestrator variant/alias normalized onto `Gemini 4 Carbon` (`P3`) in telemetry & dashboard catalogs — **NOT forbidden**. **ONLY `Claude Fable 5.2` is strictly prohibited everywhere.**
 - **Budget:** existing flat-rate subscriptions only (**ChatGPT Plus**, **Claude Pro**, **Google AI Ultra**), `0 €` extra API spend.
 - **Quota-Resilient Rotation:** Every role defines `>= 2` eligible model families so work rotates cleanly across subscriptions during quota pauses while preserving cross-family review independence.
 

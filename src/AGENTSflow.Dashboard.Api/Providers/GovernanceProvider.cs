@@ -234,6 +234,11 @@ public sealed partial class GovernanceProvider
         return "unknown";
     }
 
+    /// <summary>
+    /// Sanitizes role matrix eligible model lists: ONLY <c>Claude Fable 5.2</c> is strictly prohibited
+    /// and rewritten outside prohibition notices; <c>Gemini 4 Carbon</c> (<c>P3</c>), its permitted
+    /// <c>P3</c> Orchestrator alias <c>Gemini 4 Neon</c>, and <c>Gemini 4 Hydrogen</c> (<c>P4</c>) remain intact.
+    /// </summary>
     internal static IReadOnlyList<string>? SanitizeEligibleModels(IEnumerable<string> rawModels)
     {
         var list = rawModels

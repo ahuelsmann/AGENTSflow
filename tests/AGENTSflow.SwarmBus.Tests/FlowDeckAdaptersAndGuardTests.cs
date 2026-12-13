@@ -141,13 +141,27 @@ public sealed class FlowDeckAdaptersAndGuardTests
             Assert.False(string.IsNullOrWhiteSpace(spec.CanonicalId));
         }
 
-        // Prohibited & superseded models must throw ArgumentException
+        // Gemini 4 Neon is a permitted/active P3 Frontier Orchestrator alias normalized onto Gemini 4 Carbon (never forbidden)
+        foreach (var neonAlias in new[]
+                 {
+                     "Gemini 4 Neon",
+                     "gemini-4-neon",
+                     "gemini-pro-orchestrator-neon",
+                     "Orchestrator (Neon)",
+                 })
+        {
+            var neonSpec = FlowDeckModelAllowlist.EnsureAllowed(neonAlias);
+            Assert.Equal("gemini-4-carbon-medium", neonSpec.CanonicalId);
+            Assert.Equal("Gemini 4 Carbon", neonSpec.DisplayName);
+            Assert.Equal("gemini", neonSpec.Family);
+        }
+
+        // Prohibited (ONLY Claude Fable 5.2) & legacy superseded models must throw ArgumentException
         foreach (var banned in new[]
                  {
                      "Claude Fable 5.2",
                      "claude-fable-5-2",
                      "Gemini 4 Argon",
-                     "Gemini 4 Neon",
                      "GPT-6 Astra",
                      "GPT-6.1 Sol",
                  })

@@ -121,7 +121,7 @@ Strictly advisory: an agent **never** edits files inside a foreign repository; t
 
 ## 4. Model Allowlist & Flat-Rate Budget
 
-Sub-agents come only from the **8-model positive allowlist** ([allowed-models.md](allowed-models.md)): `GPT-6.2 Sol`, `GPT-6.2 Astra`, `Claude Opus 5.5`, `Claude Sonnet 5.5`, `Claude Haiku 4.5` (read-only `Explore` only), `Gemini 4 Carbon`, `Gemini 4 Hydrogen`, `GPT-OSS 120B`. **`Claude Fable 5.2` is strictly prohibited everywhere.**
+Sub-agents come only from the **8-model positive allowlist** ([allowed-models.md](allowed-models.md)): `GPT-6.2 Sol`, `GPT-6.2 Astra`, `Claude Opus 5.5`, `Claude Sonnet 5.5`, `Claude Haiku 4.5` (read-only `Explore` only), `Gemini 4 Carbon` (`P3` active Frontier Gemini model; `Gemini 4 Neon` is a **permitted / active** `P3` Frontier Orchestrator variant/alias normalized onto `Gemini 4 Carbon` in telemetry & dashboard catalogs — **NOT forbidden**), `Gemini 4 Hydrogen` (`P4` active fast-delivery `slice-builder` model; never gives final sign-off on `Class M`/`H` gates), `GPT-OSS 120B`. **ONLY `Claude Fable 5.2` is strictly prohibited everywhere.**
 
 All work stays inside the existing flat-rate subscriptions with **`0 €` extra API spend**:
 

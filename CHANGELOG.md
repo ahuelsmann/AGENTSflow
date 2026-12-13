@@ -7,6 +7,14 @@ Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onwar
 
 ## [Unreleased]
 
+## [4.10.2] - 2026-12-13
+
+### Changed
+- **Gemini Model Catalog & Alias Clarification (`#87`):**
+  - **Governance & Rules (`agents/roles/README.md`, `agents/antigravity/rules/agentsflow-agent-network.md`, `examples/mobaflow/agents/antigravity/rules/mobaflow-agent-network.md`, `manifest.md`, `docs/allowed-models.md`, `docs/ai-strategy-and-pilots.md`, `docs/delivery-workflow.md`, `docs/omni-entry-virtual-masters.md`, `presets/mobaflow.swarm.json`):** Clarified `Gemini 4 Carbon` (`P3`, active Frontier Gemini model), `Gemini 4 Neon` (`P3`, permitted/active Frontier Orchestrator variant/alias normalized onto `Gemini 4 Carbon` — **NOT forbidden**), `Gemini 4 Hydrogen` (`P4`, active fast-delivery `slice-builder` model; never gives final sign-off on `Class M`/`H` gates), and stated explicitly that **ONLY `Claude Fable 5.2`** is strictly prohibited everywhere (removing `Gemini 4 Neon` / `gemini-4-neon` from `P3.prohibitedModels` and adding them to `P3.allowedModels`).
+  - **Catalog & Allowlist Normalization (`SubAgentModelCatalog.cs`, `AgentTurnContracts.cs`, `ActiveAgentsStrip.tsx`, `GovernanceModelSanitizer.cs`, `GovernanceProvider.cs`, `GlossaryTooltip.tsx`):** Updated `SubAgentModelCatalog` token regex boundaries so parenthesized aliases such as `Orchestrator (Neon)` normalize cleanly to `("Gemini 4 Carbon", "P3")`, mapped `Gemini 4 Neon` / `gemini-4-neon` / `gemini-pro-orchestrator-neon` / `Orchestrator (Neon)` onto `gemini-4-carbon-medium` in `FlowDeckModelAllowlist`, and documented active/prohibited rules across C# and Web catalogs.
+  - **Tests (`MonitorProvidersTests.cs`, `GovernanceProviderTests.cs`, `FlowDeckAdaptersAndGuardTests.cs`, `webModularizationHelpers.test.ts`):** Verified `Gemini 4 Neon` normalization to `Gemini 4 Carbon (P3)` (never rejected/forbidden), `Gemini 4 Hydrogen` -> `P4`, and `Claude Fable 5.2` sanitization/prohibition.
+
 ## [4.10.1] - 2026-12-13
 
 ### Fixed

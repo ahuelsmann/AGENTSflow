@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { groupAndFilterConfigDocs } from '../components/ConfigDocsCatalogSidebar';
+import { ActiveAgentsStrip, normalizeSubAgentModel } from '../components/ActiveAgentsStrip';
+import { sanitizeKanbanWriterText } from '../components/kanbanTextHelpers';
 import { formatRemainingUtc } from '../components/SwarmBusLocksSection';
 import {
   formatIdleStateLabel,
@@ -262,5 +264,37 @@ describe('Extracted web modularization helpers (#71 Slice 10)', () => {
     expect(filtered).toHaveLength(2);
     expect(filtered[0][1].map((d) => d.fileName)).toEqual(['AGENTS.md']);
     expect(filtered[1][1].map((d) => d.fileName)).toEqual(['coo.md']);
+  });
+
+  it('normalizes Gemini 4 Neon onto Gemini 4 Carbon (P3), Gemini 4 Hydrogen onto P4, and sanitizes Claude Fable 5.2 (#87)', () => {
+    expect(ActiveAgentsStrip).toBeDefined();
+    expect(normalizeSubAgentModel('Gemini 4 Neon')).toEqual({ model: 'Gemini 4 Carbon', profile: 'P3' });
+    expect(normalizeSubAgentModel('gemini-4-neon')).toEqual({ model: 'Gemini 4 Carbon', profile: 'P3' });
+    expect(normalizeSubAgentModel('gemini-pro-orchestrator-neon')).toEqual({ model: 'Gemini 4 Carbon', profile: 'P3' });
+    expect(normalizeSubAgentModel('Orchestrator (Neon)')).toEqual({ model: 'Gemini 4 Carbon', profile: 'P3' });
+    expect(normalizeSubAgentModel('Gemini 4 Carbon')).toEqual({ model: 'Gemini 4 Carbon', profile: 'P3' });
+    expect(normalizeSubAgentModel('Gemini 4 Hydrogen')).toEqual({ model: 'Gemini 4 Hydrogen', profile: 'P4' });
+    expect(normalizeSubAgentModel('gemini-4-hydrogen-xhigh')).toEqual({ model: 'Gemini 4 Hydrogen', profile: 'P4' });
+    expect(normalizeSubAgentModel('GPT-OSS 120B (Antigravity)')).toEqual({ model: 'GPT-OSS 120B', profile: 'P2' });
+    expect(normalizeSubAgentModel('GPT-6.2-sol (Antigravity)')).toEqual({ model: 'GPT-6.2-sol', profile: 'P2' });
+    expect(normalizeSubAgentModel('GPT-6.2-astra (Antigravity)')).toEqual({ model: 'GPT-6.2-astra', profile: 'P2' });
+    expect(normalizeSubAgentModel('Claude Fable 5.2')).toEqual({ model: 'Claude Sonnet 5.5', profile: 'P4' });
+    expect(sanitizeKanbanWriterText('Gemini 4 Neon')).toBe('Gemini 4 Carbon');
+    expect(sanitizeKanbanWriterText('gemini-4-neon')).toBe('Gemini 4 Carbon');
+    expect(sanitizeKanbanWriterText('gemini-pro-orchestrator-neon')).toBe('Gemini 4 Carbon');
+    expect(sanitizeKanbanWriterText('Orchestrator (Neon)')).toBe('Gemini 4 Carbon');
+    expect(sanitizeKanbanWriterText('gemini-4-neon-high')).toBe('gemini-4-neon-high');
+    expect(sanitizeKanbanWriterText('Writer: claude-fable-5-2')).toBe('Writer: Claude Sonnet 5.5');
+    expect(sanitizeKanbanWriterText('ONLY claude-fable-5-2 is strictly prohibited')).toBe('ONLY claude-fable-5-2 is strictly prohibited');
+    expect(sanitizeKanbanWriterText('Never select claude-fable-5-2.')).toBe('Never select claude-fable-5-2.');
+    expect(sanitizeKanbanWriterText('Claude Fable 5.2 is strictly prohibited (claude-fable-5-2).')).toBe(
+      'Claude Fable 5.2 is strictly prohibited (claude-fable-5-2).'
+    );
+    expect(sanitizeKanbanWriterText('Claude Fable 5.2 is strictly prohibited as a writer model (claude-fable-5-2).')).toBe(
+      'Claude Fable 5.2 is strictly prohibited as a writer model (claude-fable-5-2).'
+    );
+    expect(sanitizeKanbanWriterText('Claude Fable 5.2 is strictly prohibited, but the fallback remains (claude-fable-5-2).')).toBe(
+      'Claude Fable 5.2 is strictly prohibited, but the fallback remains (Claude Sonnet 5.5).'
+    );
   });
 });

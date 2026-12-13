@@ -38,7 +38,7 @@ During intake, identify the relevant specialist roles and gates. For each applic
 
 ## 4. Model Allowlist & Flat-Rate Budget
 
-Only the 8 models in [allowed-models.md](allowed-models.md) may be used: `GPT-6.2 Sol`, `GPT-6.2 Astra`, `Claude Opus 5.5`, `Claude Sonnet 5.5`, `Claude Haiku 4.5` (read-only `Explore`), `Gemini 4 Carbon`, `Gemini 4 Hydrogen`, `GPT-OSS 120B`. **`Claude Fable 5.2` is strictly prohibited.** Spending stays inside **ChatGPT Plus**, **Claude Pro** and **Google AI Ultra** with `0 €` extra API spend. During a quota pause the other families take over intake and reviews (`Claude Opus 5.5 (Fallback)` in Antigravity, `GPT-OSS 120B` as `P2` failover) while the required Tri-Family gate remains pending until all three specified models report.
+Only the 8 models in [allowed-models.md](allowed-models.md) may be used: `GPT-6.2 Sol`, `GPT-6.2 Astra`, `Claude Opus 5.5`, `Claude Sonnet 5.5`, `Claude Haiku 4.5` (read-only `Explore`), `Gemini 4 Carbon` (`P3` active Frontier Gemini model; `Gemini 4 Neon` is a **permitted / active** `P3` Frontier Orchestrator variant/alias normalized onto `Gemini 4 Carbon` in telemetry & dashboard catalogs — **NOT forbidden**), `Gemini 4 Hydrogen` (`P4` active fast-delivery `slice-builder` model; never gives final sign-off on `Class M`/`H` gates), `GPT-OSS 120B`. **ONLY `Claude Fable 5.2` is strictly prohibited everywhere.** Spending stays inside **ChatGPT Plus**, **Claude Pro** and **Google AI Ultra** with `0 €` extra API spend. During a quota pause the other families take over intake and reviews (`Claude Opus 5.5 (Fallback)` in Antigravity, `GPT-OSS 120B` as `P2` failover) while the required Tri-Family gate remains pending until all three specified models report.
 
 ## 5. N-Project Scopes & Private Kanban
 
