@@ -87,8 +87,8 @@
       "allowedModels": [
         "GPT-6.2 Sol",
         "gpt-6.2-sol",
-        "GPT-6.2 Astra",
-        "gpt-6.2-astra",
+        "GPT-6.3 Astra",
+        "gpt-6.3-astra",
         "GPT-OSS 120B",
         "gpt-oss-120b"
       ],
@@ -125,8 +125,8 @@
         "claude-sonnet-5-5",
         "Gemini 4 Hydrogen",
         "gemini-4-hydrogen-xhigh",
-        "GPT-6.2 Astra",
-        "gpt-6.2-astra",
+        "GPT-6.3 Astra",
+        "gpt-6.3-astra",
         "Claude Haiku 4.5",
         "claude-haiku-4-5"
       ],

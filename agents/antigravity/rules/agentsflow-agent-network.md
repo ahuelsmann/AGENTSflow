@@ -9,7 +9,7 @@ Global Antigravity rule for all workspaces governed by `AGENTSflow` (configured 
 - **Level Human:** optional `AGENTSflow Monitor` entry sessions in Codex, Claude Code, and Antigravity. Human input layer only, excluded from agent cards and session-hygiene warnings.
 - **4 Daily Core Roles** (sessionless, invoked on demand):
   1. `orchestrator` (`Gemini 4 Carbon` / `Claude Opus 5.5` / `GPT-6.2 Sol`) — coordinates swarm, worktrees, Kanban sync, and maintainer communication.
-  2. `slice-builder` (`Gemini 4 Hydrogen` / `Claude Sonnet 5.5` / `GPT-6.2 Astra`) — focused implementation in isolated worktree + tests/gates (`Gemini 4 Hydrogen` never gives final sign-off).
+  2. `slice-builder` (`Gemini 4 Hydrogen` / `Claude Sonnet 5.5` / `GPT-6.3 Astra`) — focused implementation in isolated worktree + tests/gates (`Gemini 4 Hydrogen` never gives final sign-off).
   3. `cross-family-reviewer` (`GPT-6.2 Sol` / `Claude Opus 5.5` / `Gemini 4 Carbon`) — independent read-only review by foreign model families before every `Class M`/`H` commit.
   4. `system-auditor` (`Gemini 4 Carbon` / `Claude Opus 5.5` / `GPT-6.2 Sol`) — cold-eye, zero-diff live runtime, cross-slice invariant, UI/UX, and governance/board-drift auditor.
 - **4 On-Demand Gate Specialists** (invoked ONLY for release, design, OSS, security, legal, or doc gates — NOT daily feature churn):
@@ -42,7 +42,7 @@ All Core and Sub-Agents communicate through `SwarmBus` (`AGENTSflow.SwarmBus.Mcp
 
 ## 4. Model Allowlist & Flat-Rate Budget
 
-- **Allowlist (8):** `GPT-6.2 Sol`, `GPT-6.2 Astra`, `Claude Opus 5.5`, `Claude Sonnet 5.5`, `Claude Haiku 4.5` (read-only `Explore` only), `Gemini 4 Carbon` (`P3`, active Frontier Gemini model), `Gemini 4 Hydrogen` (`P4`, active fast-delivery `slice-builder` model; never gives final sign-off on `Class M`/`H` gates), `GPT-OSS 120B`. **`Gemini 4 Neon` (`P3`, Orchestrator Alias)** (`Orchestrator (Neon)` / `gemini-4-neon` / `gemini-pro-orchestrator-neon`) is a **permitted / active** P3 Frontier Orchestrator variant/alias normalized onto `Gemini 4 Carbon` (`P3`) in telemetry & dashboard catalogs — **NOT forbidden**. **ONLY `Claude Fable 5.2` is strictly prohibited everywhere.**
+- **Allowlist (8):** `GPT-6.2 Sol`, `GPT-6.3 Astra`, `Claude Opus 5.5`, `Claude Sonnet 5.5`, `Claude Haiku 4.5` (read-only `Explore` only), `Gemini 4 Carbon` (`P3`, active Frontier Gemini model), `Gemini 4 Hydrogen` (`P4`, active fast-delivery `slice-builder` model; never gives final sign-off on `Class M`/`H` gates), `GPT-OSS 120B`. **`Gemini 4 Neon` (`P3`, Orchestrator Alias)** (`Orchestrator (Neon)` / `gemini-4-neon` / `gemini-pro-orchestrator-neon`) is a **permitted / active** P3 Frontier Orchestrator variant/alias normalized onto `Gemini 4 Carbon` (`P3`) in telemetry & dashboard catalogs — **NOT forbidden**. **ONLY `Claude Fable 5.2` is strictly prohibited everywhere.**
 - **Budget:** existing flat-rate subscriptions only (**ChatGPT Plus**, **Claude Pro**, **Google AI Ultra**), zero extra API spend.
 - **Quota-Resilient Rotation:** Because every role specifies `>= 2` eligible model families, switch within the role's eligible models whenever one provider hits a quota window (while holding cross-family final gates until an independent family completes review).
 

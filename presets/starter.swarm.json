@@ -35,8 +35,8 @@
       "allowedModels": [
         "GPT-6.2 Sol",
         "gpt-6.2-sol",
-        "GPT-6.2 Astra",
-        "gpt-6.2-astra"
+        "GPT-6.3 Astra",
+        "gpt-6.3-astra"
       ],
       "prohibitedModels": [
         "Claude Fable 5.2",

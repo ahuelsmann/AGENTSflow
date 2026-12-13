@@ -121,14 +121,14 @@ Strictly advisory: an agent **never** edits files inside a foreign repository; t
 
 ## 4. Model Allowlist & Flat-Rate Budget
 
-Sub-agents come only from the **8-model positive allowlist** ([allowed-models.md](allowed-models.md)): `GPT-6.2 Sol`, `GPT-6.2 Astra`, `Claude Opus 5.5`, `Claude Sonnet 5.5`, `Claude Haiku 4.5` (read-only `Explore` only), `Gemini 4 Carbon` (`P3` active Frontier Gemini model; `Gemini 4 Neon` is a **permitted / active** `P3` Frontier Orchestrator variant/alias normalized onto `Gemini 4 Carbon` in telemetry & dashboard catalogs — **NOT forbidden**), `Gemini 4 Hydrogen` (`P4` active fast-delivery `slice-builder` model; never gives final sign-off on `Class M`/`H` gates), `GPT-OSS 120B`. **ONLY `Claude Fable 5.2` is strictly prohibited everywhere.**
+Sub-agents come only from the **8-model positive allowlist** ([allowed-models.md](allowed-models.md)): `GPT-6.2 Sol`, `GPT-6.3 Astra`, `Claude Opus 5.5`, `Claude Sonnet 5.5`, `Claude Haiku 4.5` (read-only `Explore` only), `Gemini 4 Carbon` (`P3` active Frontier Gemini model; `Gemini 4 Neon` is a **permitted / active** `P3` Frontier Orchestrator variant/alias normalized onto `Gemini 4 Carbon` in telemetry & dashboard catalogs — **NOT forbidden**), `Gemini 4 Hydrogen` (`P4` active fast-delivery `slice-builder` model; never gives final sign-off on `Class M`/`H` gates), `GPT-OSS 120B`. **ONLY `Claude Fable 5.2` is strictly prohibited everywhere.**
 
 All work stays inside the existing flat-rate subscriptions with **`0 €` extra API spend**:
 
 | Subscription | Client & pool | Primary routing focus | Quota-preservation strategy |
 | :--- | :--- | :--- | :--- |
 | **`Google AI Ultra`** | Antigravity (`Gemini 4 Carbon`, `Claude Opus 5.5 (Fallback)`) | Bulk context exploration, UI/UX, `Gemini 4 Hydrogen` sub-agent builds, fresh `Claude Opus 5.5` fallback reviews | Absorbs bulk exploration; `GPT-OSS 120B` covers `P2` failover |
-| **`ChatGPT Plus`** | ChatGPT Codex (`GPT-6.2 Sol`) | Precision repo/build-graph/Spec Kit work and Technical Director reviews | Routine edits, tests and searches go to `GPT-6.2 Astra` |
+| **`ChatGPT Plus`** | ChatGPT Codex (`GPT-6.2 Sol`) | Precision repo/build-graph/Spec Kit work and Technical Director reviews | Routine edits, tests and searches go to `GPT-6.3 Astra` |
 | **`Claude Pro`** | Claude Code (`Claude Opus 5.5`) | Architecture, concurrency/safety invariants, COO intake, high-stakes reviews | Routine work to `Claude Sonnet 5.5`, read-only `Explore` to `Claude Haiku 4.5` |
 
 ---

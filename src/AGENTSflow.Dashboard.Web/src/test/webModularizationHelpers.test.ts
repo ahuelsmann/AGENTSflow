@@ -277,7 +277,8 @@ describe('Extracted web modularization helpers (#71 Slice 10)', () => {
     expect(normalizeSubAgentModel('gemini-4-hydrogen-xhigh')).toEqual({ model: 'Gemini 4 Hydrogen', profile: 'P4' });
     expect(normalizeSubAgentModel('GPT-OSS 120B (Antigravity)')).toEqual({ model: 'GPT-OSS 120B', profile: 'P2' });
     expect(normalizeSubAgentModel('GPT-6.2-sol (Antigravity)')).toEqual({ model: 'GPT-6.2-sol', profile: 'P2' });
-    expect(normalizeSubAgentModel('GPT-6.2-astra (Antigravity)')).toEqual({ model: 'GPT-6.2-astra', profile: 'P2' });
+    expect(normalizeSubAgentModel('GPT-6.3-astra (Antigravity)')).toEqual({ model: 'GPT-6.3-astra', profile: 'P2' });
+    expect(normalizeSubAgentModel('gpt-6.2-astra')).toEqual({ model: 'GPT-6.3-astra', profile: 'P2' });
     expect(normalizeSubAgentModel('Claude Fable 5.2')).toEqual({ model: 'Claude Sonnet 5.5', profile: 'P4' });
     expect(sanitizeKanbanWriterText('Gemini 4 Neon')).toBe('Gemini 4 Carbon');
     expect(sanitizeKanbanWriterText('gemini-4-neon')).toBe('Gemini 4 Carbon');

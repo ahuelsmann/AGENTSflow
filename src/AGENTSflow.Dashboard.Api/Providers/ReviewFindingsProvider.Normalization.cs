@@ -44,7 +44,7 @@ public sealed partial class ReviewFindingsProvider
 
         if (lower.Contains("astra", StringComparison.Ordinal))
         {
-            return "GPT-6.2 Astra";
+            return "GPT-6.3 Astra";
         }
 
         if (SolTokenRegex().IsMatch(candidate))

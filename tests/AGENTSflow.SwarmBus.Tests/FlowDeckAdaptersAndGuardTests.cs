@@ -128,7 +128,7 @@ public sealed class FlowDeckAdaptersAndGuardTests
         foreach (var approved in new[]
                  {
                      "gpt-6.2-sol",
-                     "GPT-6.2 Astra",
+                     "GPT-6.3 Astra",
                      "claude-opus-5-5",
                      "Claude Sonnet 5.5",
                      "claude-haiku-4-5",
@@ -154,6 +154,15 @@ public sealed class FlowDeckAdaptersAndGuardTests
             Assert.Equal("gemini-4-carbon-medium", neonSpec.CanonicalId);
             Assert.Equal("Gemini 4 Carbon", neonSpec.DisplayName);
             Assert.Equal("gemini", neonSpec.Family);
+        }
+
+        // Legacy GPT-6.2 Astra identifiers normalize onto canonical GPT-6.3 Astra
+        foreach (var legacyAstra in new[] { "GPT-6.2 Astra", "gpt-6.2-astra", "GPT-6.2-astra" })
+        {
+            var astraSpec = FlowDeckModelAllowlist.EnsureAllowed(legacyAstra);
+            Assert.Equal("gpt-6.3-astra", astraSpec.CanonicalId);
+            Assert.Equal("GPT-6.3 Astra", astraSpec.DisplayName);
+            Assert.Equal("openai", astraSpec.Family);
         }
 
         // Prohibited (ONLY Claude Fable 5.2) & legacy superseded models must throw ArgumentException
@@ -310,7 +319,7 @@ public sealed class FlowDeckAdaptersAndGuardTests
                     PromptMarkdown: largePrompt,
                     WorkingDirectory: worktreePath,
                     RepositoryRootPath: repoRoot,
-                    Model: "GPT-6.2 Astra",
+                    Model: "GPT-6.3 Astra",
                     RequireIsolatedWorktree: true),
                 (ev, _) =>
                 {
@@ -329,7 +338,7 @@ public sealed class FlowDeckAdaptersAndGuardTests
             using var codexDoc = JsonDocument.Parse(codexInit.PayloadJson);
             Assert.Empty(codexDoc.RootElement.GetProperty("leakedKeys").EnumerateArray());
             var codexArgs = codexDoc.RootElement.GetProperty("args").EnumerateArray().Select(static x => x.GetString()!).ToArray();
-            Assert.Equal(["exec", "--json", "--sandbox", "read-only", "-m", "gpt-6.2-astra", "-"], codexArgs);
+            Assert.Equal(["exec", "--json", "--sandbox", "read-only", "-m", "gpt-6.3-astra", "-"], codexArgs);
         }
         finally
         {

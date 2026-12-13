@@ -163,7 +163,7 @@ describe('AGENTSflow 2-Axis Color System & Accessibility Gates', () => {
     expect(resolveModelVisual('Claude Sonnet 5.5').tone).toBe('orange');
     expect(resolveModelVisual('Claude Haiku 4.5').tone).toBe('gold');
     expect(resolveModelVisual('Gemini 4 Hydrogen').tone).toBe('teal');
-    expect(resolveModelVisual('GPT-6.2-astra').tone).toBe('teal');
+    expect(resolveModelVisual('GPT-6.3-astra').tone).toBe('teal');
 
     // Tool identity families
     expect(resolveToolTone('ChatGPT Codex')).toBe('teal');

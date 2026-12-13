@@ -231,7 +231,7 @@ const CARD_SUBAGENT_LABELS: Record<string, string> = {
   'Claude Sonnet 5.5': 'Sonnet 5.5',
   'Claude Haiku 4.5': 'Haiku 4.5',
   'GPT-6.2-sol': 'GPT-6.2 Sol',
-  'GPT-6.2-astra': 'GPT-6.2 Astra',
+  'GPT-6.3-astra': 'GPT-6.3 Astra',
   'Gemini 4 Carbon': 'Carbon',
   'Gemini 4 Hydrogen': 'Hydrogen',
   'GPT-OSS 120B': 'GPT-OSS 120B'
@@ -243,7 +243,7 @@ export function resolveCardSubAgentChips(monitor: MonitorInfo): SubAgentChipDesc
     case 'codex-monitor':
       basePool = [
         { key: 'GPT-6.2-sol', label: 'GPT-6.2 Sol', profile: 'P2' },
-        { key: 'GPT-6.2-astra', label: 'GPT-6.2 Astra', profile: 'P2' }
+        { key: 'GPT-6.3-astra', label: 'GPT-6.3 Astra', profile: 'P2' }
       ];
       break;
     case 'claude-monitor':

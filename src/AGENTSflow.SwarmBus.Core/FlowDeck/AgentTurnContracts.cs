@@ -86,7 +86,7 @@ public static class FlowDeckModelAllowlist
     private static readonly FlowDeckApprovedModelSpec[] Catalog =
     [
         new("gpt-6.2-sol", "GPT-6.2 Sol", "openai"),
-        new("gpt-6.2-astra", "GPT-6.2 Astra", "openai"),
+        new("gpt-6.3-astra", "GPT-6.3 Astra", "openai"),
         new("claude-opus-5-5", "Opus 5.5", "claude"),
         new("claude-sonnet-5-5", "Sonnet 5.5", "claude"),
         new("claude-haiku-4-5", "Claude Haiku 4.5", "claude", ExploreReadOnlyOnly: true),
@@ -215,6 +215,9 @@ public static class FlowDeckModelAllowlist
         map["gemini-4-neon"] = map["gemini-4-carbon-medium"];
         map["gemini-pro-orchestrator-neon"] = map["gemini-4-carbon-medium"];
         map["Orchestrator (Neon)"] = map["gemini-4-carbon-medium"];
+        // Legacy GPT-6.2 Astra identifiers normalize onto canonical GPT-6.3 Astra for historical telemetry safety.
+        map["GPT-6.2 Astra"] = map["gpt-6.3-astra"];
+        map["gpt-6.2-astra"] = map["gpt-6.3-astra"];
         return map;
     }
 }

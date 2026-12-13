@@ -22,7 +22,8 @@ public sealed class ReviewFindingsProviderTests
     {
         Assert.Equal("GPT-6.2 Sol", ReviewFindingsProvider.SanitizeModelName("gpt-6.2-sol"));
         Assert.Equal("OpenAI Codex", ReviewFindingsProvider.SanitizeModelName("codex-auto-review", "codex"));
-        Assert.Equal("GPT-6.2 Astra", ReviewFindingsProvider.SanitizeModelName("gpt-6.2-astra"));
+        Assert.Equal("GPT-6.3 Astra", ReviewFindingsProvider.SanitizeModelName("gpt-6.3-astra"));
+        Assert.Equal("GPT-6.3 Astra", ReviewFindingsProvider.SanitizeModelName("gpt-6.2-astra"));
         Assert.Equal("GPT-OSS 120B", ReviewFindingsProvider.SanitizeModelName("gpt-oss-120b"));
         Assert.Equal("GPT-OSS 120B", ReviewFindingsProvider.SanitizeModelName("antigravity-gpt-oss-120b"));
         Assert.Equal("Claude Opus 5.5", ReviewFindingsProvider.SanitizeModelName("claude-opus-5-5"));
@@ -112,7 +113,7 @@ public sealed class ReviewFindingsProviderTests
             "\"scalar\"",
             JsonSerializer.Serialize(new { type = 123, payload = new { broken = true } }),
             JsonSerializer.Serialize(new { type = "session_meta", payload = new { cwd = codexWt, model_provider = "openai" } }),
-            JsonSerializer.Serialize(new { type = "turn_context", payload = new { turn_id = "turn-1", model = "gpt-6.2-astra", sandbox_policy = new { type = "read-only" } } }),
+            JsonSerializer.Serialize(new { type = "turn_context", payload = new { turn_id = "turn-1", model = "gpt-6.3-astra", sandbox_policy = new { type = "read-only" } } }),
             JsonSerializer.Serialize(new
             {
                 type = "event_msg",
@@ -237,7 +238,7 @@ public sealed class ReviewFindingsProviderTests
         var issue85 = Assert.Single(snapshot.Issues, i => i.IssueNumber == 85);
         Assert.Equal(3, issue85.TotalCount);
         Assert.Contains("GPT-6.2 Sol", issue85.ModelFamilies);
-        Assert.Contains("GPT-6.2 Astra", issue85.ModelFamilies); // Unfinished turn-2 Sol did not overwrite turn-1 Astra!
+        Assert.Contains("GPT-6.3 Astra", issue85.ModelFamilies); // Unfinished turn-2 Sol did not overwrite turn-1 Astra!
 
         var issue137 = Assert.Single(snapshot.Issues, i => i.IssueNumber == 137);
         Assert.Equal(2, issue137.FixedCount);

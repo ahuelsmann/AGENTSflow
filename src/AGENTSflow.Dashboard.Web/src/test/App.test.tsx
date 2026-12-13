@@ -54,7 +54,7 @@ describe('AGENTSflow — Live Operations, Monitors & Grid Layout', () => {
 
       const codexSubs = within(monitorSectionPreview).getByLabelText('Sub-agents for GPT-6.2 Sol');
       expect(within(codexSubs).getByText('GPT-6.2 Sol:')).toBeInTheDocument();
-      expect(within(codexSubs).getByText('GPT-6.2 Astra:')).toBeInTheDocument();
+      expect(within(codexSubs).getByText('GPT-6.3 Astra:')).toBeInTheDocument();
 
       const claudeSubs = within(monitorSectionPreview).getByLabelText('Sub-agents for Claude Opus 5.5');
       expect(within(claudeSubs).getByText('Opus 5.5:')).toBeInTheDocument();

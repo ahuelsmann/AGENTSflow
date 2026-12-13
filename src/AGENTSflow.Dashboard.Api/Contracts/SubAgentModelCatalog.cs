@@ -16,7 +16,7 @@ public static partial class SubAgentModelCatalog
     public static readonly IReadOnlyList<(string Model, string Profile)> CanonicalModels =
     [
         ("GPT-6.2-sol", "P2"),
-        ("GPT-6.2-astra", "P2"),
+        ("GPT-6.3-astra", "P2"),
         ("Claude Opus 5.5", "P1"),
         ("Gemini 4 Carbon", "P3"),
         ("Gemini 4 Hydrogen", "P4"),
@@ -73,7 +73,7 @@ public static partial class SubAgentModelCatalog
 
         if (TokenAstraRegex().IsMatch(lower))
         {
-            return ("GPT-6.2-astra", "P2");
+            return ("GPT-6.3-astra", "P2");
         }
 
         if (TokenGptOrCodexRegex().IsMatch(lower) ||

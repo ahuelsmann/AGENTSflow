@@ -10,6 +10,9 @@ Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onwar
 ### Added
 - **External Independent AI Advisor Interface (`Miko`, `Refs #89`):** Documented **Miko** (ChatGPT) in `manifest.md`, `agents/roles/README.md`, `agents/antigravity/rules/agentsflow-agent-network.md`, `README.md`, and `AGENTS.md` as an external, strictly read-only advisory interface operating outside the Smart `4+4` internal execution roles via the permanent open issue `AGENTSflow #89 (Miko – Independent AI Advisor)` (with explicit non-authorization, no-secrets/PII, and separate implementation-issue tracking guardrails).
 
+### Changed
+- **Astra Model Upgrade (`GPT-6.2 Astra` -> `GPT-6.3 Astra`):** Upgraded active `P2`/`P4` OpenAI Astra allowlist, role cards, network rules, presets, FlowDeck & dashboard catalogs, and tests from `GPT-6.2 Astra` (`gpt-6.2-astra`) to `GPT-6.3 Astra` (`gpt-6.3-astra`) while preserving legacy `gpt-6.2-astra` / raw `astra` telemetry normalization.
+
 ## [4.10.2] - 2026-12-13
 
 ### Changed
