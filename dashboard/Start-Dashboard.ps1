@@ -54,10 +54,6 @@ if ($Port -lt 1024 -or $Port -gt 65535) {
     throw "Ungültiger Port $Port. Bitte einen Port zwischen 1024 und 65535 wählen."
 }
 
-if ($RegisterAutoStart -and $Lan) {
-    throw 'Cannot combine -Lan with -RegisterAutoStart; Scheduled AutoStart is restricted to local loopback (127.0.0.1).'
-}
-
 $AllowLanFlag = if ($Lan) { 'true' } else { 'false' }
 $ApiCliArguments = "--urls=$BindUrl --Dashboard:BindUrl=$BindUrl --Dashboard:AllowLan=$AllowLanFlag"
 
@@ -177,7 +173,13 @@ function Remove-VerifiedScheduledTask {
 
 function Register-DashboardAutoStartTask {
     $hadNewTask = $null -ne (Find-ScheduledTask -TaskName $AutoStartTaskName)
-    $action = New-ScheduledTaskAction -Execute $ApiExe -Argument "--urls=$ProbeBaseUrl" -WorkingDirectory $ApiDir
+    $taskArgs = if ($Lan) { $ApiCliArguments } else { "--urls=$ProbeBaseUrl" }
+    $taskDescription = if ($Lan) {
+        "Starts the read-only AGENTSflow Agent Network Dashboard (RFC-1918 Home-LAN on $BindUrl) detached at logon."
+    } else {
+        "Starts the read-only local AGENTSflow Agent Network Dashboard (127.0.0.1:$Port) detached at logon."
+    }
+    $action = New-ScheduledTaskAction -Execute $ApiExe -Argument $taskArgs -WorkingDirectory $ApiDir
     $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
     $settings = New-ScheduledTaskSettingsSet `
         -AllowStartIfOnBatteries `
@@ -191,7 +193,7 @@ function Register-DashboardAutoStartTask {
         -Action $action `
         -Trigger $trigger `
         -Settings $settings `
-        -Description 'Starts the read-only local AGENTSflow Agent Network Dashboard (127.0.0.1:5179) detached at logon.' `
+        -Description $taskDescription `
         -Force `
         -ErrorAction Stop | Out-Null
 
@@ -246,7 +248,7 @@ function Migrate-LegacyAutoStartIfPresent {
 if ($RegisterAutoStart) {
     Ensure-DashboardBuilt
     Register-DashboardAutoStartTask
-    Write-Host "Registered Windows Scheduled Task '$AutoStartTaskName' (AtLogOn -> $ProbeBaseUrl)." -ForegroundColor Green
+    Write-Host "Registered Windows Scheduled Task '$AutoStartTaskName' (AtLogOn -> $BindUrl)." -ForegroundColor Green
     exit 0
 }
 
@@ -530,6 +532,17 @@ function Stop-LegacyDashboardProcess {
     }
 }
 
+function Start-ApiDetachedWindowless {
+    $psi = [System.Diagnostics.ProcessStartInfo]::new()
+    $psi.FileName = $ApiExe
+    $psi.Arguments = $ApiCliArguments
+    $psi.WorkingDirectory = $ApiDir
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
+    return [System.Diagnostics.Process]::Start($psi)
+}
+
 if ($Background) {
     if (-not $Lan) {
         Migrate-LegacyAutoStartIfPresent
@@ -593,20 +606,34 @@ if ($Background) {
     }
     else {
         try {
+            $startupInfo = New-CimInstance `
+                -ClassName Win32_ProcessStartup `
+                -Property @{ ShowWindow = [uint16]0; CreateFlags = [uint32]0x08000000 } `
+                -ClientOnly `
+                -ErrorAction SilentlyContinue
+            $cimArgs = @{
+                CommandLine      = "`"$ApiExe`" $ApiCliArguments"
+                CurrentDirectory = $ApiDir
+            }
+            if ($null -ne $startupInfo) {
+                $cimArgs['ProcessStartupInformation'] = $startupInfo
+            }
             $cimResult = Invoke-CimMethod `
                 -ClassName Win32_Process `
                 -MethodName Create `
-                -Arguments @{ CommandLine = "`"$ApiExe`" $ApiCliArguments"; CurrentDirectory = $ApiDir } `
+                -Arguments $cimArgs `
                 -ErrorAction Stop
             if ($cimResult.ReturnValue -eq 0) {
                 $launchedVia = "Win32_Process(PID=$($cimResult.ProcessId))"
             }
             else {
-                Start-Process -FilePath $ApiExe -ArgumentList $ApiCliArguments -WorkingDirectory $ApiDir -WindowStyle Hidden | Out-Null
+                $proc = Start-ApiDetachedWindowless
+                $launchedVia = if ($null -ne $proc) { "ProcessStartInfo(PID=$($proc.Id))" } else { 'ProcessStartInfo' }
             }
         }
         catch {
-            Start-Process -FilePath $ApiExe -ArgumentList $ApiCliArguments -WorkingDirectory $ApiDir -WindowStyle Hidden | Out-Null
+            $proc = Start-ApiDetachedWindowless
+            $launchedVia = if ($null -ne $proc) { "ProcessStartInfo(PID=$($proc.Id))" } else { 'ProcessStartInfo' }
         }
     }
 

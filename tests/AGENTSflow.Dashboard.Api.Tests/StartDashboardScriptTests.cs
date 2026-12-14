@@ -391,10 +391,17 @@ public sealed class StartDashboardScriptTests
                 [pscustomobject]@{ InterfaceAlias = 'WLAN'; IPv4DefaultGateway = @{ NextHop = '192.168.0.1' }; IPv4Address = @([pscustomobject]@{ IPAddress = '192.168.0.73' }) }
               )
             }
+            $registeredTaskArgs = New-Object System.Collections.Generic.List[string]
             function Get-NetFirewallPortFilter { param([string]$Protocol) return @() }
+            function New-ScheduledTaskAction { param([string]$Execute, [string]$Argument, [string]$WorkingDirectory) return @{ Execute = $Execute; Argument = $Argument } }
+            function New-ScheduledTaskTrigger { param([switch]$AtLogOn, [string]$User) return @{ AtLogOn = $true } }
+            function New-ScheduledTaskSettingsSet { param([switch]$AllowStartIfOnBatteries, [switch]$DontStopIfGoingOnBatteries, [switch]$StartWhenAvailable, $ExecutionTimeLimit, [int]$RestartCount, $RestartInterval) return @{} }
+            function Register-ScheduledTask { [CmdletBinding()] param([string]$TaskName, $Action, $Trigger, $Settings, [string]$Description, [switch]$Force) $registeredTaskArgs.Add("TASK:$TaskName::$($Action.Argument)") }
             function Invoke-CimMethod {
               param([string]$ClassName, [string]$MethodName, [hashtable]$Arguments)
-              $launchArgs.Add("CMD:$($Arguments.CommandLine)")
+              $startup = $Arguments['ProcessStartupInformation']
+              $flags = if ($null -ne $startup) { "SHOW=$($startup.ShowWindow),FLAGS=$($startup.CreateFlags)" } else { 'NO_STARTUP_INFO' }
+              $launchArgs.Add("CMD:$($Arguments.CommandLine)|$flags")
               return [pscustomobject]@{ ReturnValue = 0; ProcessId = 4242 }
             }
             function Invoke-WebRequest {
@@ -406,24 +413,19 @@ public sealed class StartDashboardScriptTests
               throw 'not ready'
             }
             & $env:TARGET_SCRIPT -Lan -Background
+            & $env:TARGET_SCRIPT -RegisterAutoStart -Lan
             Write-Output ('PROBES:' + ($probes -join ','))
             Write-Output ('LAUNCH:' + ($launchArgs -join ','))
-            try {
-              & $env:TARGET_SCRIPT -RegisterAutoStart -Lan
-              Write-Output 'UNEXPECTED_AUTOSTART_LAN_SUCCESS'
-            }
-            catch {
-              Write-Output ('CAUGHT_AUTOSTART_LAN:' + $_.Exception.Message)
-            }
+            Write-Output ('AUTOSTART:' + ($registeredTaskArgs -join ','))
             """);
 
         Assert.Equal(0, lanResult.ExitCode);
         Assert.Contains("PROBES:http://127.0.0.1:5179/api/health/live", lanResult.StdOut, StringComparison.Ordinal);
         Assert.Contains("--urls=http://0.0.0.0:5179 --Dashboard:BindUrl=http://0.0.0.0:5179 --Dashboard:AllowLan=true", lanResult.StdOut, StringComparison.Ordinal);
+        Assert.Contains("SHOW=0,FLAGS=134217728", lanResult.StdOut, StringComparison.Ordinal);
         Assert.Contains("Phone URL (same Wi-Fi, read-only): http://192.168.0.73:5179", lanResult.StdOut, StringComparison.Ordinal);
         Assert.Contains("New-NetFirewallRule -DisplayName \"AGENTSflow Dashboard LAN (5179)\" -Direction Inbound -Protocol TCP -LocalPort 5179 -Profile Private -Action Allow", lanResult.StdOut, StringComparison.Ordinal);
-        Assert.DoesNotContain("UNEXPECTED_AUTOSTART_LAN_SUCCESS", lanResult.StdOut, StringComparison.Ordinal);
-        Assert.Contains("CAUGHT_AUTOSTART_LAN:Cannot combine -Lan with -RegisterAutoStart", lanResult.StdOut, StringComparison.Ordinal);
+        Assert.Contains("AUTOSTART:TASK:AGENTSflow-Dashboard-AutoStart::--urls=http://0.0.0.0:5179 --Dashboard:BindUrl=http://0.0.0.0:5179 --Dashboard:AllowLan=true", lanResult.StdOut, StringComparison.Ordinal);
 
         // Incomplete /api/health/live payloads in -Lan mode must fail closed
         foreach (var badPayload in new[]
