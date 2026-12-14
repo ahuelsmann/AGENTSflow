@@ -298,7 +298,7 @@ public sealed partial class AntigravityMonitorProvider
         return "Subagent";
     }
 
-    private static string SanitizeRoleLabel(string raw)
+    internal static string SanitizeRoleLabel(string raw)
     {
         var cleaned = raw.Replace("**", string.Empty, StringComparison.Ordinal)
             .Replace("`", string.Empty, StringComparison.Ordinal)

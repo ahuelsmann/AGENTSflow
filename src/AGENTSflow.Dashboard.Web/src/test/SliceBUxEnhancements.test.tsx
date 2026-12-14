@@ -54,15 +54,17 @@ describe('AGENTSflow v4.4.0 Slice B — UX-1..UX-6 enhancements', () => {
 
     stubDashboardFetch(snap);
     render(<App />);
-    const monitorSection = await screen.findByRole('region', { name: 'Live Monitor Status' });
+    const activitySection = await screen.findByRole('region', { name: 'Live Agent Activity' });
 
-    const busyBadge = within(monitorSection).getByText('Active / Busy').closest('.fui-Badge');
-    const busySummaryBadge = within(monitorSection).getByText('3 Busy / Recent').closest('.fui-Badge');
-    const quotaBadge = within(monitorSection).getByText('Quota Pause').closest('.fui-Badge');
+    const mastersList = within(activitySection).getByRole('list', { name: 'Master Agents' });
+    const busyBadge = within(mastersList).getByText('Active').closest('.fui-Badge');
+    const liveSummaryBadge = within(activitySection).getByText('2 Live Sub-Agents').closest('.fui-Badge');
+    const quotaBadge = within(mastersList).getByText(/Quota Pause/).closest('.fui-Badge');
 
     expect(busyBadge).toHaveClass('fui-Badge');
     expect(busyBadge?.className).not.toEqual(quotaBadge?.className);
-    expect(busySummaryBadge?.className).toBe(busyBadge?.className);
+    expect(liveSummaryBadge).toHaveClass('fui-Badge');
+    expect(liveSummaryBadge?.className).not.toEqual(quotaBadge?.className);
   });
 
   it('UX-4 & UX-6: uses 6-slot 3x2 grid with Move here when > 4 monitors exist, and removes passive GlossaryTooltip tabIndex', async () => {

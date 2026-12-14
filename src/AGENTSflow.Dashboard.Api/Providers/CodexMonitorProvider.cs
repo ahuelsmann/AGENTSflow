@@ -90,6 +90,7 @@ public sealed partial class CodexMonitorProvider
                     .Where(t => t.UpdatedAtSeconds >= subAgentCutoffSeconds)
                     .ToList();
                 var fallbackByModel = CountThreadsByModel(fallbackThreads, "gpt-6.2-sol");
+                var fallbackSubAgents = BuildActiveSubAgents(fallbackThreads, "gpt-6.2-sol", now);
                 if (fallbackThreads.Count == 0)
                 {
                     return Task.FromResult(Ready(now, automationStatus, 0, fallbackByModel));
@@ -118,7 +119,8 @@ public sealed partial class CodexMonitorProvider
                     AutomationStatus: automationStatus,
                     Source: new SourceHealth("ok", now, null),
                     ActiveSubAgentCount: fallbackThreads.Count,
-                    ActiveSubAgentsByModel: fallbackByModel));
+                    ActiveSubAgentsByModel: fallbackByModel,
+                    ActiveSubAgents: fallbackSubAgents));
             }
 
             var selected = standingThreads
@@ -145,6 +147,7 @@ public sealed partial class CodexMonitorProvider
                 .ToList();
             var activeSubAgentCount = activeSubThreads.Count;
             var activeSubAgentsByModel = CountThreadsByModel(activeSubThreads, selected.Model ?? "gpt-6.2-sol");
+            var activeSubAgents = BuildActiveSubAgents(activeSubThreads, selected.Model ?? "gpt-6.2-sol", now);
 
             var notice = standingThreads.Count > 1
                 ? $"{standingThreads.Count} non-archived Codex council threads active (target: 1)."
@@ -169,7 +172,8 @@ public sealed partial class CodexMonitorProvider
                 AutomationStatus: automationStatus,
                 Source: new SourceHealth("ok", now, notice),
                 ActiveSubAgentCount: activeSubAgentCount,
-                ActiveSubAgentsByModel: activeSubAgentsByModel));
+                ActiveSubAgentsByModel: activeSubAgentsByModel,
+                ActiveSubAgents: activeSubAgents));
         }
         catch (SqliteException ex) when (SqliteReadOnlyHelper.IsBusyOrLocked(ex))
         {
@@ -198,6 +202,14 @@ public sealed partial class CodexMonitorProvider
             return false;
         }
 
+        // Issue-scoped threads (e.g. "AGENTSflow #91 Declutter Review") are worker sub-threads,
+        // never standing council monitors.
+        var (_, issueNumber) = AntigravityMonitorProvider.ParseSubagentIssueContext(trimmed, null);
+        if (issueNumber is not null)
+        {
+            return false;
+        }
+
         return string.Equals(trimmed, DisplayName, StringComparison.OrdinalIgnoreCase) ||
                (trimmed.StartsWith(AGENTSflowNamespacePrefix, StringComparison.OrdinalIgnoreCase) || trimmed.StartsWith(LegacyAiSwarmXNamespacePrefix, StringComparison.OrdinalIgnoreCase)) ||
                trimmed.StartsWith(MobaNamespacePrefix, StringComparison.OrdinalIgnoreCase) ||
@@ -215,7 +227,19 @@ public sealed partial class CodexMonitorProvider
             return false;
         }
 
-        return !IsMobaStandingThread(trimmed);
+        return !IsMobaStandingThread(trimmed) && !IsTrackedSwarmWorkerThread(trimmed);
+    }
+
+    private static bool IsTrackedSwarmWorkerThread(string? name)
+    {
+        var trimmed = name?.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            return false;
+        }
+
+        var (workspaceId, _) = AntigravityMonitorProvider.ParseSubagentIssueContext(trimmed, null);
+        return workspaceId is not null;
     }
 
     private static int GetStandingPriorityRank(string? name)
@@ -276,6 +300,44 @@ public sealed partial class CodexMonitorProvider
         }
 
         return counts;
+    }
+
+    private static IReadOnlyList<ActiveSubAgentInfo> BuildActiveSubAgents(
+        IReadOnlyList<CodexThreadRecord> threads,
+        string fallbackModel,
+        DateTimeOffset now)
+    {
+        if (threads.Count == 0)
+        {
+            return [];
+        }
+
+        var nowUnix = now.ToUnixTimeSeconds();
+        var list = new List<ActiveSubAgentInfo>(threads.Count);
+        foreach (var thread in threads)
+        {
+            var (canonicalModel, profile) = SubAgentModelCatalog.Normalize(thread.Model, fallbackModel);
+            var shortId = thread.Id.Length > 8 ? thread.Id[..8] : thread.Id;
+            var (workspaceId, issueNumber) = AntigravityMonitorProvider.ParseSubagentIssueContext(thread.Name, null);
+            var role = string.IsNullOrWhiteSpace(thread.Name)
+                ? "Codex Subagent"
+                : AntigravityMonitorProvider.SanitizeRoleLabel(thread.Name);
+            var ageSeconds = Math.Max(0, nowUnix - thread.UpdatedAtSeconds);
+            var status = ageSeconds <= 120 ? "Active" : "Recent";
+
+            list.Add(new ActiveSubAgentInfo(
+                ConversationId: thread.Id,
+                ShortId: shortId,
+                Model: canonicalModel,
+                Profile: profile,
+                Role: role,
+                Status: status,
+                WorkspaceId: workspaceId,
+                IssueNumber: issueNumber,
+                EvidenceSource: "Codex"));
+        }
+
+        return list;
     }
 
     private static MonitorInfo Ready(

@@ -300,26 +300,20 @@ describe('AGENTSflow — Live Subagent-to-Issue Card Correlation (#78)', () => {
     stubDashboardFetch(snap);
     render(<App />);
 
-    const monitorSection = await screen.findByRole('region', { name: 'Live Monitor Status' });
-    const carbonCard = within(monitorSection).getByLabelText('Sub-agents for Gemini 4 Carbon').closest('div[draggable="true"]') as HTMLElement;
-    expect(within(carbonCard).getByText('Quota Pause')).toBeInTheDocument();
-    expect(within(carbonCard).queryByText('Active / Busy')).not.toBeInTheDocument();
-    expect(within(carbonCard).queryByText('Opus 5.5:')).not.toBeInTheDocument();
+    const activitySection = await screen.findByRole('region', { name: 'Live Agent Activity' });
+    const mastersList = within(activitySection).getByRole('list', { name: 'Master Agents' });
+    const carbonCard = within(mastersList).getByRole('heading', { name: 'Gemini 4 Carbon' }).closest('div[role="listitem"]') as HTMLElement;
+    expect(within(carbonCard).getByText(/Quota Pause/)).toBeInTheDocument();
+    expect(within(carbonCard).queryByText('Active')).not.toBeInTheDocument();
 
-    const fallbackCard = within(monitorSection).getByLabelText('Sub-agents for Claude Opus 5.5 (Fallback)').closest('div[draggable="true"]') as HTMLElement;
-    expect(within(fallbackCard).getByText('Active / Busy')).toBeInTheDocument();
-    expect(within(within(fallbackCard).getByLabelText('Sub-agents for Claude Opus 5.5 (Fallback)')).getByText('Opus 5.5:').parentElement).toHaveTextContent('1');
+    const fallbackCard = within(mastersList).getByRole('heading', { name: 'Claude Opus 5.5 (Fallback)' }).closest('div[role="listitem"]') as HTMLElement;
+    expect(within(fallbackCard).getByText('Active')).toBeInTheDocument();
+    expect(within(fallbackCard).getByText('1 sub-agent')).toBeInTheDocument();
+    expect(within(fallbackCard).getByText('Claude Opus 5.5: 1')).toBeInTheDocument();
 
-    const table = screen.getByRole('img', { name: 'Round table of 2 Agents for Issue #86' });
-    expect(
-      within(table as unknown as HTMLElement).getByRole('button', {
-        name: /P3 Writer · Gemini 4 Carbon · Assigned$/i
-      })
-    ).toHaveAttribute('data-seat-status', 'assigned');
-    expect(
-      within(table as unknown as HTMLElement).getByRole('button', {
-        name: /P1 Slice Implementer · Claude Opus 5\.5 · Active · Live working/i
-      })
-    ).toHaveAttribute('data-live-working', 'true');
+    const issuesSection = screen.getByRole('region', { name: 'Active Issues' });
+    expect(within(issuesSection).getByText('#86')).toBeInTheDocument();
+    expect(within(issuesSection).getByText('Slice Implementer')).toBeInTheDocument();
+    expect(within(issuesSection).getByText('opus-sub')).toBeInTheDocument();
   });
 });

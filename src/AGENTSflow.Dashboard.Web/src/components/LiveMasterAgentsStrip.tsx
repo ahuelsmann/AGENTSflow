@@ -1,0 +1,252 @@
+import { Badge, Text, makeStyles, tokens } from '@fluentui/react-components';
+import {
+  CheckmarkCircle16Regular,
+  Clock16Regular,
+  Prohibited16Regular,
+  Timer16Regular
+} from '@fluentui/react-icons';
+import { formatAbsoluteEn, formatRelativeTimeEn } from '../api/dashboardClient';
+import { getToneStyles } from '../theme/mobaFluentTheme';
+import type { MonitorInfo } from '../types/dashboard';
+import { normalizeSubAgentModel } from './ActiveAgentsStrip';
+import {
+  ProfileBadge,
+  resolveModelVisual,
+  resolveProfileTone,
+  resolveToolTone
+} from './RoleAndModelIcons';
+
+const useStyles = makeStyles({
+  mastersGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+    gap: '8px',
+    '@media (max-width: 1099px)': {
+      gridTemplateColumns: 'repeat(2, minmax(0, 1fr))'
+    },
+    '@media (max-width: 639px)': {
+      gridTemplateColumns: 'minmax(0, 1fr)'
+    }
+  },
+  masterTile: {
+    display: 'flex',
+    flexDirection: 'column',
+    justifyContent: 'space-between',
+    gap: '6px',
+    padding: '8px 10px',
+    borderRadius: tokens.borderRadiusMedium,
+    backgroundColor: tokens.colorNeutralBackground2,
+    border: `1px solid ${tokens.colorNeutralStroke2}`
+  },
+  masterTop: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '6px',
+    flexWrap: 'wrap'
+  },
+  masterIdentity: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
+    minWidth: 0
+  },
+  masterName: {
+    margin: 0,
+    fontSize: tokens.fontSizeBase300,
+    fontWeight: tokens.fontWeightSemibold,
+    color: tokens.colorNeutralForeground1,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap'
+  },
+  masterBottom: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '6px',
+    flexWrap: 'wrap'
+  },
+  masterMetaChips: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '5px',
+    flexWrap: 'wrap'
+  },
+  miniModelChip: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '4px',
+    padding: '1px 6px',
+    borderRadius: tokens.borderRadiusMedium,
+    fontSize: tokens.fontSizeBase100,
+    fontWeight: tokens.fontWeightSemibold,
+    lineHeight: '16px'
+  },
+  dot: {
+    width: '6px',
+    height: '6px',
+    borderRadius: '999px',
+    flexShrink: 0
+  }
+});
+
+function MasterStatePill({
+  state,
+  rateLimitResetLabel
+}: {
+  state: string;
+  rateLimitResetLabel?: string | null;
+}) {
+  if (state === 'busy') {
+    return (
+      <Badge appearance="tint" color="success" shape="rounded" size="small">
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+          <span className="pulse-dot" aria-hidden="true" />
+          Active
+        </span>
+      </Badge>
+    );
+  }
+  if (state === 'idle' || state === 'standby') {
+    return (
+      <Badge
+        appearance="tint"
+        color="subtle"
+        shape="rounded"
+        size="small"
+        icon={<CheckmarkCircle16Regular />}
+      >
+        Standby
+      </Badge>
+    );
+  }
+  if (state === 'rate_limited') {
+    return (
+      <Badge
+        appearance="tint"
+        color="warning"
+        shape="rounded"
+        size="small"
+        icon={<Timer16Regular />}
+        title={rateLimitResetLabel ? `Quota Pause — Reset: ${rateLimitResetLabel}` : 'Quota Pause'}
+      >
+        {rateLimitResetLabel ? `Quota Pause · ${rateLimitResetLabel}` : 'Quota Pause'}
+      </Badge>
+    );
+  }
+  return (
+    <Badge
+      appearance="tint"
+      color="subtle"
+      shape="rounded"
+      size="small"
+      icon={state === 'offline' ? <Prohibited16Regular /> : <Clock16Regular />}
+    >
+      Offline
+    </Badge>
+  );
+}
+
+export function LiveMasterAgentsStrip({
+  masters,
+  nowMs,
+  isDark
+}: {
+  masters: readonly MonitorInfo[];
+  nowMs: number;
+  isDark: boolean;
+}) {
+  const styles = useStyles();
+
+  return (
+    <div className={styles.mastersGrid} role="list" aria-label="Master Agents">
+      {masters.map((monitor) => {
+        const profileTone = resolveProfileTone(monitor.profile);
+        const identityTone = profileTone !== 'neutral' ? profileTone : resolveToolTone(monitor.tool);
+        const identityStyles = getToneStyles(identityTone, isDark);
+        const subCount = monitor.activeSubAgentCount ?? 0;
+        const activeModelCounts = Object.entries(monitor.activeSubAgentsByModel ?? {})
+          .filter(([, count]) => count > 0)
+          .map(([rawModel, count]) => ({
+            ...normalizeSubAgentModel(rawModel, monitor.model ?? 'Gemini 4 Carbon'),
+            count
+          }));
+
+        return (
+          <div
+            key={monitor.id}
+            role="listitem"
+            className={styles.masterTile}
+            style={{ borderTop: `3px solid ${identityStyles.solid}` }}
+          >
+            <div className={styles.masterTop}>
+              <div className={styles.masterIdentity}>
+                <h3 className={styles.masterName} title={monitor.displayName}>
+                  {monitor.displayName}
+                </h3>
+                <ProfileBadge profile={monitor.profile} isDark={isDark} />
+              </div>
+              <MasterStatePill
+                state={monitor.state}
+                rateLimitResetLabel={monitor.rateLimitResetLabel}
+              />
+            </div>
+
+            <div className={styles.masterBottom}>
+              <div className={styles.masterMetaChips}>
+                <Badge
+                  appearance={subCount > 0 ? 'tint' : 'outline'}
+                  color={subCount > 0 ? 'success' : 'subtle'}
+                  shape="rounded"
+                  size="small"
+                  className="tabular"
+                >
+                  {subCount} {subCount === 1 ? 'sub-agent' : 'sub-agents'}
+                </Badge>
+                {activeModelCounts.map((entry) => {
+                  const mv = resolveModelVisual(entry.model);
+                  const chipStyles = getToneStyles(
+                    mv.tone !== 'neutral' ? mv.tone : resolveProfileTone(entry.profile),
+                    isDark
+                  );
+                  return (
+                    <span
+                      key={entry.model}
+                      className={`${styles.miniModelChip} tabular`}
+                      style={{
+                        backgroundColor: chipStyles.bg,
+                        border: `1px solid ${chipStyles.border}`,
+                        color: chipStyles.fg
+                      }}
+                    >
+                      <span
+                        className={styles.dot}
+                        style={{ backgroundColor: chipStyles.solid }}
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {entry.model}: {entry.count}
+                      </span>
+                    </span>
+                  );
+                })}
+              </div>
+
+              {monitor.lastActivityUtc && (
+                <Text
+                  size={100}
+                  className="tabular"
+                  style={{ color: tokens.colorNeutralForeground3 }}
+                  title={`Last Activity: ${formatAbsoluteEn(monitor.lastActivityUtc)}`}
+                >
+                  {formatRelativeTimeEn(monitor.lastActivityUtc, nowMs)}
+                </Text>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

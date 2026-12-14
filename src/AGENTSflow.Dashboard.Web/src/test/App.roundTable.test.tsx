@@ -1,11 +1,12 @@
+import { FluentProvider } from '@fluentui/react-components';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { App } from '../App';
 import { isParticipantActivelyWorking } from '../components/AgentRoundTable';
+import { PipelineCard } from '../components/PipelineCard';
+import { mobaLightTheme } from '../theme/mobaFluentTheme';
 import {
   createSnapshotFixture,
-  resetAppTestEnvironment,
-  stubDashboardFetch
+  resetAppTestEnvironment
 } from './fixtures/appTestFixtures';
 
 describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', () => {
@@ -151,8 +152,16 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
       }
     ];
 
-    stubDashboardFetch(busySnapshot);
-    const { unmount } = render(<App />);
+    const { unmount } = render(
+      <FluentProvider theme={mobaLightTheme}>
+        <PipelineCard
+          pipeline={busySnapshot.pipeline}
+          monitors={busySnapshot.monitors.monitors}
+          nowMs={Date.now()}
+          isDark={false}
+        />
+      </FluentProvider>
+    );
     try {
       const liveSubSeat = await screen.findByRole('button', {
         name: /P4 Slice Builder · Gemini 4 Hydrogen · Active · Live working/i
@@ -192,8 +201,16 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
       ...issue,
       activeSubAgents: []
     }));
-    stubDashboardFetch(standbySnapshot);
-    render(<App />);
+    render(
+      <FluentProvider theme={mobaLightTheme}>
+        <PipelineCard
+          pipeline={standbySnapshot.pipeline}
+          monitors={standbySnapshot.monitors.monitors}
+          nowMs={Date.now()}
+          isDark={false}
+        />
+      </FluentProvider>
+    );
 
     const standbyWriterSeat = await screen.findByRole('button', {
       name: /P2 Writer · GPT-6\.2 Sol · Assigned$/i
@@ -241,8 +258,16 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
         boardDriftReason: null
       }
     ];
-    stubDashboardFetch(snap);
-    render(<App />);
+    render(
+      <FluentProvider theme={mobaLightTheme}>
+        <PipelineCard
+          pipeline={snap.pipeline}
+          monitors={snap.monitors.monitors}
+          nowMs={Date.now()}
+          isDark={false}
+        />
+      </FluentProvider>
+    );
 
     const cooSeat = await screen.findByRole('button', {
       name: /P1 Chief Operating Officer \(COO\) · Claude Opus 5\.5 · Active · Live working/i
@@ -305,8 +330,16 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
       }
     ];
 
-    stubDashboardFetch(snap);
-    render(<App />);
+    render(
+      <FluentProvider theme={mobaLightTheme}>
+        <PipelineCard
+          pipeline={snap.pipeline}
+          monitors={snap.monitors.monitors}
+          nowMs={Date.now()}
+          isDark={false}
+        />
+      </FluentProvider>
+    );
 
     const quorumTable = await screen.findByRole('img', {
       name: 'Round table of 1 Agent for Issue #61'
@@ -380,8 +413,16 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
       }
     ];
 
-    stubDashboardFetch(snap);
-    render(<App />);
+    render(
+      <FluentProvider theme={mobaLightTheme}>
+        <PipelineCard
+          pipeline={snap.pipeline}
+          monitors={snap.monitors.monitors}
+          nowMs={Date.now()}
+          isDark={false}
+        />
+      </FluentProvider>
+    );
 
     const roundTableSvg = (await screen.findByRole('img', {
       name: 'Round table of 3 Agents for Issue #73'
@@ -510,8 +551,16 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
       }
     ];
 
-    stubDashboardFetch(snap);
-    render(<App />);
+    render(
+      <FluentProvider theme={mobaLightTheme}>
+        <PipelineCard
+          pipeline={snap.pipeline}
+          monitors={snap.monitors.monitors}
+          nowMs={Date.now()}
+          isDark={false}
+        />
+      </FluentProvider>
+    );
 
     const table81 = await screen.findByRole('img', { name: 'Round table of 2 Agents for Issue #81' });
     const seat81Writer = within(table81 as unknown as HTMLElement).getByRole('button', {

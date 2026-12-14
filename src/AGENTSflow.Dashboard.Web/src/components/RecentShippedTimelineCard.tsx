@@ -38,12 +38,12 @@ export function extractCommitIssueNumber(subject: string): number | null {
   return Number.isFinite(num) && num > 0 ? num : null;
 }
 
-const DEFAULT_VISIBLE_LIMIT = 8;
+const DEFAULT_VISIBLE_LIMIT = 6;
 
 const useStyles = makeStyles({
   card: {
-    padding: '12px 16px',
-    gap: '10px',
+    padding: '10px 14px',
+    gap: '8px',
     backgroundColor: tokens.colorNeutralBackground1,
     border: `1px solid ${tokens.colorNeutralStroke2}`
   },

@@ -1,8 +1,11 @@
+import { FluentProvider } from '@fluentui/react-components';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '../App';
-import { rankPullRequestsForMain } from '../components/MainLandingTickerCard';
+import { MainLandingTickerCard, rankPullRequestsForMain } from '../components/MainLandingTickerCard';
+import { PipelineCard } from '../components/PipelineCard';
+import { mobaLightTheme } from '../theme/mobaFluentTheme';
 import {
   createSnapshotFixture,
   resetAppTestEnvironment,
@@ -57,11 +60,10 @@ describe('AGENTSflow — Pipeline, Main Landing Queue & CI Workflow Runs', () =>
       render(<App />);
       await screen.findByRole('heading', { name: 'AGENTSflow — Autonomous Dev Engine' });
 
-      const pipelineSection = screen.getByLabelText('Task and CI Pipeline');
-      expect(within(pipelineSection).getByRole('heading', { name: 'Task & CI Pipeline' })).toBeInTheDocument();
-      expect(within(pipelineSection).getByText('In progress & In review: 4')).toBeInTheDocument();
-      expect(within(pipelineSection).getByText('In progress & In review (4)')).toBeInTheDocument();
-      expect(within(pipelineSection).queryByText(/Ready:/)).not.toBeInTheDocument();
+      const issuesSection = screen.getByRole('region', { name: 'Active Issues' });
+      expect(within(issuesSection).getByRole('heading', { name: 'Active Issues' })).toBeInTheDocument();
+      expect(within(issuesSection).getByText('3 In Progress')).toBeInTheDocument();
+      expect(within(issuesSection).getByText('1 In Review')).toBeInTheDocument();
 
       expect(screen.getByRole('link', { name: /Open GitHub Kanban/i })).toHaveAttribute(
         'href',
@@ -78,9 +80,8 @@ describe('AGENTSflow — Pipeline, Main Landing Queue & CI Workflow Runs', () =>
       ).toBeInTheDocument();
       expect(screen.queryByText('No PR yet')).not.toBeInTheDocument();
 
-      expect(screen.getAllByText('Writer: COO (Claude)').length).toBeGreaterThanOrEqual(1);
-      expect(screen.getByRole('img', { name: 'Round table of 0 Agents for Issue #47' })).toBeInTheDocument();
-      expect(screen.getAllByText('Awaiting Agent Assignment').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText('COO (Claude)').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText('Unassigned').length).toBeGreaterThanOrEqual(1);
 
       expect(
         screen.getByText('ci: keep documentation consistent within each pull request')
@@ -109,13 +110,13 @@ describe('AGENTSflow — Pipeline, Main Landing Queue & CI Workflow Runs', () =>
     render(<App />);
     await screen.findByRole('heading', { name: 'AGENTSflow — Autonomous Dev Engine' });
 
-    const pipelineSection = screen.getByLabelText('Task and CI Pipeline');
-    expect(within(pipelineSection).getByRole('heading', { name: 'Task & CI Pipeline' })).toBeInTheDocument();
+    const issuesSection = screen.getByRole('region', { name: 'Active Issues' });
+    expect(within(issuesSection).getByRole('heading', { name: 'Active Issues' })).toBeInTheDocument();
     expect(
-      within(pipelineSection).queryByText(/REDUNDANT_MULTI_AGENT_WRITER_TEXT/)
+      within(issuesSection).queryByText(/REDUNDANT_MULTI_AGENT_WRITER_TEXT/)
     ).not.toBeInTheDocument();
-    expect(within(pipelineSection).getAllByText('Writer: COO (Claude)').length).toBeGreaterThanOrEqual(1);
-    expect(within(pipelineSection).getByText('Gemini 4 Carbon')).toBeInTheDocument();
+    expect(within(issuesSection).getAllByText('COO (Claude)').length).toBeGreaterThanOrEqual(1);
+    expect(within(issuesSection).getByText('Gemini 4 Carbon')).toBeInTheDocument();
   });
 
   it('renders Main Landing Queue in exact arrival order with Just landed on main strip', async () => {
@@ -186,8 +187,15 @@ describe('AGENTSflow — Pipeline, Main Landing Queue & CI Workflow Runs', () =>
       'CI / Review Running'
     ]);
 
-    stubDashboardFetch(customPayload);
-    render(<App />);
+    render(
+      <FluentProvider theme={mobaLightTheme}>
+        <MainLandingTickerCard
+          pipeline={customPayload.pipeline}
+          nowMs={Date.now()}
+          scope={{ id: 'all', label: 'All Projects' }}
+        />
+      </FluentProvider>
+    );
 
     const queueCard = await screen.findByLabelText('Main Landing Queue');
     expect(within(queueCard).getByText('3 Approaching main')).toBeInTheDocument();
@@ -216,12 +224,10 @@ describe('AGENTSflow — Pipeline, Main Landing Queue & CI Workflow Runs', () =>
     render(<App />);
     await screen.findByRole('heading', { name: 'AGENTSflow — Autonomous Dev Engine' });
 
-    const pipelineSection = screen.getByLabelText('Task and CI Pipeline');
-    expect(within(pipelineSection).getByRole('heading', { name: 'Task & CI Pipeline' })).toBeInTheDocument();
-    expect(within(pipelineSection).queryByRole('group', { name: 'Filter pipeline view' })).not.toBeInTheDocument();
-    expect(within(pipelineSection).queryByRole('button', { name: /Open PRs/i })).not.toBeInTheDocument();
-    expect(within(pipelineSection).queryByRole('button', { name: /Open Issues/i })).not.toBeInTheDocument();
-    expect(within(pipelineSection).getByText('Open Issues (4)')).toBeInTheDocument();
+    const issuesSection = screen.getByRole('region', { name: 'Active Issues' });
+    expect(within(issuesSection).getByRole('heading', { name: 'Active Issues' })).toBeInTheDocument();
+    expect(within(issuesSection).queryByRole('button', { name: /Open PRs/i })).not.toBeInTheDocument();
+    expect(within(issuesSection).getByRole('button', { name: /Active \(4\)/i })).toBeInTheDocument();
   });
 
   it('renders live CI workflow runs strip across monitored repositories', async () => {
@@ -253,8 +259,16 @@ describe('AGENTSflow — Pipeline, Main Landing Queue & CI Workflow Runs', () =>
       }
     ];
 
-    stubDashboardFetch(snapshot);
-    render(<App />);
+    render(
+      <FluentProvider theme={mobaLightTheme}>
+        <PipelineCard
+          pipeline={snapshot.pipeline}
+          monitors={snapshot.monitors.monitors}
+          nowMs={Date.now()}
+          isDark={false}
+        />
+      </FluentProvider>
+    );
 
     const strip = await screen.findByRole('region', { name: /Running and Recent CI Pipelines/i });
     expect(strip).toHaveTextContent('1 running');
@@ -295,15 +309,15 @@ describe('AGENTSflow — Pipeline, Main Landing Queue & CI Workflow Runs', () =>
     stubDashboardFetch(snap);
     render(<App />);
 
-    const pipelineSection = await screen.findByLabelText('Task and CI Pipeline');
-    expect(within(pipelineSection).getByText('In progress & In review: 4')).toBeInTheDocument();
-    expect(within(pipelineSection).getByText('In progress & In review (4)')).toBeInTheDocument();
+    const issuesSection = await screen.findByRole('region', { name: 'Active Issues' });
+    expect(within(issuesSection).getByText('3 In Progress')).toBeInTheDocument();
+    expect(within(issuesSection).getByText('1 In Review')).toBeInTheDocument();
+    expect(within(issuesSection).getByRole('button', { name: 'Planned / Backlog (2)' })).toBeInTheDocument();
 
-    expect(within(pipelineSection).queryByText('Ready backlog slice #601')).not.toBeInTheDocument();
-    expect(within(pipelineSection).queryByText(/Ready:/)).not.toBeInTheDocument();
+    expect(within(issuesSection).queryByText('Ready backlog slice #601')).not.toBeInTheDocument();
 
     expect(
-      within(pipelineSection).getByText(
+      within(issuesSection).getByText(
         '· ci(quality): enforce C# whitespace gate (RF-10 slice 3)'
       )
     ).toBeInTheDocument();

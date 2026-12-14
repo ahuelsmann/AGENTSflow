@@ -14,24 +14,21 @@ describe('AGENTSflow — Governance, Hygiene, Architecture & Configuration Docs'
   });
 
   it(
-    'opens Warning Breakdown popover, jumps to Matrix & Rules Diff viewer, displays Git Strategy card and links to instructions',
+    'navigates to Hygiene from calm header pill, opens Rules & Diff viewer, displays Git Strategy card and links to instructions',
     async () => {
       const user = userEvent.setup();
       stubDashboardFetch();
 
       render(<App />);
-      const warnBtn = await screen.findByRole('button', { name: /10 Warnings — show breakdown/i });
-      await user.click(warnBtn);
+      const hygieneBtn = await screen.findByRole('button', { name: /Hygiene: 10 — open Hygiene tab/i });
+      expect(hygieneBtn).toHaveAttribute(
+        'title',
+        expect.stringContaining('1 Rule Drift · 4 Stale Worktrees · 3 Stale Branches · 1 Extra Session · 1 Quota Pause')
+      );
+      await user.click(hygieneBtn);
+      expect(screen.getByRole('tab', { name: /^Hygiene/i })).toHaveAttribute('aria-selected', 'true');
 
-      expect(screen.getByText('Warning Breakdown')).toBeInTheDocument();
-      expect(screen.getByText('1 Rule Drift / Missing')).toBeInTheDocument();
-      expect(screen.getByText('4 Stale Worktrees')).toBeInTheDocument();
-      expect(screen.getByText('3 Stale Branches')).toBeInTheDocument();
-      expect(screen.getByText('1 Extra Session')).toBeInTheDocument();
-      expect(screen.getByText('1 Quota Pause')).toBeInTheDocument();
-
-      const popoverRegion = screen.getByRole('region', { name: 'Warning breakdown' });
-      await user.click(within(popoverRegion).getByRole('button', { name: 'Review Drift' }));
+      await user.click(screen.getByRole('tab', { name: /^Rules/i }));
 
       const matrixHeadings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
       expect(matrixHeadings[0]).toBe('Git & Delivery Strategy');
@@ -40,7 +37,7 @@ describe('AGENTSflow — Governance, Hygiene, Architecture & Configuration Docs'
       expect(
         screen.getByRole('heading', { name: /Rules State · Actual vs\. Target/i })
       ).toBeInTheDocument();
-      expect(screen.getByText('1 Entry')).toBeInTheDocument();
+      expect(screen.getByText('2 Entries')).toBeInTheDocument();
       expect(screen.getByText('Actual: 4c75aab1d12b')).toBeInTheDocument();
       expect(screen.getByText('Target: 5df3fc1eba23')).toBeInTheDocument();
       expect(screen.getByText('orchestrator.md')).toBeInTheDocument();
@@ -199,7 +196,7 @@ describe('AGENTSflow — Governance, Hygiene, Architecture & Configuration Docs'
     expect(within(worktreesCard).getByRole('button', { name: 'Copied!' })).toBeInTheDocument();
   });
 
-  it('switches from Live Operations to dedicated Hygiene tab when clicking View Worktrees in Warning Breakdown popover', async () => {
+  it('switches from Live tab to dedicated Hygiene tab when clicking the calm Hygiene indicator in StatusHeader', async () => {
     const user = userEvent.setup();
     stubDashboardFetch();
 
@@ -207,9 +204,7 @@ describe('AGENTSflow — Governance, Hygiene, Architecture & Configuration Docs'
     await screen.findByRole('heading', { name: 'AGENTSflow — Autonomous Dev Engine' });
     expect(screen.queryByLabelText('Git Worktrees MOBAflow')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /10 Warnings — show breakdown/i }));
-    const popoverRegion = screen.getByRole('region', { name: 'Warning breakdown' });
-    await user.click(within(popoverRegion).getByRole('button', { name: 'View Worktrees' }));
+    await user.click(screen.getByRole('button', { name: /Hygiene: 10 — open Hygiene tab/i }));
 
     const hygieneTab = screen.getByRole('tab', { name: /^Hygiene/i });
     expect(hygieneTab).toHaveAttribute('aria-selected', 'true');
@@ -430,9 +425,13 @@ describe('AGENTSflow — Governance, Hygiene, Architecture & Configuration Docs'
     render(<App />);
     await screen.findByRole('heading', { name: 'AGENTSflow — Autonomous Dev Engine' });
 
-    // B-09: Monitor card with lastActivityUtc === null has no footerRow element at all
-    expect(within(screen.getByTestId('monitor-slot-0')).getByTestId('monitor-footer')).toBeInTheDocument();
-    expect(within(screen.getByTestId('monitor-slot-2')).queryByTestId('monitor-footer')).not.toBeInTheDocument();
+    // B-09: Master card with lastActivityUtc === null omits timestamp element cleanly
+    const mastersList = within(screen.getByRole('region', { name: 'Live Agent Activity' })).getByRole('list', {
+      name: 'Master Agents'
+    });
+    const masterTiles = within(mastersList).getAllByRole('listitem');
+    expect(masterTiles[0]).toHaveTextContent(/ago|just now/);
+    expect(masterTiles[3]).not.toHaveTextContent(/ago|just now/);
 
     // B-05: Hygiene shows 0 / 1 Quota Pause & 0 / 1 On-Demand as ok
     await user.click(screen.getByRole('tab', { name: /^Hygiene/i }));

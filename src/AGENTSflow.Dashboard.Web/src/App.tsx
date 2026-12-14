@@ -7,15 +7,12 @@ import { ArchitectureDiagramsView } from './components/ArchitectureDiagramsView'
 import { ConfigDocsView } from './components/ConfigDocsView';
 import { GovernanceMatrixView } from './components/GovernanceMatrixView';
 import { HygieneAndSyncPanel } from './components/HygieneAndSyncPanel';
-import { MainLandingTickerCard } from './components/MainLandingTickerCard';
+import { LiveActiveIssuesCard } from './components/LiveActiveIssuesCard';
+import { LiveAgentActivitySection } from './components/LiveAgentActivitySection';
 import { MOBILE_VIEWPORT_MEDIA_QUERY, MobileCompanionView } from './components/MobileCompanionView';
-import { MonitorCards } from './components/MonitorCards';
-import { PipelineCard } from './components/PipelineCard';
 import { RecentShippedTimelineCard } from './components/RecentShippedTimelineCard';
 import { StatusHeader, type WarningTarget } from './components/StatusHeader';
-import { SwarmActivityPulseBar } from './components/SwarmActivityPulseBar';
 import { SwarmBusCard } from './components/SwarmBusCard';
-import { VirtualProjectMastersBoard } from './components/VirtualProjectMastersBoard';
 import { preferredScrollBehavior, useDashboardSnapshot } from './hooks/useDashboardSnapshot';
 import { mobaDarkTheme, mobaLightTheme } from './theme/mobaFluentTheme';
 import type { ConfigDocsScope, DashboardTab } from './types/dashboard';
@@ -118,8 +115,6 @@ export function App() {
       // Ignore storage access errors.
     }
   };
-  const shouldFocusCommunicationRef = useRef(false);
-  const communicationSectionRef = useRef<HTMLElement | null>(null);
   const pendingScrollIdRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -139,18 +134,6 @@ export function App() {
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
-
-  useEffect(() => {
-    if (activeTab !== 'communication' || !shouldFocusCommunicationRef.current || !snapshot) return;
-    shouldFocusCommunicationRef.current = false;
-    window.requestAnimationFrame(() => {
-      if (communicationSectionRef.current) {
-        communicationSectionRef.current.focus();
-        return;
-      }
-      document.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
-    });
-  }, [activeTab, snapshot]);
 
   useEffect(() => {
     if (activeTab !== 'hygiene' || !pendingScrollIdRef.current || !snapshot) return;
@@ -281,25 +264,22 @@ export function App() {
 
           {snapshot && activeTab === 'live' && (
             <>
-              <SwarmActivityPulseBar
-                swarmBus={snapshot.swarmBus}
-                workflowRuns={snapshot.pipeline.workflowRuns}
-                workflowRunsSource={snapshot.pipeline.workflowRunsSource}
-                monitors={snapshot.monitors.monitors}
-                liveConnectionState={liveConnectionState}
-                nowMs={nowMs}
-                isDark={isDark}
-                onOpenCommunication={() => {
-                  shouldFocusCommunicationRef.current = true;
-                  setActiveTab('communication');
-                }}
-              />
-              <VirtualProjectMastersBoard
+              <LiveAgentActivitySection
+                monitorsResponse={snapshot.monitors}
+                activeIssues={snapshot.pipeline.activeIssues}
+                worktrees={snapshot.hygiene.worktrees}
                 multiWorkspace={snapshot.multiWorkspace}
+                selectedWorkspace={selectedWorkspace}
+                snapshotWorkspaceId={snapshot.selectedWorkspaceId}
                 nowMs={nowMs}
                 isDark={isDark}
-                selectedWorkspace={selectedWorkspace}
-                onSelectWorkspace={handleWorkspaceChange}
+              />
+              <LiveActiveIssuesCard
+                pipeline={snapshot.pipeline}
+                monitors={snapshot.monitors.monitors}
+                nowMs={nowMs}
+                isDark={isDark}
+                scope={scope}
               />
               <RecentShippedTimelineCard
                 multiWorkspace={snapshot.multiWorkspace}
@@ -307,23 +287,6 @@ export function App() {
                 nowMs={nowMs}
                 isDark={isDark}
                 selectedWorkspace={selectedWorkspace}
-              />
-              <MonitorCards
-                monitors={snapshot.monitors.monitors}
-                monitorsSummary={snapshot.monitors.summary}
-                nowMs={nowMs}
-                isDark={isDark}
-                governance={snapshot.governance}
-                pullRequests={snapshot.pipeline.pullRequests}
-                onOpenMatrix={() => handleOpenMatrixSync(false)}
-              />
-              <MainLandingTickerCard pipeline={snapshot.pipeline} nowMs={nowMs} scope={scope} />
-              <PipelineCard
-                pipeline={snapshot.pipeline}
-                monitors={snapshot.monitors.monitors}
-                nowMs={nowMs}
-                isDark={isDark}
-                scope={scope}
               />
               <div className={styles.liveFooter}>
                 <Link
@@ -346,7 +309,6 @@ export function App() {
               swarmBus={snapshot.swarmBus}
               nowMs={nowMs}
               liveConnectionState={liveConnectionState}
-              sectionRef={communicationSectionRef}
             />
           )}
 

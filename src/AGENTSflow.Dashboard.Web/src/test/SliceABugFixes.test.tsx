@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
@@ -99,8 +99,7 @@ describe('Slice A B-01/B-02 SignalR scope-bound merge', () => {
     );
 
     render(<App />);
-    const initialPipeline = await screen.findByLabelText('Task and CI Pipeline');
-    await within(initialPipeline).findByText('Scope: All Projects');
+    await screen.findByText('Scope: All Projects');
 
     // Switch all -> moneyflow (delayed), then default MOBAflow push arrives before resolution
     const scopeSelect = screen.getByRole('combobox', { name: 'Project scope' });
@@ -119,8 +118,7 @@ describe('Slice A B-01/B-02 SignalR scope-bound merge', () => {
 
     // Switch back all -> moneyflow where moneyflow endpoint fails with 503
     await user.selectOptions(scopeSelect, 'all');
-    const restoredPipeline = await screen.findByLabelText('Task and CI Pipeline');
-    await within(restoredPipeline).findByText('Scope: All Projects');
+    await screen.findByText('Scope: All Projects');
     failMoneyRequests = true;
     await user.selectOptions(scopeSelect, 'moneyflow');
     expect(await screen.findByRole('alert')).toHaveTextContent(/503/);
@@ -214,7 +212,7 @@ describe('Slice A B-01/B-02 SignalR scope-bound merge', () => {
 
     render(<App />);
     expect(
-      await screen.findByRole('button', { name: /3 Warnings — show breakdown/i })
+      await screen.findByRole('button', { name: /Hygiene: 3 — open Hygiene tab/i })
     ).toBeInTheDocument();
 
     // Delayed older SignalR push arrives after newer REST response: must not roll back warnings to 0
@@ -222,9 +220,9 @@ describe('Slice A B-01/B-02 SignalR scope-bound merge', () => {
       capturedHandlers?.onSnapshotUpdated(delayedOlderPush);
     });
     expect(
-      screen.getByRole('button', { name: /3 Warnings — show breakdown/i })
+      screen.getByRole('button', { name: /Hygiene: 3 — open Hygiene tab/i })
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /0 Warnings/i })).not.toBeInTheDocument();
+    expect(screen.queryByText('System Healthy')).not.toBeInTheDocument();
   });
 
   it('does not allow a delayed REST response to roll back newer SignalR warnings', async () => {
@@ -320,7 +318,7 @@ describe('Slice A B-01/B-02 SignalR scope-bound merge', () => {
       capturedHandlers?.onSnapshotUpdated(newerPushWith3Warnings);
     });
     expect(
-      screen.getByRole('button', { name: /3 Warnings — show breakdown/i })
+      screen.getByRole('button', { name: /Hygiene: 3 — open Hygiene tab/i })
     ).toBeInTheDocument();
 
     // Now the older REST response (t1Iso, 0 Warnings) resolves: warnings must NOT roll back
@@ -328,7 +326,7 @@ describe('Slice A B-01/B-02 SignalR scope-bound merge', () => {
       resolveDelayedRest?.({ ok: true, json: async () => makeHealthy(t1Iso) });
     });
     expect(
-      screen.getByRole('button', { name: /3 Warnings — show breakdown/i })
+      screen.getByRole('button', { name: /Hygiene: 3 — open Hygiene tab/i })
     ).toBeInTheDocument();
   });
 

@@ -218,6 +218,7 @@ export function StatusHeader({
               warningBreakdown={warningBreakdown}
               activeScopeTag={activeScopeTag}
               onJumpToWarning={onJumpToWarning}
+              onOpenHygiene={() => onTabChange('hygiene')}
             />
           </div>
 

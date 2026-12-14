@@ -1,9 +1,11 @@
+import { FluentProvider } from '@fluentui/react-components';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as swarmHubClient from '../api/swarmHubClient';
 import { App } from '../App';
-import { buildActivitySparklineBuckets } from '../components/SwarmActivityPulseBar';
+import { SwarmActivityPulseBar, buildActivitySparklineBuckets } from '../components/SwarmActivityPulseBar';
+import { mobaLightTheme } from '../theme/mobaFluentTheme';
 import {
   createSnapshotFixture,
   resetAppTestEnvironment,
@@ -408,8 +410,21 @@ describe('AGENTSflow — SwarmBus Communication, Activity Pulse & SignalR Live P
       ]
     };
 
-    stubDashboardFetch(snap);
-    render(<App />);
+    const onOpenComm = vi.fn();
+    render(
+      <FluentProvider theme={mobaLightTheme}>
+        <SwarmActivityPulseBar
+          swarmBus={snap.swarmBus}
+          workflowRuns={snap.pipeline.workflowRuns}
+          workflowRunsSource={snap.pipeline.workflowRunsSource}
+          monitors={snap.monitors.monitors}
+          liveConnectionState="polling"
+          nowMs={Date.parse(snap.generatedAtUtc)}
+          isDark={false}
+          onOpenCommunication={onOpenComm}
+        />
+      </FluentProvider>
+    );
 
     const pulseRegion = await screen.findByRole('region', { name: 'Live Swarm Activity Pulse' });
     expect(within(pulseRegion).getByText('1/4 working')).toBeInTheDocument();
@@ -432,11 +447,7 @@ describe('AGENTSflow — SwarmBus Communication, Activity Pulse & SignalR Live P
     const openCommBtn = within(pulseRegion).getByRole('button', { name: /Open Communication/i });
     openCommBtn.focus();
     await user.keyboard('{Enter}');
-    const busRegion = await screen.findByRole('region', { name: 'Swarm Bus Cross-Tool MCP Feed' });
-    expect(busRegion).toBeInTheDocument();
-    await vi.waitFor(() => {
-      expect(busRegion).toHaveFocus();
-    });
+    expect(onOpenComm).toHaveBeenCalledTimes(1);
   });
 
   it('surfaces cached and degraded feed health warnings in SwarmActivityPulseBar', async () => {
@@ -447,8 +458,20 @@ describe('AGENTSflow — SwarmBus Communication, Activity Pulse & SignalR Live P
       notice: 'GitHub Actions cached after rate limit.',
       fromCache: true
     };
-    stubDashboardFetch(cachedSnap);
-    const { unmount } = render(<App />);
+    const { unmount } = render(
+      <FluentProvider theme={mobaLightTheme}>
+        <SwarmActivityPulseBar
+          swarmBus={cachedSnap.swarmBus}
+          workflowRuns={cachedSnap.pipeline.workflowRuns}
+          workflowRunsSource={cachedSnap.pipeline.workflowRunsSource}
+          monitors={cachedSnap.monitors.monitors}
+          liveConnectionState="polling"
+          nowMs={Date.parse(cachedSnap.generatedAtUtc)}
+          isDark={false}
+          onOpenCommunication={() => {}}
+        />
+      </FluentProvider>
+    );
     try {
       const pulseRegion = await screen.findByRole('region', { name: 'Live Swarm Activity Pulse' });
       const cachedBadge = within(pulseRegion).getByText('Cached Feed');
@@ -472,8 +495,20 @@ describe('AGENTSflow — SwarmBus Communication, Activity Pulse & SignalR Live P
         fromCache: false
       }
     };
-    stubDashboardFetch(degradedSnap);
-    render(<App />);
+    render(
+      <FluentProvider theme={mobaLightTheme}>
+        <SwarmActivityPulseBar
+          swarmBus={degradedSnap.swarmBus}
+          workflowRuns={degradedSnap.pipeline.workflowRuns}
+          workflowRunsSource={degradedSnap.pipeline.workflowRunsSource}
+          monitors={degradedSnap.monitors.monitors}
+          liveConnectionState="polling"
+          nowMs={Date.parse(degradedSnap.generatedAtUtc)}
+          isDark={false}
+          onOpenCommunication={() => {}}
+        />
+      </FluentProvider>
+    );
 
     const degradedPulse = await screen.findByRole('region', { name: 'Live Swarm Activity Pulse' });
     const degradedBadge = within(degradedPulse).getByText('Feed Degraded');
@@ -493,8 +528,20 @@ describe('AGENTSflow — SwarmBus Communication, Activity Pulse & SignalR Live P
       activeLocks: [],
       source: { status: 'ok', updatedAtUtc: coldFailSnap.generatedAtUtc, fromCache: false }
     };
-    stubDashboardFetch(coldFailSnap);
-    const { unmount } = render(<App />);
+    const { unmount } = render(
+      <FluentProvider theme={mobaLightTheme}>
+        <SwarmActivityPulseBar
+          swarmBus={coldFailSnap.swarmBus}
+          workflowRuns={coldFailSnap.pipeline.workflowRuns}
+          workflowRunsSource={coldFailSnap.pipeline.workflowRunsSource}
+          monitors={coldFailSnap.monitors.monitors}
+          liveConnectionState="polling"
+          nowMs={Date.parse(coldFailSnap.generatedAtUtc)}
+          isDark={false}
+          onOpenCommunication={() => {}}
+        />
+      </FluentProvider>
+    );
     try {
       const pulseRegion = await screen.findByRole('region', { name: 'Live Swarm Activity Pulse' });
       const degradedBadge = within(pulseRegion).getByText('Feed Degraded');
@@ -523,8 +570,20 @@ describe('AGENTSflow — SwarmBus Communication, Activity Pulse & SignalR Live P
       activeLocks: [],
       source: { status: 'ok', updatedAtUtc: emptyHealthySnap.generatedAtUtc, fromCache: false }
     };
-    stubDashboardFetch(emptyHealthySnap);
-    render(<App />);
+    render(
+      <FluentProvider theme={mobaLightTheme}>
+        <SwarmActivityPulseBar
+          swarmBus={emptyHealthySnap.swarmBus}
+          workflowRuns={emptyHealthySnap.pipeline.workflowRuns}
+          workflowRunsSource={emptyHealthySnap.pipeline.workflowRunsSource}
+          monitors={emptyHealthySnap.monitors.monitors}
+          liveConnectionState="polling"
+          nowMs={Date.parse(emptyHealthySnap.generatedAtUtc)}
+          isDark={false}
+          onOpenCommunication={() => {}}
+        />
+      </FluentProvider>
+    );
 
     const healthyPulse = await screen.findByRole('region', { name: 'Live Swarm Activity Pulse' });
     expect(within(healthyPulse).queryByText('Feed Degraded')).not.toBeInTheDocument();

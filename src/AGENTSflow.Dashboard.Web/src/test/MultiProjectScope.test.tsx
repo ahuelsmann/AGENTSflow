@@ -516,8 +516,7 @@ describe('Scope switching and SignalR push preservation (B-01 / B-02)', () => {
     expect(computeOverallStatusFromSnapshot(mergedAfterPush).warningCount).toBe(expectedWarnings);
 
     render(<App />);
-    const pipelineEl = await screen.findByLabelText('Task and CI Pipeline');
-    await within(pipelineEl).findByText('Scope: All Projects');
+    await screen.findByText('Scope: All Projects');
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Project scope' }), 'moneyflow');
     expect(await screen.findByText('Repository: ahuelsmann/MONEYflow')).toBeInTheDocument();
@@ -578,8 +577,7 @@ describe('Scope switching and SignalR push preservation (B-01 / B-02)', () => {
 
     try {
       render(<App />);
-      const pipelineEl = await screen.findByLabelText('Task and CI Pipeline');
-      await within(pipelineEl).findByText('Scope: All Projects');
+      await screen.findByText('Scope: All Projects');
 
       const scopeSelect = screen.getByRole('combobox', { name: 'Project scope' });
       await user.selectOptions(scopeSelect, 'moneyflow');
