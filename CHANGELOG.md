@@ -8,6 +8,7 @@ Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onwar
 ## [Unreleased]
 
 ### Added
+- **5th Project Modular .NET Application Framework Spike (`ADR-0005`, `Refs #88`):** Added [`docs/adr/0005-shared-modular-dotnet-framework-spike.md`](docs/adr/0005-shared-modular-dotnet-framework-spike.md) documenting the GitHub/NuGet/trademark name audit (`Nucleora` recommended cleanest among the 5 candidates), `MOBAflow`-grounded `<Name>.Configuration` design (`ISettingsStore<T>`, `JsonFileSettingsStore<T>`, validation/normalization), and cross-repo evaluation of NuGet CPM drift, `Serilog` opt-in host logging, framework-agnostic testing helpers, and `<Name>.AI.Abstractions` (cross-referenced with `MONEYflow #4`, `Civitas #47`, and `Civitas #64`).
 - **External Independent AI Advisor Interface (`Miko`, `Refs #89`):** Documented **Miko** (ChatGPT) in `manifest.md`, `agents/roles/README.md`, `agents/antigravity/rules/agentsflow-agent-network.md`, `README.md`, and `AGENTS.md` as an external, strictly read-only advisory interface operating outside the Smart `4+4` internal execution roles via the permanent open issue `AGENTSflow #89 (Miko – Independent AI Advisor)` (with explicit non-authorization, no-secrets/PII, and separate implementation-issue tracking guardrails).
 
 ### Changed

@@ -10,5 +10,6 @@ link both to the replacement, and link back from the replacement to leave a trac
 | [ADR-0002: PR-free worktree slices and round breaker](0002-pr-free-worktree-slices-and-round-breaker.md) | Accepted |
 | [ADR-0003: .NET SwarmBus v2.2 as the single source of truth](0003-dotnet-swarmbus-v2-single-source-of-truth.md) | Accepted |
 | [ADR-0004: FlowDeck opt-in loopback mutation gate](0004-flowdeck-opt-in-mutation-gate.md) | Accepted |
+| [ADR-0005: Shared modular .NET application framework (5th project spike)](0005-shared-modular-dotnet-framework-spike.md) | Proposed |
 
 See [AGENTS.md](../../AGENTS.md) for operating instructions and the [manifesto](../../manifest.md) for guiding principles.
