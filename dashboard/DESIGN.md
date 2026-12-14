@@ -14,7 +14,7 @@ Das **AGENTSflow — Autonomous Dev Engine Dashboard** macht das Multi-Model-Age
 ### Vier verbindliche Leitprinzipien
 1. **Zero-Duplication (keine zweite Wahrheitsquelle):** Das Dashboard pflegt keine eigene Datenbank für Regeln, Aufgaben oder Status. Es aggregiert ausschließlich **live** aus den Originalquellen (`AGENTSflow`, `MOBAflow`, lokale Tool-Metadaten, GitHub). Dadurch entstehen keine Konflikte zwischen `AGENTSflow` und `MOBAflow`.
 2. **Strikt Read-Only („Mission Control“, keine Fernsteuerung):** Keine Schreib-, Merge-, Start- oder Prompt-Aktionen im Dashboard. Operative Steuerung, Locks und Auto-Merge verbleiben vollständig beim `Claude Opus 5.5` (`COO`, `P1`) und den übrigen Core Agents.
-3. **Lokal-Only (`127.0.0.1`):** Kestrel bindet ausschließlich an Loopback (`http://127.0.0.1:5179`). Kein LAN-Binding, kein Cloud-Hosting, kein offener Netzwerk-Port.
+3. **Lokal-Only (`127.0.0.1`) als Standard + optionales Read-Only-Heim-WLAN-Opt-in (`-Lan`):** Standardmäßig bindet Kestrel ausschließlich an Loopback (`http://127.0.0.1:5179`). Nur bei explizitem Opt-in (`-Lan` / `AGENTSFLOW_DASHBOARD_ALLOW_LAN=1`) wird strikt lesend für RFC-1918-Heimnetz-Clients (inkl. abgespeckter Smartphone-Ansicht `MobileCompanionView` / Android-PWA-Metadaten, `#90`) gebunden — kein Cloud-Hosting, kein öffentlicher Zugriff, Fail-Closed `403 Forbidden` für nicht-RFC-1918-IPs und alle schreibenden/FlowDeck-Endpunkte.
 4. **Harte Datenquellen-Whitelist (Privacy & Secrets-Schutz):** Credential-Dateien, Tokens und rohe Chat-Inhalte werden niemals eingelesen oder an das Frontend ausgeliefert.
 
 ---
@@ -26,7 +26,7 @@ AGENTSflow/
 ├── AGENTSflow.slnx                         # Eigenständige Solution (entkoppelt von MOBAflow)
 ├── dashboard/
 │   ├── DESIGN.md                           # Dieses Konzept (Slice 1)
-│   └── Start-Dashboard.ps1                 # Lokales Startskript (inkl. -Background & -RegisterAutoStart)
+│   └── Start-Dashboard.ps1                 # Fensterloses Startskript (-Background, -Lan, -RegisterAutoStart)
 ├── src/
 │   ├── AGENTSflow.SwarmBus.Core/           # SwarmBus-Verträge, SQLite-Store & Read-Model (net10.0)
 │   ├── AGENTSflow.SwarmBus.Mcp/            # MCP-stdio- & CLI-Host (net10.0)

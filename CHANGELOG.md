@@ -13,6 +13,9 @@ Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onwar
 ### Changed
 - **Astra Model Upgrade (`GPT-6.2 Astra` -> `GPT-6.3 Astra`):** Upgraded active `P2`/`P4` OpenAI Astra allowlist, role cards, network rules, presets, FlowDeck & dashboard catalogs, and tests from `GPT-6.2 Astra` (`gpt-6.2-astra`) to `GPT-6.3 Astra` (`gpt-6.3-astra`) while preserving legacy `gpt-6.2-astra` / raw `astra` telemetry normalization.
 
+### Fixed
+- **Windowless `-Background` / `-Lan` Dashboard Launch & Optional `-RegisterAutoStart -Lan` (`dashboard/Start-Dashboard.ps1`, `StartDashboardScriptTests.cs`):** Passed `Win32_ProcessStartup` (`ShowWindow = 0`, `CreateFlags = 0x08000000` / `CREATE_NO_WINDOW`) to `Win32_Process.Create` and replaced the `Start-Process -WindowStyle Hidden` fallback with `ProcessStartInfo` (`UseShellExecute = $false`, `CreateNoWindow = $true`) so `-Background` and `-Lan -Background` never pop open a Windows Terminal window on Windows 11; enabled explicit `-RegisterAutoStart -Lan` opt-in for windowless Home-LAN logon autostart while keeping plain `-RegisterAutoStart` strictly loopback-only (`127.0.0.1`).
+
 ## [4.11.0] - 2026-12-13
 
 ### Added

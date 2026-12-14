@@ -74,14 +74,21 @@ pwsh -NoProfile -File C:\Repo\ahuelsmann\AGENTSflow\scripts\Invoke-SwarmWatchdog
 
 ## 3. Detached Dashboard & Auto-Start (`dashboard/Start-Dashboard.ps1`)
 
-Keeps the read-only local Dashboard (`http://127.0.0.1:5179`) alive independently of Antigravity server restarts and starts it automatically on Windows logon as well as on Antigravity session startup (`agents/antigravity/rules/mobaflow-agent-network.md`).
+Keeps the read-only local Dashboard (`http://127.0.0.1:5179`, or optional `-Lan` read-only RFC-1918 Home-Wi-Fi mode on `0.0.0.0:5179` with streamlined Mobile Companion view) alive windowlessly (`CREATE_NO_WINDOW` / `CreateNoWindow`) independently of Antigravity server restarts, and starts it automatically on Windows logon as well as on Antigravity session startup (`agents/antigravity/rules/agentsflow-agent-network.md`).
 
 ```powershell
-# Launch detached if not already running (idempotent, 0 LLM tokens)
+# Launch detached & windowless (loopback-only default, idempotent, 0 LLM tokens)
 pwsh -NoProfile -File C:\Repo\ahuelsmann\AGENTSflow\dashboard\Start-Dashboard.ps1 -Background
 
-# Register per-user Windows logon task (AGENTSflow-Dashboard-AutoStart)
+# Launch detached & windowless for read-only Home-Wi-Fi smartphone access (RFC-1918 allowlist)
+pwsh -NoProfile -File C:\Repo\ahuelsmann\AGENTSflow\dashboard\Start-Dashboard.ps1 -Lan -Background
+
+# Register per-user Windows logon task (AGENTSflow-Dashboard-AutoStart; add -Lan for Home-Wi-Fi read-only autostart)
 pwsh -NoProfile -File C:\Repo\ahuelsmann\AGENTSflow\dashboard\Start-Dashboard.ps1 -RegisterAutoStart
+pwsh -NoProfile -File C:\Repo\ahuelsmann\AGENTSflow\dashboard\Start-Dashboard.ps1 -RegisterAutoStart -Lan
+
+# Optional: one-time Windows Firewall rule (elevated PowerShell) if a Home-Wi-Fi phone cannot reach port 5179
+New-NetFirewallRule -DisplayName "AGENTSflow Dashboard LAN (5179)" -Direction Inbound -Protocol TCP -LocalPort 5179 -Profile Private -Action Allow
 
 # Remove Windows logon task
 pwsh -NoProfile -File C:\Repo\ahuelsmann\AGENTSflow\dashboard\Start-Dashboard.ps1 -UnregisterAutoStart

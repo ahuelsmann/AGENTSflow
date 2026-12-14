@@ -42,7 +42,7 @@ AGENTSflow is not tied to `MOBAflow`. Any team can point it at its own repositor
    .\dashboard\Start-Dashboard.ps1
    ```
 
-   Shell-local `$env:...` values only reach processes started from that shell. To run the dashboard detached with `pwsh -NoProfile -File .\dashboard\Start-Dashboard.ps1 -Background` (or from agents and scheduled tasks), persist the variables as User or Machine environment variables first, for example `[Environment]::SetEnvironmentVariable('SWARM_REPOS_ROOT', 'D:\src', 'User')`, and open a new shell.
+   Shell-local `$env:...` values only reach processes started from that shell. To run the dashboard detached and windowless with `pwsh -NoProfile -File .\dashboard\Start-Dashboard.ps1 -Background` (or from agents and scheduled tasks), persist the variables as User or Machine environment variables first, for example `[Environment]::SetEnvironmentVariable('SWARM_REPOS_ROOT', 'D:\src', 'User')`, and open a new shell. For read-only smartphone access on the same Home Wi-Fi (strict RFC-1918 allowlist + streamlined Mobile Companion view / Android home-screen shortcut, `#90`), add `-Lan` (e.g. `.\dashboard\Start-Dashboard.ps1 -Lan -Background`, or `-RegisterAutoStart -Lan` for logon autostart).
 
 The config contract is defined by [`schemas/swarm.config.schema.json`](schemas/swarm.config.schema.json). Use [`presets/starter.swarm.json`](presets/starter.swarm.json) for a neutral single-project starting point, or inspect [`presets/mobaflow.swarm.json`](presets/mobaflow.swarm.json) (paired with the `examples/mobaflow/` reference assets) for a full multi-project swarm setup. See [CONTRIBUTING.md](CONTRIBUTING.md) to propose changes, [SECURITY.md](SECURITY.md) to report vulnerabilities, and the [OSS pre-publication audit & checklist](docs/oss-publication-audit.md) before changing repository visibility.
 
@@ -64,10 +64,10 @@ For repository work, see the [agent instructions](AGENTS.md) and [architecture d
 - [Versioned agent and rule backups](agents/README.md) for Antigravity and Claude Code
 - [Allowed AI models](docs/allowed-models.md) — binding allowlist of permitted models across Codex, Claude Code, and Antigravity
 - [Hygiene & zero-token automation](docs/hygiene-and-automation.md) — lossless worktree/branch pruning (`Invoke-RepoHygiene.ps1`) and zero-token Kanban/PR watchdog (`Invoke-SwarmWatchdog.ps1`)
-- [Daily audit checklist](docs/daily_audit.md) — 6-point operational check across all active workspaces (`CHANGELOG`, CI/CodeQL, Kanban drift, hygiene, `SwarmBus`, and `<= 8`-commit audit cadence)
+- [Daily audit checklist](docs/daily_audit.md) — 9-point operational check across all active workspaces (`CHANGELOG`, CI/CodeQL, Kanban drift, hygiene, `SwarmBus`, `<= 8`-commit audit cadence, doc drift/links, communication backlog, and workstation Git/VS 2026 hygiene)
 - [AI strategy and orchestration pilots](docs/ai-strategy-and-pilots.md) (`orchestrator` multi-model routing, quota failover and parked cloud pilot)
 - [Visual Studio MCP integration](docs/visual-studio-mcp.md) — connect Visual Studio 18.12+ Agent Mode to `mobai-swarm-bus` via `.mcp.json` and [`examples/visual-studio/.mcp.json`](examples/visual-studio/.mcp.json)
-- [AGENTSflow dashboard design concept](dashboard/DESIGN.md) (read-only local ASP.NET Core + React cockpit in Microsoft Fluent Design 2 — launch detached via `.\dashboard\Start-Dashboard.ps1 -Background` or enable Windows logon autostart via `.\dashboard\Start-Dashboard.ps1 -RegisterAutoStart`)
+- [AGENTSflow dashboard design concept](dashboard/DESIGN.md) (read-only local ASP.NET Core + React cockpit in Microsoft Fluent Design 2 with optional `-Lan` Home-Wi-Fi read-only Mobile Companion view — launch detached & windowless via `.\dashboard\Start-Dashboard.ps1 -Background` or `-Lan -Background`, and enable Windows logon autostart via `-RegisterAutoStart` or `-RegisterAutoStart -Lan`)
 - [Changelog](CHANGELOG.md) — versioned history of `AGENTSflow` and its dashboard
 
 ## Status
