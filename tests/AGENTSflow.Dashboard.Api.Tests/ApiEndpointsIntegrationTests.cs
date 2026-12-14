@@ -848,6 +848,8 @@ public sealed class ApiEndpointsIntegrationTests
                 });
                 builder.ConfigureServices(services =>
                 {
+                    // Isolate /api/health/live zero-I/O assertion from background hosted-service ticks on slower CI runners.
+                    services.RemoveAll<Microsoft.Extensions.Hosting.IHostedService>();
                     services.RemoveAll<IResolvedPathsProvider>();
                     services.AddSingleton<IResolvedPathsProvider>(stallablePaths);
                     services.RemoveAll<ICommandRunner>();
@@ -944,6 +946,8 @@ public sealed class ApiEndpointsIntegrationTests
                 });
                 builder.ConfigureServices(services =>
                 {
+                    // Isolate /api/health/live zero-I/O assertion from background hosted-service ticks on slower CI runners.
+                    services.RemoveAll<Microsoft.Extensions.Hosting.IHostedService>();
                     services.RemoveAll<IResolvedPathsProvider>();
                     services.AddSingleton<IResolvedPathsProvider>(stallablePaths);
                     services.RemoveAll<ICommandRunner>();
