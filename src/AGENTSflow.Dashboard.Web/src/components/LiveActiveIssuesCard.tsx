@@ -18,9 +18,10 @@ import {
   Open16Regular,
   WifiOff20Regular
 } from '@fluentui/react-icons';
-import { formatRelativeTimeEn } from '../api/dashboardClient';
+import { formatAbsoluteEn, formatRelativeTimeEn } from '../api/dashboardClient';
 import type {
   ActiveIssueInfo,
+  KanbanSyncStatusInfo,
   MonitorInfo,
   PipelineResponse,
   PullRequestInfo,
@@ -130,12 +131,14 @@ function resolveIssueWorkspace(issue: ActiveIssueInfo): string {
 export function LiveActiveIssuesCard({
   pipeline,
   monitors,
+  kanbanSync,
   nowMs,
   isDark,
   scope
 }: {
   pipeline: PipelineResponse;
   monitors?: readonly MonitorInfo[];
+  kanbanSync?: KanbanSyncStatusInfo | null;
   nowMs: number;
   isDark: boolean;
   scope?: ProjectScopeInfo;
@@ -226,6 +229,19 @@ export function LiveActiveIssuesCard({
   const projectBoards = (pipeline.projectBoards ?? []).filter(
     (b) => b.available && isSafeHttpUrl(b.url)
   );
+  const wipWarningCount =
+    kanbanSync?.warnings.filter((w) => w.code === 'WIP_LIMIT_EXCEEDED').length ?? 0;
+  const syncHasError = Boolean(kanbanSync && !kanbanSync.ok);
+  const syncTitle = kanbanSync
+    ? [
+        `Last board sync: ${formatAbsoluteEn(kanbanSync.lastSyncAtUtc)}`,
+        `Updated: ${kanbanSync.updatedCount}`,
+        kanbanSync.addedCount > 0 ? `Added: ${kanbanSync.addedCount}` : null,
+        ...kanbanSync.warnings.map((w) => w.message)
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : undefined;
 
   return (
     <section aria-label="Active Issues">
@@ -240,6 +256,23 @@ export function LiveActiveIssuesCard({
             <Badge appearance="outline" color="subtle" shape="rounded" size="small" className="tabular">
               {inReviewCount} In Review
             </Badge>
+            {kanbanSync && (
+              <Text
+                size={200}
+                className="tabular"
+                title={syncTitle}
+                style={{
+                  color: syncHasError
+                    ? tokens.colorPaletteRedForeground1
+                    : wipWarningCount > 0
+                      ? tokens.colorPaletteDarkOrangeForeground1
+                      : tokens.colorNeutralForeground3
+                }}
+              >
+                Board sync: {formatRelativeTimeEn(kanbanSync.lastSyncAtUtc, nowMs)}
+                {syncHasError ? ' · Sync error' : wipWarningCount > 0 ? ` · ${wipWarningCount} WIP` : ''}
+              </Text>
+            )}
           </div>
 
           <div className={pipelineStyles.filterGroup} role="group" aria-label="Filter issues view">

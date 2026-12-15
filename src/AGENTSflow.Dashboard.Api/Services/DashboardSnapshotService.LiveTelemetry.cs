@@ -240,7 +240,8 @@ public sealed partial class DashboardSnapshotService
             SwarmBus: swarmBus,
             MultiWorkspace: multiWorkspace,
             SelectedWorkspaceId: selected ?? "mobaflow",
-            AvailableWorkspaces: availableWorkspaces);
+            AvailableWorkspaces: availableWorkspaces,
+            KanbanSync: ReadKanbanSyncStatus(paths));
 
         if (selected is null)
         {

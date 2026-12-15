@@ -61,6 +61,8 @@ public sealed partial class SwarmLiveBroadcastService
             snapshot.SwarmBus?.ActiveLockCount ?? 0,
             snapshot.SwarmBus?.RecentMessages.FirstOrDefault()?.Id ?? 0,
             snapshot.SwarmBus?.Sessions?.Count ?? 0,
+            snapshot.KanbanSync?.LastSyncAtUtc.UtcTicks ?? 0,
+            snapshot.KanbanSync?.WarningCount ?? 0,
             BuildMultiWorkspaceFingerprint(snapshot.MultiWorkspace));
     }
 

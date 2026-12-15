@@ -47,7 +47,10 @@ public sealed partial class DashboardOptions
                 WorkspaceIdAliases.Normalize(ws.WorkspaceId),
                 ws.DisplayName,
                 ws.RepoPath,
-                ws.GitHubRepository))
+                ws.GitHubRepository,
+                ws.GitHubProjectOwner ?? string.Empty,
+                ws.GitHubProjectNumber,
+                ws.CodeWipLimit))
             .ToList();
 
         return basePaths with { Workspaces = resolvedWorkspaces };
@@ -245,7 +248,10 @@ public sealed record ResolvedWorkspaceInfo(
     string WorkspaceId,
     string DisplayName,
     string RepoPath,
-    string GitHubRepository);
+    string GitHubRepository,
+    string GitHubProjectOwner = "",
+    int GitHubProjectNumber = 0,
+    int CodeWipLimit = 3);
 
 /// <summary>
 /// Resolved effective filesystem paths for the dashboard providers.

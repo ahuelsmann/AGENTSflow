@@ -343,6 +343,36 @@ export interface PipelineResponse {
   reviewedIssues?: IssueReviewFindingsSummary[] | null;
 }
 
+export interface KanbanSyncWarningInfo {
+  workspaceId: string;
+  gitHubRepository: string;
+  code: string;
+  message: string;
+  inProgressCount?: number | null;
+  wipThreshold?: number | null;
+}
+
+export interface KanbanWorkspaceSyncStatusInfo {
+  workspaceId: string;
+  displayName: string;
+  gitHubRepository: string;
+  ok: boolean;
+  updatedCount: number;
+  inProgressCount: number;
+  error?: string | null;
+}
+
+export interface KanbanSyncStatusInfo {
+  lastSyncAtUtc: string;
+  ok: boolean;
+  dryRun: boolean;
+  updatedCount: number;
+  addedCount: number;
+  warningCount: number;
+  warnings: KanbanSyncWarningInfo[];
+  workspaces: KanbanWorkspaceSyncStatusInfo[];
+}
+
 export interface DashboardSnapshot {
   generatedAtUtc: string;
   readOnly: boolean;
@@ -358,6 +388,7 @@ export interface DashboardSnapshot {
   multiWorkspace?: MultiWorkspaceSummary | null;
   selectedWorkspaceId?: string;
   availableWorkspaces?: WorkspaceOptionInfo[] | null;
+  kanbanSync?: KanbanSyncStatusInfo | null;
 }
 
 export type ThemePreference = 'system' | 'light' | 'dark';

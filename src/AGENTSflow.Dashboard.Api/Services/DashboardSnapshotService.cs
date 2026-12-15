@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
 using AGENTSflow.Dashboard.Api.Configuration;
 using AGENTSflow.Dashboard.Api.Contracts;
+using AGENTSflow.Scheduler.Core.Options;
 
 namespace AGENTSflow.Dashboard.Api.Services;
 
@@ -25,6 +26,7 @@ public sealed partial class DashboardSnapshotService
     private readonly Providers.MultiWorkspaceProvider _multiWorkspaceProvider;
     private readonly Providers.ReviewFindingsProvider _reviewFindingsProvider;
     private readonly TimeProvider _timeProvider;
+    private readonly IOptionsMonitor<RoutineSchedulerOptions>? _schedulerOptionsMonitor;
 
     public DashboardSnapshotService(
         IOptionsMonitor<DashboardOptions> optionsMonitor,
@@ -39,7 +41,8 @@ public sealed partial class DashboardSnapshotService
         Providers.MultiWorkspaceProvider? multiWorkspaceProvider = null,
         IResolvedPathsProvider? pathsProvider = null,
         TimeProvider? timeProvider = null,
-        Providers.ReviewFindingsProvider? reviewFindingsProvider = null)
+        Providers.ReviewFindingsProvider? reviewFindingsProvider = null,
+        IOptionsMonitor<RoutineSchedulerOptions>? schedulerOptionsMonitor = null)
     {
         _optionsMonitor = optionsMonitor;
         _pathsProvider = pathsProvider ?? new OptionsMonitorResolvedPathsProvider(optionsMonitor);
@@ -54,65 +57,35 @@ public sealed partial class DashboardSnapshotService
         _multiWorkspaceProvider = multiWorkspaceProvider ?? new Providers.MultiWorkspaceProvider(new Providers.ProcessCommandRunner());
         _timeProvider = timeProvider ?? TimeProvider.System;
         _reviewFindingsProvider = reviewFindingsProvider ?? new Providers.ReviewFindingsProvider(new Providers.ProcessCommandRunner(), _timeProvider);
+        _schedulerOptionsMonitor = schedulerOptionsMonitor;
     }
 
-    public async Task<MonitorsResponse> GetMonitorsAsync(bool forceRefresh, CancellationToken cancellationToken)
-    {
-        var snapshot = await GetSnapshotAsync(forceRefresh, cancellationToken).ConfigureAwait(false);
-        return snapshot.Monitors;
-    }
+    public async Task<MonitorsResponse> GetMonitorsAsync(bool forceRefresh, CancellationToken cancellationToken) =>
+        (await GetSnapshotAsync(forceRefresh, cancellationToken).ConfigureAwait(false)).Monitors;
 
-    public async Task<GovernanceResponse> GetGovernanceAsync(bool forceRefresh, CancellationToken cancellationToken)
-    {
-        var snapshot = await GetSnapshotAsync(forceRefresh, cancellationToken).ConfigureAwait(false);
-        return snapshot.Governance;
-    }
+    public async Task<GovernanceResponse> GetGovernanceAsync(bool forceRefresh, CancellationToken cancellationToken) =>
+        (await GetSnapshotAsync(forceRefresh, cancellationToken).ConfigureAwait(false)).Governance;
 
-    public Task<RuleDiffResponse?> GetRuleDiffAsync(
-        string tool,
-        string kind,
-        string fileName,
-        CancellationToken cancellationToken)
-    {
-        var paths = _pathsProvider.GetResolvedPaths();
-        return _governanceProvider.GetRuleDiffAsync(paths, tool, kind, fileName, cancellationToken);
-    }
+    public Task<RuleDiffResponse?> GetRuleDiffAsync(string tool, string kind, string fileName, CancellationToken cancellationToken) =>
+        _governanceProvider.GetRuleDiffAsync(_pathsProvider.GetResolvedPaths(), tool, kind, fileName, cancellationToken);
 
-    public Task<ConfigDocsCatalogResponse> GetConfigDocsCatalogAsync(
-        string scope,
-        CancellationToken cancellationToken)
-    {
-        var paths = _pathsProvider.GetResolvedPaths();
-        return _configDocsProvider.GetCatalogAsync(paths, scope, cancellationToken);
-    }
+    public Task<ConfigDocsCatalogResponse> GetConfigDocsCatalogAsync(string scope, CancellationToken cancellationToken) =>
+        _configDocsProvider.GetCatalogAsync(_pathsProvider.GetResolvedPaths(), scope, cancellationToken);
 
-    public Task<ConfigDocContentResponse?> GetConfigDocContentAsync(
-        string scope,
-        string path,
-        CancellationToken cancellationToken)
-    {
-        var paths = _pathsProvider.GetResolvedPaths();
-        return _configDocsProvider.GetDocumentContentAsync(paths, scope, path, cancellationToken);
-    }
+    public Task<ConfigDocContentResponse?> GetConfigDocContentAsync(string scope, string path, CancellationToken cancellationToken) =>
+        _configDocsProvider.GetDocumentContentAsync(_pathsProvider.GetResolvedPaths(), scope, path, cancellationToken);
 
     public async Task<PipelineResponse> GetPipelineAsync(bool forceRefresh, CancellationToken cancellationToken)
     {
-        var options = _optionsMonitor.CurrentValue;
-        var (pipeline, _, _) = await GetPipelineCachedAsync(options, forceRefresh, cancellationToken).ConfigureAwait(false);
+        var (pipeline, _, _) = await GetPipelineCachedAsync(_optionsMonitor.CurrentValue, forceRefresh, cancellationToken).ConfigureAwait(false);
         return pipeline;
     }
 
-    public async Task<HygieneResponse> GetHygieneAsync(bool forceRefresh, CancellationToken cancellationToken)
-    {
-        var snapshot = await GetSnapshotAsync(forceRefresh, cancellationToken).ConfigureAwait(false);
-        return snapshot.Hygiene;
-    }
+    public async Task<HygieneResponse> GetHygieneAsync(bool forceRefresh, CancellationToken cancellationToken) =>
+        (await GetSnapshotAsync(forceRefresh, cancellationToken).ConfigureAwait(false)).Hygiene;
 
-    public async Task<DashboardSnapshot> GetSnapshotAsync(bool forceRefresh, CancellationToken cancellationToken)
-    {
-        var (snapshot, _, _, _, _) = await GetSnapshotWithDefaultGenerationAsync(forceRefresh, cancellationToken).ConfigureAwait(false);
-        return snapshot;
-    }
+    public async Task<DashboardSnapshot> GetSnapshotAsync(bool forceRefresh, CancellationToken cancellationToken) =>
+        (await GetSnapshotWithDefaultGenerationAsync(forceRefresh, cancellationToken).ConfigureAwait(false)).Snapshot;
 
     private async Task<(DashboardSnapshot Snapshot, DateTimeOffset PipelineExpiresAtUtc, long DefaultPipelineGeneration, string PipelineCacheKey, Providers.ReviewFindingsSnapshot ReviewFindings)> GetSnapshotWithDefaultGenerationAsync(
         bool forceRefresh,
@@ -267,7 +240,8 @@ public sealed partial class DashboardSnapshotService
                 Hygiene: hygiene,
                 ChangelogVersion: changelogVersion,
                 SwarmBus: swarmBus,
-                MultiWorkspace: multiWorkspace);
+                MultiWorkspace: multiWorkspace,
+                KanbanSync: ReadKanbanSyncStatus(paths));
 
             var (currentOptions, currentPaths) = CaptureOptionsAndPaths();
             var currentStamp = ResolvedPathsOptionsStamp.Capture(currentOptions);

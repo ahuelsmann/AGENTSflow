@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using AGENTSflow.Scheduler.Core.Contracts;
+using AGENTSflow.Scheduler.Core.KanbanSync;
 using AGENTSflow.SwarmBus.Core.Contracts;
 
 namespace AGENTSflow.Scheduler.Core.Formatting;
@@ -148,6 +149,47 @@ public static class SchedulerReportFormatter
                         CultureInfo.InvariantCulture,
                         $"    - [{l.WorkspaceId}] {l.Agent}: {l.PathPattern} (expires {l.ExpiresAtUtc:yyyy-MM-ddTHH:mm:ssZ})"));
                 }
+            }
+        }
+
+        return sb.ToString().TrimEnd();
+    }
+
+    public static string FormatKanbanSyncTable(KanbanSyncRunReport report)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+
+        var sb = new StringBuilder();
+        sb.AppendLine(string.Create(
+            CultureInfo.InvariantCulture,
+            $"AGENTSflow Kanban Sync ({report.ExecutedAtUtc:yyyy-MM-ddTHH:mm:ssZ}) | Ok: {report.Ok} | DryRun: {report.DryRun} | Updated: {report.TotalUpdatedCount} | Added: {report.TotalAddedCount} | Warnings: {report.WarningCount}"));
+        sb.AppendLine(new string('-', 96));
+
+        foreach (var ws in report.Workspaces)
+        {
+            var status = ws.Ok ? "OK" : "ERR";
+            sb.AppendLine(string.Create(
+                CultureInfo.InvariantCulture,
+                $"  [{status}] {ws.DisplayName} (#{ws.GitHubProjectNumber}, {ws.GitHubRepository}): evaluated={ws.EvaluatedIssues}, updated={ws.UpdatedCount}, added={ws.AddedToBoardCount}, inProgress={ws.InProgressCount}, protected={ws.SkippedMaintainerOverrideCount}"));
+            foreach (var ch in ws.AppliedChanges)
+            {
+                sb.AppendLine(string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"    - #{ch.IssueNumber}: {ch.PreviousStatus ?? "(none)"} -> {ch.TargetStatus ?? "(unchanged)"} ({ch.Reason})"));
+            }
+
+            if (!string.IsNullOrWhiteSpace(ws.Error))
+            {
+                sb.AppendLine($"    ! Error: {ws.Error}");
+            }
+        }
+
+        if (report.Warnings.Count > 0)
+        {
+            sb.AppendLine("Warnings:");
+            foreach (var w in report.Warnings)
+            {
+                sb.AppendLine($"  - [{w.WorkspaceId}] {w.Code}: {w.Message}");
             }
         }
 

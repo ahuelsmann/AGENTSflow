@@ -3,6 +3,7 @@ using AGENTSflow.Dashboard.Api.Providers;
 using AGENTSflow.Scheduler.Core.Abstractions;
 using AGENTSflow.Scheduler.Core.Contracts;
 using AGENTSflow.Scheduler.Core.Engine;
+using AGENTSflow.Scheduler.Core.KanbanSync;
 using AGENTSflow.Scheduler.Core.Options;
 using AGENTSflow.Scheduler.Core.Runners;
 using Microsoft.Extensions.Options;
@@ -10,12 +11,13 @@ using Microsoft.Extensions.Options;
 namespace AGENTSflow.Dashboard.Api.Services;
 
 /// <summary>
-/// Built-in non-blocking background host running routine daily audits and SwarmBus retention maintenance
-/// via <see cref="RoutineSchedulerEngine"/>.
+/// Built-in non-blocking background host running routine daily audits, SwarmBus retention maintenance,
+/// and event-driven + 15-minute GitHub Kanban synchronization via <see cref="RoutineSchedulerEngine"/>.
 /// </summary>
 public sealed class RoutineSchedulerHostedService : BackgroundService
 {
     private static readonly TimeSpan TickInterval = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan EventDebounceDelay = TimeSpan.FromSeconds(2);
 
     private readonly IOptionsMonitor<RoutineSchedulerOptions> _optionsMonitor;
     private readonly IResolvedPathsProvider _pathsProvider;
@@ -23,9 +25,12 @@ public sealed class RoutineSchedulerHostedService : BackgroundService
     private readonly IHostEnvironment? _hostEnvironment;
     private readonly TimeProvider _timeProvider;
     private readonly RoutineSchedulerEngine _engine;
+    private readonly KanbanSyncEventTrigger? _kanbanSyncTrigger;
 
     private DateTimeOffset? _lastAuditAtUtc;
     private DateTimeOffset? _lastMaintenanceAtUtc;
+    private DateTimeOffset? _lastKanbanSyncAtUtc;
+    private string? _lastKanbanSignalFingerprint;
 
     public RoutineSchedulerHostedService(
         IOptionsMonitor<RoutineSchedulerOptions> optionsMonitor,
@@ -34,7 +39,9 @@ public sealed class RoutineSchedulerHostedService : BackgroundService
         ILogger<RoutineSchedulerHostedService> logger,
         IHostEnvironment? hostEnvironment = null,
         TimeProvider? timeProvider = null,
-        RoutineSchedulerEngine? engine = null)
+        RoutineSchedulerEngine? engine = null,
+        KanbanSyncEventTrigger? kanbanSyncTrigger = null,
+        IGitHubKanbanClient? kanbanClient = null)
     {
         ArgumentNullException.ThrowIfNull(optionsMonitor);
         ArgumentNullException.ThrowIfNull(pathsProvider);
@@ -46,12 +53,18 @@ public sealed class RoutineSchedulerHostedService : BackgroundService
         _logger = logger;
         _hostEnvironment = hostEnvironment;
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _kanbanSyncTrigger = kanbanSyncTrigger;
+        var processAdapter = new CommandRunnerProcessAdapter(commandRunner);
         _engine = engine ?? new RoutineSchedulerEngine(
             dailyAuditRunner: new DailyAuditRunner(
-                processRunner: new CommandRunnerProcessAdapter(commandRunner),
+                processRunner: processAdapter,
                 timeProvider: _timeProvider),
             maintenanceRunner: new SwarmBusMaintenanceRunner(_timeProvider),
-            timeProvider: _timeProvider);
+            timeProvider: _timeProvider,
+            kanbanSyncRunner: new KanbanAutoSyncRunner(
+                kanbanClient: kanbanClient,
+                processRunner: processAdapter,
+                timeProvider: _timeProvider));
     }
 
     internal bool IsDisabledByEnvironment =>
@@ -71,19 +84,47 @@ public sealed class RoutineSchedulerHostedService : BackgroundService
         var now = _timeProvider.GetUtcNow();
         if (initialOptions.Enabled && initialOptions.RunOnStartup)
         {
-            await RunDueTasksSafeAsync(runAudit: true, runMaintenance: true, stoppingToken).ConfigureAwait(false);
+            await RunDueTasksSafeAsync(
+                runAudit: true,
+                runMaintenance: true,
+                runKanbanSync: initialOptions.KanbanSyncEnabled,
+                stoppingToken).ConfigureAwait(false);
         }
         else
         {
             _lastAuditAtUtc = now;
             _lastMaintenanceAtUtc = now;
+            if (initialOptions.Enabled && initialOptions.KanbanSyncEnabled)
+            {
+                await RunDueTasksSafeAsync(runAudit: false, runMaintenance: false, runKanbanSync: true, stoppingToken)
+                    .ConfigureAwait(false);
+            }
+            else
+            {
+                _lastKanbanSyncAtUtc = now;
+            }
         }
 
-        using var timer = new PeriodicTimer(TickInterval, _timeProvider);
-        while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
+        while (!stoppingToken.IsCancellationRequested)
         {
+            var signaled = _kanbanSyncTrigger is not null
+                ? await _kanbanSyncTrigger.WaitForSignalAsync(TickInterval, stoppingToken).ConfigureAwait(false)
+                : await WaitTimerFallbackAsync(stoppingToken).ConfigureAwait(false);
+
+            if (signaled)
+            {
+                await Task.Delay(EventDebounceDelay, stoppingToken).ConfigureAwait(false);
+                await ExecuteEventDrivenKanbanSyncIfChangedAsync(stoppingToken).ConfigureAwait(false);
+            }
+
             await ExecuteTickAsync(stoppingToken).ConfigureAwait(false);
         }
+    }
+
+    private static async Task<bool> WaitTimerFallbackAsync(CancellationToken stoppingToken)
+    {
+        await Task.Delay(TickInterval, stoppingToken).ConfigureAwait(false);
+        return false;
     }
 
     internal async Task<RoutineCycleReport?> ExecuteTickAsync(CancellationToken cancellationToken)
@@ -102,21 +143,72 @@ public sealed class RoutineSchedulerHostedService : BackgroundService
         var now = _timeProvider.GetUtcNow();
         var auditInterval = TimeSpan.FromMinutes(Math.Max(1, options.DailyAuditIntervalMinutes));
         var maintenanceInterval = TimeSpan.FromMinutes(Math.Max(1, options.MaintenanceIntervalMinutes));
+        var kanbanInterval = TimeSpan.FromMinutes(Math.Max(1, options.KanbanSyncIntervalMinutes));
 
         var auditDue = _lastAuditAtUtc is null || now - _lastAuditAtUtc.Value >= auditInterval;
         var maintenanceDue = _lastMaintenanceAtUtc is null || now - _lastMaintenanceAtUtc.Value >= maintenanceInterval;
+        var kanbanDue = options.KanbanSyncEnabled &&
+                        (_lastKanbanSyncAtUtc is null || now - _lastKanbanSyncAtUtc.Value >= kanbanInterval);
 
-        if (!auditDue && !maintenanceDue)
+        if (!auditDue && !maintenanceDue && !kanbanDue)
         {
             return null;
         }
 
-        return await RunDueTasksSafeAsync(auditDue, maintenanceDue, cancellationToken).ConfigureAwait(false);
+        return await RunDueTasksSafeAsync(auditDue, maintenanceDue, kanbanDue, cancellationToken).ConfigureAwait(false);
+    }
+
+    internal async Task<RoutineCycleReport?> ExecuteEventDrivenKanbanSyncIfChangedAsync(CancellationToken cancellationToken)
+    {
+        if (IsDisabledByEnvironment)
+        {
+            return null;
+        }
+
+        try
+        {
+            var options = _optionsMonitor.CurrentValue;
+            if (!options.Enabled || !options.KanbanSyncEnabled)
+            {
+                return null;
+            }
+
+            var effectiveOptions = BuildEffectiveOptions(options);
+            var workspaceIds = effectiveOptions.KanbanWorkspaces.Select(static w => w.WorkspaceId).ToArray();
+            var currentFingerprint = SwarmBusKanbanSignalReader.ComputeSyncSignalFingerprint(
+                effectiveOptions.SwarmBusDbPath,
+                _timeProvider.GetUtcNow(),
+                workspaceIds);
+
+            if (string.Equals(currentFingerprint, _lastKanbanSignalFingerprint, StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            return await RunDueTasksSafeAsync(runAudit: false, runMaintenance: false, runKanbanSync: true, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Event-driven Kanban sync check failed; host remains healthy.");
+            return null;
+        }
     }
 
     internal Task<RoutineCycleReport> RunNowAsync(
         bool runAudit,
         bool runMaintenance,
+        CancellationToken cancellationToken) =>
+        RunNowAsync(runAudit, runMaintenance, runKanbanSync: false, cancellationToken);
+
+    internal async Task<RoutineCycleReport> RunNowAsync(
+        bool runAudit,
+        bool runMaintenance,
+        bool runKanbanSync,
         CancellationToken cancellationToken)
     {
         var effectiveOptions = BuildEffectiveOptions(_optionsMonitor.CurrentValue);
@@ -131,17 +223,57 @@ public sealed class RoutineSchedulerHostedService : BackgroundService
             _lastMaintenanceAtUtc = now;
         }
 
-        return _engine.RunCycleAsync(effectiveOptions, runAudit, runMaintenance, cancellationToken);
+        var workspaceIds = effectiveOptions.KanbanWorkspaces.Select(static w => w.WorkspaceId).ToArray();
+        var preSyncFingerprint = runKanbanSync
+            ? SwarmBusKanbanSignalReader.ComputeSyncSignalFingerprint(effectiveOptions.SwarmBusDbPath, now, workspaceIds)
+            : null;
+
+        try
+        {
+            var report = await _engine
+                .RunCycleAsync(effectiveOptions, runAudit, runMaintenance, cancellationToken, runKanbanSync)
+                .ConfigureAwait(false);
+
+            if (runKanbanSync && report.KanbanSyncReport is { } syncReport)
+            {
+                foreach (var ws in syncReport.Workspaces)
+                {
+                    foreach (var change in ws.AppliedChanges)
+                    {
+                        _logger.LogInformation(
+                            "KanbanSync [{WorkspaceId}] #{IssueNumber}: {PrevStatus} -> {TargetStatus} ({Reason})",
+                            change.WorkspaceId,
+                            change.IssueNumber,
+                            change.PreviousStatus ?? "(none)",
+                            change.TargetStatus ?? "(unchanged)",
+                            change.Reason);
+                    }
+                }
+            }
+
+            return report;
+        }
+        finally
+        {
+            if (runKanbanSync)
+            {
+                // Always record attempt time and pre-sync fingerprint even if a DB/network exception occurs so
+                // persisted error summaries or overdue ticks cannot cause continuous WAL retry loops.
+                _lastKanbanSyncAtUtc = _timeProvider.GetUtcNow();
+                _lastKanbanSignalFingerprint = preSyncFingerprint;
+            }
+        }
     }
 
     private async Task<RoutineCycleReport?> RunDueTasksSafeAsync(
         bool runAudit,
         bool runMaintenance,
+        bool runKanbanSync,
         CancellationToken cancellationToken)
     {
         try
         {
-            var report = await RunNowAsync(runAudit, runMaintenance, cancellationToken).ConfigureAwait(false);
+            var report = await RunNowAsync(runAudit, runMaintenance, runKanbanSync, cancellationToken).ConfigureAwait(false);
             if (report.NonFatalErrors.Count > 0)
             {
                 _logger.LogWarning(
@@ -152,9 +284,10 @@ public sealed class RoutineSchedulerHostedService : BackgroundService
             else
             {
                 _logger.LogDebug(
-                    "Routine scheduler cycle finished (audit={AuditStatus}, prunedMessages={PrunedMessages}, dryRun={DryRun}).",
+                    "Routine scheduler cycle finished (audit={AuditStatus}, prunedMessages={PrunedMessages}, kanbanUpdated={KanbanUpdated}, dryRun={DryRun}).",
                     report.AuditReport?.OverallStatus ?? "skipped",
                     report.MaintenanceReport?.PrunedMessages ?? 0,
+                    report.KanbanSyncReport?.TotalUpdatedCount ?? 0,
                     report.DryRun);
             }
 
@@ -164,7 +297,7 @@ public sealed class RoutineSchedulerHostedService : BackgroundService
         {
             throw;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogWarning(ex, "Routine scheduler cycle failed; host remains healthy.");
             return null;
@@ -182,9 +315,16 @@ public sealed class RoutineSchedulerHostedService : BackgroundService
             ? resolved.SwarmBusDbPath
             : configured.SwarmBusDbPath;
 
+        var kanbanWorkspaces = configured.KanbanWorkspaces is { Length: > 0 }
+            ? configured.KanbanWorkspaces
+            : ResolveKanbanWorkspaces(resolved);
+
         return new RoutineSchedulerOptions
         {
             Enabled = configured.Enabled,
+            KanbanSyncEnabled = configured.KanbanSyncEnabled,
+            KanbanSyncIntervalMinutes = configured.KanbanSyncIntervalMinutes,
+            KanbanWorkspaces = kanbanWorkspaces,
             DailyAuditIntervalMinutes = configured.DailyAuditIntervalMinutes,
             MaintenanceIntervalMinutes = configured.MaintenanceIntervalMinutes,
             RunOnStartup = configured.RunOnStartup,
@@ -193,6 +333,13 @@ public sealed class RoutineSchedulerHostedService : BackgroundService
             SwarmBusDbPath = dbPath,
             RecordSummaryToSwarmBus = configured.RecordSummaryToSwarmBus,
         };
+    }
+
+    private static KanbanWorkspaceConfig[] ResolveKanbanWorkspaces(ResolvedDashboardPaths resolved)
+    {
+        // Only sync workspaces from an explicit swarm.config.json (or AGENTSFLOW_SWARM_CONFIG),
+        // never from bundled fallback display presets.
+        return KanbanWorkspaceDiscovery.DiscoverWorkspaces(resolved.AgentsFlowRepoPath).ToArray();
     }
 
     private static string[] ResolveWorkspacePaths(ResolvedDashboardPaths resolved)

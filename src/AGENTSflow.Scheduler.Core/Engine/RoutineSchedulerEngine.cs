@@ -1,5 +1,6 @@
 using AGENTSflow.Scheduler.Core.Contracts;
 using AGENTSflow.Scheduler.Core.Formatting;
+using AGENTSflow.Scheduler.Core.KanbanSync;
 using AGENTSflow.Scheduler.Core.Options;
 using AGENTSflow.Scheduler.Core.Runners;
 using AGENTSflow.SwarmBus.Core.Store;
@@ -8,16 +9,18 @@ using Microsoft.Data.Sqlite;
 namespace AGENTSflow.Scheduler.Core.Engine;
 
 /// <summary>
-/// Shared dual-host orchestrator coordinating <c>daily-audit</c> and <c>swarmbus-maintenance</c>
-/// with dry-run protection, non-fatal check isolation, and optional SwarmBus summary recording.
+/// Shared dual-host orchestrator coordinating <c>daily-audit</c>, <c>swarmbus-maintenance</c>,
+/// and <c>kanban-sync</c> with dry-run protection, non-fatal check isolation, and optional SwarmBus summary recording.
 /// </summary>
 public sealed class RoutineSchedulerEngine
 {
     internal const string MetaKeyLastDailyAudit = "routine_last_daily_audit";
     internal const string MetaKeyLastMaintenance = "routine_last_maintenance";
+    internal const string MetaKeyLastKanbanSync = KanbanSyncConstants.MetaKeyLastKanbanSync;
 
     private readonly DailyAuditRunner _dailyAuditRunner;
     private readonly SwarmBusMaintenanceRunner _maintenanceRunner;
+    private readonly KanbanAutoSyncRunner _kanbanSyncRunner;
     private readonly TimeProvider _timeProvider;
     private readonly Func<string?, SwarmBusStore>? _storeFactory;
 
@@ -25,12 +28,14 @@ public sealed class RoutineSchedulerEngine
         DailyAuditRunner? dailyAuditRunner = null,
         SwarmBusMaintenanceRunner? maintenanceRunner = null,
         TimeProvider? timeProvider = null,
-        Func<string?, SwarmBusStore>? storeFactory = null)
+        Func<string?, SwarmBusStore>? storeFactory = null,
+        KanbanAutoSyncRunner? kanbanSyncRunner = null)
     {
         _timeProvider = timeProvider ?? TimeProvider.System;
         _storeFactory = storeFactory;
         _dailyAuditRunner = dailyAuditRunner ?? new DailyAuditRunner(timeProvider: _timeProvider, storeFactory: storeFactory);
         _maintenanceRunner = maintenanceRunner ?? new SwarmBusMaintenanceRunner(_timeProvider, storeFactory);
+        _kanbanSyncRunner = kanbanSyncRunner ?? new KanbanAutoSyncRunner(timeProvider: _timeProvider);
     }
 
     public async Task<DailyAuditReport> RunDailyAuditAsync(
@@ -118,11 +123,43 @@ public sealed class RoutineSchedulerEngine
         return report;
     }
 
+    public async Task<KanbanSyncRunReport> RunKanbanSyncAsync(
+        RoutineSchedulerOptions options,
+        bool? dryRunOverride = null,
+        IReadOnlyList<KanbanWorkspaceConfig>? workspacesOverride = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var effectiveDryRun = dryRunOverride ?? options.DryRun;
+        var effectiveWorkspaces = workspacesOverride is { Count: > 0 }
+            ? workspacesOverride
+            : options.KanbanWorkspaces;
+
+        var report = await _kanbanSyncRunner
+            .RunAsync(effectiveWorkspaces, options.SwarmBusDbPath, effectiveDryRun, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (!effectiveDryRun && options.RecordSummaryToSwarmBus)
+        {
+            var summary = KanbanAutoSyncRunner.BuildSummary(report);
+            await TrySyncSummaryAsync(
+                options.SwarmBusDbPath,
+                MetaKeyLastKanbanSync,
+                SchedulerReportFormatter.ToJson(summary, indented: false),
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        return report;
+    }
+
     public async Task<RoutineCycleReport> RunCycleAsync(
         RoutineSchedulerOptions options,
         bool runAudit = true,
         bool runMaintenance = true,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool runKanbanSync = false)
     {
         ArgumentNullException.ThrowIfNull(options);
         cancellationToken.ThrowIfCancellationRequested();
@@ -131,6 +168,7 @@ public sealed class RoutineSchedulerEngine
         var errors = new List<string>();
         DailyAuditReport? auditReport = null;
         MaintenanceRunReport? maintenanceReport = null;
+        KanbanSyncRunReport? kanbanSyncReport = null;
 
         if (runMaintenance)
         {
@@ -170,12 +208,34 @@ public sealed class RoutineSchedulerEngine
             }
         }
 
+        if (runKanbanSync)
+        {
+            try
+            {
+                kanbanSyncReport = await RunKanbanSyncAsync(options, cancellationToken: cancellationToken)
+                    .ConfigureAwait(false);
+                if (!kanbanSyncReport.Ok && !string.IsNullOrWhiteSpace(kanbanSyncReport.Error))
+                {
+                    errors.Add($"Kanban sync error: {kanbanSyncReport.Error}");
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex) when (ex is SqliteException or InvalidOperationException or IOException or UnauthorizedAccessException)
+            {
+                errors.Add($"Kanban sync failed: {ex.Message}");
+            }
+        }
+
         return new RoutineCycleReport(
             ExecutedAtUtc: now,
             DryRun: options.DryRun,
             AuditReport: auditReport,
             MaintenanceReport: maintenanceReport,
-            NonFatalErrors: errors);
+            NonFatalErrors: errors,
+            KanbanSyncReport: kanbanSyncReport);
     }
 
     private async Task TrySyncSummaryAsync(

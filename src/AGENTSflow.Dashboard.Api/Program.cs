@@ -117,6 +117,7 @@ builder.Services.AddSingleton<MultiWorkspaceProvider>();
 builder.Services.AddSingleton<ReviewFindingsProvider>();
 builder.Services.AddSingleton<DashboardSnapshotService>();
 builder.Services.AddFlowDeckServices();
+builder.Services.AddSingleton<KanbanSyncEventTrigger>();
 builder.Services.AddHostedService<SwarmLiveBroadcastService>();
 builder.Services.Configure<RoutineSchedulerOptions>(builder.Configuration.GetSection(RoutineSchedulerOptions.SectionName));
 builder.Services.AddHostedService<RoutineSchedulerHostedService>();

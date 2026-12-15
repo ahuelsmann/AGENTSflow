@@ -277,6 +277,7 @@ export function App() {
               <LiveActiveIssuesCard
                 pipeline={snapshot.pipeline}
                 monitors={snapshot.monitors.monitors}
+                kanbanSync={snapshot.kanbanSync}
                 nowMs={nowMs}
                 isDark={isDark}
                 scope={scope}

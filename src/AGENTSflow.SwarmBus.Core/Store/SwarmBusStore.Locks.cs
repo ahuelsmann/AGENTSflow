@@ -243,15 +243,17 @@ public sealed partial class SwarmBusStore
         int? prNumber,
         string workspaceId)
     {
-        PruneExpiredLocksInTx(connection, _timeProvider.GetUtcNow());
+        var now = _timeProvider.GetUtcNow();
+        PruneExpiredLocksInTx(connection, now);
 
         var candidates = ReadLocksInWorkspace(connection, workspaceId);
-        var idsToDelete = candidates
+        var toDelete = candidates
             .Where(c => MatchesReleaseFilter(c, agent, prNumber, cleanPaths))
-            .Select(c => c.Id)
             .ToList();
+        var idsToDelete = toDelete.Select(c => c.Id).ToList();
 
         DeleteLocksByIdInTx(connection, idsToDelete);
+        RecordReleasedLocksMetaInTx(connection, toDelete, now);
 
         return new LockReleaseResult(
             Ok: true,

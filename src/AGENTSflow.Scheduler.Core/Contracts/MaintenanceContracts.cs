@@ -1,3 +1,5 @@
+using AGENTSflow.Scheduler.Core.KanbanSync;
+
 namespace AGENTSflow.Scheduler.Core.Contracts;
 
 /// <summary>
@@ -26,11 +28,12 @@ public sealed record MaintenanceRunReport(
     int? AckStaleHours = null);
 
 /// <summary>
-/// Combined outcome of a scheduled routine execution cycle (audit and/or maintenance).
+/// Combined outcome of a scheduled routine execution cycle (audit, maintenance, and/or Kanban sync).
 /// </summary>
 public sealed record RoutineCycleReport(
     DateTimeOffset ExecutedAtUtc,
     bool DryRun,
     DailyAuditReport? AuditReport,
     MaintenanceRunReport? MaintenanceReport,
-    IReadOnlyList<string> NonFatalErrors);
+    IReadOnlyList<string> NonFatalErrors,
+    KanbanSyncRunReport? KanbanSyncReport = null);

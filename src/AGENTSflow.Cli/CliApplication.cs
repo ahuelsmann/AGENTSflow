@@ -66,6 +66,7 @@ public sealed partial class CliApplication
                 "maintenance" => await RunMaintenanceAsync(tail, output, cancellationToken).ConfigureAwait(false),
                 "daemon" => await RunDaemonAsync(tail, output, cancellationToken).ConfigureAwait(false),
                 "bus" => await RunBusAsync(tail, output, cancellationToken).ConfigureAwait(false),
+                "kanban-sync" => await RunKanbanSyncAsync(tail, output, cancellationToken).ConfigureAwait(false),
                 _ => await FailAsync(errorOutput, $"Unknown command '{args[0]}'. Run 'agentsflow --help' for usage.", cancellationToken).ConfigureAwait(false),
             };
         }
@@ -283,6 +284,7 @@ public sealed partial class CliApplication
         Usage:
           agentsflow audit --daily [--dry-run] [--json] [--workspace <path>] [--db <path>] [--stale-hours <n>] [--fail-on-findings]
           agentsflow maintenance --prune [--ack-stale-hours <n>] [--ack-all-priorities] [--dry-run] [--json] [--db <path>]
+          agentsflow kanban-sync [--dry-run] [--json] [--db <path>]
           agentsflow daemon [--interval-minutes <n>] [--dry-run] [--once] [--json] [--workspace <path>] [--db <path>]
           agentsflow bus status [--json] [--db <path>] [--workspace <id>] [--limit <n>]
           agentsflow --help | --version

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using AGENTSflow.SwarmBus.Core.Contracts;
 using AGENTSflow.SwarmBus.Core.Locking;
@@ -98,24 +99,107 @@ public sealed partial class SwarmBusStore
 
     private static void PruneExpiredLocksInTx(SqliteConnection connection, DateTimeOffset now)
     {
-        var expiredIds = new List<long>();
-        using (var selectCmd = connection.CreateCommand())
+        var expired = new List<PathLockLease>();
+        foreach (var lease in ReadAllLocks(connection))
         {
-            selectCmd.CommandText = "SELECT id, expires_at_utc FROM locks";
-            using var reader = selectCmd.ExecuteReader();
-            while (reader.Read())
+            if (lease.ExpiresAtUtc <= now)
             {
-                var id = reader.GetInt64(0);
-                var expiresAt = GetNullableUtc(reader, 1) ?? DateTimeOffset.MinValue;
-                if (expiresAt <= now)
-                {
-                    expiredIds.Add(id);
-                }
+                expired.Add(lease);
             }
         }
 
-        DeleteLocksByIdInTx(connection, expiredIds);
+        if (expired.Count == 0)
+        {
+            return;
+        }
+
+        DeleteLocksByIdInTx(connection, [.. expired.Select(static l => l.Id)]);
+        RecordReleasedLocksMetaInTx(connection, expired, now, useExpiryAsReleaseTime: true);
     }
+
+    private static void RecordReleasedLocksMetaInTx(
+        SqliteConnection connection,
+        IReadOnlyList<PathLockLease> released,
+        DateTimeOffset now,
+        bool useExpiryAsReleaseTime = false)
+    {
+        if (released.Count == 0)
+        {
+            return;
+        }
+
+        var nowIso = FormatUtc(now);
+        var cutoff = now - TimeSpan.FromHours(24);
+        foreach (var group in released.GroupBy(static l => PathPatternMatcher.NormalizeWorkspaceId(l.WorkspaceId), StringComparer.OrdinalIgnoreCase))
+        {
+            var entries = ReadReleasedLockMetaEntries(connection, group.Key, cutoff);
+            foreach (var lease in group)
+            {
+                var at = useExpiryAsReleaseTime ? lease.ExpiresAtUtc : now;
+                if (at < cutoff)
+                {
+                    continue;
+                }
+
+                var atIso = FormatUtc(at);
+                entries.RemoveAll(e =>
+                    string.Equals(e.Agent, lease.Agent, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(e.Path, lease.PathPattern, StringComparison.OrdinalIgnoreCase) &&
+                    e.Pr == lease.PrNumber);
+                entries.Add(new ReleasedLockMetaEntry(lease.Agent, lease.PathPattern, lease.PrNumber, atIso));
+            }
+
+            if (entries.Count > 128)
+            {
+                entries.Sort(static (a, b) => string.CompareOrdinal(a.At, b.At));
+                entries.RemoveRange(0, entries.Count - 128);
+            }
+
+            var json = JsonSerializer.Serialize(entries);
+            UpsertMetaInTx(connection, group.Key, "kanban.released_locks", json, nowIso);
+        }
+    }
+
+    private static List<ReleasedLockMetaEntry> ReadReleasedLockMetaEntries(
+        SqliteConnection connection,
+        string workspaceId,
+        DateTimeOffset cutoff)
+    {
+        var result = new List<ReleasedLockMetaEntry>();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT value FROM meta WHERE lower(workspace_id) = lower(@workspaceId) AND key = @key LIMIT 1;";
+        cmd.Parameters.AddWithValue("@workspaceId", workspaceId);
+        cmd.Parameters.AddWithValue(ParamKey, "kanban.released_locks");
+        if (cmd.ExecuteScalar() is not string raw || string.IsNullOrWhiteSpace(raw))
+        {
+            return result;
+        }
+
+        try
+        {
+            var parsed = JsonSerializer.Deserialize<List<ReleasedLockMetaEntry>>(raw);
+            if (parsed is null)
+            {
+                return result;
+            }
+
+            foreach (var item in parsed)
+            {
+                if (DateTimeOffset.TryParse(item.At, out var at) && at >= cutoff)
+                {
+                    result.Add(item);
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // Ignore malformed metadata entry and reset cleanly.
+        }
+
+        return result;
+    }
+
+    private sealed record ReleasedLockMetaEntry(string? Agent, string? Path, int? Pr, string At);
 
     private static List<PathLockLease> ReadLocksInWorkspace(SqliteConnection connection, string workspaceId)
     {

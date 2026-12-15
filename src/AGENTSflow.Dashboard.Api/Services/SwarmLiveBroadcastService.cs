@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using AGENTSflow.Dashboard.Api.Configuration;
 using AGENTSflow.Dashboard.Api.Contracts;
 using AGENTSflow.Dashboard.Api.Hubs;
+using AGENTSflow.Scheduler.Core.Options;
 using AGENTSflow.SwarmBus.Core.Contracts;
 
 namespace AGENTSflow.Dashboard.Api.Services;
@@ -19,7 +20,9 @@ public sealed partial class SwarmLiveBroadcastService(
     ILogger<SwarmLiveBroadcastService> logger,
     IResolvedPathsProvider? pathsProvider = null,
     IHubContext<FlowDeckHub, IFlowDeckClient>? flowDeckHubContext = null,
-    IHostEnvironment? hostEnvironment = null) : BackgroundService
+    IHostEnvironment? hostEnvironment = null,
+    KanbanSyncEventTrigger? kanbanSyncTrigger = null,
+    IOptionsMonitor<RoutineSchedulerOptions>? schedulerOptionsMonitor = null) : BackgroundService
 {
     private static readonly TimeSpan DebounceDelay = TimeSpan.FromMilliseconds(200);
     private static readonly TimeSpan WatcherRetryInterval = TimeSpan.FromSeconds(5);
@@ -32,8 +35,7 @@ public sealed partial class SwarmLiveBroadcastService(
     {
         using var busChangedSignal = new SemaphoreSlim(0, 1);
         var watcherGate = new Lock();
-        FileSystemWatcher? watcher = null;
-        string? watchedPath = null;
+        var watchers = new Dictionary<string, FileSystemWatcher>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         var stopping = false;
 
         void TrySignalChange()
@@ -55,78 +57,106 @@ public sealed partial class SwarmLiveBroadcastService(
             }
         }
 
+        static string? NormalizeWatchTarget(string? rawPath)
+        {
+            if (string.IsNullOrWhiteSpace(rawPath))
+            {
+                return null;
+            }
+
+            try
+            {
+                var full = Path.GetFullPath(rawPath);
+                var dir = Path.GetDirectoryName(full);
+                var file = Path.GetFileName(full);
+                return string.IsNullOrWhiteSpace(dir) || string.IsNullOrWhiteSpace(file) ? null : Path.Combine(dir, file);
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                return null;
+            }
+        }
+
         void EnsureWatcherConfigured()
         {
-            var configuredPath = _pathsProvider.GetResolvedPaths().SwarmBusDbPath;
-            var normalizedDir = string.IsNullOrWhiteSpace(configuredPath) ? null : Path.GetDirectoryName(configuredPath);
-            var fileName = string.IsNullOrWhiteSpace(configuredPath) ? null : Path.GetFileName(configuredPath);
-            var targetKey = string.IsNullOrWhiteSpace(normalizedDir) || string.IsNullOrWhiteSpace(fileName)
-                ? null
-                : Path.Combine(normalizedDir, fileName);
+            var targets = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+            var dashboardDb = NormalizeWatchTarget(_pathsProvider.GetResolvedPaths().SwarmBusDbPath);
+            if (dashboardDb is not null) targets.Add(dashboardDb);
+            var schedulerDb = NormalizeWatchTarget(schedulerOptionsMonitor?.CurrentValue.SwarmBusDbPath);
+            if (schedulerDb is not null) targets.Add(schedulerDb);
 
             lock (watcherGate)
             {
-                if (stopping ||
-                    (watcher is not null && string.Equals(watchedPath, targetKey, StringComparison.OrdinalIgnoreCase)))
+                if (stopping)
                 {
                     return;
                 }
 
-                watcher?.Dispose();
-                watcher = null;
-                watchedPath = targetKey;
-
-                if (string.IsNullOrWhiteSpace(normalizedDir) ||
-                    string.IsNullOrWhiteSpace(fileName) ||
-                    !Directory.Exists(normalizedDir))
+                foreach (var staleKey in watchers.Keys.Where(k => !targets.Contains(k)).ToArray())
                 {
-                    return;
+                    watchers[staleKey].Dispose();
+                    watchers.Remove(staleKey);
                 }
 
-                try
+                foreach (var targetKey in targets)
                 {
-                    var created = new FileSystemWatcher(normalizedDir, $"{fileName}*")
+                    if (watchers.ContainsKey(targetKey))
                     {
-                        NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.FileName,
-                        IncludeSubdirectories = false
-                    };
+                        continue;
+                    }
 
-                    static bool ShouldIgnoreEvent(string? name) =>
-                        !string.IsNullOrEmpty(name) && name.EndsWith("-shm", StringComparison.OrdinalIgnoreCase);
+                    var normalizedDir = Path.GetDirectoryName(targetKey);
+                    var fileName = Path.GetFileName(targetKey);
+                    if (string.IsNullOrWhiteSpace(normalizedDir) ||
+                        string.IsNullOrWhiteSpace(fileName) ||
+                        !Directory.Exists(normalizedDir))
+                    {
+                        continue;
+                    }
 
-                    created.Changed += (_, e) =>
+                    try
                     {
-                        if (!ShouldIgnoreEvent(e.Name)) TrySignalChange();
-                    };
-                    created.Created += (_, e) =>
-                    {
-                        if (!ShouldIgnoreEvent(e.Name)) TrySignalChange();
-                    };
-                    created.Renamed += (_, e) =>
-                    {
-                        if (!ShouldIgnoreEvent(e.Name)) TrySignalChange();
-                    };
-                    created.Error += (_, _) =>
-                    {
-                        lock (watcherGate)
+                        var created = new FileSystemWatcher(normalizedDir, $"{fileName}*")
                         {
-                            if (ReferenceEquals(watcher, created))
-                            {
-                                watcher?.Dispose();
-                                watcher = null;
-                            }
-                        }
+                            NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.FileName,
+                            IncludeSubdirectories = false
+                        };
 
-                        TrySignalChange();
-                    };
-                    created.EnableRaisingEvents = true;
-                    watcher = created;
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
-                {
-                    logger.LogDebug(ex, "SwarmBus watcher setup deferred for directory {Directory}.", normalizedDir);
-                    watcher?.Dispose();
-                    watcher = null;
+                        static bool ShouldIgnoreEvent(string? name) =>
+                            !string.IsNullOrEmpty(name) && name.EndsWith("-shm", StringComparison.OrdinalIgnoreCase);
+
+                        created.Changed += (_, e) =>
+                        {
+                            if (!ShouldIgnoreEvent(e.Name)) TrySignalChange();
+                        };
+                        created.Created += (_, e) =>
+                        {
+                            if (!ShouldIgnoreEvent(e.Name)) TrySignalChange();
+                        };
+                        created.Renamed += (_, e) =>
+                        {
+                            if (!ShouldIgnoreEvent(e.Name)) TrySignalChange();
+                        };
+                        created.Error += (_, _) =>
+                        {
+                            lock (watcherGate)
+                            {
+                                if (watchers.TryGetValue(targetKey, out var current) && ReferenceEquals(current, created))
+                                {
+                                    current.Dispose();
+                                    watchers.Remove(targetKey);
+                                }
+                            }
+
+                            TrySignalChange();
+                        };
+                        created.EnableRaisingEvents = true;
+                        watchers[targetKey] = created;
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+                    {
+                        logger.LogDebug(ex, "SwarmBus watcher setup deferred for directory {Directory}.", normalizedDir);
+                    }
                 }
             }
         }
@@ -168,6 +198,7 @@ public sealed partial class SwarmLiveBroadcastService(
                     }
 
                     await PublishSwarmBusUpdateAsync(stoppingToken).ConfigureAwait(false);
+                    kanbanSyncTrigger?.SignalChanged();
                     var walKey = await PublishLiveTelemetryIfChangedAsync(GetTickerKey(), stoppingToken).ConfigureAwait(false);
                     UpdateTickerKey(walKey);
                 }
@@ -203,8 +234,12 @@ public sealed partial class SwarmLiveBroadcastService(
             lock (watcherGate)
             {
                 stopping = true;
-                watcher?.Dispose();
-                watcher = null;
+                foreach (var w in watchers.Values)
+                {
+                    w.Dispose();
+                }
+
+                watchers.Clear();
             }
 
             if (warmupTask is not null)

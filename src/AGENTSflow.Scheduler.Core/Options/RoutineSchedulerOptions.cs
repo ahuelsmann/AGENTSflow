@@ -1,19 +1,37 @@
+using AGENTSflow.Scheduler.Core.KanbanSync;
+
 namespace AGENTSflow.Scheduler.Core.Options;
 
 /// <summary>
-/// Shared configuration options governing routine daily audit and SwarmBus maintenance execution.
+/// Shared configuration options governing routine daily audit, SwarmBus maintenance, and Kanban board sync execution.
 /// </summary>
 public sealed class RoutineSchedulerOptions
 {
     public const string SectionName = "RoutineScheduler";
     public const int DefaultDailyAuditIntervalMinutes = 1440;
     public const int DefaultMaintenanceIntervalMinutes = 360;
+    public const int DefaultKanbanSyncIntervalMinutes = 15;
     public const int DefaultStaleUnreadThresholdHours = 24;
 
     /// <summary>
     /// Enables or disables background execution in hosted services.
     /// </summary>
     public bool Enabled { get; set; } = true;
+
+    /// <summary>
+    /// Enables or disables automated GitHub ProjectV2 Kanban synchronization (#92).
+    /// </summary>
+    public bool KanbanSyncEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Interval in minutes between automated Kanban board reconciliation passes.
+    /// </summary>
+    public int KanbanSyncIntervalMinutes { get; set; } = DefaultKanbanSyncIntervalMinutes;
+
+    /// <summary>
+    /// Optional explicit workspace definitions for Kanban synchronization; falls back to <c>swarm.config.json</c>.
+    /// </summary>
+    public KanbanWorkspaceConfig[] KanbanWorkspaces { get; set; } = [];
 
     /// <summary>
     /// Interval in minutes between automated daily audit passes.

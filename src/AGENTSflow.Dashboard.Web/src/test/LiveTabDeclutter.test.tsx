@@ -530,4 +530,74 @@ describe('AGENTSflow #91 — Decluttered 3-Zone Live Dashboard', () => {
     expect(within(rows[0]).queryByText('Active')).not.toBeInTheDocument();
     expect(within(rows[1]).getByText('slice-builder-alpha')).toBeInTheDocument();
   });
+
+  it('displays subtle Board sync indicator and WIP warning count in LiveActiveIssuesCard', async () => {
+    const snap = createSnapshotFixture();
+    const syncIso = new Date(Date.parse(snap.generatedAtUtc) - 3 * 60_000).toISOString();
+    snap.kanbanSync = {
+      lastSyncAtUtc: syncIso,
+      ok: true,
+      dryRun: false,
+      updatedCount: 2,
+      addedCount: 0,
+      warningCount: 1,
+      warnings: [
+        {
+          workspaceId: 'agentsflow',
+          gitHubRepository: 'ahuelsmann/AGENTSflow',
+          code: 'WIP_LIMIT_EXCEEDED',
+          message: 'WIP > 3 for AGENTSflow: 4 issues In progress.',
+          inProgressCount: 4,
+          wipThreshold: 3
+        }
+      ],
+      workspaces: [
+        {
+          workspaceId: 'agentsflow',
+          displayName: 'AGENTSflow',
+          gitHubRepository: 'ahuelsmann/AGENTSflow',
+          ok: true,
+          updatedCount: 2,
+          inProgressCount: 4
+        }
+      ]
+    };
+
+    stubDashboardFetch(snap);
+    render(<App />);
+
+    const issuesSection = await screen.findByRole('region', { name: 'Active Issues' });
+    expect(within(issuesSection).getByText(/Board sync: 3m ago/)).toBeInTheDocument();
+    expect(within(issuesSection).getByText(/1 WIP/)).toBeInTheDocument();
+  });
+
+  it('labels failed sync as Sync error instead of WIP warning in LiveActiveIssuesCard', async () => {
+    const snap = createSnapshotFixture();
+    const syncIso = new Date(Date.parse(snap.generatedAtUtc) - 2 * 60_000).toISOString();
+    snap.kanbanSync = {
+      lastSyncAtUtc: syncIso,
+      ok: false,
+      dryRun: false,
+      updatedCount: 0,
+      addedCount: 0,
+      warningCount: 1,
+      warnings: [
+        {
+          workspaceId: 'agentsflow',
+          gitHubRepository: 'ahuelsmann/AGENTSflow',
+          code: 'BOARD_UNAVAILABLE',
+          message: 'Could not read GitHub Project #5.'
+        }
+      ],
+      workspaces: []
+    };
+
+    stubDashboardFetch(snap);
+    render(<App />);
+
+    const issuesSection = await screen.findByRole('region', { name: 'Active Issues' });
+    expect(within(issuesSection).getByText(/Board sync: 2m ago/)).toBeInTheDocument();
+    expect(within(issuesSection).getByText(/Sync error/)).toBeInTheDocument();
+    expect(within(issuesSection).queryByText(/WIP/)).not.toBeInTheDocument();
+  });
 });

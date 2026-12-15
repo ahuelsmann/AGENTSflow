@@ -343,6 +343,45 @@ public static class SwarmBusReadOnlyInspector
         return raw is not null && raw != DBNull.Value ? Convert.ToInt32(raw, CultureInfo.InvariantCulture) : 0;
     }
 
+    public static string? TryReadMetaValue(
+        string? databasePath,
+        string key,
+        string workspaceId = SwarmBusConstants.DefaultWorkspaceId)
+    {
+        if (string.IsNullOrWhiteSpace(databasePath) ||
+            string.IsNullOrWhiteSpace(key) ||
+            !File.Exists(databasePath))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var connection = OpenReadOnlyConnection(databasePath);
+            if (!TableExists(connection, "meta"))
+            {
+                return null;
+            }
+
+            var normalizedWs = PathPatternMatcher.NormalizeWorkspaceId(workspaceId);
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = """
+                SELECT value
+                FROM meta
+                WHERE workspace_id = @ws AND key = @key
+                LIMIT 1;
+                """;
+            cmd.Parameters.AddWithValue("@ws", normalizedWs);
+            cmd.Parameters.AddWithValue("@key", key.Trim());
+            var raw = cmd.ExecuteScalar();
+            return raw is string text ? text : null;
+        }
+        catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     private static SqliteConnection OpenReadOnlyConnection(string databasePath)
     {
         var connStr = new SqliteConnectionStringBuilder

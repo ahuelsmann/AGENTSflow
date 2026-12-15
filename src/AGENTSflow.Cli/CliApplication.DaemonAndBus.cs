@@ -188,6 +188,49 @@ public sealed partial class CliApplication
         return 0;
     }
 
+    private async Task<int> RunKanbanSyncAsync(string[] args, TextWriter output, CancellationToken cancellationToken)
+    {
+        var dryRun = false;
+        var json = false;
+        string? dbPath = null;
+
+        for (var i = 0; i < args.Length; i++)
+        {
+            var (name, inlineValue) = SplitFlag(args[i]);
+            switch (name)
+            {
+                case "--dry-run":
+                    dryRun = true;
+                    break;
+                case "--json":
+                    json = true;
+                    break;
+                case "--db":
+                case "--db-path":
+                    dbPath = ReadValue(args, ref i, inlineValue, name);
+                    break;
+                default:
+                    throw new ArgumentException($"Unknown option '{args[i]}' for 'kanban-sync'.");
+            }
+        }
+
+        var options = new RoutineSchedulerOptions
+        {
+            DryRun = dryRun,
+            SwarmBusDbPath = dbPath,
+        };
+
+        var report = await _engine.RunKanbanSyncAsync(options, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+
+        var formatted = json
+            ? SchedulerReportFormatter.ToJson(report)
+            : SchedulerReportFormatter.FormatKanbanSyncTable(report);
+        await WriteLineAsync(output, formatted, cancellationToken).ConfigureAwait(false);
+
+        return report.Ok ? 0 : 1;
+    }
+
     private static async Task WriteDaemonCycleAsync(
         RoutineCycleReport cycle,
         bool json,

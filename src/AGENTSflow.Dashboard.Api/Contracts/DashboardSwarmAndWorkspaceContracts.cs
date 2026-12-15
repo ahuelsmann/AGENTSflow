@@ -183,6 +183,33 @@ public sealed record MultiWorkspaceSummary(
     IReadOnlyList<SwarmBusMessageInfo> CrossProjectMessages,
     SourceHealth Source);
 
+public sealed record KanbanSyncWarningInfo(
+    string WorkspaceId,
+    string GitHubRepository,
+    string Code,
+    string Message,
+    int? InProgressCount = null,
+    int? WipThreshold = null);
+
+public sealed record KanbanWorkspaceSyncStatusInfo(
+    string WorkspaceId,
+    string DisplayName,
+    string GitHubRepository,
+    bool Ok,
+    int UpdatedCount,
+    int InProgressCount,
+    string? Error = null);
+
+public sealed record KanbanSyncStatusInfo(
+    DateTimeOffset LastSyncAtUtc,
+    bool Ok,
+    bool DryRun,
+    int UpdatedCount,
+    int AddedCount,
+    int WarningCount,
+    IReadOnlyList<KanbanSyncWarningInfo> Warnings,
+    IReadOnlyList<KanbanWorkspaceSyncStatusInfo> Workspaces);
+
 public sealed record DashboardSnapshot(
     DateTimeOffset GeneratedAtUtc,
     bool ReadOnly,
@@ -197,4 +224,5 @@ public sealed record DashboardSnapshot(
     SwarmBusResponse? SwarmBus = null,
     MultiWorkspaceSummary? MultiWorkspace = null,
     string SelectedWorkspaceId = "mobaflow",
-    IReadOnlyList<WorkspaceOptionInfo>? AvailableWorkspaces = null);
+    IReadOnlyList<WorkspaceOptionInfo>? AvailableWorkspaces = null,
+    KanbanSyncStatusInfo? KanbanSync = null);
