@@ -1,6 +1,6 @@
 # ADR-0007: SwarmBus v2.2 Multi-Machine & Team Federation via MQTT 5 (Design Note)
 
-- **Status:** Proposed — Awaiting Maintainer Go (`Class H`)
+- **Status:** Accepted (Maintainer Go — Implemented in `AGENTSflow.SwarmBus.Federation.Mqtt`, `Closes #72`)
 - **Date:** 2026-12-15
 - **Risk Class:** `Class H` (Design Note + Explicit Maintainer Go Required Before Implementation)
 - **Tracking:** `AGENTSflow #72` (`Refs #72`), cross-referenced with `AGENTSflow #82` (`Microsoft.Agents.AI.A2A` protocol spike), `AGENTSflow #89` (`Miko`), [ADR-0003](0003-dotnet-swarmbus-v2-single-source-of-truth.md), [ADR-0006](0006-vs-byom-copilot-sdk-adapter-spike.md), and [`ahuelsmann/agent-nexus`](https://github.com/ahuelsmann/agent-nexus)

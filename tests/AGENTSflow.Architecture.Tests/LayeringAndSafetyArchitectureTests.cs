@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Xml.Linq;
 using AGENTSflow.Scheduler.Core.Engine;
 using AGENTSflow.SwarmBus.Core.Contracts;
+using AGENTSflow.SwarmBus.Federation.Mqtt.Bridge;
 using AGENTSflow.SwarmBus.Mcp;
 using Xunit;
 
@@ -18,12 +19,21 @@ public sealed class LayeringAndSafetyArchitectureTests
         "Microsoft.AspNetCore",
         "AGENTSflow.Dashboard",
         "AGENTSflow.SwarmBus.Mcp",
+        "AGENTSflow.SwarmBus.Federation",
+        "MQTTnet",
     ];
 
     private static readonly string[] McpForbiddenPrefixes =
     [
         "Microsoft.AspNetCore",
         "AGENTSflow.Dashboard",
+    ];
+
+    private static readonly string[] FederationForbiddenPrefixes =
+    [
+        "Microsoft.AspNetCore",
+        "AGENTSflow.Dashboard",
+        "AGENTSflow.SwarmBus.Mcp",
     ];
 
     [Fact]
@@ -94,6 +104,28 @@ public sealed class LayeringAndSafetyArchitectureTests
     }
 
     [Fact]
+    public void SwarmBusFederationMqtt_HasZeroAssemblyAndCsprojReferencesToAspNetCoreDashboardOrMcp()
+    {
+        var federationAssembly = typeof(SwarmBusMqttFederationBridge).Assembly;
+        var referencedAssemblies = federationAssembly
+            .GetReferencedAssemblies()
+            .Select(static a => a.Name ?? string.Empty)
+            .ToList();
+
+        Assert.Contains("AGENTSflow.SwarmBus.Core", referencedAssemblies, StringComparer.OrdinalIgnoreCase);
+        AssertNoMatchingPrefix(referencedAssemblies, FederationForbiddenPrefixes, "AGENTSflow.SwarmBus.Federation.Mqtt assembly references");
+
+        var repoRoot = FindRepositoryRoot();
+        var csprojPath = Path.Combine(repoRoot, "src", "AGENTSflow.SwarmBus.Federation.Mqtt", "AGENTSflow.SwarmBus.Federation.Mqtt.csproj");
+        var (sdk, csprojReferences) = ReadCsprojReferences(csprojPath);
+
+        Assert.Equal("Microsoft.NET.Sdk", sdk);
+        Assert.Contains("AGENTSflow.SwarmBus.Core", csprojReferences, StringComparer.OrdinalIgnoreCase);
+        Assert.Contains("MQTTnet", csprojReferences, StringComparer.OrdinalIgnoreCase);
+        AssertNoMatchingPrefix(csprojReferences, FederationForbiddenPrefixes, "AGENTSflow.SwarmBus.Federation.Mqtt.csproj references");
+    }
+
+    [Fact]
     public void WorkspaceIdAliases_IsDeclaredExclusivelyInSwarmBusCore()
     {
         Assembly[] productionAssemblies =
@@ -141,10 +173,12 @@ public sealed class LayeringAndSafetyArchitectureTests
             "src/AGENTSflow.Dashboard.Api/AGENTSflow.Dashboard.Api.csproj",
             "src/AGENTSflow.Scheduler.Core/AGENTSflow.Scheduler.Core.csproj",
             "src/AGENTSflow.SwarmBus.Core/AGENTSflow.SwarmBus.Core.csproj",
+            "src/AGENTSflow.SwarmBus.Federation.Mqtt/AGENTSflow.SwarmBus.Federation.Mqtt.csproj",
             "src/AGENTSflow.SwarmBus.Mcp/AGENTSflow.SwarmBus.Mcp.csproj",
             "tests/AGENTSflow.Architecture.Tests/AGENTSflow.Architecture.Tests.csproj",
             "tests/AGENTSflow.Dashboard.Api.Tests/AGENTSflow.Dashboard.Api.Tests.csproj",
             "tests/AGENTSflow.Scheduler.Tests/AGENTSflow.Scheduler.Tests.csproj",
+            "tests/AGENTSflow.SwarmBus.Federation.Tests/AGENTSflow.SwarmBus.Federation.Tests.csproj",
             "tests/AGENTSflow.SwarmBus.Tests/AGENTSflow.SwarmBus.Tests.csproj",
         ];
 

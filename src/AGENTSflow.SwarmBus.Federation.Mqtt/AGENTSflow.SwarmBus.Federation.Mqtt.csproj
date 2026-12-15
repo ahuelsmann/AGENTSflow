@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AGENTSflow.SwarmBus.Federation.Tests" />
+    <InternalsVisibleTo Include="AGENTSflow.Architecture.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MQTTnet" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AGENTSflow.SwarmBus.Core\AGENTSflow.SwarmBus.Core.csproj" />
+  </ItemGroup>
+
+</Project>
