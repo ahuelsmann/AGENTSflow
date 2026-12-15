@@ -1,6 +1,6 @@
 # ADR-0005: Shared Modular .NET Application Framework (5th Project Spike)
 
-- **Status:** Proposed (Spike complete; awaiting Maintainer final name selection before creating the 5th repository)
+- **Status:** Accepted — Maintainer approved **`Nucleora`** as the 5th repository name (`2026-12-15`)
 - **Date:** 2026-12-14
 - **Tracking:** `AGENTSflow #88`, cross-referenced with `MONEYflow #4`, `Civitas #47`, `Civitas #62`, `Civitas #64`, and `AGENTSflow #89 (Miko – Independent AI Advisor)`
 
