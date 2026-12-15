@@ -1,0 +1,19 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "ChatGptMcpGateway (Local Synthetic PoC)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-debug",
+      "program": "${workspaceFolder}/src/ChatGptMcpGateway/bin/Debug/net10.0/ChatGptMcpGateway.dll",
+      "args": [],
+      "cwd": "${workspaceFolder}/src/ChatGptMcpGateway",
+      "stopAtEntry": false,
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "GATEWAY_TOKENS_JSON": "[{\"token\":\"poc-synthetic-miko-token\",\"actorId\":\"miko\",\"scopes\":[\"mcp:advisory\"]},{\"token\":\"poc-synthetic-atlas-token\",\"actorId\":\"atlas\",\"scopes\":[\"mcp:advisory\"]}]"
+      }
+    }
+  ]
+}

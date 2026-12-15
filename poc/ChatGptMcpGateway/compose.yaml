@@ -1,0 +1,29 @@
+# Local-only synthetic PoC compose file.
+# Strictly binds host port to 127.0.0.1 and uses synthetic placeholder tokens only.
+services:
+  chatgpt-mcp-gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:5194:5194"
+    read_only: true
+    tmpfs:
+      - /tmp
+    volumes:
+      - poc-mailbox-data:/data
+    environment:
+      ASPNETCORE_HTTP_PORTS: "5194"
+      GATEWAY_CONTAINER_BRIDGE: "true"
+      GATEWAY_STORAGE_DIR: "/data"
+      GATEWAY_TOKENS_JSON: '[{"token":"poc-synthetic-miko-token","actorId":"miko","scopes":["mcp:advisory"]},{"token":"poc-synthetic-atlas-token","actorId":"atlas","scopes":["mcp:advisory"]}]'
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "dotnet", "ChatGptMcpGateway.dll", "--healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  poc-mailbox-data:

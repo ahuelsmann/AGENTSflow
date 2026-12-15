@@ -1,0 +1,6 @@
+is_global = true
+
+# Minimal baseline for xUnit test naming and WebApplicationFactory relative URLs in Release AnalysisMode=All
+dotnet_diagnostic.CA1707.severity = suggestion
+dotnet_diagnostic.CA1861.severity = suggestion
+dotnet_diagnostic.CA2234.severity = suggestion
