@@ -144,8 +144,21 @@ public static partial class PrParticipantExtractor
             return "ChatGPT Codex";
         }
 
+        if (text.Contains("Miko", StringComparison.OrdinalIgnoreCase) ||
+            text.Contains("External Advisory", StringComparison.OrdinalIgnoreCase))
+        {
+            return "External Advisory";
+        }
+
+        if (text.Contains("Maintainer", StringComparison.OrdinalIgnoreCase) ||
+            text.Contains("Human", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Maintainer";
+        }
+
         if (text.Contains("Antigravity", StringComparison.OrdinalIgnoreCase) ||
             text.Contains("Gemini", StringComparison.OrdinalIgnoreCase) ||
+            text.Contains("Carbon", StringComparison.OrdinalIgnoreCase) ||
             text.Contains("Argon", StringComparison.OrdinalIgnoreCase) ||
             text.Contains("Neon", StringComparison.OrdinalIgnoreCase) ||
             text.Contains("Hydrogen", StringComparison.OrdinalIgnoreCase))
@@ -177,18 +190,39 @@ public static partial class PrParticipantExtractor
         }
 
         var tool = defaultTool;
+        if (partText.Contains("Miko", StringComparison.OrdinalIgnoreCase) ||
+            partText.Contains("External Advisory", StringComparison.OrdinalIgnoreCase))
+        {
+            tool = "External Advisory";
+        }
+        else if (partText.Contains("Maintainer", StringComparison.OrdinalIgnoreCase) ||
+                 partText.Contains("Human", StringComparison.OrdinalIgnoreCase))
+        {
+            tool = "Maintainer";
+        }
+
         var profile = profileMatch.Success
             ? profileMatch.Groups[1].Value.ToUpperInvariant()
             : tool switch
             {
                 "ChatGPT Codex" => "P2",
                 "Antigravity" => "P3",
+                "External Advisory" => "EXT",
+                "Maintainer" => "HUMAN",
                 _ => "P1"
             };
 
         string model;
-        if (partText.Contains("Opus 5.5", StringComparison.OrdinalIgnoreCase) ||
-            (profile == "P1" && partText.Contains("Opus", StringComparison.OrdinalIgnoreCase)))
+        if (tool == "External Advisory")
+        {
+            model = "Miko (External Advisory)";
+        }
+        else if (tool == "Maintainer")
+        {
+            model = "Maintainer";
+        }
+        else if (partText.Contains("Opus 5.5", StringComparison.OrdinalIgnoreCase) ||
+                 (profile == "P1" && partText.Contains("Opus", StringComparison.OrdinalIgnoreCase)))
         {
             model = "Claude Opus 5.5";
         }
@@ -219,10 +253,14 @@ public static partial class PrParticipantExtractor
         {
             model = "Orchestrator (Neon)";
         }
-        else if (partText.Contains("Gemini", StringComparison.OrdinalIgnoreCase) ||
-                 partText.Contains("Argon", StringComparison.OrdinalIgnoreCase))
+        else if (partText.Contains("Argon", StringComparison.OrdinalIgnoreCase))
         {
             model = "Gemini 4 Argon";
+        }
+        else if (partText.Contains("Carbon", StringComparison.OrdinalIgnoreCase) ||
+                 partText.Contains("Gemini", StringComparison.OrdinalIgnoreCase))
+        {
+            model = "Gemini 4 Carbon";
         }
         else
         {
@@ -232,7 +270,7 @@ public static partial class PrParticipantExtractor
                 (_, "P1") => "Claude Opus 5.5",
                 ("Antigravity", "P4") => "Gemini 4 Hydrogen",
                 (_, "P4") => "Claude Sonnet 5.5",
-                _ => "Gemini 4 Argon"
+                _ => "Gemini 4 Carbon"
             };
         }
 

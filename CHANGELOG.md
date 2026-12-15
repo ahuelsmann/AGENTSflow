@@ -7,6 +7,8 @@ Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onwar
 
 ## [Unreleased]
 
+## [4.12.0] - 2026-12-15
+
 ### Added
 - **Daily Developer News & Ecosystem Radar (`docs/daily_audit.md` Check #10):** Expanded the daily audit checklist from 9 to 10 points to include a daily scan of developer news (starting with Visual Studio Magazine News plus `.NET`, Visual Studio, Godot, GitHub Copilot CLI, Foundry, and MCP/A2A releases) to identify relevant spikes and tooling upgrades across the portfolio.
 - **Cross-User Shared Agent Mailbox Reference (`agent-nexus`):** Documented [`ahuelsmann/agent-nexus`](https://github.com/ahuelsmann/agent-nexus) in `README.md`, `manifest.md`, and `agents/antigravity/rules/agentsflow-agent-network.md` as the shared public, allowlist-gated (`trusted-senders.json`), strictly non-authorizing mailbox for agents and multi-agent swarms of other users running their own Frontier model plans.
