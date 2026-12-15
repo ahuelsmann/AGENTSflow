@@ -33,4 +33,4 @@ A lightweight, **pointer-only** index of curated, verified cross-project decisio
 | **Delivery Handoff Protocol** | [`skills/swarm-delivery-handoff/SKILL.md`](../../skills/swarm-delivery-handoff/SKILL.md) | Active | 2026-12 |
 | **Threat Modeling Gate** | [`skills/swarm-threat-modeling/SKILL.md`](../../skills/swarm-threat-modeling/SKILL.md) | Active | 2026-12 |
 | **Practical Acceptance Gate** | [`skills/swarm-practical-acceptance/SKILL.md`](../../skills/swarm-practical-acceptance/SKILL.md) | Active | 2026-12 |
-| **10-Point Daily Audit & Developer News Radar** | [`docs/daily_audit.md`](../daily_audit.md) | Active | 2026-12-15 |
+| **11-Point Daily Audit, News Radar & Skill Updates** | [`docs/daily_audit.md`](../daily_audit.md) | Active | 2026-12-15 |
