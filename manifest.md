@@ -7,6 +7,7 @@ AGENTSflow is built on a simple conviction: **software development never works w
 - **Humans set purpose, ethics, and acceptance.** AI agents accelerate research, implementation, verification, and cross-checking, while the human maintainer owns product direction, architectural trade-offs, legal and publication decisions, practical hardware/UX acceptance, and final accountability.
 - **No black boxes, no intimidation.** Every plan, lock, sub-task, review finding, and SwarmBus message stays plain-language, inspectable, and reversible. AI acts as a transparent, calm teammate alongside humans—never as an opaque authority that overrides human judgment.
 - **Human-in-the-Loop gates stay mandatory.** High-impact actions—such as switching a repository from `PRIVATE` to `PUBLIC`, financial/trading execution sign-off, naming/trademark decisions, or final product acceptance—always require explicit human confirmation.
+- **Wild creativity in, sober rigor out.** Late-night bursts of creative inspiration—whether fueled by strong coffee, herbal inspiration, or pure curiosity—are explicitly welcome as raw product ideas; every wild impulse still passes through our sober, deterministic quality gates, cross-family reviews, and ADRs before a single line hits `main`.
 
 ## Core Operating Principles
 
