@@ -11,5 +11,6 @@ link both to the replacement, and link back from the replacement to leave a trac
 | [ADR-0003: .NET SwarmBus v2.2 as the single source of truth](0003-dotnet-swarmbus-v2-single-source-of-truth.md) | Accepted |
 | [ADR-0004: FlowDeck opt-in loopback mutation gate](0004-flowdeck-opt-in-mutation-gate.md) | Accepted |
 | [ADR-0005: Shared modular .NET application framework (5th project spike — Nucleora)](0005-shared-modular-dotnet-framework-spike.md) | Accepted |
+| [ADR-0006: Visual Studio BYOM, Copilot CLI, and Copilot SDK 2.0 adapter spike](0006-vs-byom-copilot-sdk-adapter-spike.md) | Accepted |
 
 See [AGENTS.md](../../AGENTS.md) for operating instructions and the [manifesto](../../manifest.md) for guiding principles.

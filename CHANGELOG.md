@@ -7,6 +7,9 @@ Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onwar
 
 ## [Unreleased]
 
+### Added
+- **Visual Studio BYOM / Copilot SDK 2.0 Adapter Spike (`ADR-0006`, `Closes #75`):** Added [`docs/adr/0006-vs-byom-copilot-sdk-adapter-spike.md`](docs/adr/0006-vs-byom-copilot-sdk-adapter-spike.md) and registered it in [`docs/adr/README.md`](docs/adr/README.md), evaluating Visual Studio 18.12+ Agent Mode (BYOM / Copilot Fusion), GitHub Copilot CLI (`1.0.126-4`), and Microsoft Copilot SDK 2.0 across local telemetry, cross-family independence, and dispatch boundaries — recommending **`MCP-only` now** via `.mcp.json` (`mobai-swarm-bus`), **deferring** an optional sessionless Copilot CLI `IAgentTurnAdapter`, **rejecting/deferring** Copilot SDK 2.0 in `FlowDeck`, and requiring strict model-family provenance tagging (banning `auto`/Fusion routing on cross-family review gates).
+
 ## [4.12.0] - 2026-12-15
 
 ### Added
