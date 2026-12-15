@@ -12,5 +12,6 @@ link both to the replacement, and link back from the replacement to leave a trac
 | [ADR-0004: FlowDeck opt-in loopback mutation gate](0004-flowdeck-opt-in-mutation-gate.md) | Accepted |
 | [ADR-0005: Shared modular .NET application framework (5th project spike — Nucleora)](0005-shared-modular-dotnet-framework-spike.md) | Accepted |
 | [ADR-0006: Visual Studio BYOM, Copilot CLI, and Copilot SDK 2.0 adapter spike](0006-vs-byom-copilot-sdk-adapter-spike.md) | Accepted |
+| [ADR-0007: SwarmBus v2.2 multi-machine & team federation via MQTT 5 (Design Note)](0007-swarmbus-mqtt-team-federation-design.md) | Proposed |
 
 See [AGENTS.md](../../AGENTS.md) for operating instructions and the [manifesto](../../manifest.md) for guiding principles.
