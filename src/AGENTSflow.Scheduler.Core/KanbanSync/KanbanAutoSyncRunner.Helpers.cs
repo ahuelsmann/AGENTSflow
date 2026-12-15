@@ -16,7 +16,7 @@ public sealed partial class KanbanAutoSyncRunner
         return targetDone ? isClosed : !isClosed;
     }
 
-    private async Task<List<SwarmBusKanbanSignalReader.GitCommitSignal>> ReadRecentMainCommitsAsync(
+    private async Task<List<GitCommitSignal>> ReadRecentMainCommitsAsync(
         string repoPath,
         CancellationToken cancellationToken)
     {
@@ -37,7 +37,7 @@ public sealed partial class KanbanAutoSyncRunner
             return [];
         }
 
-        var commits = new List<SwarmBusKanbanSignalReader.GitCommitSignal>();
+        var commits = new List<GitCommitSignal>();
         foreach (var rawLine in result.StdOut.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var parts = rawLine.Split('\t', 3);
@@ -51,7 +51,7 @@ public sealed partial class KanbanAutoSyncRunner
             var subject = parts[2];
             foreach (var issueNum in SwarmBusKanbanSignalReader.ParseCommitIssueReferences(subject))
             {
-                commits.Add(new SwarmBusKanbanSignalReader.GitCommitSignal(issueNum, committedAt, author));
+                commits.Add(new GitCommitSignal(issueNum, committedAt, author));
             }
         }
 

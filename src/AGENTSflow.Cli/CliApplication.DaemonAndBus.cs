@@ -71,7 +71,7 @@ public sealed partial class CliApplication
             WorkspacePaths = [.. resolvedWorkspaces],
         };
 
-        var cycle = await _engine.RunCycleAsync(options, runAudit: true, runMaintenance: true, cancellationToken)
+        var cycle = await _engine.RunCycleAsync(options, runAudit: true, runMaintenance: true, cancellationToken: cancellationToken)
             .ConfigureAwait(false);
         await WriteDaemonCycleAsync(cycle, json, output, cancellationToken).ConfigureAwait(false);
 
@@ -101,7 +101,7 @@ public sealed partial class CliApplication
             if (runAudit) lastAudit = now;
             if (runMaintenance) lastMaintenance = now;
 
-            var nextCycle = await _engine.RunCycleAsync(options, runAudit, runMaintenance, cancellationToken)
+            var nextCycle = await _engine.RunCycleAsync(options, runAudit, runMaintenance, cancellationToken: cancellationToken)
                 .ConfigureAwait(false);
             await WriteDaemonCycleAsync(nextCycle, json, output, cancellationToken).ConfigureAwait(false);
         }

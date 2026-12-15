@@ -7,13 +7,14 @@ using Microsoft.Data.Sqlite;
 
 namespace AGENTSflow.Scheduler.Core.KanbanSync;
 
+public sealed record GitCommitSignal(int IssueNumber, DateTimeOffset CommittedAtUtc, string? Author);
+
 /// <summary>
 /// Strictly read-only (<see cref="SqliteOpenMode.ReadOnly"/>) reader aggregating SwarmBus locks, sessions,
 /// review claims, messages, and optional recent <c>main</c> git commits into per-issue sync signals.
 /// </summary>
 public static partial class SwarmBusKanbanSignalReader
 {
-    public sealed record GitCommitSignal(int IssueNumber, DateTimeOffset CommittedAtUtc, string? Author);
 
     public static string ComputeSyncSignalFingerprint(
         string? databasePath,

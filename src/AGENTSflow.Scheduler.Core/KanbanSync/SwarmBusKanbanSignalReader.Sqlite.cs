@@ -19,15 +19,25 @@ public static partial class SwarmBusKanbanSignalReader
 
         var hasUpdatedAt = HasColumn(connection, "agent_sessions", "updated_at_utc");
         var releaseCutoff = now - TimeSpan.FromHours(24);
-        var orderBy = hasUpdatedAt ? "ORDER BY updated_at_utc DESC" : string.Empty;
         using var cmd = connection.CreateCommand();
-        cmd.CommandText = $"""
-            SELECT agent, state, issue_number, branch, activity_expires_utc, registered_at_utc{(hasUpdatedAt ? ", updated_at_utc" : ", NULL")}
-            FROM agent_sessions
-            WHERE lower(workspace_id) IN ({BuildInClause(aliases)})
-            {orderBy};
-            """;
-        BindAliasParams(cmd, aliases);
+        if (hasUpdatedAt)
+        {
+            cmd.CommandText = """
+                SELECT agent, state, issue_number, branch, activity_expires_utc, registered_at_utc, updated_at_utc
+                FROM agent_sessions
+                WHERE lower(workspace_id) IN (@ws0, @ws1, @ws2, @ws3)
+                ORDER BY updated_at_utc DESC;
+                """;
+        }
+        else
+        {
+            cmd.CommandText = """
+                SELECT agent, state, issue_number, branch, activity_expires_utc, registered_at_utc, NULL
+                FROM agent_sessions
+                WHERE lower(workspace_id) IN (@ws0, @ws1, @ws2, @ws3);
+                """;
+        }
+        BindFixedAliasParams(cmd, aliases);
 
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
@@ -101,8 +111,8 @@ public static partial class SwarmBusKanbanSignalReader
         }
 
         using var cmd = connection.CreateCommand();
-        cmd.CommandText = $"SELECT agent, path_pattern, pr_number, claimed_at_utc, expires_at_utc FROM locks WHERE lower(workspace_id) IN ({BuildInClause(aliases)}) ORDER BY id ASC;";
-        BindAliasParams(cmd, aliases);
+        cmd.CommandText = "SELECT agent, path_pattern, pr_number, claimed_at_utc, expires_at_utc FROM locks WHERE lower(workspace_id) IN (@ws0, @ws1, @ws2, @ws3) ORDER BY id ASC;";
+        BindFixedAliasParams(cmd, aliases);
 
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
@@ -159,8 +169,8 @@ public static partial class SwarmBusKanbanSignalReader
         }
 
         using var cmd = connection.CreateCommand();
-        cmd.CommandText = $"SELECT pr_number, role, agent, status, expires_at_utc FROM review_claims WHERE lower(workspace_id) IN ({BuildInClause(aliases)}) ORDER BY id DESC;";
-        BindAliasParams(cmd, aliases);
+        cmd.CommandText = "SELECT pr_number, role, agent, status, expires_at_utc FROM review_claims WHERE lower(workspace_id) IN (@ws0, @ws1, @ws2, @ws3) ORDER BY id DESC;";
+        BindFixedAliasParams(cmd, aliases);
 
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
@@ -204,11 +214,16 @@ public static partial class SwarmBusKanbanSignalReader
         }
 
         var hasState = HasColumn(connection, "messages", "state");
-        var sql = $"SELECT created_at_utc, sender, topic, pr_number, issue_number{(hasState ? ", state" : ", NULL")} FROM messages WHERE lower(workspace_id) IN ({BuildInClause(aliases)}) ORDER BY id DESC LIMIT 200;";
-
         using var cmd = connection.CreateCommand();
-        cmd.CommandText = sql;
-        BindAliasParams(cmd, aliases);
+        if (hasState)
+        {
+            cmd.CommandText = "SELECT created_at_utc, sender, topic, pr_number, issue_number, state FROM messages WHERE lower(workspace_id) IN (@ws0, @ws1, @ws2, @ws3) ORDER BY id DESC LIMIT 200;";
+        }
+        else
+        {
+            cmd.CommandText = "SELECT created_at_utc, sender, topic, pr_number, issue_number, NULL FROM messages WHERE lower(workspace_id) IN (@ws0, @ws1, @ws2, @ws3) ORDER BY id DESC LIMIT 200;";
+        }
+        BindFixedAliasParams(cmd, aliases);
 
         var reviewMsgCutoff = now - TimeSpan.FromHours(24);
         using var reader = cmd.ExecuteReader();
@@ -283,8 +298,18 @@ public static partial class SwarmBusKanbanSignalReader
 
     private static bool HasColumn(SqliteConnection connection, string tableName, string columnName)
     {
+        var pragmaSql = tableName switch
+        {
+            "agent_sessions" => "PRAGMA table_info(agent_sessions);",
+            "locks" => "PRAGMA table_info(locks);",
+            "review_claims" => "PRAGMA table_info(review_claims);",
+            "messages" => "PRAGMA table_info(messages);",
+            "meta" => "PRAGMA table_info(meta);",
+            _ => throw new ArgumentOutOfRangeException(nameof(tableName), tableName, "Unsupported table name."),
+        };
+
         using var cmd = connection.CreateCommand();
-        cmd.CommandText = $"PRAGMA table_info({tableName});";
+        cmd.CommandText = pragmaSql;
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
         {
@@ -297,15 +322,13 @@ public static partial class SwarmBusKanbanSignalReader
         return false;
     }
 
-    private static string BuildInClause(IReadOnlyList<string> aliases) =>
-        string.Join(", ", aliases.Select((_, idx) => $"@ws{idx}"));
-
-    private static void BindAliasParams(SqliteCommand cmd, IReadOnlyList<string> aliases)
+    private static void BindFixedAliasParams(SqliteCommand cmd, IReadOnlyList<string> aliases)
     {
-        for (var i = 0; i < aliases.Count; i++)
-        {
-            cmd.Parameters.AddWithValue($"@ws{i}", aliases[i].ToLowerInvariant());
-        }
+        var fallback = aliases.Count > 0 ? aliases[0].ToLowerInvariant() : string.Empty;
+        cmd.Parameters.AddWithValue("@ws0", aliases.Count > 0 ? aliases[0].ToLowerInvariant() : fallback);
+        cmd.Parameters.AddWithValue("@ws1", aliases.Count > 1 ? aliases[1].ToLowerInvariant() : fallback);
+        cmd.Parameters.AddWithValue("@ws2", aliases.Count > 2 ? aliases[2].ToLowerInvariant() : fallback);
+        cmd.Parameters.AddWithValue("@ws3", aliases.Count > 3 ? aliases[3].ToLowerInvariant() : fallback);
     }
 
     private static string? GetNullableString(SqliteDataReader reader, int ordinal) =>

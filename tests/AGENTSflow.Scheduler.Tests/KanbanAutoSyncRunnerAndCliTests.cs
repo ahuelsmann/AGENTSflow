@@ -5,6 +5,7 @@ using AGENTSflow.Dashboard.Api.Providers;
 using AGENTSflow.Dashboard.Api.Services;
 using AGENTSflow.Scheduler.Core.Abstractions;
 using AGENTSflow.Scheduler.Core.Engine;
+using AGENTSflow.Scheduler.Core.Formatting;
 using AGENTSflow.Scheduler.Core.KanbanSync;
 using AGENTSflow.Scheduler.Core.Options;
 using AGENTSflow.Scheduler.Core.Runners;
@@ -114,7 +115,7 @@ public sealed class KanbanAutoSyncRunnerAndCliTests
 
         var metaJson = SwarmBusReadOnlyInspector.TryReadMetaValue(fx.DbPath, RoutineSchedulerEngine.MetaKeyLastKanbanSync);
         Assert.False(string.IsNullOrWhiteSpace(metaJson));
-        var parsedSummary = JsonSerializer.Deserialize<KanbanSyncLastSummary>(metaJson!, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        var parsedSummary = JsonSerializer.Deserialize<KanbanSyncLastSummary>(metaJson!, SchedulerReportFormatter.CompactJsonOptions);
         Assert.NotNull(parsedSummary);
         Assert.Equal(1, parsedSummary!.UpdatedCount);
 

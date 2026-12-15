@@ -109,48 +109,45 @@ public static partial class SwarmBusKanbanSignalReader
         HashSet<string>? allowedWorkspaces,
         StringBuilder sb)
     {
-        if (!TableExists(connection, "messages"))
-        {
-            return;
-        }
-
-        if (!HasColumn(connection, "messages", "workspace_id"))
+        if (!TableExists(connection, "messages") || !HasColumn(connection, "messages", "workspace_id"))
         {
             return;
         }
 
         var hasState = HasColumn(connection, "messages", "state");
-        var wsList = allowedWorkspaces is { Count: > 0 }
-            ? allowedWorkspaces.Select(static w => w.ToLowerInvariant()).Distinct(StringComparer.Ordinal).ToList()
-            : null;
-        var wsFilter = wsList is not null
-            ? $" AND lower(workspace_id) IN ({BuildInClause(wsList)})"
-            : string.Empty;
-
         using var cmd = connection.CreateCommand();
-        cmd.CommandText = hasState
-            ? $"""
-              SELECT COALESCE(MAX(id), 0)
-              FROM messages
-              WHERE (lower(topic) IN ('delivered','delivery','slice-delivered','ready-for-review','review-request','review-claim','branch-quality','quality-gate','lock-released','locks-released','paused','work-paused')
-                 OR lower(coalesce(state, '')) IN ('delivered','in-review','paused','ready'))
-                {wsFilter};
-              """
-            : $"""
-              SELECT COALESCE(MAX(id), 0)
-              FROM messages
-              WHERE lower(topic) IN ('delivered','delivery','slice-delivered','ready-for-review','review-request','review-claim','branch-quality','quality-gate','lock-released','locks-released','paused','work-paused')
-                {wsFilter};
-              """;
-        if (wsList is not null)
+        if (hasState)
         {
-            BindAliasParams(cmd, wsList);
+            cmd.CommandText = """
+                SELECT lower(workspace_id), COALESCE(MAX(id), 0)
+                FROM messages
+                WHERE (lower(topic) IN ('delivered','delivery','slice-delivered','ready-for-review','review-request','review-claim','branch-quality','quality-gate','lock-released','locks-released','paused','work-paused')
+                   OR lower(coalesce(state, '')) IN ('delivered','in-review','paused','ready'))
+                GROUP BY lower(workspace_id)
+                ORDER BY lower(workspace_id);
+                """;
+        }
+        else
+        {
+            cmd.CommandText = """
+                SELECT lower(workspace_id), COALESCE(MAX(id), 0)
+                FROM messages
+                WHERE lower(topic) IN ('delivered','delivery','slice-delivered','ready-for-review','review-request','review-claim','branch-quality','quality-gate','lock-released','locks-released','paused','work-paused')
+                GROUP BY lower(workspace_id)
+                ORDER BY lower(workspace_id);
+                """;
         }
 
-        var maxId = cmd.ExecuteScalar();
-        if (maxId is not null && maxId != DBNull.Value)
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
         {
-            sb.Append("M|").Append(maxId).Append(';');
+            var ws = GetNullableString(reader, 0);
+            if (allowedWorkspaces is not null && (string.IsNullOrWhiteSpace(ws) || !allowedWorkspaces.Contains(ws)))
+            {
+                continue;
+            }
+
+            sb.Append("M|").Append(ws).Append('|').Append(reader.GetInt64(1)).Append(';');
         }
     }
 
@@ -164,22 +161,18 @@ public static partial class SwarmBusKanbanSignalReader
             return;
         }
 
-        var wsList = allowedWorkspaces is { Count: > 0 }
-            ? allowedWorkspaces.Select(static w => w.ToLowerInvariant()).Distinct(StringComparer.Ordinal).ToList()
-            : null;
         using var cmd = connection.CreateCommand();
-        cmd.CommandText = wsList is not null
-            ? $"SELECT workspace_id, updated_at_utc FROM meta WHERE key = 'kanban.released_locks' AND lower(workspace_id) IN ({BuildInClause(wsList)}) ORDER BY workspace_id;"
-            : "SELECT workspace_id, updated_at_utc FROM meta WHERE key = 'kanban.released_locks' ORDER BY workspace_id;";
-        if (wsList is not null)
-        {
-            BindAliasParams(cmd, wsList);
-        }
-
+        cmd.CommandText = "SELECT workspace_id, updated_at_utc FROM meta WHERE key = 'kanban.released_locks' ORDER BY workspace_id;";
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
         {
-            sb.Append("RL|").Append(GetNullableString(reader, 0)).Append('|').Append(GetNullableString(reader, 1)).Append(';');
+            var ws = GetNullableString(reader, 0);
+            if (allowedWorkspaces is not null && (string.IsNullOrWhiteSpace(ws) || !allowedWorkspaces.Contains(ws)))
+            {
+                continue;
+            }
+
+            sb.Append("RL|").Append(ws).Append('|').Append(GetNullableString(reader, 1)).Append(';');
         }
     }
 
@@ -194,8 +187,15 @@ public static partial class SwarmBusKanbanSignalReader
         {
             var hasUpdated = HasColumn(connection, "agent_sessions", "updated_at_utc");
             using var cmd = connection.CreateCommand();
-            cmd.CommandText = $"SELECT issue_number, branch{(hasUpdated ? ", updated_at_utc" : ", NULL")} FROM agent_sessions WHERE lower(workspace_id) IN ({BuildInClause(aliases)});";
-            BindAliasParams(cmd, aliases);
+            if (hasUpdated)
+            {
+                cmd.CommandText = "SELECT issue_number, branch, updated_at_utc FROM agent_sessions WHERE lower(workspace_id) IN (@ws0, @ws1, @ws2, @ws3);";
+            }
+            else
+            {
+                cmd.CommandText = "SELECT issue_number, branch, NULL FROM agent_sessions WHERE lower(workspace_id) IN (@ws0, @ws1, @ws2, @ws3);";
+            }
+            BindFixedAliasParams(cmd, aliases);
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
             {
@@ -217,8 +217,8 @@ public static partial class SwarmBusKanbanSignalReader
         if (TableExists(connection, "messages") && HasColumn(connection, "messages", "workspace_id"))
         {
             using var cmd = connection.CreateCommand();
-            cmd.CommandText = $"SELECT created_at_utc FROM messages WHERE lower(workspace_id) IN ({BuildInClause(aliases)}) AND (issue_number = @issue OR pr_number = @issue) ORDER BY id DESC LIMIT 20;";
-            BindAliasParams(cmd, aliases);
+            cmd.CommandText = "SELECT created_at_utc FROM messages WHERE lower(workspace_id) IN (@ws0, @ws1, @ws2, @ws3) AND (issue_number = @issue OR pr_number = @issue) ORDER BY id DESC LIMIT 20;";
+            BindFixedAliasParams(cmd, aliases);
             cmd.Parameters.AddWithValue("@issue", issueNumber);
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
@@ -250,8 +250,8 @@ public static partial class SwarmBusKanbanSignalReader
         var cutoff = now - TimeSpan.FromHours(24);
         var noSessionFallback = new Dictionary<string, (int? IssueNumber, bool IsActive)>();
         using var cmd = connection.CreateCommand();
-        cmd.CommandText = $"SELECT value FROM meta WHERE key = 'kanban.released_locks' AND lower(workspace_id) IN ({BuildInClause(aliases)});";
-        BindAliasParams(cmd, aliases);
+        cmd.CommandText = "SELECT value FROM meta WHERE key = 'kanban.released_locks' AND lower(workspace_id) IN (@ws0, @ws1, @ws2, @ws3);";
+        BindFixedAliasParams(cmd, aliases);
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
         {

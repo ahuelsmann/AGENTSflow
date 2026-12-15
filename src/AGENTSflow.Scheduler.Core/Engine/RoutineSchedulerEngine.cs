@@ -158,8 +158,8 @@ public sealed class RoutineSchedulerEngine
         RoutineSchedulerOptions options,
         bool runAudit = true,
         bool runMaintenance = true,
-        CancellationToken cancellationToken = default,
-        bool runKanbanSync = false)
+        bool runKanbanSync = false,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(options);
         cancellationToken.ThrowIfCancellationRequested();

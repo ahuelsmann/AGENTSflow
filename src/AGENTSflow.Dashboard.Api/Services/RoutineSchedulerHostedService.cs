@@ -231,7 +231,7 @@ public sealed class RoutineSchedulerHostedService : BackgroundService
         try
         {
             var report = await _engine
-                .RunCycleAsync(effectiveOptions, runAudit, runMaintenance, cancellationToken, runKanbanSync)
+                .RunCycleAsync(effectiveOptions, runAudit, runMaintenance, runKanbanSync, cancellationToken)
                 .ConfigureAwait(false);
 
             if (runKanbanSync && report.KanbanSyncReport is { } syncReport)
