@@ -89,33 +89,41 @@ internal static class McpJsonRpcModels
 
     public static bool HasDuplicateJsonPropertyNames(JsonElement element)
     {
-        switch (element.ValueKind)
+        try
         {
-            case JsonValueKind.Object:
-                var seen = new HashSet<string>(StringComparer.Ordinal);
-                foreach (var prop in element.EnumerateObject())
-                {
-                    if (!seen.Add(prop.Name) || HasDuplicateJsonPropertyNames(prop.Value))
+            switch (element.ValueKind)
+            {
+                case JsonValueKind.Object:
+                    var seen = new HashSet<string>(StringComparer.Ordinal);
+                    foreach (var prop in element.EnumerateObject())
                     {
-                        return true;
+                        if (!seen.Add(prop.Name) || HasDuplicateJsonPropertyNames(prop.Value))
+                        {
+                            return true;
+                        }
                     }
-                }
 
-                return false;
+                    return false;
 
-            case JsonValueKind.Array:
-                foreach (var item in element.EnumerateArray())
-                {
-                    if (HasDuplicateJsonPropertyNames(item))
+                case JsonValueKind.Array:
+                    foreach (var item in element.EnumerateArray())
                     {
-                        return true;
+                        if (HasDuplicateJsonPropertyNames(item))
+                        {
+                            return true;
+                        }
                     }
-                }
 
-                return false;
+                    return false;
 
-            default:
-                return false;
+                default:
+                    return false;
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            // Incomplete UTF-16 surrogates in property names trigger InvalidOperationException on prop.Name.
+            return true;
         }
     }
 
@@ -127,13 +135,21 @@ internal static class McpJsonRpcModels
             return false;
         }
 
-        foreach (var prop in element.EnumerateObject())
+        try
         {
-            if (!allowedProperties.Contains(prop.Name))
+            foreach (var prop in element.EnumerateObject())
             {
-                unknownProperty = prop.Name;
-                return false;
+                if (!allowedProperties.Contains(prop.Name))
+                {
+                    unknownProperty = prop.Name;
+                    return false;
+                }
             }
+        }
+        catch (InvalidOperationException)
+        {
+            unknownProperty = "<invalid_utf16>";
+            return false;
         }
 
         return true;

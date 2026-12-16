@@ -9,22 +9,61 @@ internal static class IdempotencyHmacProvider
     private const string HmacKeyFileName = "idempotency-hmac.key";
     private const string HmacLockFileName = "idempotency-hmac.lock";
 
-    public static async Task<byte[]> GetOrCreateKeyAsync(
+    public static async Task<(byte[] Key, string KeyId)> GetOrValidateKeyAsync(
         GatewayOptions options,
+        string? expectedKeyId,
+        bool hasExistingMessages,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(options);
 
+        byte[] key;
         if (!string.IsNullOrWhiteSpace(options.IdempotencyHmacKey))
         {
-            return SHA256.HashData(Encoding.UTF8.GetBytes(options.IdempotencyHmacKey.Trim()));
+            key = SHA256.HashData(Encoding.UTF8.GetBytes(options.IdempotencyHmacKey.Trim()));
+        }
+        else
+        {
+            key = await LoadOrCreatePersistedKeyAsync(options.StorageDirectory, hasExistingMessages, cancellationToken)
+                .ConfigureAwait(false);
         }
 
-        var fileLock = await StorageFileLock.AcquireAsync(options.StorageDirectory, HmacLockFileName, cancellationToken)
+        var actualKeyId = ComputeKeyId(key);
+        if (!string.IsNullOrEmpty(expectedKeyId) &&
+            !string.Equals(expectedKeyId, actualKeyId, StringComparison.Ordinal))
+        {
+            throw new InvalidDataException("Idempotency HMAC key fingerprint does not match existing mailbox state.");
+        }
+
+        return (key, actualKeyId);
+    }
+
+    public static string ComputeKeyId(byte[] key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        var digest = SHA256.HashData(key);
+        return Convert.ToHexStringLower(digest)[..16];
+    }
+
+    public static string ComputeHmacHex(byte[] key, string input)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(input);
+
+        var bytes = HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(input));
+        return Convert.ToHexStringLower(bytes);
+    }
+
+    private static async Task<byte[]> LoadOrCreatePersistedKeyAsync(
+        string storageDirectory,
+        bool hasExistingMessages,
+        CancellationToken cancellationToken)
+    {
+        var fileLock = await StorageFileLock.AcquireAsync(storageDirectory, HmacLockFileName, cancellationToken)
             .ConfigureAwait(false);
         await using (fileLock.ConfigureAwait(false))
         {
-            var keyPath = StoragePathGuard.ResolveContainedFilePath(options.StorageDirectory, HmacKeyFileName);
+            var keyPath = StoragePathGuard.ResolveContainedFilePath(storageDirectory, HmacKeyFileName);
             if (File.Exists(keyPath))
             {
                 var existing = await File.ReadAllBytesAsync(keyPath, cancellationToken).ConfigureAwait(false);
@@ -36,9 +75,14 @@ internal static class IdempotencyHmacProvider
                 return existing;
             }
 
+            if (hasExistingMessages)
+            {
+                throw new InvalidDataException("Idempotency HMAC key file is missing for existing non-empty mailbox.");
+            }
+
             var generated = RandomNumberGenerator.GetBytes(32);
             var tempName = $"{HmacKeyFileName}.{Guid.NewGuid():N}.tmp";
-            var tempPath = StoragePathGuard.ResolveContainedFilePath(options.StorageDirectory, tempName);
+            var tempPath = StoragePathGuard.ResolveContainedFilePath(storageDirectory, tempName);
 
             try
             {
@@ -59,8 +103,8 @@ internal static class IdempotencyHmacProvider
                     await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
                 }
 
-                var finalTemp = StoragePathGuard.ResolveContainedFilePath(options.StorageDirectory, tempName);
-                var finalTarget = StoragePathGuard.ResolveContainedFilePath(options.StorageDirectory, HmacKeyFileName);
+                var finalTemp = StoragePathGuard.ResolveContainedFilePath(storageDirectory, tempName);
+                var finalTarget = StoragePathGuard.ResolveContainedFilePath(storageDirectory, HmacKeyFileName);
                 File.Move(finalTemp, finalTarget, overwrite: false);
                 return generated;
             }
@@ -68,7 +112,7 @@ internal static class IdempotencyHmacProvider
             {
                 try
                 {
-                    var safeCleanup = StoragePathGuard.ResolveContainedFilePath(options.StorageDirectory, tempName);
+                    var safeCleanup = StoragePathGuard.ResolveContainedFilePath(storageDirectory, tempName);
                     if (File.Exists(safeCleanup))
                     {
                         File.Delete(safeCleanup);
@@ -82,14 +126,5 @@ internal static class IdempotencyHmacProvider
                 throw;
             }
         }
-    }
-
-    public static string ComputeHmacHex(byte[] key, string input)
-    {
-        ArgumentNullException.ThrowIfNull(key);
-        ArgumentNullException.ThrowIfNull(input);
-
-        var bytes = HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(input));
-        return Convert.ToHexStringLower(bytes);
     }
 }

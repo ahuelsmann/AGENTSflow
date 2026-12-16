@@ -17,6 +17,7 @@ internal enum SendAdvisoryStatus
     IdempotencyConflict,
     RateLimited,
     BusDeliveryRejected,
+    OutcomeUnknown,
 }
 
 internal sealed record SendAdvisoryResult

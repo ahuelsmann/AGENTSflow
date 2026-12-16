@@ -196,6 +196,29 @@ internal sealed class FileSimulatedSwarmBus : ISimulatedSwarmBus, IDisposable
         }
     }
 
+    internal async Task<IReadOnlyList<SimulatedBusDeliveryRecord>> GetDeliveriesAsync(
+        CancellationToken cancellationToken)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var fileLock = await StorageFileLock.AcquireAsync(_storageDirectory, CommitsLockFileName, cancellationToken)
+                .ConfigureAwait(false);
+            await using (fileLock.ConfigureAwait(false))
+            {
+                var filePath = StoragePathGuard.ResolveContainedFilePath(_storageDirectory, CommitsFileName);
+                var ledger = await LoadLedgerUnlockedAsync(filePath, cancellationToken).ConfigureAwait(false);
+                return ledger.Deliveries.ToList();
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     public void Dispose()
     {
         if (_disposed)

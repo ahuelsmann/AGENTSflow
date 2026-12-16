@@ -264,7 +264,7 @@ public sealed class ConcurrencyAndFaultToleranceTests
         await Assert.ThrowsAnyAsync<Exception>(() =>
             JsonMailboxStatePersistence.LoadAsync(factory.StorageDirectory, CancellationToken.None));
 
-        // B2: Corrupt/truncated JSON returns JSON-RPC -32603 cleanly without unhandled 500 exception
+        // B2: Corrupt/truncated JSON and null elements in messages return JSON-RPC -32603 cleanly without unhandled 500
         await File.WriteAllTextAsync(mailboxFile, "{ \"schemaVersion\": 1, \"messages\": [");
         using var corruptResp = await GatewayWebApplicationFactory.PostMcpAsync(
             atlasClient,
@@ -278,5 +278,126 @@ public sealed class ConcurrencyAndFaultToleranceTests
         var corruptJson = JsonNode.Parse(await corruptResp.Content.ReadAsStringAsync())!;
         Assert.Equal(-32603, corruptJson["error"]!["code"]!.GetValue<int>());
         Assert.DoesNotContain(factory.StorageDirectory, corruptJson["error"]!["message"]!.GetValue<string>(), StringComparison.OrdinalIgnoreCase);
+
+        // F4: Null element in messages array must return -32603 cleanly (no NullReferenceException 500)
+        await File.WriteAllTextAsync(mailboxFile, "{ \"schemaVersion\": 1, \"messages\": [null], \"idempotencyIndex\": {} }");
+        using var nullElemResp = await GatewayWebApplicationFactory.PostMcpAsync(
+            atlasClient,
+            new
+            {
+                jsonrpc = "2.0",
+                id = 4,
+                method = "tools/call",
+                @params = new { name = "nexus_list_messages", arguments = new { } },
+            });
+        var nullElemJson = JsonNode.Parse(await nullElemResp.Content.ReadAsStringAsync())!;
+        Assert.Equal(-32603, nullElemJson["error"]!["code"]!.GetValue<int>());
+
+        // F3: Lone UTF-16 surrogate in JSON property name returns HTTP 400 / JSON-RPC -32600 (no 500)
+        using var surrogatePropReq = new HttpRequestMessage(HttpMethod.Post, "/mcp")
+        {
+            Content = new StringContent(
+                "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"ping\",\"params\":{\"\\uD800\":\"x\"}}",
+                System.Text.Encoding.UTF8,
+                "application/json"),
+        };
+        using var surrogatePropResp = await atlasClient.SendAsync(surrogatePropReq);
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, surrogatePropResp.StatusCode);
+        var surrogatePropJson = JsonNode.Parse(await surrogatePropResp.Content.ReadAsStringAsync())!;
+        Assert.Equal(-32600, surrogatePropJson["error"]!["code"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task Send_PostBusFault_ThenRestart_ProducesSingleBusDelivery_And_MissingHmacKeyFailsClosed()
+    {
+        var storageDir = Path.Combine(Path.GetTempPath(), "chatgpt-mcp-poc-f1f2f5", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(storageDir);
+        try
+        {
+            var opts = Options.Create(new GatewayOptions { StorageDirectory = storageDir });
+            using (var bus1 = new FileSimulatedSwarmBus(opts))
+            {
+                var failNextSave = true;
+                using var store1 = new JsonMailboxStore(
+                    opts,
+                    bus1,
+                    TimeProvider.System,
+                    beforeStateMoveHook: () =>
+                    {
+                        if (failNextSave)
+                        {
+                            failNextSave = false;
+                            throw new IOException("Simulated post-bus mailbox write failure on Send.");
+                        }
+                    });
+
+                // F2: Post-bus SaveAsync failure on Send returns OutcomeUnknown (not unhandled 500)
+                var failedSend = await store1.SendAdvisoryAsync(
+                    new SendAdvisoryRequest("miko", "atlas", null, "F2 test", "Body", "f2-key-1"),
+                    CancellationToken.None);
+                Assert.Equal(SendAdvisoryStatus.OutcomeUnknown, failedSend.Status);
+                Assert.Equal("SEND_OUTCOME_UNKNOWN", failedSend.ErrorCode);
+                Assert.Equal("outcome_unknown", failedSend.DeliveryState);
+            }
+
+            // Restart fresh bus & store and retry with same idempotencyKey -> creates message, total bus deliveries == 1!
+            using (var bus2 = new FileSimulatedSwarmBus(opts))
+            using (var store2 = new JsonMailboxStore(opts, bus2))
+            {
+                var retrySend = await store2.SendAdvisoryAsync(
+                    new SendAdvisoryRequest("miko", "atlas", null, "F2 test", "Body", "f2-key-1"),
+                    CancellationToken.None);
+                Assert.Equal(SendAdvisoryStatus.Created, retrySend.Status);
+                var msgId = retrySend.Message!.MessageId;
+
+                var deliveries = await bus2.GetDeliveriesAsync(CancellationToken.None);
+                var singleDelivery = Assert.Single(deliveries);
+                Assert.Equal(msgId, singleDelivery.MessageId);
+
+                // F1: UnauthorizedAccessException from bus CommitAckAsync maps cleanly to OutcomeUnknown
+                var throwingBus = new UnauthorizedBusDecorator();
+                using var storeWithThrowingBus = new JsonMailboxStore(opts, throwingBus);
+                var unauthAck = await storeWithThrowingBus.AckMessageAsync(
+                    new AckMessageRequest("atlas", msgId),
+                    CancellationToken.None);
+                Assert.Equal(AckMessageStatus.OutcomeUnknown, unauthAck.Status);
+                Assert.Equal("ACK_OUTCOME_UNKNOWN", unauthAck.ErrorCode);
+            }
+
+            // F5: Deleting idempotency-hmac.key for an existing non-empty mailbox fails closed
+            var keyFile = Path.Combine(storageDir, "idempotency-hmac.key");
+            Assert.True(File.Exists(keyFile));
+            File.Delete(keyFile);
+
+            using var bus3 = new FileSimulatedSwarmBus(opts);
+            using var store3 = new JsonMailboxStore(opts, bus3);
+            await Assert.ThrowsAsync<InvalidDataException>(() => store3.SendAdvisoryAsync(
+                new SendAdvisoryRequest("miko", "atlas", null, "F2 test", "Body", "f2-key-1"),
+                CancellationToken.None));
+        }
+        finally
+        {
+            if (Directory.Exists(storageDir))
+            {
+                Directory.Delete(storageDir, recursive: true);
+            }
+        }
+    }
+
+    private sealed class UnauthorizedBusDecorator : ISimulatedSwarmBus
+    {
+        public Task<SimulatedBusDeliveryResult> RecordAdvisoryAcceptedAsync(
+            SimulatedBusSendRequest request,
+            CancellationToken cancellationToken) =>
+            throw new UnauthorizedAccessException("Read-only ledger");
+
+        public Task<SimulatedBusCommitResult> CommitAckAsync(
+            SimulatedBusAckRequest request,
+            CancellationToken cancellationToken) =>
+            throw new UnauthorizedAccessException("Read-only ledger");
+
+        public Task<IReadOnlyList<SimulatedBusCommitRecord>> GetCommittedAcksAsync(
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<SimulatedBusCommitRecord>>([]);
     }
 }

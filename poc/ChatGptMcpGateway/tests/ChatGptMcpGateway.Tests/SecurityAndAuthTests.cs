@@ -237,11 +237,17 @@ public sealed class SecurityAndAuthTests
             Assert.Throws<InvalidOperationException>(() =>
                 StoragePathGuard.ResolveContainedFilePath(collidingFile, "mailbox-state.json"));
 
-            // Reparse / junction point in storage path must be rejected (A6 #4).
+            // Reparse / junction point in storage path must be rejected (A6 #4, F8).
             var targetDir = Path.Combine(safeRoot, "real-target");
             var junctionDir = Path.Combine(safeRoot, "junction-dir");
             Directory.CreateDirectory(targetDir);
-            if (TryCreateReparseDirectory(junctionDir, targetDir))
+            var created = TryCreateReparseDirectory(junctionDir, targetDir);
+            if (OperatingSystem.IsWindows())
+            {
+                Assert.True(created, "Expected mklink /J to succeed for reparse-point test on Windows.");
+            }
+
+            if (created)
             {
                 try
                 {

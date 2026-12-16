@@ -16,7 +16,11 @@ internal static class JsonMailboxStatePersistence
 
     public static MailboxStateDocument CloneState(MailboxStateDocument source)
     {
-        var copy = new MailboxStateDocument { SchemaVersion = source.SchemaVersion };
+        var copy = new MailboxStateDocument
+        {
+            SchemaVersion = source.SchemaVersion,
+            HmacKeyId = source.HmacKeyId,
+        };
         copy.Messages.AddRange(source.Messages);
         foreach (var kvp in source.IdempotencyIndex)
         {
@@ -77,6 +81,11 @@ internal static class JsonMailboxStatePersistence
             if (loaded is null || loaded.SchemaVersion != CurrentSchemaVersion)
             {
                 throw new InvalidDataException("Mailbox state document failed schema validation.");
+            }
+
+            if (loaded.Messages.Any(static m => m is null))
+            {
+                throw new InvalidDataException("Mailbox state document contains null message entry.");
             }
 
             if (loaded.Messages.Count > 0 && loaded.IdempotencyIndex.Count == 0)
@@ -188,6 +197,8 @@ internal static class JsonMailboxStatePersistence
     internal sealed class MailboxStateDocument
     {
         public int SchemaVersion { get; set; } = CurrentSchemaVersion;
+
+        public string? HmacKeyId { get; set; }
 
         [JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
         public List<AdvisoryMessage> Messages { get; } = [];

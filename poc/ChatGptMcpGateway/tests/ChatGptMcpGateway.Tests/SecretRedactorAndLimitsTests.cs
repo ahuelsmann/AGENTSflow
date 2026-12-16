@@ -17,7 +17,7 @@ public sealed class SecretRedactorAndLimitsTests
         var syntheticPem = "-----BEGIN " + "ENCRYPTED PRIVATE KEY-----\n" +
             new string('B', 32) + "\n-----END " + "ENCRYPTED PRIVATE KEY-----";
         var syntheticQuotedSecret = "{\"password\": \"my \\\"escaped\\\" secret value\"}";
-        var syntheticExtendedSecrets = "client_secret=cs_val DB_PASSWORD=db_pw token=tok_val Basic " +
+        var syntheticExtendedSecrets = "Basic understanding stays intact; client_secret=cs_val POSTGRES_PASSWORD=db_pw token=tok_val Basic " +
             Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("user:pass1234")) +
             " eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signaturePart123" +
             " AccountKey=ZmFrZUFjY291bnRLZXkxMjM0NTY3ODkw==;";
@@ -46,6 +46,7 @@ public sealed class SecretRedactorAndLimitsTests
         Assert.False(string.IsNullOrWhiteSpace(sendContent["idempotencyKeyHmacSha256"]!.GetValue<string>()));
 
         var persistedBody = sendContent["body"]!.GetValue<string>();
+        Assert.Contains("Basic understanding stays intact", persistedBody, StringComparison.Ordinal);
         Assert.DoesNotContain(syntheticOpenAi, persistedBody, StringComparison.Ordinal);
         Assert.DoesNotContain(syntheticAws, persistedBody, StringComparison.Ordinal);
         Assert.DoesNotContain(syntheticBearer, persistedBody, StringComparison.Ordinal);

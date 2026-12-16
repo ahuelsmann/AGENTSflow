@@ -47,12 +47,12 @@ internal sealed class McpToolExecutor
                 _ => McpJsonRpcModels.BuildErrorResponse(idNode, -32602, $"Unknown advisory tool: '{toolName}'."),
             };
         }
-        catch (Exception ex) when (ex is InvalidDataException or JsonException)
+        catch (Exception ex) when (ex is InvalidDataException or JsonException or IOException or UnauthorizedAccessException or InvalidOperationException or TimeoutException or NullReferenceException)
         {
             return McpJsonRpcModels.BuildErrorResponse(
                 idNode,
                 -32603,
-                "Internal storage error: persisted state could not be loaded.");
+                "Internal storage error: advisory operation could not be completed.");
         }
     }
 
@@ -87,10 +87,13 @@ internal sealed class McpToolExecutor
                 ok = false,
                 errorCode = result.ErrorCode,
                 error = result.ErrorMessage,
+                deliveryState = result.DeliveryState ?? "rejected",
+                outcomeState = result.Status == SendAdvisoryStatus.OutcomeUnknown ? "outcome_unknown" : "rejected",
                 httpStatus = result.Status == SendAdvisoryStatus.SenderSpoofRejected ? 403 :
                     result.Status == SendAdvisoryStatus.RateLimited ? 429 :
                     result.Status == SendAdvisoryStatus.IdempotencyConflict ? 409 :
-                    result.Status == SendAdvisoryStatus.BusDeliveryRejected ? 502 : 400,
+                    result.Status == SendAdvisoryStatus.BusDeliveryRejected ? 502 :
+                    result.Status == SendAdvisoryStatus.OutcomeUnknown ? 503 : 400,
                 advisoryOnly = true,
                 triggersAction = false,
                 triggersWake = false,
@@ -98,6 +101,7 @@ internal sealed class McpToolExecutor
             return McpJsonRpcModels.BuildResultResponse(idNode, McpJsonRpcModels.BuildToolCallResult(errorPayload, isError: true));
         }
 
+        var effectiveState = result.DeliveryState ?? (result.Message.IsAcked ? "acked" : "accepted");
         var successPayload = new
         {
             ok = true,
@@ -109,12 +113,15 @@ internal sealed class McpToolExecutor
             idempotencyKeyHmacSha256 = result.Message.IdempotencyKeyHmacSha256,
             createdAtUtc = result.Message.CreatedAtUtc,
             deduplicated = result.Status == SendAdvisoryStatus.Deduplicated,
-            deliveryState = result.DeliveryState ?? "accepted",
+            deliveryState = effectiveState,
+            outcomeState = effectiveState,
             storedInMailbox = true,
             busCommitted = true,
             recipientAcked = result.Message.IsAcked,
             simulatedRelayOnly = true,
             busDeliveryId = result.Message.BusDeliveryId,
+            busCommitId = result.Message.BusCommitId,
+            ackedAtUtc = result.Message.AckedAtUtc,
             redactionsApplied = result.Message.RedactionCount > 0,
             redactionCount = result.Message.RedactionCount,
             advisoryOnly = result.AdvisoryOnly,
@@ -173,7 +180,9 @@ internal sealed class McpToolExecutor
             busDeliveryId = m.BusDeliveryId,
             createdAtUtc = m.CreatedAtUtc,
             deliveryState = m.IsAcked ? "acked" : "accepted",
+            outcomeState = m.IsAcked ? "acked" : "accepted",
             storedInMailbox = true,
+            busCommitted = true,
             recipientAcked = m.IsAcked,
             isAcked = m.IsAcked,
             ackedAtUtc = m.AckedAtUtc,

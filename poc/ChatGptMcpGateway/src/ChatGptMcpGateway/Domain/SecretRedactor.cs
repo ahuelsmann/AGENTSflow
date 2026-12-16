@@ -84,10 +84,10 @@ internal static partial class SecretRedactor
     [GeneratedRegex(@"(?i)\bBearer\s+[A-Za-z0-9\-._~+/]{8,}=*", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 2000)]
     private static partial Regex BearerTokenRegex();
 
-    [GeneratedRegex(@"(?i)\bBasic\s+[A-Za-z0-9+/]{8,}={0,2}", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 2000)]
+    [GeneratedRegex(@"(?i)(?:\bAuthorization\s*:\s*Basic\s+[A-Za-z0-9+/]{8,}={0,2}|\bBasic\s+(?=[A-Za-z0-9+/=]*[0-9+/=])[A-Za-z0-9+/]{12,}={0,2})", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 2000)]
     private static partial Regex BasicAuthRegex();
 
-    [GeneratedRegex(@"(?i)(?<=(?:^|[\s,;:{])[""']?(?:api[_-]?key|client[_-]?secret|db[_-]?password|account[_-]?key|auth[_-]?token|refresh[_-]?token|access[_-]?token|signing[_-]?key|secret|password|passwd|token)[""']?\s*[:=]\s*)(?!\[REDACTED:)(?:""(?:\\.|[^""\\])*""|'(?:\\.|[^'\\])*'|[^\s;]+)", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 2000)]
+    [GeneratedRegex(@"(?i)(?<=(?:^|[\s,;:{])[""']?(?:[A-Za-z0-9_]+_)?(?:api[_-]?key|client[_-]?secret|db[_-]?password|account[_-]?key|auth[_-]?token|refresh[_-]?token|access[_-]?token|signing[_-]?key|secret|password|passwd|token)[""']?\s*[:=]\s*)(?!\[REDACTED:)(?:""(?:\\.|[^""\\])*""|'(?:\\.|[^'\\])*'|[^\s;]+)", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 2000)]
     private static partial Regex KeyValueSecretRegex();
 
     private sealed record RedactionRule(string Label, Regex Pattern);

@@ -232,6 +232,23 @@ public sealed class McpProtocolRoundtripTests
         Assert.Equal(
             firstAck["result"]!["structuredContent"]!["busCommitId"]!.GetValue<string>(),
             retryAck["result"]!["structuredContent"]!["busCommitId"]!.GetValue<string>());
+
+        // F6: Deduplicated Send on an already-acked message must reflect deliveryState="acked" & recipientAcked=true
+        var postAckSend = await GatewayWebApplicationFactory.CallToolAsync(
+            mikoClient,
+            7,
+            "nexus_send_advisory",
+            new
+            {
+                recipient = "atlas",
+                subject = "Idempotency test",
+                body = "Same payload",
+                idempotencyKey = "idem-1",
+            });
+        var postAckContent = postAckSend["result"]!["structuredContent"]!;
+        Assert.True(postAckContent["deduplicated"]!.GetValue<bool>());
+        Assert.Equal("acked", postAckContent["deliveryState"]!.GetValue<string>());
+        Assert.True(postAckContent["recipientAcked"]!.GetValue<bool>());
     }
 
     [Fact]
