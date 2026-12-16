@@ -1,6 +1,6 @@
 # Allowed AI Models (`AGENTSflow`)
 
-**Status:** Binding allowlist across **ChatGPT Codex**, **Claude Code**, and **Antigravity** (the 4 Sessionless Core Agents and all spawned Dynamic Sub-Agents, as well as new projects adopting this governance). Budget: existing flat-rate subscriptions only (**ChatGPT Plus**, **Claude Pro**, **Google AI Ultra**), `0 €` extra API spend.
+**Status:** Binding allowlist across **ChatGPT Codex**, **Claude Code**, and **Antigravity** (the 4 Sessionless Core Agents and all spawned Dynamic Sub-Agents, as well as new projects adopting this governance). Budget: existing flat-rate subscriptions only (**ChatGPT Pro 100**, **Claude Max / Ultra**, **Google AI Ultra**), `0 €` extra API spend.
 
 Only the **8 approved AI models** listed in this catalog may be selected or dispatched (in addition to Codex's internal `codex-auto-review` Guardian model). Unlisted or superseded models require explicit maintainer approval and an update to this document before use.
 
@@ -31,6 +31,16 @@ Only the **8 approved AI models** listed in this catalog may be selected or disp
 | `Gemini 4 Neon` | Antigravity | `P3` | `Gemini 4 Neon` *(execution turns via `Gemini 4 Hydrogen`; failover pool within allowed list incl. `GPT-OSS 120B`)* |
 
 > **Bidirectional `Opus 5.5` Failover:** When Antigravity's third-party partner quota (`Opus 5.5` / `Sonnet 5.5` / `GPT-OSS 120B`) reaches `0%`, `Fresh Independent P1 Final Reviews` route cleanly via a fresh `Opus 5.5` sub-agent in Claude Code (separate Anthropic plan), and vice versa during Anthropic quota pauses.
+
+---
+
+## Quota-Aware Balanced Utilization Policy (Mandatory)
+
+In **all** orchestration, implementation, review, and audit decisions across every repository, the swarm MUST actively respect the individual usage limits of all three flat-rate plans (**OpenAI `ChatGPT Pro 100`**, **Anthropic `Claude Max / Ultra`**, **Google `Google AI Ultra`**) so the three ~100 € monthly subscriptions are utilized **meaningfully and evenly over each month**:
+
+1. **Balanced Tri-Family Load:** Distribute parallel delivery slices, spikes, and reviews across all three families rather than burning through one subscription while leaving the other two under-utilized.
+2. **Smart Model Tiering:** Use quota-efficient `P4` workhorses (`Gemini 4 Hydrogen`, `Sonnet 5.5`, `GPT-6.3 Astra`) for routine implementation, test writing, and bounded edits, reserving frontier `P1`–`P3` models (`Opus 5.5`, `GPT-6.2 Sol`, `Gemini 4 Neon`) for orchestration, complex architecture, and independent cross-family reviews.
+3. **Proactive Limit Respect:** Check remaining quota posture before launching large parallel waves and shift eligible work to the family with the healthiest remaining monthly headroom — always preserving mandatory cross-family review independence and `0 €` extra API spend.
 
 ---
 
