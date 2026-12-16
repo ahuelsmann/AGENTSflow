@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Text.Json.Nodes;
 using ChatGptMcpGateway.Configuration;
@@ -148,23 +149,29 @@ public sealed class SecurityAndAuthTests
         Assert.True(mikoListAtlas["result"]!["isError"]!.GetValue<bool>());
         Assert.Equal("FORBIDDEN_RECIPIENT", mikoListAtlas["result"]!["structuredContent"]!["errorCode"]!.GetValue<string>());
 
-        // miko attempting to ACK atlas's message is denied
+        // miko attempting to ACK atlas's message and atlas attempting to ACK an unknown message ID
+        // must return identical non-leaking errors (no foreign ID existence oracle).
         var mikoAckAtlas = await GatewayWebApplicationFactory.CallToolAsync(
             mikoClient,
             5,
             "nexus_ack_message",
             new { messageId = atlasMessageId });
         Assert.True(mikoAckAtlas["result"]!["isError"]!.GetValue<bool>());
-        Assert.Equal("FORBIDDEN_RECIPIENT", mikoAckAtlas["result"]!["structuredContent"]!["errorCode"]!.GetValue<string>());
 
-        // unknown message ID is rejected
         var unknownAck = await GatewayWebApplicationFactory.CallToolAsync(
             atlasClient,
             6,
             "nexus_ack_message",
             new { messageId = "adv_does_not_exist" });
         Assert.True(unknownAck["result"]!["isError"]!.GetValue<bool>());
-        Assert.Equal("MESSAGE_NOT_FOUND", unknownAck["result"]!["structuredContent"]!["errorCode"]!.GetValue<string>());
+
+        var mikoErr = mikoAckAtlas["result"]!["structuredContent"]!;
+        var unknownErr = unknownAck["result"]!["structuredContent"]!;
+        Assert.Equal("MESSAGE_NOT_FOUND_OR_FORBIDDEN", mikoErr["errorCode"]!.GetValue<string>());
+        Assert.Equal(mikoErr["errorCode"]!.GetValue<string>(), unknownErr["errorCode"]!.GetValue<string>());
+        Assert.Equal(mikoErr["error"]!.GetValue<string>(), unknownErr["error"]!.GetValue<string>());
+        Assert.Equal(404, mikoErr["httpStatus"]!.GetValue<int>());
+        Assert.Equal(mikoErr["httpStatus"]!.GetValue<int>(), unknownErr["httpStatus"]!.GetValue<int>());
     }
 
     [Fact]
@@ -229,6 +236,26 @@ public sealed class SecurityAndAuthTests
             await File.WriteAllTextAsync(collidingFile, "x");
             Assert.Throws<InvalidOperationException>(() =>
                 StoragePathGuard.ResolveContainedFilePath(collidingFile, "mailbox-state.json"));
+
+            // Reparse / junction point in storage path must be rejected (A6 #4).
+            var targetDir = Path.Combine(safeRoot, "real-target");
+            var junctionDir = Path.Combine(safeRoot, "junction-dir");
+            Directory.CreateDirectory(targetDir);
+            if (TryCreateReparseDirectory(junctionDir, targetDir))
+            {
+                try
+                {
+                    Assert.Throws<InvalidOperationException>(() =>
+                        StoragePathGuard.ResolveContainedFilePath(junctionDir, "mailbox-state.json"));
+                }
+                finally
+                {
+                    if (Directory.Exists(junctionDir))
+                    {
+                        Directory.Delete(junctionDir, recursive: false);
+                    }
+                }
+            }
         }
         finally
         {
@@ -236,6 +263,45 @@ public sealed class SecurityAndAuthTests
             {
                 Directory.Delete(safeRoot, recursive: true);
             }
+        }
+    }
+
+    private static bool TryCreateReparseDirectory(string linkPath, string targetPath)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = "cmd.exe",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            psi.ArgumentList.Add("/c");
+            psi.ArgumentList.Add("mklink");
+            psi.ArgumentList.Add("/J");
+            psi.ArgumentList.Add(linkPath);
+            psi.ArgumentList.Add(targetPath);
+
+            using var process = Process.Start(psi);
+            if (process is null)
+            {
+                return false;
+            }
+
+            process.WaitForExit(5000);
+            return process.ExitCode == 0;
+        }
+
+        try
+        {
+            Directory.CreateSymbolicLink(linkPath, targetPath);
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
         }
     }
 }

@@ -46,6 +46,43 @@ internal static class McpJsonRpcModels
         };
     }
 
+    public static bool TrySafeGetString(JsonElement prop, out string? value)
+    {
+        value = null;
+        if (prop.ValueKind != JsonValueKind.String)
+        {
+            return false;
+        }
+
+        try
+        {
+            value = prop.GetString();
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            // System.Text.Json throws InvalidOperationException on lone UTF-16 surrogates (e.g. \uD800).
+            return false;
+        }
+    }
+
+    public static bool TryParseRequestId(JsonElement idElement, out JsonNode? idNode)
+    {
+        idNode = null;
+        if (!IsValidRequestId(idElement))
+        {
+            return false;
+        }
+
+        if (idElement.ValueKind == JsonValueKind.String && !TrySafeGetString(idElement, out _))
+        {
+            return false;
+        }
+
+        idNode = JsonNode.Parse(idElement.GetRawText());
+        return true;
+    }
+
     public static bool IsValidRequestId(JsonElement idElement) =>
         idElement.ValueKind == JsonValueKind.String ||
         (idElement.ValueKind == JsonValueKind.Number && idElement.TryGetInt64(out _));
@@ -112,13 +149,13 @@ internal static class McpJsonRpcModels
             return false;
         }
 
-        if (prop.ValueKind != JsonValueKind.String)
+        if (!TrySafeGetString(prop, out var parsed) || parsed is null)
         {
-            error = $"Parameter '{propertyName}' must be a string.";
+            error = $"Parameter '{propertyName}' must be a valid UTF-8 string.";
             return false;
         }
 
-        value = prop.GetString() ?? string.Empty;
+        value = parsed;
         return true;
     }
 
@@ -131,13 +168,13 @@ internal static class McpJsonRpcModels
             return true;
         }
 
-        if (prop.ValueKind != JsonValueKind.String)
+        if (!TrySafeGetString(prop, out var parsed))
         {
-            error = $"Parameter '{propertyName}' must be a string.";
+            error = $"Parameter '{propertyName}' must be a valid UTF-8 string.";
             return false;
         }
 
-        value = prop.GetString();
+        value = parsed;
         return true;
     }
 

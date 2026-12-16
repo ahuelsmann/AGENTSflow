@@ -35,14 +35,26 @@ internal sealed class McpToolExecutor
         CallerContext caller,
         JsonNode? idNode,
         JsonElement arguments,
-        CancellationToken cancellationToken) =>
-        toolName switch
+        CancellationToken cancellationToken)
+    {
+        try
         {
-            McpToolCatalog.SendAdvisoryToolName => await ExecuteSendAdvisoryAsync(caller, idNode, arguments, cancellationToken).ConfigureAwait(false),
-            McpToolCatalog.ListMessagesToolName => await ExecuteListMessagesAsync(caller, idNode, arguments, cancellationToken).ConfigureAwait(false),
-            McpToolCatalog.AckMessageToolName => await ExecuteAckMessageAsync(caller, idNode, arguments, cancellationToken).ConfigureAwait(false),
-            _ => McpJsonRpcModels.BuildErrorResponse(idNode, -32602, $"Unknown advisory tool: '{toolName}'."),
-        };
+            return toolName switch
+            {
+                McpToolCatalog.SendAdvisoryToolName => await ExecuteSendAdvisoryAsync(caller, idNode, arguments, cancellationToken).ConfigureAwait(false),
+                McpToolCatalog.ListMessagesToolName => await ExecuteListMessagesAsync(caller, idNode, arguments, cancellationToken).ConfigureAwait(false),
+                McpToolCatalog.AckMessageToolName => await ExecuteAckMessageAsync(caller, idNode, arguments, cancellationToken).ConfigureAwait(false),
+                _ => McpJsonRpcModels.BuildErrorResponse(idNode, -32602, $"Unknown advisory tool: '{toolName}'."),
+            };
+        }
+        catch (Exception ex) when (ex is InvalidDataException or JsonException)
+        {
+            return McpJsonRpcModels.BuildErrorResponse(
+                idNode,
+                -32603,
+                "Internal storage error: persisted state could not be loaded.");
+        }
+    }
 
     private async Task<JsonObject> ExecuteSendAdvisoryAsync(
         CallerContext caller,
@@ -77,7 +89,8 @@ internal sealed class McpToolExecutor
                 error = result.ErrorMessage,
                 httpStatus = result.Status == SendAdvisoryStatus.SenderSpoofRejected ? 403 :
                     result.Status == SendAdvisoryStatus.RateLimited ? 429 :
-                    result.Status == SendAdvisoryStatus.IdempotencyConflict ? 409 : 400,
+                    result.Status == SendAdvisoryStatus.IdempotencyConflict ? 409 :
+                    result.Status == SendAdvisoryStatus.BusDeliveryRejected ? 502 : 400,
                 advisoryOnly = true,
                 triggersAction = false,
                 triggersWake = false,
@@ -93,9 +106,15 @@ internal sealed class McpToolExecutor
             recipient = result.Message.Recipient,
             subject = result.Message.Subject,
             body = result.Message.Body,
-            idempotencyKeySha256 = result.Message.IdempotencyKeySha256,
+            idempotencyKeyHmacSha256 = result.Message.IdempotencyKeyHmacSha256,
             createdAtUtc = result.Message.CreatedAtUtc,
             deduplicated = result.Status == SendAdvisoryStatus.Deduplicated,
+            deliveryState = result.DeliveryState ?? "accepted",
+            storedInMailbox = true,
+            busCommitted = true,
+            recipientAcked = result.Message.IsAcked,
+            simulatedRelayOnly = true,
+            busDeliveryId = result.Message.BusDeliveryId,
             redactionsApplied = result.Message.RedactionCount > 0,
             redactionCount = result.Message.RedactionCount,
             advisoryOnly = result.AdvisoryOnly,
@@ -150,8 +169,12 @@ internal sealed class McpToolExecutor
             recipient = m.Recipient,
             subject = m.Subject,
             body = m.Body,
-            idempotencyKeySha256 = m.IdempotencyKeySha256,
+            idempotencyKeyHmacSha256 = m.IdempotencyKeyHmacSha256,
+            busDeliveryId = m.BusDeliveryId,
             createdAtUtc = m.CreatedAtUtc,
+            deliveryState = m.IsAcked ? "acked" : "accepted",
+            storedInMailbox = true,
+            recipientAcked = m.IsAcked,
             isAcked = m.IsAcked,
             ackedAtUtc = m.AckedAtUtc,
             busCommitId = m.BusCommitId,
@@ -201,9 +224,9 @@ internal sealed class McpToolExecutor
         {
             var httpStatus = result.Status switch
             {
-                AckMessageStatus.ForbiddenRecipient => 403,
-                AckMessageStatus.NotFound => 404,
-                AckMessageStatus.BusCommitFailed => 502,
+                AckMessageStatus.NotFoundOrForbidden => 404,
+                AckMessageStatus.BusCommitRejected => 502,
+                AckMessageStatus.OutcomeUnknown => 503,
                 _ => 400,
             };
 
@@ -211,6 +234,7 @@ internal sealed class McpToolExecutor
             {
                 ok = false,
                 messageId = result.MessageId,
+                outcomeState = result.OutcomeState,
                 errorCode = result.ErrorCode,
                 error = result.ErrorMessage,
                 httpStatus,
@@ -228,6 +252,11 @@ internal sealed class McpToolExecutor
             recipient = result.Recipient,
             acked = true,
             alreadyAcked = result.Status == AckMessageStatus.AlreadyAcked,
+            deliveryState = "acked",
+            storedInMailbox = true,
+            busCommitted = true,
+            recipientAcked = true,
+            outcomeState = result.OutcomeState ?? "acked",
             ackedAtUtc = result.AckedAtUtc,
             busCommitId = result.BusCommitId,
             advisoryOnly = result.AdvisoryOnly,

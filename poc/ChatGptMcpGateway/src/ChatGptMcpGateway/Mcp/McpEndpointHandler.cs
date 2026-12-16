@@ -194,31 +194,28 @@ internal sealed class McpEndpointHandler
         var hasId = root.TryGetProperty("id", out var idElement);
         if (hasId)
         {
-            if (!McpJsonRpcModels.IsValidRequestId(idElement))
+            if (!McpJsonRpcModels.TryParseRequestId(idElement, out idNode))
             {
                 return JsonNodeHttpResult(
                     McpJsonRpcModels.BuildErrorResponse(
                         null,
                         -32600,
-                        "Invalid Request: 'id' must be a non-null string or integer."),
+                        "Invalid Request: 'id' must be a valid non-null string or integer."),
                     StatusCodes.Status400BadRequest);
             }
-
-            idNode = JsonNode.Parse(idElement.GetRawText());
         }
 
         if (!root.TryGetProperty("jsonrpc", out var versionElem) ||
-            versionElem.ValueKind != JsonValueKind.String ||
-            !string.Equals(versionElem.GetString(), "2.0", StringComparison.Ordinal) ||
+            !McpJsonRpcModels.TrySafeGetString(versionElem, out var versionStr) ||
+            !string.Equals(versionStr, "2.0", StringComparison.Ordinal) ||
             !root.TryGetProperty("method", out var methodElem) ||
-            methodElem.ValueKind != JsonValueKind.String)
+            !McpJsonRpcModels.TrySafeGetString(methodElem, out var method) ||
+            method is null)
         {
             return JsonNodeHttpResult(
                 McpJsonRpcModels.BuildErrorResponse(idNode, -32600, "Invalid JSON-RPC 2.0 request."),
                 StatusCodes.Status400BadRequest);
         }
-
-        var method = methodElem.GetString() ?? string.Empty;
         var hasParams = root.TryGetProperty("params", out var @params);
         if (hasParams && @params.ValueKind != JsonValueKind.Object)
         {
@@ -245,18 +242,18 @@ internal sealed class McpEndpointHandler
 
             if (!hasParams ||
                 !@params.TryGetProperty("protocolVersion", out var pvProp) ||
-                pvProp.ValueKind != JsonValueKind.String ||
-                string.IsNullOrWhiteSpace(pvProp.GetString()) ||
+                !McpJsonRpcModels.TrySafeGetString(pvProp, out var pvStr) ||
+                string.IsNullOrWhiteSpace(pvStr) ||
                 !@params.TryGetProperty("capabilities", out var capProp) ||
                 capProp.ValueKind != JsonValueKind.Object ||
                 !@params.TryGetProperty("clientInfo", out var ciProp) ||
                 ciProp.ValueKind != JsonValueKind.Object ||
                 !ciProp.TryGetProperty("name", out var ciNameProp) ||
-                ciNameProp.ValueKind != JsonValueKind.String ||
-                string.IsNullOrWhiteSpace(ciNameProp.GetString()) ||
+                !McpJsonRpcModels.TrySafeGetString(ciNameProp, out var ciNameStr) ||
+                string.IsNullOrWhiteSpace(ciNameStr) ||
                 !ciProp.TryGetProperty("version", out var ciVersionProp) ||
-                ciVersionProp.ValueKind != JsonValueKind.String ||
-                string.IsNullOrWhiteSpace(ciVersionProp.GetString()))
+                !McpJsonRpcModels.TrySafeGetString(ciVersionProp, out var ciVerStr) ||
+                string.IsNullOrWhiteSpace(ciVerStr))
             {
                 return JsonNodeHttpResult(McpJsonRpcModels.BuildErrorResponse(
                     idNode,
@@ -364,12 +361,11 @@ internal sealed class McpEndpointHandler
     {
         if (@params.ValueKind != JsonValueKind.Object ||
             !@params.TryGetProperty("name", out var nameElem) ||
-            nameElem.ValueKind != JsonValueKind.String)
+            !McpJsonRpcModels.TrySafeGetString(nameElem, out var toolName) ||
+            toolName is null)
         {
             return JsonNodeHttpResult(McpJsonRpcModels.BuildErrorResponse(idNode, -32602, "Invalid params: 'name' string is required."));
         }
-
-        var toolName = nameElem.GetString() ?? string.Empty;
         if (!McpToolCatalog.TryGetRequiredScope(toolName, out var requiredScope))
         {
             return JsonNodeHttpResult(McpJsonRpcModels.BuildErrorResponse(idNode, -32602, $"Unknown advisory tool: '{toolName}'."));

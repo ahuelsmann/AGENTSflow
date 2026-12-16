@@ -6,6 +6,7 @@ namespace ChatGptMcpGateway.Infrastructure;
 
 internal static class JsonMailboxStatePersistence
 {
+    public const int CurrentSchemaVersion = 1;
     private const string MailboxFileName = "mailbox-state.json";
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
@@ -15,7 +16,7 @@ internal static class JsonMailboxStatePersistence
 
     public static MailboxStateDocument CloneState(MailboxStateDocument source)
     {
-        var copy = new MailboxStateDocument();
+        var copy = new MailboxStateDocument { SchemaVersion = source.SchemaVersion };
         copy.Messages.AddRange(source.Messages);
         foreach (var kvp in source.IdempotencyIndex)
         {
@@ -68,19 +69,19 @@ internal static class JsonMailboxStatePersistence
             useAsync: true);
         await using (stream.ConfigureAwait(false))
         {
-            var loaded = await JsonSerializer.DeserializeAsync<MailboxStateDocument>(
-                stream,
-                JsonOptions,
-                cancellationToken).ConfigureAwait(false);
+            using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            ValidateRootSchema(doc.RootElement, filePath);
 
-            if (loaded is null)
+            var loaded = doc.RootElement.Deserialize<MailboxStateDocument>(JsonOptions);
+            if (loaded is null || loaded.SchemaVersion != CurrentSchemaVersion)
             {
-                throw new InvalidDataException($"Mailbox state file '{filePath}' deserialized to null.");
+                throw new InvalidDataException("Mailbox state document failed schema validation.");
             }
 
             if (loaded.Messages.Count > 0 && loaded.IdempotencyIndex.Count == 0)
             {
-                throw new InvalidDataException($"Mailbox state file '{filePath}' is missing required idempotencyIndex.");
+                throw new InvalidDataException("Mailbox state document is missing required idempotencyIndex entries.");
             }
 
             return loaded;
@@ -160,8 +161,34 @@ internal static class JsonMailboxStatePersistence
         }
     }
 
+    private static void ValidateRootSchema(JsonElement root, string filePath)
+    {
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            throw new InvalidDataException($"Mailbox state file '{filePath}' must be a JSON object.");
+        }
+
+        if (!root.TryGetProperty("schemaVersion", out var versionProp) ||
+            versionProp.ValueKind != JsonValueKind.Number ||
+            !versionProp.TryGetInt32(out var version) ||
+            version != CurrentSchemaVersion)
+        {
+            throw new InvalidDataException("Mailbox state file has missing or unsupported schemaVersion.");
+        }
+
+        if (!root.TryGetProperty("messages", out var messagesProp) ||
+            messagesProp.ValueKind != JsonValueKind.Array ||
+            !root.TryGetProperty("idempotencyIndex", out var indexProp) ||
+            indexProp.ValueKind != JsonValueKind.Object)
+        {
+            throw new InvalidDataException("Mailbox state file is missing required 'messages' or 'idempotencyIndex' property.");
+        }
+    }
+
     internal sealed class MailboxStateDocument
     {
+        public int SchemaVersion { get; set; } = CurrentSchemaVersion;
+
         [JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
         public List<AdvisoryMessage> Messages { get; } = [];
 

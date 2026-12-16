@@ -16,6 +16,7 @@ internal enum SendAdvisoryStatus
     SenderSpoofRejected,
     IdempotencyConflict,
     RateLimited,
+    BusDeliveryRejected,
 }
 
 internal sealed record SendAdvisoryResult
@@ -23,6 +24,8 @@ internal sealed record SendAdvisoryResult
     public required SendAdvisoryStatus Status { get; init; }
 
     public AdvisoryMessage? Message { get; init; }
+
+    public string? DeliveryState { get; init; }
 
     public string? ErrorCode { get; init; }
 
@@ -81,10 +84,10 @@ internal enum AckMessageStatus
 {
     Acked,
     AlreadyAcked,
-    NotFound,
-    ForbiddenRecipient,
+    NotFoundOrForbidden,
     ValidationFailed,
-    BusCommitFailed,
+    BusCommitRejected,
+    OutcomeUnknown,
 }
 
 internal sealed record AckMessageResult
@@ -98,6 +101,8 @@ internal sealed record AckMessageResult
     public DateTimeOffset? AckedAtUtc { get; init; }
 
     public string? BusCommitId { get; init; }
+
+    public string? OutcomeState { get; init; }
 
     public string? ErrorCode { get; init; }
 

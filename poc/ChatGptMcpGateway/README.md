@@ -8,18 +8,18 @@ Standalone `.NET 10` / ASP.NET Core Streamable HTTP / JSON-RPC MCP gateway Proof
 
 - **Strict Advisory-Only Contract (Zero Authority):**
   - Exposes **only** 3 tools on `POST /mcp`:
-    1. `nexus_send_advisory` — sends an advisory message with caller-bound `sender`, `recipient`, `subject`, `body`, and `idempotencyKey`. Returns a stable `messageId` and explicit flags `advisoryOnly: true`, `triggersAction: false`, `triggersWake: false`.
+    1. `nexus_send_advisory` — sends an advisory message with caller-bound `sender`, `recipient`, `subject`, `body`, and `idempotencyKey` (scoped per `(authenticatedSender, recipient, idempotencyKey)` with keyed HMAC-SHA256 payload fingerprinting over the original content). Records local simulated bus acceptance (`deliveryState: "accepted"`, `simulatedRelayOnly: true`; no live SwarmBus relay) and returns a stable `messageId` with `advisoryOnly: true`, `triggersAction: false`, `triggersWake: false`.
     2. `nexus_list_messages` — returns only messages addressed to the authenticated caller (`Recipient == CallerActorId`).
-    3. `nexus_ack_message` — strictly scoped to the owning recipient; executes a **two-phase commit** (`ISimulatedSwarmBus.CommitAckAsync` MUST succeed before the local mailbox marks the message acknowledged).
+    3. `nexus_ack_message` — strictly scoped to the owning recipient (unknown and foreign IDs return an identical `MESSAGE_NOT_FOUND_OR_FORBIDDEN` response); executes **bus-commit-before-ACK** (`ISimulatedSwarmBus.CommitAckAsync` MUST succeed before the local mailbox marks the message acknowledged; ambiguous post-commit failures return `ACK_OUTCOME_UNKNOWN` / `outcome_unknown` for safe idempotent retry).
 - **Identity & Scope Isolation:**
   - Every `POST /mcp` request requires `Authorization: Bearer <token>` validated with constant-time SHA-256 comparison (`401` on missing/invalid token, `403` on missing scope).
   - Sender identity is bound from the authenticated token (`CallerContext.ActorId`); passing a mismatched `sender` in `nexus_send_advisory` is rejected.
   - Cross-recipient listing or ACK attempts are explicitly denied.
 - **Safety Controls:**
   - Loopback-only default bind (`http://127.0.0.1:5194`), enforced at startup (`GatewayOptions.ValidateLoopbackBindUrl`).
-  - `SecretRedactor` redacts secret-like patterns (tokens, API keys, PEM headers, `Bearer ...`, `password=...`) before persistence and response.
-  - Request byte cap (`MaxRequestBodyBytes`), field length caps, and per-caller fixed-window send rate limiting.
-  - Persistent simulated storage (`mailbox-state.json` and `simulated-swarmbus-commits.json` under `Gateway:StorageDirectory`, defaulting to OS temp dir) using atomic temp-file writes.
+  - `SecretRedactor` applies **best-effort defense-in-depth** redaction to secret-like patterns (tokens, API keys, JWTs, Basic auth, PEM blocks, `Bearer ...`, `client_secret=`, `DB_PASSWORD=`, `AccountKey=`, `password=...`) before persistence and response; callers must still never transmit live credentials.
+  - Request byte cap (`MaxRequestBodyBytes`), field length caps, lone-surrogate rejection, and per-caller fixed-window send rate limiting.
+  - Persistent simulated storage (`mailbox-state.json` and `simulated-swarmbus-commits.json` with explicit `schemaVersion: 1`, plus `idempotency-hmac.key` under `Gateway:StorageDirectory`, defaulting to OS temp dir) using atomic temp-file writes and `StorageFileLock`.
 
 ## Running & Testing Locally (VS Code & CLI)
 
@@ -87,5 +87,5 @@ docker compose up --build
 
 This local PoC is **strictly decoupled** from any external ChatGPT Site or Pro-Webchat integration:
 
-- **Now (this PoC):** Validates protocol semantics, recipient/sender bindings, secret redaction, restart persistence, and commit-before-ACK locally against synthetic storage.
+- **Now (this PoC):** Validates protocol semantics, recipient/sender bindings, best-effort secret redaction, restart persistence, and bus-commit-before-ACK locally against synthetic storage.
 - **Later (separately authorized manual Pro-Webchat acceptance test):** Only after explicit maintainer authorization would a private ChatGPT MCP connector be verified end-to-end (`send -> stable ID -> list -> ACK -> verify persistence in fresh chat & site storage`). **Agent Nexus GitHub remains the fallback channel.**

@@ -17,6 +17,10 @@ public sealed class SecretRedactorAndLimitsTests
         var syntheticPem = "-----BEGIN " + "ENCRYPTED PRIVATE KEY-----\n" +
             new string('B', 32) + "\n-----END " + "ENCRYPTED PRIVATE KEY-----";
         var syntheticQuotedSecret = "{\"password\": \"my \\\"escaped\\\" secret value\"}";
+        var syntheticExtendedSecrets = "client_secret=cs_val DB_PASSWORD=db_pw token=tok_val Basic " +
+            Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("user:pass1234")) +
+            " eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signaturePart123" +
+            " AccountKey=ZmFrZUFjY291bnRLZXkxMjM0NTY3ODkw==;";
         var rawIdempotencyKey = "secret-idem-" + new string('k', 12);
 
         using var factory = new GatewayWebApplicationFactory();
@@ -31,15 +35,15 @@ public sealed class SecretRedactorAndLimitsTests
             {
                 recipient = "atlas",
                 subject = $"Key leak {syntheticGh}",
-                body = $"Keys: {syntheticOpenAi}, {syntheticAws}, {syntheticBearer}, {syntheticQuotedSecret}\n{syntheticPem}",
+                body = $"Keys: {syntheticOpenAi}, {syntheticAws}, {syntheticBearer}, {syntheticQuotedSecret}, {syntheticExtendedSecrets}\n{syntheticPem}",
                 idempotencyKey = rawIdempotencyKey,
             });
 
         var sendContent = send["result"]!["structuredContent"]!;
         Assert.True(sendContent["redactionsApplied"]!.GetValue<bool>());
-        Assert.Equal(6, sendContent["redactionCount"]!.GetValue<int>());
+        Assert.True(sendContent["redactionCount"]!.GetValue<int>() >= 12);
         Assert.Null(sendContent["idempotencyKey"]);
-        Assert.False(string.IsNullOrWhiteSpace(sendContent["idempotencyKeySha256"]!.GetValue<string>()));
+        Assert.False(string.IsNullOrWhiteSpace(sendContent["idempotencyKeyHmacSha256"]!.GetValue<string>()));
 
         var persistedBody = sendContent["body"]!.GetValue<string>();
         Assert.DoesNotContain(syntheticOpenAi, persistedBody, StringComparison.Ordinal);
@@ -47,11 +51,19 @@ public sealed class SecretRedactorAndLimitsTests
         Assert.DoesNotContain(syntheticBearer, persistedBody, StringComparison.Ordinal);
         Assert.DoesNotContain("escaped", persistedBody, StringComparison.Ordinal);
         Assert.DoesNotContain("secret value", persistedBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("cs_val", persistedBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("db_pw", persistedBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("tok_val", persistedBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("dXNlcjpwYXNzMTIzNA==", persistedBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("signaturePart123", persistedBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("ZmFrZUFjY291bnRLZXkxMjM0NTY3ODkw==", persistedBody, StringComparison.Ordinal);
         Assert.DoesNotContain(new string('B', 32), persistedBody, StringComparison.Ordinal);
         Assert.Contains("[REDACTED:OPENAI_KEY]", persistedBody, StringComparison.Ordinal);
         Assert.Contains("[REDACTED:AWS_ACCESS_KEY]", persistedBody, StringComparison.Ordinal);
         Assert.Contains("[REDACTED:BEARER_TOKEN]", persistedBody, StringComparison.Ordinal);
         Assert.Contains("[REDACTED:KEY_VALUE_SECRET]", persistedBody, StringComparison.Ordinal);
+        Assert.Contains("[REDACTED:BASIC_AUTH]", persistedBody, StringComparison.Ordinal);
+        Assert.Contains("[REDACTED:JWT]", persistedBody, StringComparison.Ordinal);
         Assert.Contains("[REDACTED:PRIVATE_KEY_BLOCK]", persistedBody, StringComparison.Ordinal);
 
         var stateFile = Path.Combine(factory.StorageDirectory, "mailbox-state.json");

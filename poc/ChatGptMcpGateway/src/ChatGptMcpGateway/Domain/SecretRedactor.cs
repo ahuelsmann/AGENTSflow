@@ -2,6 +2,10 @@ using System.Text.RegularExpressions;
 
 namespace ChatGptMcpGateway.Domain;
 
+/// <summary>
+/// Best-effort defense-in-depth redactor for common secret-like patterns.
+/// Callers remain responsible for never transmitting live credentials in advisory payloads.
+/// </summary>
 internal static partial class SecretRedactor
 {
     private static readonly RedactionRule[] Rules =
@@ -15,7 +19,9 @@ internal static partial class SecretRedactor
         new("GOOGLE_API_KEY", GoogleApiKeyRegex()),
         new("AWS_ACCESS_KEY", AwsAccessKeyIdRegex()),
         new("SLACK_TOKEN", SlackTokenRegex()),
+        new("JWT", JwtRegex()),
         new("BEARER_TOKEN", BearerTokenRegex()),
+        new("BASIC_AUTH", BasicAuthRegex()),
         new("KEY_VALUE_SECRET", KeyValueSecretRegex()),
     ];
 
@@ -72,10 +78,16 @@ internal static partial class SecretRedactor
     [GeneratedRegex(@"xox[baprs]-[0-9A-Za-z-]{10,}", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 2000)]
     private static partial Regex SlackTokenRegex();
 
+    [GeneratedRegex(@"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 2000)]
+    private static partial Regex JwtRegex();
+
     [GeneratedRegex(@"(?i)\bBearer\s+[A-Za-z0-9\-._~+/]{8,}=*", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 2000)]
     private static partial Regex BearerTokenRegex();
 
-    [GeneratedRegex(@"(?i)(?<=(?:^|[\s,{])[""']?(?:api[_-]?key|secret|password|passwd|access[_-]?token)[""']?\s*[:=]\s*)(?!\[REDACTED:)(?:""(?:\\.|[^""\\])*""|'(?:\\.|[^'\\])*'|\S+)", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 2000)]
+    [GeneratedRegex(@"(?i)\bBasic\s+[A-Za-z0-9+/]{8,}={0,2}", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 2000)]
+    private static partial Regex BasicAuthRegex();
+
+    [GeneratedRegex(@"(?i)(?<=(?:^|[\s,;:{])[""']?(?:api[_-]?key|client[_-]?secret|db[_-]?password|account[_-]?key|auth[_-]?token|refresh[_-]?token|access[_-]?token|signing[_-]?key|secret|password|passwd|token)[""']?\s*[:=]\s*)(?!\[REDACTED:)(?:""(?:\\.|[^""\\])*""|'(?:\\.|[^'\\])*'|[^\s;]+)", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 2000)]
     private static partial Regex KeyValueSecretRegex();
 
     private sealed record RedactionRule(string Label, Regex Pattern);

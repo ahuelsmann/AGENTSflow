@@ -93,6 +93,12 @@ public sealed class McpProtocolRoundtripTests
         Assert.True(sendContent["advisoryOnly"]!.GetValue<bool>());
         Assert.False(sendContent["triggersAction"]!.GetValue<bool>());
         Assert.False(sendContent["triggersWake"]!.GetValue<bool>());
+        Assert.Equal("accepted", sendContent["deliveryState"]!.GetValue<string>());
+        Assert.True(sendContent["storedInMailbox"]!.GetValue<bool>());
+        Assert.True(sendContent["busCommitted"]!.GetValue<bool>());
+        Assert.False(sendContent["recipientAcked"]!.GetValue<bool>());
+        Assert.True(sendContent["simulatedRelayOnly"]!.GetValue<bool>());
+        Assert.StartsWith("simsend_", sendContent["busDeliveryId"]!.GetValue<string>(), StringComparison.Ordinal);
 
         var messageId = sendContent["messageId"]!.GetValue<string>();
         Assert.StartsWith("adv_", messageId, StringComparison.Ordinal);
@@ -110,6 +116,9 @@ public sealed class McpProtocolRoundtripTests
         Assert.True(item["advisoryOnly"]!.GetValue<bool>());
         Assert.False(item["triggersAction"]!.GetValue<bool>());
         Assert.False(item["triggersWake"]!.GetValue<bool>());
+        Assert.Equal("accepted", item["deliveryState"]!.GetValue<string>());
+        Assert.True(item["storedInMailbox"]!.GetValue<bool>());
+        Assert.False(item["recipientAcked"]!.GetValue<bool>());
 
         var ackNode = await GatewayWebApplicationFactory.CallToolAsync(
             atlasClient,
@@ -125,6 +134,10 @@ public sealed class McpProtocolRoundtripTests
         Assert.True(ackContent["advisoryOnly"]!.GetValue<bool>());
         Assert.False(ackContent["triggersAction"]!.GetValue<bool>());
         Assert.False(ackContent["triggersWake"]!.GetValue<bool>());
+        Assert.Equal("acked", ackContent["deliveryState"]!.GetValue<string>());
+        Assert.True(ackContent["storedInMailbox"]!.GetValue<bool>());
+        Assert.True(ackContent["busCommitted"]!.GetValue<bool>());
+        Assert.True(ackContent["recipientAcked"]!.GetValue<bool>());
 
         var listUnackedAfterAck = await GatewayWebApplicationFactory.CallToolAsync(
             atlasClient,
@@ -140,6 +153,8 @@ public sealed class McpProtocolRoundtripTests
             new { includeAcked = true });
         var ackedItem = Assert.Single(listAllAfterAck["result"]!["structuredContent"]!["messages"]!.AsArray())!;
         Assert.True(ackedItem["isAcked"]!.GetValue<bool>());
+        Assert.Equal("acked", ackedItem["deliveryState"]!.GetValue<string>());
+        Assert.True(ackedItem["recipientAcked"]!.GetValue<bool>());
         Assert.Equal(ackContent["busCommitId"]!.GetValue<string>(), ackedItem["busCommitId"]!.GetValue<string>());
     }
 

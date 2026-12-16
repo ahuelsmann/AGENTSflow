@@ -1,5 +1,26 @@
 namespace ChatGptMcpGateway.Domain;
 
+internal sealed record SimulatedBusSendRequest(
+    string MessageId,
+    string Recipient,
+    string Sender,
+    DateTimeOffset RequestedAtUtc);
+
+internal sealed record SimulatedBusDeliveryResult(
+    bool Accepted,
+    string? DeliveryId,
+    string DeliveryState,
+    DateTimeOffset? AcceptedAtUtc,
+    string? FailureReason);
+
+internal sealed record SimulatedBusDeliveryRecord(
+    string DeliveryId,
+    string MessageId,
+    string Recipient,
+    string Sender,
+    string DeliveryState,
+    DateTimeOffset AcceptedAtUtc);
+
 internal sealed record SimulatedBusAckRequest(
     string MessageId,
     string Recipient,
@@ -21,6 +42,10 @@ internal sealed record SimulatedBusCommitRecord(
 
 internal interface ISimulatedSwarmBus
 {
+    Task<SimulatedBusDeliveryResult> RecordAdvisoryAcceptedAsync(
+        SimulatedBusSendRequest request,
+        CancellationToken cancellationToken);
+
     Task<SimulatedBusCommitResult> CommitAckAsync(
         SimulatedBusAckRequest request,
         CancellationToken cancellationToken);

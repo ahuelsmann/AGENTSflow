@@ -12,9 +12,11 @@ internal sealed record AdvisoryMessage
 
     public required string Body { get; init; }
 
-    public required string IdempotencyKeySha256 { get; init; }
+    public required string IdempotencyKeyHmacSha256 { get; init; }
 
-    public required string PayloadSha256 { get; init; }
+    public required string PayloadHmacSha256 { get; init; }
+
+    public required string BusDeliveryId { get; init; }
 
     public required DateTimeOffset CreatedAtUtc { get; init; }
 

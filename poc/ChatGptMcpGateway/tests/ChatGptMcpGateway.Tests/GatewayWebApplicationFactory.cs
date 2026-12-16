@@ -17,6 +17,7 @@ namespace ChatGptMcpGateway.Tests;
 internal sealed class GatewayWebApplicationFactory : WebApplicationFactory<Program>
 {
     public const string MikoToken = "test-miko-synthetic-token";
+    public const string NovaToken = "test-nova-synthetic-token";
     public const string AtlasToken = "test-atlas-synthetic-token";
     public const string ReadOnlyAtlasToken = "test-atlas-readonly-token";
     public const string NoScopeToken = "test-noscope-synthetic-token";
@@ -62,6 +63,9 @@ internal sealed class GatewayWebApplicationFactory : WebApplicationFactory<Progr
                 ["Gateway:Tokens:3:Token"] = NoScopeToken,
                 ["Gateway:Tokens:3:ActorId"] = "guest",
                 ["Gateway:Tokens:3:Scopes:0"] = "unrelated:scope",
+                ["Gateway:Tokens:4:Token"] = NovaToken,
+                ["Gateway:Tokens:4:ActorId"] = "nova",
+                ["Gateway:Tokens:4:Scopes:0"] = "mcp:advisory",
             };
 
             foreach (var kvp in _extraConfig)
@@ -197,6 +201,11 @@ internal sealed class FaultInjectableSimulatedSwarmBus : ISimulatedSwarmBus, IDi
     public bool FailNextCommitWithResult { get; set; }
 
     public bool ThrowOnNextCommit { get; set; }
+
+    public Task<SimulatedBusDeliveryResult> RecordAdvisoryAcceptedAsync(
+        SimulatedBusSendRequest request,
+        CancellationToken cancellationToken) =>
+        _inner.RecordAdvisoryAcceptedAsync(request, cancellationToken);
 
     public Task<SimulatedBusCommitResult> CommitAckAsync(
         SimulatedBusAckRequest request,

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using ChatGptMcpGateway.Configuration;
 using ChatGptMcpGateway.Domain;
 using Microsoft.Extensions.Options;
@@ -9,6 +10,7 @@ namespace ChatGptMcpGateway.Infrastructure;
 
 internal sealed class FileSimulatedSwarmBus : ISimulatedSwarmBus, IDisposable
 {
+    private const int CurrentSchemaVersion = 1;
     private const string CommitsFileName = "simulated-swarmbus-commits.json";
     private const string CommitsLockFileName = "simulated-swarmbus-commits.lock";
 
@@ -46,6 +48,70 @@ internal sealed class FileSimulatedSwarmBus : ISimulatedSwarmBus, IDisposable
         _beforeCommitMoveHook = beforeCommitMoveHook;
     }
 
+    public async Task<SimulatedBusDeliveryResult> RecordAdvisoryAcceptedAsync(
+        SimulatedBusSendRequest request,
+        CancellationToken cancellationToken)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(request);
+
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var fileLock = await StorageFileLock.AcquireAsync(_storageDirectory, CommitsLockFileName, cancellationToken)
+                .ConfigureAwait(false);
+            await using (fileLock.ConfigureAwait(false))
+            {
+                var filePath = StoragePathGuard.ResolveContainedFilePath(_storageDirectory, CommitsFileName);
+                var ledger = await LoadLedgerUnlockedAsync(filePath, cancellationToken).ConfigureAwait(false);
+
+                var existing = ledger.Deliveries.FirstOrDefault(d =>
+                    string.Equals(d.MessageId, request.MessageId, StringComparison.Ordinal) &&
+                    string.Equals(d.Recipient, request.Recipient, StringComparison.Ordinal));
+
+                if (existing is not null)
+                {
+                    return new SimulatedBusDeliveryResult(
+                        Accepted: true,
+                        DeliveryId: existing.DeliveryId,
+                        DeliveryState: existing.DeliveryState,
+                        AcceptedAtUtc: existing.AcceptedAtUtc,
+                        FailureReason: null);
+                }
+
+                var acceptedAt = _timeProvider.GetUtcNow();
+                var deliveryRecord = new SimulatedBusDeliveryRecord(
+                    DeliveryId: ComputeDeterministicId("simsend", request.MessageId, request.Recipient),
+                    MessageId: request.MessageId,
+                    Recipient: request.Recipient,
+                    Sender: request.Sender,
+                    DeliveryState: "accepted",
+                    AcceptedAtUtc: acceptedAt);
+
+                var updated = CloneLedger(ledger);
+                updated.Deliveries.Add(deliveryRecord);
+                while (updated.Deliveries.Count > _maxStoredCommits)
+                {
+                    updated.Deliveries.RemoveAt(0);
+                }
+
+                await SaveLedgerUnlockedAsync(_storageDirectory, filePath, updated, beforeMoveHook: null, cancellationToken)
+                    .ConfigureAwait(false);
+
+                return new SimulatedBusDeliveryResult(
+                    Accepted: true,
+                    DeliveryId: deliveryRecord.DeliveryId,
+                    DeliveryState: deliveryRecord.DeliveryState,
+                    AcceptedAtUtc: deliveryRecord.AcceptedAtUtc,
+                    FailureReason: null);
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     public async Task<SimulatedBusCommitResult> CommitAckAsync(
         SimulatedBusAckRequest request,
         CancellationToken cancellationToken)
@@ -61,9 +127,9 @@ internal sealed class FileSimulatedSwarmBus : ISimulatedSwarmBus, IDisposable
             await using (fileLock.ConfigureAwait(false))
             {
                 var filePath = StoragePathGuard.ResolveContainedFilePath(_storageDirectory, CommitsFileName);
-                var currentCommits = await LoadCommitsUnlockedAsync(filePath, cancellationToken).ConfigureAwait(false);
+                var ledger = await LoadLedgerUnlockedAsync(filePath, cancellationToken).ConfigureAwait(false);
 
-                var existing = currentCommits.FirstOrDefault(c =>
+                var existing = ledger.AckCommits.FirstOrDefault(c =>
                     string.Equals(c.MessageId, request.MessageId, StringComparison.Ordinal) &&
                     string.Equals(c.Recipient, request.Recipient, StringComparison.Ordinal));
 
@@ -78,19 +144,20 @@ internal sealed class FileSimulatedSwarmBus : ISimulatedSwarmBus, IDisposable
 
                 var committedAt = _timeProvider.GetUtcNow();
                 var commitRecord = new SimulatedBusCommitRecord(
-                    CommitId: ComputeDeterministicCommitId(request.MessageId, request.Recipient),
+                    CommitId: ComputeDeterministicId("simbus", request.MessageId, request.Recipient),
                     MessageId: request.MessageId,
                     Recipient: request.Recipient,
                     Sender: request.Sender,
                     CommittedAtUtc: committedAt);
 
-                var updatedCommits = new List<SimulatedBusCommitRecord>(currentCommits) { commitRecord };
-                while (updatedCommits.Count > _maxStoredCommits)
+                var updated = CloneLedger(ledger);
+                updated.AckCommits.Add(commitRecord);
+                while (updated.AckCommits.Count > _maxStoredCommits)
                 {
-                    updatedCommits.RemoveAt(0);
+                    updated.AckCommits.RemoveAt(0);
                 }
 
-                await SaveCommitsUnlockedAsync(_storageDirectory, filePath, updatedCommits, _beforeCommitMoveHook, cancellationToken)
+                await SaveLedgerUnlockedAsync(_storageDirectory, filePath, updated, _beforeCommitMoveHook, cancellationToken)
                     .ConfigureAwait(false);
 
                 return new SimulatedBusCommitResult(
@@ -119,8 +186,8 @@ internal sealed class FileSimulatedSwarmBus : ISimulatedSwarmBus, IDisposable
             await using (fileLock.ConfigureAwait(false))
             {
                 var filePath = StoragePathGuard.ResolveContainedFilePath(_storageDirectory, CommitsFileName);
-                var commits = await LoadCommitsUnlockedAsync(filePath, cancellationToken).ConfigureAwait(false);
-                return commits.ToList();
+                var ledger = await LoadLedgerUnlockedAsync(filePath, cancellationToken).ConfigureAwait(false);
+                return ledger.AckCommits.ToList();
             }
         }
         finally
@@ -140,20 +207,28 @@ internal sealed class FileSimulatedSwarmBus : ISimulatedSwarmBus, IDisposable
         _gate.Dispose();
     }
 
-    private static string ComputeDeterministicCommitId(string messageId, string recipient)
+    private static string ComputeDeterministicId(string prefix, string messageId, string recipient)
     {
         var canonical = $"{messageId.Length}:{messageId}|{recipient.Length}:{recipient}";
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(canonical));
-        return $"simbus_{Convert.ToHexStringLower(hash)[..32]}";
+        return $"{prefix}_{Convert.ToHexStringLower(hash)[..32]}";
     }
 
-    private static async Task<List<SimulatedBusCommitRecord>> LoadCommitsUnlockedAsync(
+    private static SimulatedBusLedgerDocument CloneLedger(SimulatedBusLedgerDocument source)
+    {
+        var copy = new SimulatedBusLedgerDocument { SchemaVersion = source.SchemaVersion };
+        copy.Deliveries.AddRange(source.Deliveries);
+        copy.AckCommits.AddRange(source.AckCommits);
+        return copy;
+    }
+
+    private static async Task<SimulatedBusLedgerDocument> LoadLedgerUnlockedAsync(
         string filePath,
         CancellationToken cancellationToken)
     {
         if (!File.Exists(filePath))
         {
-            return [];
+            return new SimulatedBusLedgerDocument();
         }
 
         var stream = new FileStream(
@@ -165,20 +240,31 @@ internal sealed class FileSimulatedSwarmBus : ISimulatedSwarmBus, IDisposable
             useAsync: true);
         await using (stream.ConfigureAwait(false))
         {
-            var loaded = await JsonSerializer.DeserializeAsync<List<SimulatedBusCommitRecord>>(
-                stream,
-                JsonOptions,
-                cancellationToken).ConfigureAwait(false);
+            using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object ||
+                !doc.RootElement.TryGetProperty("schemaVersion", out var verProp) ||
+                verProp.ValueKind != JsonValueKind.Number ||
+                !verProp.TryGetInt32(out var ver) ||
+                ver != CurrentSchemaVersion ||
+                !doc.RootElement.TryGetProperty("deliveries", out var delProp) ||
+                delProp.ValueKind != JsonValueKind.Array ||
+                !doc.RootElement.TryGetProperty("ackCommits", out var ackProp) ||
+                ackProp.ValueKind != JsonValueKind.Array)
+            {
+                throw new InvalidDataException("Simulated SwarmBus ledger file failed schema validation.");
+            }
 
-            return loaded ?? throw new InvalidDataException($"Simulated SwarmBus commit file '{filePath}' deserialized to null.");
+            var loaded = doc.RootElement.Deserialize<SimulatedBusLedgerDocument>(JsonOptions);
+            return loaded ?? throw new InvalidDataException("Simulated SwarmBus ledger file deserialized to null.");
         }
     }
 
-    private static async Task SaveCommitsUnlockedAsync(
+    private static async Task SaveLedgerUnlockedAsync(
         string storageDirectory,
         string filePath,
-        List<SimulatedBusCommitRecord> commits,
-        Action? beforeCommitMoveHook,
+        SimulatedBusLedgerDocument ledger,
+        Action? beforeMoveHook,
         CancellationToken cancellationToken)
     {
         var directory = Path.GetDirectoryName(filePath);
@@ -201,31 +287,23 @@ internal sealed class FileSimulatedSwarmBus : ISimulatedSwarmBus, IDisposable
         try
         {
             var stream = OperatingSystem.IsWindows()
-                ? new FileStream(
-                    tempPath,
-                    FileMode.CreateNew,
-                    FileAccess.Write,
-                    FileShare.None,
-                    bufferSize: 4096,
-                    useAsync: true)
-                : new FileStream(
-                    tempPath,
-                    new FileStreamOptions
-                    {
-                        Mode = FileMode.CreateNew,
-                        Access = FileAccess.Write,
-                        Share = FileShare.None,
-                        BufferSize = 4096,
-                        Options = FileOptions.Asynchronous,
-                        UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite,
-                    });
+                ? new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, useAsync: true)
+                : new FileStream(tempPath, new FileStreamOptions
+                {
+                    Mode = FileMode.CreateNew,
+                    Access = FileAccess.Write,
+                    Share = FileShare.None,
+                    BufferSize = 4096,
+                    Options = FileOptions.Asynchronous,
+                    UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite,
+                });
             await using (stream.ConfigureAwait(false))
             {
-                await JsonSerializer.SerializeAsync(stream, commits, JsonOptions, cancellationToken).ConfigureAwait(false);
+                await JsonSerializer.SerializeAsync(stream, ledger, JsonOptions, cancellationToken).ConfigureAwait(false);
                 await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
             }
 
-            beforeCommitMoveHook?.Invoke();
+            beforeMoveHook?.Invoke();
 
             var finalTempPath = StoragePathGuard.ResolveContainedFilePath(storageDirectory, tempFileName);
             var finalTargetPath = StoragePathGuard.ResolveContainedFilePath(storageDirectory, CommitsFileName);
@@ -248,5 +326,16 @@ internal sealed class FileSimulatedSwarmBus : ISimulatedSwarmBus, IDisposable
 
             throw;
         }
+    }
+
+    private sealed class SimulatedBusLedgerDocument
+    {
+        public int SchemaVersion { get; set; } = CurrentSchemaVersion;
+
+        [JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
+        public List<SimulatedBusDeliveryRecord> Deliveries { get; } = [];
+
+        [JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
+        public List<SimulatedBusCommitRecord> AckCommits { get; } = [];
     }
 }

@@ -138,7 +138,7 @@ public sealed class CommitBeforeAckAndPersistenceTests
                     });
                 var messageId = send["result"]!["structuredContent"]!["messageId"]!.GetValue<string>();
 
-                // Failure mode 1: simulated bus returns Committed=false
+                // Failure mode 1: simulated bus synchronously rejects commit (Committed=false)
                 faultBus!.FailNextCommitWithResult = true;
                 var failedAck1 = await GatewayWebApplicationFactory.CallToolAsync(
                     atlasClient,
@@ -146,9 +146,9 @@ public sealed class CommitBeforeAckAndPersistenceTests
                     "nexus_ack_message",
                     new { messageId });
                 Assert.True(failedAck1["result"]!["isError"]!.GetValue<bool>());
-                Assert.Equal("SIMULATED_BUS_COMMIT_FAILED", failedAck1["result"]!["structuredContent"]!["errorCode"]!.GetValue<string>());
+                Assert.Equal("SIMULATED_BUS_COMMIT_REJECTED", failedAck1["result"]!["structuredContent"]!["errorCode"]!.GetValue<string>());
 
-                // Failure mode 2: simulated bus throws transient outage exception
+                // Failure mode 2: simulated bus throws transient outage exception -> outcome_unknown
                 faultBus.ThrowOnNextCommit = true;
                 var failedAck2 = await GatewayWebApplicationFactory.CallToolAsync(
                     atlasClient,
@@ -156,7 +156,10 @@ public sealed class CommitBeforeAckAndPersistenceTests
                     "nexus_ack_message",
                     new { messageId });
                 Assert.True(failedAck2["result"]!["isError"]!.GetValue<bool>());
-                Assert.Equal("SIMULATED_BUS_COMMIT_FAILED", failedAck2["result"]!["structuredContent"]!["errorCode"]!.GetValue<string>());
+                var unknownContent = failedAck2["result"]!["structuredContent"]!;
+                Assert.Equal("ACK_OUTCOME_UNKNOWN", unknownContent["errorCode"]!.GetValue<string>());
+                Assert.Equal("outcome_unknown", unknownContent["outcomeState"]!.GetValue<string>());
+                Assert.DoesNotContain("transport outage", unknownContent["error"]!.GetValue<string>(), StringComparison.OrdinalIgnoreCase);
 
                 // Message must still be un-acked in mailbox
                 var listWhileFailed = await GatewayWebApplicationFactory.CallToolAsync(

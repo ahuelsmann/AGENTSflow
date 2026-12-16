@@ -38,7 +38,7 @@ internal static class McpToolCatalog
     private static JsonObject BuildSendAdvisoryTool() => new()
     {
         ["name"] = SendAdvisoryToolName,
-        ["description"] = "Send a strictly advisory-only message to a recipient mailbox. Never authorizes commands, triggers actions, or wakes agents. Sender identity is bound to the authenticated caller token.",
+        ["description"] = "Send a strictly advisory-only message to a recipient mailbox (simulated local acceptance only; no live SwarmBus relay, command authority, or agent wake). Sender identity is bound to the authenticated caller token. Best-effort secret redaction applies to subject and body.",
         ["inputSchema"] = new JsonObject
         {
             ["type"] = "object",
@@ -64,12 +64,12 @@ internal static class McpToolCatalog
                 ["body"] = new JsonObject
                 {
                     ["type"] = "string",
-                    ["description"] = "Advisory message body (secret-like patterns are redacted before persistence).",
+                    ["description"] = "Advisory message body (best-effort defense-in-depth redaction strips common secret-like patterns before persistence; callers must still never send live credentials).",
                 },
                 ["idempotencyKey"] = new JsonObject
                 {
                     ["type"] = "string",
-                    ["description"] = "Caller-supplied idempotency key so retries within the active retention window (default 500 retained messages) return the same stable messageId without duplicates.",
+                    ["description"] = "Caller-supplied idempotency key scoped per (authenticatedSender, recipient, idempotencyKey) within the active retention window (default 500 retained messages).",
                 },
             },
         },
@@ -128,7 +128,7 @@ internal static class McpToolCatalog
     private static JsonObject BuildAckMessageTool() => new()
     {
         ["name"] = AckMessageToolName,
-        ["description"] = "Acknowledge an advisory message owned by the authenticated recipient. Commits to the simulated SwarmBus before marking the mailbox message acknowledged.",
+        ["description"] = "Acknowledge an advisory message owned by the authenticated recipient using bus-commit-before-ACK ordering against the simulated SwarmBus.",
         ["inputSchema"] = new JsonObject
         {
             ["type"] = "object",

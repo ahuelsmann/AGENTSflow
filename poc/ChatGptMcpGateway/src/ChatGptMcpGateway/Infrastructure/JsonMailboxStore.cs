@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using ChatGptMcpGateway.Configuration;
 using ChatGptMcpGateway.Domain;
 using Microsoft.Extensions.Options;
@@ -9,11 +7,14 @@ namespace ChatGptMcpGateway.Infrastructure;
 internal sealed class JsonMailboxStore : IAgentNexusMailboxPort, IDisposable
 {
     private const string MailboxLockFileName = "mailbox-state.lock";
+    private const string NonLeakingNotFoundOrForbiddenMessage =
+        "Advisory message was not found or is not accessible to the authenticated recipient.";
 
     private readonly GatewayOptions _options;
     private readonly ISimulatedSwarmBus _simulatedSwarmBus;
     private readonly FixedWindowRateLimiter _rateLimiter;
     private readonly TimeProvider _timeProvider;
+    private readonly Action? _beforeStateMoveHook;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private bool _disposed;
 
@@ -21,6 +22,15 @@ internal sealed class JsonMailboxStore : IAgentNexusMailboxPort, IDisposable
         IOptions<GatewayOptions> options,
         ISimulatedSwarmBus simulatedSwarmBus,
         TimeProvider? timeProvider = null)
+        : this(options, simulatedSwarmBus, timeProvider, beforeStateMoveHook: null)
+    {
+    }
+
+    internal JsonMailboxStore(
+        IOptions<GatewayOptions> options,
+        ISimulatedSwarmBus simulatedSwarmBus,
+        TimeProvider? timeProvider,
+        Action? beforeStateMoveHook)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(simulatedSwarmBus);
@@ -37,6 +47,7 @@ internal sealed class JsonMailboxStore : IAgentNexusMailboxPort, IDisposable
             _options.RateLimitMaxSends,
             TimeSpan.FromSeconds(_options.RateLimitWindowSeconds),
             _timeProvider);
+        _beforeStateMoveHook = beforeStateMoveHook;
     }
 
     public async Task<SendAdvisoryResult> SendAdvisoryAsync(
@@ -52,11 +63,20 @@ internal sealed class JsonMailboxStore : IAgentNexusMailboxPort, IDisposable
         }
 
         var normalizedRecipient = request.Recipient.Trim();
-        var idempotencyKeySha256 = ComputeSha256Hex(request.IdempotencyKey.Trim());
-        var (redactedSubject, subjectRedactions) = SecretRedactor.Redact(request.Subject.Trim());
-        var (redactedBody, bodyRedactions) = SecretRedactor.Redact(request.Body.Trim());
-        var payloadSha256 = ComputePayloadSha256(normalizedRecipient, redactedSubject, redactedBody);
-        var compositeKey = BuildCompositeIdempotencyKey(request.CallerActorId, normalizedRecipient, idempotencyKeySha256);
+        var trimmedSubject = request.Subject.Trim();
+        var trimmedBody = request.Body.Trim();
+        var trimmedKey = request.IdempotencyKey.Trim();
+
+        // Compute keyed HMAC-SHA256 over the original unredacted payload so secret changes
+        // that redact to identical placeholders still trigger IDEMPOTENCY_CONFLICT.
+        var hmacKey = await IdempotencyHmacProvider.GetOrCreateKeyAsync(_options, cancellationToken)
+            .ConfigureAwait(false);
+        var idempotencyKeyHmacSha256 = IdempotencyHmacProvider.ComputeHmacHex(hmacKey, trimmedKey);
+        var payloadHmacSha256 = ComputePayloadHmacSha256(hmacKey, normalizedRecipient, trimmedSubject, trimmedBody);
+        var compositeKey = BuildCompositeIdempotencyKey(request.CallerActorId, normalizedRecipient, idempotencyKeyHmacSha256);
+
+        var (redactedSubject, subjectRedactions) = SecretRedactor.Redact(trimmedSubject);
+        var (redactedBody, bodyRedactions) = SecretRedactor.Redact(trimmedBody);
 
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -74,7 +94,7 @@ internal sealed class JsonMailboxStore : IAgentNexusMailboxPort, IDisposable
                         m => string.Equals(m.MessageId, existingId, StringComparison.Ordinal));
                     if (existingMessage is not null)
                     {
-                        if (!string.Equals(existingMessage.PayloadSha256, payloadSha256, StringComparison.Ordinal))
+                        if (!string.Equals(existingMessage.PayloadHmacSha256, payloadHmacSha256, StringComparison.Ordinal))
                         {
                             return new SendAdvisoryResult
                             {
@@ -87,6 +107,7 @@ internal sealed class JsonMailboxStore : IAgentNexusMailboxPort, IDisposable
                         return new SendAdvisoryResult
                         {
                             Status = SendAdvisoryStatus.Deduplicated,
+                            DeliveryState = "accepted",
                             Message = existingMessage,
                         };
                     }
@@ -102,16 +123,34 @@ internal sealed class JsonMailboxStore : IAgentNexusMailboxPort, IDisposable
                     };
                 }
 
+                var messageId = $"adv_{Guid.NewGuid():N}";
+                var createdAt = _timeProvider.GetUtcNow();
+
+                var deliveryResult = await _simulatedSwarmBus.RecordAdvisoryAcceptedAsync(
+                    new SimulatedBusSendRequest(messageId, normalizedRecipient, request.CallerActorId, createdAt),
+                    cancellationToken).ConfigureAwait(false);
+
+                if (!deliveryResult.Accepted || string.IsNullOrWhiteSpace(deliveryResult.DeliveryId))
+                {
+                    return new SendAdvisoryResult
+                    {
+                        Status = SendAdvisoryStatus.BusDeliveryRejected,
+                        ErrorCode = "SIMULATED_BUS_DELIVERY_REJECTED",
+                        ErrorMessage = "Simulated SwarmBus rejected advisory acceptance.",
+                    };
+                }
+
                 var message = new AdvisoryMessage
                 {
-                    MessageId = $"adv_{Guid.NewGuid():N}",
+                    MessageId = messageId,
                     Sender = request.CallerActorId,
                     Recipient = normalizedRecipient,
                     Subject = redactedSubject,
                     Body = redactedBody,
-                    IdempotencyKeySha256 = idempotencyKeySha256,
-                    PayloadSha256 = payloadSha256,
-                    CreatedAtUtc = _timeProvider.GetUtcNow(),
+                    IdempotencyKeyHmacSha256 = idempotencyKeyHmacSha256,
+                    PayloadHmacSha256 = payloadHmacSha256,
+                    BusDeliveryId = deliveryResult.DeliveryId,
+                    CreatedAtUtc = createdAt,
                     IsAcked = false,
                     RedactionCount = subjectRedactions + bodyRedactions,
                 };
@@ -121,12 +160,14 @@ internal sealed class JsonMailboxStore : IAgentNexusMailboxPort, IDisposable
                 candidateState.IdempotencyIndex[compositeKey] = message.MessageId;
                 JsonMailboxStatePersistence.EnforceRetention(candidateState, Math.Max(1, _options.MaxStoredMessages));
 
+                _beforeStateMoveHook?.Invoke();
                 await JsonMailboxStatePersistence.SaveAsync(_options.StorageDirectory, candidateState, cancellationToken)
                     .ConfigureAwait(false);
 
                 return new SendAdvisoryResult
                 {
                     Status = SendAdvisoryStatus.Created,
+                    DeliveryState = deliveryResult.DeliveryState,
                     Message = message,
                 };
             }
@@ -206,13 +247,15 @@ internal sealed class JsonMailboxStore : IAgentNexusMailboxPort, IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(request);
 
-        if (string.IsNullOrWhiteSpace(request.MessageId))
+        if (string.IsNullOrWhiteSpace(request.MessageId) ||
+            MailboxRequestValidator.ContainsLoneSurrogate(request.MessageId))
         {
             return new AckMessageResult
             {
                 Status = AckMessageStatus.ValidationFailed,
+                OutcomeState = "rejected",
                 ErrorCode = "INVALID_MESSAGE_ID",
-                ErrorMessage = "messageId must not be empty.",
+                ErrorMessage = "messageId must be valid UTF-8 and non-empty.",
             };
         }
 
@@ -230,29 +273,21 @@ internal sealed class JsonMailboxStore : IAgentNexusMailboxPort, IDisposable
                 var index = currentState.Messages.FindIndex(
                     m => string.Equals(m.MessageId, trimmedId, StringComparison.Ordinal));
 
-                if (index < 0)
+                if (index < 0 ||
+                    !string.Equals(currentState.Messages[index].Recipient, request.CallerActorId, StringComparison.Ordinal))
                 {
+                    // Return one identical error for missing and foreign-recipient IDs (no existence oracle).
                     return new AckMessageResult
                     {
-                        Status = AckMessageStatus.NotFound,
+                        Status = AckMessageStatus.NotFoundOrForbidden,
                         MessageId = trimmedId,
-                        ErrorCode = "MESSAGE_NOT_FOUND",
-                        ErrorMessage = $"Advisory message '{trimmedId}' was not found.",
+                        OutcomeState = "rejected",
+                        ErrorCode = "MESSAGE_NOT_FOUND_OR_FORBIDDEN",
+                        ErrorMessage = NonLeakingNotFoundOrForbiddenMessage,
                     };
                 }
 
                 var message = currentState.Messages[index];
-                if (!string.Equals(message.Recipient, request.CallerActorId, StringComparison.Ordinal))
-                {
-                    return new AckMessageResult
-                    {
-                        Status = AckMessageStatus.ForbiddenRecipient,
-                        MessageId = trimmedId,
-                        ErrorCode = "FORBIDDEN_RECIPIENT",
-                        ErrorMessage = "Caller is not the bound recipient for this advisory message.",
-                    };
-                }
-
                 if (message.IsAcked)
                 {
                     return new AckMessageResult
@@ -262,10 +297,11 @@ internal sealed class JsonMailboxStore : IAgentNexusMailboxPort, IDisposable
                         Recipient = message.Recipient,
                         AckedAtUtc = message.AckedAtUtc,
                         BusCommitId = message.BusCommitId,
+                        OutcomeState = "acked",
                     };
                 }
 
-                // Two-phase commit guarantee: commit ACK to the simulated SwarmBus FIRST.
+                // Bus-commit-before-ACK ordering: commit ACK to the simulated SwarmBus FIRST.
                 SimulatedBusCommitResult commitResult;
                 try
                 {
@@ -281,11 +317,12 @@ internal sealed class JsonMailboxStore : IAgentNexusMailboxPort, IDisposable
                 {
                     return new AckMessageResult
                     {
-                        Status = AckMessageStatus.BusCommitFailed,
+                        Status = AckMessageStatus.OutcomeUnknown,
                         MessageId = message.MessageId,
                         Recipient = message.Recipient,
-                        ErrorCode = "SIMULATED_BUS_COMMIT_FAILED",
-                        ErrorMessage = $"Simulated SwarmBus commit failed; message remains un-acked: {ex.Message}",
+                        OutcomeState = "outcome_unknown",
+                        ErrorCode = "ACK_OUTCOME_UNKNOWN",
+                        ErrorMessage = "Acknowledge outcome unknown; retry nexus_ack_message with the same messageId.",
                     };
                 }
 
@@ -293,11 +330,12 @@ internal sealed class JsonMailboxStore : IAgentNexusMailboxPort, IDisposable
                 {
                     return new AckMessageResult
                     {
-                        Status = AckMessageStatus.BusCommitFailed,
+                        Status = AckMessageStatus.BusCommitRejected,
                         MessageId = message.MessageId,
                         Recipient = message.Recipient,
-                        ErrorCode = "SIMULATED_BUS_COMMIT_FAILED",
-                        ErrorMessage = commitResult.FailureReason ?? "Simulated SwarmBus rejected commit; message remains un-acked.",
+                        OutcomeState = "rejected",
+                        ErrorCode = "SIMULATED_BUS_COMMIT_REJECTED",
+                        ErrorMessage = "Simulated SwarmBus rejected commit; message remains un-acked.",
                     };
                 }
 
@@ -310,8 +348,24 @@ internal sealed class JsonMailboxStore : IAgentNexusMailboxPort, IDisposable
                     BusCommitId = commitResult.CommitId,
                 };
 
-                await JsonMailboxStatePersistence.SaveAsync(_options.StorageDirectory, candidateState, cancellationToken)
-                    .ConfigureAwait(false);
+                try
+                {
+                    _beforeStateMoveHook?.Invoke();
+                    await JsonMailboxStatePersistence.SaveAsync(_options.StorageDirectory, candidateState, cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+                {
+                    return new AckMessageResult
+                    {
+                        Status = AckMessageStatus.OutcomeUnknown,
+                        MessageId = message.MessageId,
+                        Recipient = message.Recipient,
+                        OutcomeState = "outcome_unknown",
+                        ErrorCode = "ACK_OUTCOME_UNKNOWN",
+                        ErrorMessage = "Acknowledge outcome unknown; retry nexus_ack_message with the same messageId.",
+                    };
+                }
 
                 return new AckMessageResult
                 {
@@ -320,6 +374,7 @@ internal sealed class JsonMailboxStore : IAgentNexusMailboxPort, IDisposable
                     Recipient = message.Recipient,
                     AckedAtUtc = ackedAt,
                     BusCommitId = commitResult.CommitId,
+                    OutcomeState = "acked",
                 };
             }
         }
@@ -340,15 +395,11 @@ internal sealed class JsonMailboxStore : IAgentNexusMailboxPort, IDisposable
         _gate.Dispose();
     }
 
-    private static string BuildCompositeIdempotencyKey(string sender, string recipient, string keySha256) =>
-        $"{sender.Length}:{sender}|{recipient.Length}:{recipient}|{keySha256.Length}:{keySha256}";
+    private static string BuildCompositeIdempotencyKey(string sender, string recipient, string keyHmacSha256) =>
+        $"{sender.Length}:{sender}|{recipient.Length}:{recipient}|{keyHmacSha256.Length}:{keyHmacSha256}";
 
-    private static string ComputePayloadSha256(string recipient, string subject, string body) =>
-        ComputeSha256Hex($"{recipient.Length}:{recipient}|{subject.Length}:{subject}|{body.Length}:{body}");
-
-    private static string ComputeSha256Hex(string input)
-    {
-        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(input));
-        return Convert.ToHexStringLower(bytes);
-    }
+    private static string ComputePayloadHmacSha256(byte[] hmacKey, string recipient, string subject, string body) =>
+        IdempotencyHmacProvider.ComputeHmacHex(
+            hmacKey,
+            $"{recipient.Length}:{recipient}|{subject.Length}:{subject}|{body.Length}:{body}");
 }

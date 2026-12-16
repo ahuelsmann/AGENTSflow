@@ -25,6 +25,8 @@ internal sealed class GatewayOptions
         Path.GetTempPath(),
         "agentsflow-chatgpt-mcp-poc");
 
+    public string? IdempotencyHmacKey { get; set; }
+
     public int MaxSubjectLength { get; set; } = 200;
 
     public int MaxBodyLength { get; set; } = 8192;
@@ -59,6 +61,12 @@ internal sealed class GatewayOptions
         if (!string.IsNullOrWhiteSpace(storageOverride))
         {
             StorageDirectory = storageOverride.Trim();
+        }
+
+        var hmacKeyOverride = configuration["GATEWAY_IDEMPOTENCY_HMAC_KEY"];
+        if (!string.IsNullOrWhiteSpace(hmacKeyOverride))
+        {
+            IdempotencyHmacKey = hmacKeyOverride.Trim();
         }
 
         var containerBridgeRaw = configuration["GATEWAY_CONTAINER_BRIDGE"];
