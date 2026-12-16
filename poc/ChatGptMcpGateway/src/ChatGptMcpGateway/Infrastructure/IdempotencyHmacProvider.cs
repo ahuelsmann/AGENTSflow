@@ -29,6 +29,11 @@ internal static class IdempotencyHmacProvider
         }
 
         var actualKeyId = ComputeKeyId(key);
+        if (hasExistingMessages && string.IsNullOrEmpty(expectedKeyId))
+        {
+            throw new InvalidDataException("Existing non-empty mailbox state is missing required hmacKeyId.");
+        }
+
         if (!string.IsNullOrEmpty(expectedKeyId) &&
             !string.Equals(expectedKeyId, actualKeyId, StringComparison.Ordinal))
         {

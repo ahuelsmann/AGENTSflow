@@ -30,14 +30,15 @@ internal static class JsonMailboxStatePersistence
         return copy;
     }
 
-    public static void EnforceRetention(MailboxStateDocument state, int maxStoredMessages)
+    public static bool TryMakeCapacityForNewMessage(MailboxStateDocument state, int maxStoredMessages)
     {
-        while (state.Messages.Count > maxStoredMessages)
+        while (state.Messages.Count >= maxStoredMessages)
         {
             var evictIndex = state.Messages.FindIndex(static m => m.IsAcked);
             if (evictIndex < 0)
             {
-                evictIndex = 0;
+                // Never evict open (un-acked) messages.
+                return false;
             }
 
             var evicted = state.Messages[evictIndex];
@@ -52,6 +53,8 @@ internal static class JsonMailboxStatePersistence
                 state.IdempotencyIndex.Remove(key);
             }
         }
+
+        return true;
     }
 
     public static async Task<MailboxStateDocument> LoadAsync(

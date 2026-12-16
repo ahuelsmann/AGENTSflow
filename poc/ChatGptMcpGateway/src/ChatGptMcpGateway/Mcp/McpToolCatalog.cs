@@ -69,7 +69,7 @@ internal static class McpToolCatalog
                 ["idempotencyKey"] = new JsonObject
                 {
                     ["type"] = "string",
-                    ["description"] = "Caller-supplied idempotency key scoped per (authenticatedSender, recipient, idempotencyKey) within the active retention window (default 500 retained messages).",
+                    ["description"] = "Caller-supplied idempotency key scoped per (authenticatedSender, idempotencyKey) within the active retention window (default 500 retained messages; open un-acked messages are never evicted).",
                 },
             },
         },

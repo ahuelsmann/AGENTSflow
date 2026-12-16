@@ -47,6 +47,21 @@ public sealed class ConcurrencyAndFaultToleranceTests
         Assert.True(changedSecretSend["result"]!["isError"]!.GetValue<bool>());
         Assert.Equal("IDEMPOTENCY_CONFLICT", changedSecretSend["result"]!["structuredContent"]!["errorCode"]!.GetValue<string>());
 
+        // Atlas #1: Same sender + same idempotencyKey + DIFFERENT recipient must return IDEMPOTENCY_CONFLICT.
+        var differentRecipientSend = await GatewayWebApplicationFactory.CallToolAsync(
+            mikoClient,
+            20,
+            "nexus_send_advisory",
+            new
+            {
+                recipient = "nova",
+                subject = "Secret rotation",
+                body = "password=alpha_secret_one",
+                idempotencyKey = "hmac-secret-key-1",
+            });
+        Assert.True(differentRecipientSend["result"]!["isError"]!.GetValue<bool>());
+        Assert.Equal("IDEMPOTENCY_CONFLICT", differentRecipientSend["result"]!["structuredContent"]!["errorCode"]!.GetValue<string>());
+
         // A6 #3: Same idempotencyKey from two different senders (miko vs nova) to atlas must NOT collide.
         var mikoSend = await GatewayWebApplicationFactory.CallToolAsync(
             mikoClient,
@@ -279,8 +294,8 @@ public sealed class ConcurrencyAndFaultToleranceTests
         Assert.Equal(-32603, corruptJson["error"]!["code"]!.GetValue<int>());
         Assert.DoesNotContain(factory.StorageDirectory, corruptJson["error"]!["message"]!.GetValue<string>(), StringComparison.OrdinalIgnoreCase);
 
-        // F4: Null element in messages array must return -32603 cleanly (no NullReferenceException 500)
-        await File.WriteAllTextAsync(mailboxFile, "{ \"schemaVersion\": 1, \"messages\": [null], \"idempotencyIndex\": {} }");
+        // F4 / L4: Null element in messages array with non-empty idempotencyIndex must exercise null guard -> -32603
+        await File.WriteAllTextAsync(mailboxFile, "{ \"schemaVersion\": 1, \"messages\": [null], \"idempotencyIndex\": { \"dummy\": \"adv_1\" } }");
         using var nullElemResp = await GatewayWebApplicationFactory.PostMcpAsync(
             atlasClient,
             new
@@ -364,11 +379,30 @@ public sealed class ConcurrencyAndFaultToleranceTests
                 Assert.Equal("ACK_OUTCOME_UNKNOWN", unauthAck.ErrorCode);
             }
 
-            // F5: Deleting idempotency-hmac.key for an existing non-empty mailbox fails closed
+            // F5 / L5: Mismatched idempotency-hmac.key or missing hmacKeyId or deleted key file all fail closed.
             var keyFile = Path.Combine(storageDir, "idempotency-hmac.key");
             Assert.True(File.Exists(keyFile));
-            File.Delete(keyFile);
+            var originalKey = await File.ReadAllBytesAsync(keyFile);
+            await File.WriteAllBytesAsync(keyFile, Enumerable.Repeat((byte)0x5A, 32).ToArray());
 
+            using var busMismatch = new FileSimulatedSwarmBus(opts);
+            using var storeMismatch = new JsonMailboxStore(opts, busMismatch);
+            await Assert.ThrowsAsync<InvalidDataException>(() => storeMismatch.SendAdvisoryAsync(
+                new SendAdvisoryRequest("miko", "atlas", null, "F2 test", "Body", "f2-key-1"),
+                CancellationToken.None));
+
+            await File.WriteAllBytesAsync(keyFile, originalKey);
+            var mailboxFile = Path.Combine(storageDir, "mailbox-state.json");
+            var rawMailbox = await File.ReadAllTextAsync(mailboxFile);
+            var parsedMailbox = JsonNode.Parse(rawMailbox)!.AsObject();
+            parsedMailbox.Remove("hmacKeyId");
+            await File.WriteAllTextAsync(mailboxFile, parsedMailbox.ToJsonString());
+
+            await Assert.ThrowsAsync<InvalidDataException>(() => storeMismatch.SendAdvisoryAsync(
+                new SendAdvisoryRequest("miko", "atlas", null, "F2 test", "Body", "f2-key-1"),
+                CancellationToken.None));
+
+            File.Delete(keyFile);
             using var bus3 = new FileSimulatedSwarmBus(opts);
             using var store3 = new JsonMailboxStore(opts, bus3);
             await Assert.ThrowsAsync<InvalidDataException>(() => store3.SendAdvisoryAsync(

@@ -16,6 +16,7 @@ internal enum SendAdvisoryStatus
     SenderSpoofRejected,
     IdempotencyConflict,
     RateLimited,
+    CapacityExceeded,
     BusDeliveryRejected,
     OutcomeUnknown,
 }

@@ -236,8 +236,6 @@ public sealed class CommitBeforeAckAndPersistenceTests
                         throw new IOException("Injected cross-platform persistence failure before File.Move.");
                     }
                 });
-            using var store1 = new JsonMailboxStore(opts, bus);
-            using var store2 = new JsonMailboxStore(opts, bus);
 
             await Assert.ThrowsAsync<IOException>(() => bus.CommitAckAsync(
                 new SimulatedBusAckRequest("adv_1", "atlas", "miko", DateTimeOffset.UtcNow),
@@ -260,21 +258,58 @@ public sealed class CommitBeforeAckAndPersistenceTests
                 CancellationToken.None);
             Assert.Equal(recoveredCommit.CommitId, recommitAdv1.CommitId);
 
-            // Multi-host concurrency: two independent JsonMailboxStore instances sharing one storage dir do not clobber each other.
-            await store1.SendAdvisoryAsync(
+            // Open-message preservation at capacity (MaxStoredMessages = 2, MaxStoredCommits = 10):
+            var capOpts = Options.Create(new Configuration.GatewayOptions
+            {
+                StorageDirectory = storageDir,
+                MaxStoredMessages = 2,
+                MaxStoredCommits = 10,
+                MaxListLimit = 2,
+            });
+            using var capBus = new FileSimulatedSwarmBus(capOpts);
+            using var capStore1 = new JsonMailboxStore(capOpts, capBus);
+            using var capStore2 = new JsonMailboxStore(capOpts, capBus);
+
+            // 1. Two open messages fill capacity cleanly.
+            var s1 = await capStore1.SendAdvisoryAsync(
                 new SendAdvisoryRequest("miko", "atlas", null, "Subj 1", "Body 1", "mh-1"),
                 CancellationToken.None);
-            await store2.SendAdvisoryAsync(
+            var s2 = await capStore2.SendAdvisoryAsync(
                 new SendAdvisoryRequest("miko", "atlas", null, "Subj 2", "Body 2", "mh-2"),
                 CancellationToken.None);
+            Assert.Equal(SendAdvisoryStatus.Created, s1.Status);
+            Assert.Equal(SendAdvisoryStatus.Created, s2.Status);
 
-            // Retention cap (MaxStoredMessages = 2): sending a 3rd message retains 2 most recent.
-            var send3 = await store1.SendAdvisoryAsync(
+            // 2. Sending a 3rd message while both are open MUST be rejected BEFORE any bus delivery.
+            var rejected3 = await capStore1.SendAdvisoryAsync(
                 new SendAdvisoryRequest("miko", "atlas", null, "Subj 3", "Body 3", "mh-3"),
                 CancellationToken.None);
-            Assert.Equal(SendAdvisoryStatus.Created, send3.Status);
+            Assert.Equal(SendAdvisoryStatus.CapacityExceeded, rejected3.Status);
+            Assert.Equal("MAILBOX_CAPACITY_EXCEEDED", rejected3.ErrorCode);
+            Assert.Equal(2, (await capBus.GetDeliveriesAsync(CancellationToken.None)).Count);
 
-            var page1 = await store2.ListMessagesAsync(
+            // 3. Restart fresh store against same storageDir: both open messages are preserved.
+            using (var busRestart = new FileSimulatedSwarmBus(capOpts))
+            using (var storeRestart = new JsonMailboxStore(capOpts, busRestart))
+            {
+                var afterRestart = await storeRestart.ListMessagesAsync(
+                    new ListMessagesRequest("atlas", null, IncludeAcked: true, Limit: 10, Offset: 0),
+                    CancellationToken.None);
+                Assert.Equal(["Subj 1", "Subj 2"], afterRestart.Messages.Select(static m => m.Subject).ToList());
+
+                // 4. ACK Subj 1 frees capacity, allowing Subj 3 to succeed cleanly.
+                var ack1 = await storeRestart.AckMessageAsync(
+                    new AckMessageRequest("atlas", s1.Message!.MessageId),
+                    CancellationToken.None);
+                Assert.Equal(AckMessageStatus.Acked, ack1.Status);
+            }
+
+            var send3AfterAck = await capStore1.SendAdvisoryAsync(
+                new SendAdvisoryRequest("miko", "atlas", null, "Subj 3", "Body 3", "mh-3"),
+                CancellationToken.None);
+            Assert.Equal(SendAdvisoryStatus.Created, send3AfterAck.Status);
+
+            var page1 = await capStore2.ListMessagesAsync(
                 new ListMessagesRequest("atlas", null, IncludeAcked: true, Limit: 1, Offset: 0),
                 CancellationToken.None);
             Assert.Single(page1.Messages);
@@ -282,7 +317,7 @@ public sealed class CommitBeforeAckAndPersistenceTests
             Assert.Equal(2, page1.TotalCount);
             Assert.True(page1.HasMore);
 
-            var page2 = await store2.ListMessagesAsync(
+            var page2 = await capStore2.ListMessagesAsync(
                 new ListMessagesRequest("atlas", null, IncludeAcked: true, Limit: 1, Offset: 1),
                 CancellationToken.None);
             Assert.Single(page2.Messages);

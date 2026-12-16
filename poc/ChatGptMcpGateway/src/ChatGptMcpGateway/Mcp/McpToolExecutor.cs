@@ -92,6 +92,7 @@ internal sealed class McpToolExecutor
                 httpStatus = result.Status == SendAdvisoryStatus.SenderSpoofRejected ? 403 :
                     result.Status == SendAdvisoryStatus.RateLimited ? 429 :
                     result.Status == SendAdvisoryStatus.IdempotencyConflict ? 409 :
+                    result.Status == SendAdvisoryStatus.CapacityExceeded ? 507 :
                     result.Status == SendAdvisoryStatus.BusDeliveryRejected ? 502 :
                     result.Status == SendAdvisoryStatus.OutcomeUnknown ? 503 : 400,
                 advisoryOnly = true,

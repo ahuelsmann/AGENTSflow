@@ -86,10 +86,11 @@ internal sealed class JsonMailboxStore : IAgentNexusMailboxPort, IDisposable
                     currentState.Messages.Count > 0,
                     cancellationToken).ConfigureAwait(false);
 
-                // A3: Compute keyed HMAC-SHA256 over the original unredacted payload.
+                // A3: Compute keyed HMAC-SHA256 over the original unredacted payload,
+                // with idempotency strictly scoped per (authenticatedSender, idempotencyKey).
                 var idempotencyKeyHmacSha256 = IdempotencyHmacProvider.ComputeHmacHex(hmacKey, trimmedKey);
                 var payloadHmacSha256 = ComputePayloadHmacSha256(hmacKey, normalizedRecipient, trimmedSubject, trimmedBody);
-                var compositeKey = BuildCompositeIdempotencyKey(request.CallerActorId, normalizedRecipient, idempotencyKeyHmacSha256);
+                var compositeKey = BuildCompositeIdempotencyKey(request.CallerActorId, idempotencyKeyHmacSha256);
 
                 if (currentState.IdempotencyIndex.TryGetValue(compositeKey, out var existingId))
                 {
@@ -123,6 +124,21 @@ internal sealed class JsonMailboxStore : IAgentNexusMailboxPort, IDisposable
                         Status = SendAdvisoryStatus.RateLimited,
                         ErrorCode = "RATE_LIMITED",
                         ErrorMessage = "Advisory send rate limit exceeded for authenticated caller.",
+                    };
+                }
+
+                // Prepare candidate state and enforce open-message preservation BEFORE bus delivery.
+                var candidateState = JsonMailboxStatePersistence.CloneState(currentState);
+                if (!JsonMailboxStatePersistence.TryMakeCapacityForNewMessage(
+                        candidateState,
+                        Math.Max(1, _options.MaxStoredMessages)))
+                {
+                    return new SendAdvisoryResult
+                    {
+                        Status = SendAdvisoryStatus.CapacityExceeded,
+                        DeliveryState = "rejected",
+                        ErrorCode = "MAILBOX_CAPACITY_EXCEEDED",
+                        ErrorMessage = "Mailbox capacity exceeded with unacknowledged messages; acknowledge existing messages before sending.",
                     };
                 }
 
@@ -169,11 +185,9 @@ internal sealed class JsonMailboxStore : IAgentNexusMailboxPort, IDisposable
                     RedactionCount = subjectRedactions + bodyRedactions,
                 };
 
-                var candidateState = JsonMailboxStatePersistence.CloneState(currentState);
                 candidateState.HmacKeyId = keyId;
                 candidateState.Messages.Add(message);
                 candidateState.IdempotencyIndex[compositeKey] = message.MessageId;
-                JsonMailboxStatePersistence.EnforceRetention(candidateState, Math.Max(1, _options.MaxStoredMessages));
 
                 try
                 {
@@ -420,8 +434,8 @@ internal sealed class JsonMailboxStore : IAgentNexusMailboxPort, IDisposable
             ErrorMessage = "Acknowledge outcome unknown; retry nexus_ack_message with the same messageId.",
         };
 
-    private static string BuildCompositeIdempotencyKey(string sender, string recipient, string keyHmacSha256) =>
-        $"{sender.Length}:{sender}|{recipient.Length}:{recipient}|{keyHmacSha256.Length}:{keyHmacSha256}";
+    private static string BuildCompositeIdempotencyKey(string sender, string keyHmacSha256) =>
+        $"{sender.Length}:{sender}|{keyHmacSha256.Length}:{keyHmacSha256}";
 
     private static string ComputePayloadHmacSha256(byte[] hmacKey, string recipient, string subject, string body) =>
         IdempotencyHmacProvider.ComputeHmacHex(
