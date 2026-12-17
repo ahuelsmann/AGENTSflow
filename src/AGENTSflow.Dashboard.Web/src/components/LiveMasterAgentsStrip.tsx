@@ -169,7 +169,7 @@ export function LiveMasterAgentsStrip({
         const activeModelCounts = Object.entries(monitor.activeSubAgentsByModel ?? {})
           .filter(([, count]) => count > 0)
           .map(([rawModel, count]) => ({
-            ...normalizeSubAgentModel(rawModel, monitor.model ?? 'Gemini 4 Carbon'),
+            ...normalizeSubAgentModel(rawModel, monitor.model ?? 'Gemini 4 Neon'),
             count
           }));
 

@@ -53,10 +53,9 @@ const useStyles = makeStyles({
 });
 
 /**
- * Canonical 8-model dashboard catalog & normalizer (AGENTSflow #96):
- * - Gemini 4 Carbon (Creative affinity): active Frontier Gemini model.
- * - Gemini 4 Neon (Creative Orchestrator Alias): permitted/active Frontier Orchestrator variant
- *   normalized onto Gemini 4 Carbon (Creative) — NOT forbidden.
+ * Canonical 8-model dashboard catalog & normalizer (AGENTSflow #96 / #97):
+ * - Gemini 4 Neon (Creative affinity): primary active Frontier Gemini model (Orchestrator (Neon)).
+ *   Legacy Gemini 4 Carbon / Gemini 4 Argon identifiers normalize onto Gemini 4 Neon (Creative).
  * - Gemini 4 Hydrogen (Builder tier): active fast-delivery Slice Builder model (never final sign-off).
  * - ONLY Claude Fable 5.2 is strictly prohibited everywhere.
  */
@@ -64,7 +63,7 @@ const CANONICAL_SUBAGENT_MODELS: ReadonlyArray<{ model: string; profile: string 
   { model: 'GPT-6.2-sol', profile: 'Systems' },
   { model: 'GPT-6.3-astra', profile: 'Builder' },
   { model: 'Claude Opus 5.5', profile: 'Architect' },
-  { model: 'Gemini 4 Carbon', profile: 'Creative' },
+  { model: 'Gemini 4 Neon', profile: 'Creative' },
   { model: 'Gemini 4 Hydrogen', profile: 'Builder' },
   { model: 'Claude Sonnet 5.5', profile: 'Builder' },
   { model: 'Claude Haiku 4.5', profile: 'Builder' },
@@ -73,7 +72,7 @@ const CANONICAL_SUBAGENT_MODELS: ReadonlyArray<{ model: string; profile: string 
 
 export function normalizeSubAgentModel(
   rawModel: string | null | undefined,
-  fallbackModel = 'Gemini 4 Carbon'
+  fallbackModel = 'Gemini 4 Neon'
 ): { model: string; profile: string } {
   const trimmed = (rawModel ?? '').trim();
   const candidate =
@@ -100,7 +99,7 @@ export function normalizeSubAgentModel(
     return { model: 'Gemini 4 Hydrogen', profile: 'Builder' };
   }
   if (lower.includes('argon') || lower.includes('carbon') || lower.includes('neon')) {
-    return { model: 'Gemini 4 Carbon', profile: 'Creative' };
+    return { model: 'Gemini 4 Neon', profile: 'Creative' };
   }
   if (lower.includes('gpt-oss') || lower.includes('120b')) {
     return { model: 'GPT-OSS 120B', profile: 'Systems' };
@@ -112,7 +111,7 @@ export function normalizeSubAgentModel(
     return { model: 'GPT-6.2-sol', profile: 'Systems' };
   }
   if (lower.includes('gemini') || lower.includes('antigravity')) {
-    return { model: 'Gemini 4 Carbon', profile: 'Creative' };
+    return { model: 'Gemini 4 Neon', profile: 'Creative' };
   }
 
   return { model: candidate, profile: 'Creative' };
@@ -138,7 +137,7 @@ export function deriveSubAgentsByModel(monitorsResponse: MonitorsResponse): SubA
         if (!rawVal || rawVal <= 0) {
           continue;
         }
-        const norm = normalizeSubAgentModel(rawKey, monitor.model ?? 'Gemini 4 Carbon');
+        const norm = normalizeSubAgentModel(rawKey, monitor.model ?? 'Gemini 4 Neon');
         counts.set(norm.model, (counts.get(norm.model) ?? 0) + rawVal);
         if (!profiles.has(norm.model)) {
           profiles.set(norm.model, norm.profile);
@@ -149,7 +148,7 @@ export function deriveSubAgentsByModel(monitorsResponse: MonitorsResponse): SubA
         ? 'GPT-6.2-sol'
         : /claude/i.test(monitor.tool)
           ? 'Claude Opus 5.5'
-          : 'Gemini 4 Carbon';
+          : 'Gemini 4 Neon';
       const norm = normalizeSubAgentModel(monitor.model, fallback);
       counts.set(norm.model, (counts.get(norm.model) ?? 0) + (monitor.activeSubAgentCount ?? 0));
       if (!profiles.has(norm.model)) {

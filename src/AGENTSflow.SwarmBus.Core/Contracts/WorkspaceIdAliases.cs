@@ -12,6 +12,7 @@ public static class WorkspaceIdAliases
     public const string AgentsFlow = "agentsflow";
     public const string MoneyFlow = "moneyflow";
     public const string Civitas = "civitas";
+    public const string Nucleora = "nucleora";
 
     /// <summary>Maximum number of legacy aliases per canonical workspace ID.</summary>
     public const int MaxLegacyAliasCount = 2;
@@ -45,7 +46,7 @@ public static class WorkspaceIdAliases
 
     /// <summary>All current and legacy sibling checkout folder names used to recognize a repos root.</summary>
     public static IReadOnlyList<string> KnownCheckoutFolderNames { get; } =
-        ["MOBAflow", "AGENTSflow", "MONEYflow", "Civitas", "MOBAdev", "AiSwarmX", "SentiX"];
+        ["MOBAflow", "AGENTSflow", "MONEYflow", "Civitas", "Nucleora", "MOBAdev", "AiSwarmX", "SentiX"];
 
     /// <summary>
     /// Returns the canonical lower-case workspace ID for a trimmed, lower-cased identifier; unknown IDs are returned unchanged.
@@ -108,6 +109,10 @@ public static class WorkspaceIdAliases
     /// <summary>True when <paramref name="workspaceId"/> is <c>civitas</c> (case-insensitive, trimmed).</summary>
     public static bool IsCivitas(string? workspaceId) =>
         string.Equals(Normalize(workspaceId), Civitas, StringComparison.Ordinal);
+
+    /// <summary>True when <paramref name="workspaceId"/> is <c>nucleora</c> (case-insensitive, trimmed).</summary>
+    public static bool IsNucleora(string? workspaceId) =>
+        string.Equals(Normalize(workspaceId), Nucleora, StringComparison.Ordinal);
 
     /// <summary>Maps a legacy <c>owner/repo</c> slug to its renamed repository; other values are returned unchanged.</summary>
     public static string MapGitHubRepository(string githubRepository)

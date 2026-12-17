@@ -72,8 +72,8 @@ public sealed record FlowDeckApprovedModelSpec(
 
 /// <summary>
 /// Enforces the binding 8-model <c>AGENTSflow</c> allowlist (<c>docs/allowed-models.md</c>):
-/// <c>Gemini 4 Carbon</c> (<c>Creative</c> affinity) and its permitted <c>Creative</c> Orchestrator alias <c>Gemini 4 Neon</c>
-/// resolve to <c>gemini-4-carbon-medium</c>, <c>Gemini 4 Hydrogen</c> (<c>Builder</c> tier) resolves to
+/// <c>Gemini 4 Neon</c> (<c>Creative</c> affinity) is the primary active Frontier Gemini model (<c>gemini-4-neon</c>),
+/// with legacy <c>Gemini 4 Carbon</c> aliases normalizing onto <c>gemini-4-neon</c>. <c>Gemini 4 Hydrogen</c> (<c>Builder</c> tier) resolves to
 /// <c>gemini-4-hydrogen-xhigh</c>, and ONLY <c>Claude Fable 5.2</c> is strictly prohibited everywhere.
 /// </summary>
 public static class FlowDeckModelAllowlist
@@ -91,7 +91,7 @@ public static class FlowDeckModelAllowlist
         new("claude-opus-5-5", "Opus 5.5", "claude", Tier: "Frontier"),
         new("claude-sonnet-5-5", "Sonnet 5.5", "claude", Tier: "Builder"),
         new("claude-haiku-4-5", "Claude Haiku 4.5", "claude", ExploreReadOnlyOnly: true, Tier: "Builder"),
-        new("gemini-4-carbon-medium", "Gemini 4 Carbon", "gemini", Tier: "Frontier"),
+        new("gemini-4-neon", "Gemini 4 Neon", "gemini", Tier: "Frontier"),
         new("gemini-4-hydrogen-xhigh", "Gemini 4 Hydrogen", "gemini", Tier: "Builder"),
         new("gpt-oss-120b", "GPT-OSS 120B", "openai", Tier: "Frontier"),
     ];
@@ -135,7 +135,7 @@ public static class FlowDeckModelAllowlist
                 return Lookup["claude-opus-5-5"];
             }
 
-            return Lookup["gemini-4-carbon-medium"];
+            return Lookup["gemini-4-neon"];
         }
 
         return EnsureAllowed(rawModel);
@@ -272,11 +272,14 @@ public static class FlowDeckModelAllowlist
         map["GPT-6.2-sol"] = map["gpt-6.2-sol"];
         map["Sol 6.2"] = map["gpt-6.2-sol"];
         map["GPT-6.3-astra"] = map["gpt-6.3-astra"];
-        // Gemini 4 Neon is a permitted/active Creative Frontier Orchestrator alias normalized onto Gemini 4 Carbon (NOT forbidden).
-        map["Gemini 4 Neon"] = map["gemini-4-carbon-medium"];
-        map["gemini-4-neon"] = map["gemini-4-carbon-medium"];
-        map["gemini-pro-orchestrator-neon"] = map["gemini-4-carbon-medium"];
-        map["Orchestrator (Neon)"] = map["gemini-4-carbon-medium"];
+        // Gemini 4 Neon is the primary Creative Frontier model; legacy Carbon/Argon aliases normalize onto Gemini 4 Neon (NOT forbidden).
+        map["Gemini 4 Carbon"] = map["gemini-4-neon"];
+        map["gemini-4-carbon-medium"] = map["gemini-4-neon"];
+        map["gemini-4-carbon"] = map["gemini-4-neon"];
+        map["Gemini 4 Argon"] = map["gemini-4-neon"];
+        map["gemini-4-argon"] = map["gemini-4-neon"];
+        map["gemini-pro-orchestrator-neon"] = map["gemini-4-neon"];
+        map["Orchestrator (Neon)"] = map["gemini-4-neon"];
         // Legacy GPT-6.2 Astra identifiers normalize onto canonical GPT-6.3 Astra (Builder tier) for historical telemetry safety.
         map["GPT-6.2 Astra"] = map["gpt-6.3-astra"];
         map["gpt-6.2-astra"] = map["gpt-6.3-astra"];

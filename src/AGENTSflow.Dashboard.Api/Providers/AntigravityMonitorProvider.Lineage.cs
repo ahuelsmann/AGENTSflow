@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Data.Sqlite;
+using AGENTSflow.Dashboard.Api.Configuration;
 using AGENTSflow.Dashboard.Api.Contracts;
 
 namespace AGENTSflow.Dashboard.Api.Providers;
@@ -8,6 +9,8 @@ public sealed partial class AntigravityMonitorProvider
 {
     private const int MaxParentWalkHops = 8;
     private static readonly TimeSpan NotFullyIdleMaxAge = TimeSpan.FromHours(12);
+    private static readonly TimeSpan SubAgentRecentWindow = TimeSpan.FromMinutes(DashboardOptions.DefaultBusyIdleAfterMinutes);
+    private static readonly TimeSpan StaleIdleRootSessionMaxAge = TimeSpan.FromHours(12);
 
     internal static bool IsConversationActive(
         string status,
@@ -33,6 +36,208 @@ public sealed partial class AntigravityMonitorProvider
 
         var lastModifiedUtc = ParseLastActivityUtc(lastModifiedRaw);
         return !lastModifiedUtc.HasValue || (now - lastModifiedUtc.Value) <= NotFullyIdleMaxAge;
+    }
+
+    internal static bool IsWithinRecentWindow(string? lastModifiedRaw, DateTimeOffset now, TimeSpan window)
+    {
+        var lastModifiedUtc = ParseLastActivityUtc(lastModifiedRaw);
+        if (!lastModifiedUtc.HasValue)
+        {
+            return false;
+        }
+
+        var age = now - lastModifiedUtc.Value;
+        return age >= TimeSpan.FromMinutes(-1) && age <= window;
+    }
+
+    private static bool IsActiveRootSession(AntigravityConversationRecord conversation, DateTimeOffset now)
+    {
+        if (IsHostConversationRunning(conversation))
+        {
+            return true;
+        }
+
+        var lastModifiedUtc = ParseLastActivityUtc(conversation.LastModifiedRaw);
+        return lastModifiedUtc.HasValue && (now - lastModifiedUtc.Value) <= StaleIdleRootSessionMaxAge;
+    }
+
+    private static bool HasConversationTranscript(string antigravityHomePath, string conversationId)
+    {
+        return TryBuildContainedTranscriptPath(antigravityHomePath, conversationId, "transcript.jsonl", out _) ||
+               TryBuildContainedTranscriptPath(antigravityHomePath, conversationId, "transcript_full.jsonl", out _);
+    }
+
+    private static void ReclassifyForeignRootsByTranscriptWorkspace(
+        ResolvedDashboardPaths paths,
+        DateTimeOffset now,
+        IReadOnlyList<string> activeConversationIds,
+        IReadOnlyDictionary<string, string> parentById,
+        IReadOnlySet<string> knownConversationIds,
+        HashSet<string> foreignRootIds,
+        List<RawConversationRow> foreignRootRows,
+        HashSet<string> extraInScopeRoots,
+        List<AntigravityConversationRecord> mobaDesktopConversations)
+    {
+        if (foreignRootRows.Count == 0)
+        {
+            return;
+        }
+
+        var workspaceTokens = BuildKnownWorkspaceTranscriptTokens(paths);
+        if (workspaceTokens.Count == 0)
+        {
+            return;
+        }
+
+        var activeChildRootIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var activeId in activeConversationIds)
+        {
+            if (parentById.ContainsKey(activeId) &&
+                TryResolveRootAncestorId(activeId, parentById, out var ancestorId, knownConversationIds))
+            {
+                activeChildRootIds.Add(ancestorId);
+            }
+        }
+
+        foreach (var row in foreignRootRows)
+        {
+            if (!IsValidConversationIdSegment(row.Id))
+            {
+                continue;
+            }
+
+            var lastModifiedUtc = ParseLastActivityUtc(row.LastModifiedRaw);
+            var isRecentlyActiveRoot =
+                string.Equals(row.Status, "CASCADE_RUN_STATUS_RUNNING", StringComparison.OrdinalIgnoreCase) ||
+                row.NotFullyIdle ||
+                (lastModifiedUtc.HasValue && (now - lastModifiedUtc.Value) <= StaleIdleRootSessionMaxAge);
+            if (!isRecentlyActiveRoot && !activeChildRootIds.Contains(row.Id))
+            {
+                continue;
+            }
+
+            var headText = ReadTranscriptHeadText(paths.AntigravityHomePath, row.Id);
+            var tailText = ReadTranscriptTailText(paths.AntigravityHomePath, row.Id);
+            if (!TranscriptMentionsKnownWorkspace(headText, tailText, workspaceTokens))
+            {
+                continue;
+            }
+
+            foreignRootIds.Remove(row.Id);
+            var isCliSource = string.Equals(row.Source, "CORTEX_TRAJECTORY_SOURCE_CLI", StringComparison.OrdinalIgnoreCase);
+            if (isCliSource)
+            {
+                extraInScopeRoots.Add(row.Id);
+            }
+            else
+            {
+                mobaDesktopConversations.Add(new AntigravityConversationRecord(
+                    row.Id,
+                    string.IsNullOrWhiteSpace(row.Title) ? NovaHeadTitle : row.Title,
+                    row.Status,
+                    row.LastModifiedRaw,
+                    row.Killed));
+            }
+        }
+    }
+
+    private static List<string> BuildKnownWorkspaceTranscriptTokens(ResolvedDashboardPaths paths)
+    {
+        var tokens = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        void AddRepoPath(string? rawPath)
+        {
+            if (string.IsNullOrWhiteSpace(rawPath))
+            {
+                return;
+            }
+
+            var normalized = rawPath.Trim()
+                .Replace('\\', '/')
+                .TrimEnd('/');
+            if (normalized.Length >= 4)
+            {
+                tokens.Add(normalized);
+            }
+        }
+
+        AddRepoPath(paths.AgentsFlowRepoPath);
+        AddRepoPath(paths.MobaFlowRepoPath);
+        if (paths.Workspaces is { Count: > 0 })
+        {
+            foreach (var ws in paths.Workspaces)
+            {
+                AddRepoPath(ws.RepoPath);
+            }
+        }
+
+        return tokens.ToList();
+    }
+
+    private static bool TranscriptMentionsKnownWorkspace(
+        string? headText,
+        string? tailText,
+        IReadOnlyList<string> workspaceTokens)
+    {
+        foreach (var slice in new[] { headText, tailText })
+        {
+            if (string.IsNullOrWhiteSpace(slice))
+            {
+                continue;
+            }
+
+            var normalized = UnescapeJsonFragment(slice).Replace('\\', '/');
+            foreach (var token in workspaceTokens)
+            {
+                if (ContainsWorkspacePathToken(normalized, token))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool ContainsWorkspacePathToken(string normalizedText, string token)
+    {
+        var searchStart = 0;
+        while (searchStart <= normalizedText.Length - token.Length)
+        {
+            var idx = normalizedText.IndexOf(token, searchStart, StringComparison.OrdinalIgnoreCase);
+            if (idx < 0)
+            {
+                return false;
+            }
+
+            var hasPrev = idx > 0;
+            var prevChar = hasPrev ? normalizedText[idx - 1] : '\0';
+            var validBefore = !hasPrev || IsLeadingPathBoundary(prevChar);
+            var endIdx = idx + token.Length;
+            var validAfter = endIdx == normalizedText.Length ||
+                             IsTrailingPathBoundary(normalizedText[endIdx], hasPrev ? prevChar : null);
+            if (validBefore && validAfter)
+            {
+                return true;
+            }
+
+            searchStart = idx + 1;
+        }
+
+        return false;
+    }
+
+    private static bool IsLeadingPathBoundary(char c) =>
+        c is '"' or '\'' or '=' or ':' or '(' or '[' or '{' or '<' || char.IsWhiteSpace(c);
+
+    private static bool IsTrailingPathBoundary(char c, char? leadingChar)
+    {
+        if (leadingChar is '"' or '\'')
+        {
+            return c == '/' || c == leadingChar.Value;
+        }
+
+        return c is '/' or '"' or '\'' or ',' or ';' or ')' or ']' or '}' or '>' || char.IsWhiteSpace(c);
     }
 
     internal static bool TryResolveRootAncestorId(
@@ -213,13 +418,8 @@ public sealed partial class AntigravityMonitorProvider
 
     private static bool ReadOptionalBool(SqliteDataReader reader, int ordinal)
     {
-        if (ordinal < 0 || reader.IsDBNull(ordinal))
-        {
-            return false;
-        }
-
-        var value = reader.GetValue(ordinal);
-        return value switch
+        if (ordinal < 0 || reader.IsDBNull(ordinal)) return false;
+        return reader.GetValue(ordinal) switch
         {
             bool b => b,
             long l => l != 0,
@@ -237,13 +437,9 @@ public sealed partial class AntigravityMonitorProvider
     private static bool ParseBoolString(string value)
     {
         var trimmed = value.Trim();
-        if (string.Equals(trimmed, "true", StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        return double.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out var numeric) &&
-               double.IsFinite(numeric) &&
-               numeric != 0;
+        return string.Equals(trimmed, "true", StringComparison.OrdinalIgnoreCase) ||
+               (double.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out var numeric) &&
+                double.IsFinite(numeric) &&
+                numeric != 0);
     }
 }

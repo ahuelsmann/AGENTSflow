@@ -6,6 +6,7 @@ using AGENTSflow.Scheduler.Core.Engine;
 using AGENTSflow.Scheduler.Core.KanbanSync;
 using AGENTSflow.Scheduler.Core.Options;
 using AGENTSflow.Scheduler.Core.Runners;
+using AGENTSflow.SwarmBus.Core.Contracts;
 using Microsoft.Extensions.Options;
 
 namespace AGENTSflow.Dashboard.Api.Services;
@@ -337,9 +338,30 @@ public sealed class RoutineSchedulerHostedService : BackgroundService
 
     private static KanbanWorkspaceConfig[] ResolveKanbanWorkspaces(ResolvedDashboardPaths resolved)
     {
-        // Only sync workspaces from an explicit swarm.config.json (or AGENTSFLOW_SWARM_CONFIG),
-        // never from bundled fallback display presets.
-        return KanbanWorkspaceDiscovery.DiscoverWorkspaces(resolved.AgentsFlowRepoPath).ToArray();
+        var discovered = KanbanWorkspaceDiscovery.DiscoverWorkspaces(resolved.AgentsFlowRepoPath);
+        if (discovered.Count > 0)
+        {
+            return discovered.ToArray();
+        }
+
+        return (resolved.Workspaces ?? [])
+            .Where(static ws =>
+                !string.IsNullOrWhiteSpace(ws.WorkspaceId) &&
+                !string.IsNullOrWhiteSpace(ws.GitHubRepository) &&
+                !string.IsNullOrWhiteSpace(ws.GitHubProjectOwner) &&
+                ws.GitHubProjectNumber > 0 &&
+                !string.IsNullOrWhiteSpace(ws.RepoPath) &&
+                Directory.Exists(ws.RepoPath) &&
+                KanbanWorkspaceDiscovery.LocalGitCheckoutMatchesRepository(ws.RepoPath, ws.GitHubRepository))
+            .Select(static ws => new KanbanWorkspaceConfig(
+                WorkspaceId: WorkspaceIdAliases.Normalize(ws.WorkspaceId),
+                DisplayName: ws.DisplayName,
+                RepoPath: ws.RepoPath,
+                GitHubRepository: ws.GitHubRepository,
+                GitHubProjectOwner: ws.GitHubProjectOwner,
+                GitHubProjectNumber: ws.GitHubProjectNumber,
+                CodeWipLimit: ws.CodeWipLimit > 0 ? ws.CodeWipLimit : KanbanSyncConstants.DefaultWipWarningThreshold))
+            .ToArray();
     }
 
     private static string[] ResolveWorkspacePaths(ResolvedDashboardPaths resolved)

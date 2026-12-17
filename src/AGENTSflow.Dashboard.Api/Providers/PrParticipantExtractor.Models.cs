@@ -105,23 +105,11 @@ public static partial class PrParticipantExtractor
             return true;
         }
 
-        if (text.Contains("Neon", StringComparison.OrdinalIgnoreCase))
+        if (text.Contains("Neon", StringComparison.OrdinalIgnoreCase) ||
+            text.Contains("Carbon", StringComparison.OrdinalIgnoreCase) ||
+            text.Contains("Argon", StringComparison.OrdinalIgnoreCase))
         {
-            model = "Orchestrator (Neon)";
-            tool = "Antigravity";
-            return true;
-        }
-
-        if (text.Contains("Argon", StringComparison.OrdinalIgnoreCase))
-        {
-            model = "Gemini 4 Argon";
-            tool = "Antigravity";
-            return true;
-        }
-
-        if (text.Contains("Carbon", StringComparison.OrdinalIgnoreCase))
-        {
-            model = "Gemini 4 Carbon";
+            model = "Gemini 4 Neon";
             tool = "Antigravity";
             return true;
         }

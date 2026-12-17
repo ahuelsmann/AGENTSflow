@@ -281,7 +281,8 @@ public sealed partial class DashboardSnapshotService
     {
         var resolved = MultiWorkspaceProvider.ResolveWorkspaces(options, paths);
         return resolved
-            .Select(w => w.GitHubProjectNumber > 0
+            .Select(w => w.GitHubProjectNumber > 0 ||
+                         !string.Equals(w.GitHubRepository?.Trim(), options.GitHubRepository?.Trim(), StringComparison.OrdinalIgnoreCase)
                 ? w
                 : w with
                 {
@@ -359,6 +360,7 @@ public sealed partial class DashboardSnapshotService
                 p.Workspace.DisplayName,
                 p.Response.ProjectBoardUrl ?? BuildBoardUrl(p.Workspace) ?? string.Empty,
                 p.Response.ProjectBoardAvailable && !string.IsNullOrEmpty(p.Response.ProjectBoardUrl ?? BuildBoardUrl(p.Workspace))))
+            .Where(static b => !string.IsNullOrEmpty(b.Url))
             .ToList();
 
         if (parts.Count == 1)

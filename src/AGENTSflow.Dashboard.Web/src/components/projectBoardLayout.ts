@@ -7,7 +7,7 @@ export const LEGACY_PROJECT_GRID_COOKIE = 'aiswarmx_project_grid_v1';
 export const PROJECT_GRID_SLOT_COUNT = 6;
 /** Upper bound for persisted slots so a tampered cookie cannot grow the layout without limit. */
 export const PROJECT_GRID_MAX_SLOT_COUNT = 32;
-export const DEFAULT_PROJECT_SLOTS: (string | null)[] = ['mobaflow', 'moneyflow', 'agentsflow', 'civitas', null, null];
+export const DEFAULT_PROJECT_SLOTS: (string | null)[] = ['mobaflow', 'moneyflow', 'agentsflow', 'civitas', 'nucleora', null];
 
 function isValidSlotArray(parsed: unknown): parsed is (string | null)[] {
   return (

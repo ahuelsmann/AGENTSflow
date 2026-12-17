@@ -14,7 +14,9 @@ public sealed partial class AntigravityMonitorProvider
 {
     private const int TailReadBytes = 512 * 1024;
     private const string ArgonMonitorId = "antigravity-monitor";
-    private const string ArgonDisplayName = "Gemini 4 Carbon";
+    private const string ArgonDisplayName = "Gemini 4 Neon";
+    private const string LegacyCarbonDisplayName = "Gemini 4 Carbon";
+    private const string NovaHeadTitle = "Nova";
     private const string BrandedAGENTSflowGeminiDisplayName = "AGENTSflow Antigravity Gemini";
     private const string LegacyAiSwarmXGeminiDisplayName = "AiSwarmX Antigravity Gemini";
     private const string LegacyArgonHeadName = "Argon Head";
@@ -25,7 +27,7 @@ public sealed partial class AntigravityMonitorProvider
     private const string MobaAltPrefix = "MOBA ";
     private const string ArgonRole = "Creative · UI/UX, Accessibility & Audit";
     private const string ArgonProfile = SwarmRoleCatalog.Creative;
-    private const string DefaultArgonModel = "Gemini 4 Carbon";
+    private const string DefaultArgonModel = "Gemini 4 Neon";
     private const string LegacyDesktopModel = "Orchestrator (Neon)";
 
     private const string OpusMonitorId = "antigravity-opus-head";
@@ -108,8 +110,8 @@ public sealed partial class AntigravityMonitorProvider
 
         try
         {
-            var summaryData = LoadConversations(dbPath, paths.AntigravityHomePath, now);
-            var (argonSelected, opusSelected) = SelectRootHeads(summaryData.MobaDesktopConversations);
+            var summaryData = LoadConversations(dbPath, paths, now);
+            var (argonSelected, opusSelected) = SelectRootHeads(summaryData.MobaDesktopConversations, now);
             var rootIds = BuildRootIdSet(summaryData.ForeignRootIds, summaryData.MobaDesktopConversations);
             var inScopeRootIds = BuildInScopeRootIdSet(summaryData.MobaDesktopConversations, summaryData.HumanMonitorIds, summaryData.ExtraInScopeRoots);
 
@@ -122,17 +124,23 @@ public sealed partial class AntigravityMonitorProvider
                 ClassifyAntigravitySubAgentsWithDetails(
                     paths.AntigravityHomePath,
                     subAgentIds,
-                    summaryData.TitleById);
+                    summaryData.TitleById,
+                    summaryData.SubAgentStatusById);
 
-            var extraSessionCount = Math.Max(0, summaryData.MobaDesktopConversations.Count - (argonSelected is not null ? 1 : 0) - (opusSelected is not null ? 1 : 0));
-            var extraNotice = summaryData.MobaDesktopConversations.Count > 2
-                ? $"{summaryData.MobaDesktopConversations.Count} Antigravity sessions found in summaries (target: 2: {ArgonDisplayName} + {OpusDisplayName})."
+            var activeMobaDesktopCount = summaryData.MobaDesktopConversations.Count(c => IsActiveRootSession(c, now));
+            var selectedActiveCount = (argonSelected is not null && IsActiveRootSession(argonSelected, now) ? 1 : 0) +
+                                      (opusSelected is not null && IsActiveRootSession(opusSelected, now) ? 1 : 0);
+            var extraSessionCount = Math.Max(0, activeMobaDesktopCount - selectedActiveCount);
+            var extraNotice = activeMobaDesktopCount > 2
+                ? $"{activeMobaDesktopCount} Antigravity sessions found in summaries (target: 2: {ArgonDisplayName} + {OpusDisplayName})."
                 : null;
 
             var candidateIds = BuildCandidateRootIds(
-                argonSelected?.Id,
-                opusSelected?.Id,
-                summaryData.HumanMonitorConversations.Select(static h => h.Id));
+                argonSelected is not null && IsActiveRootSession(argonSelected, now) ? argonSelected.Id : null,
+                opusSelected is not null && IsActiveRootSession(opusSelected, now) ? opusSelected.Id : null,
+                summaryData.HumanMonitorConversations
+                    .Where(h => IsActiveRootSession(h, now))
+                    .Select(static h => h.Id));
             var hostState = ResolveHostModelRuntimeState(
                 paths.AntigravityHomePath,
                 argonSelected,

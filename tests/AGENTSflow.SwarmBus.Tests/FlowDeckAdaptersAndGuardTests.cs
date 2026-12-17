@@ -132,7 +132,7 @@ public sealed class FlowDeckAdaptersAndGuardTests
                      "claude-opus-5-5",
                      "Claude Sonnet 5.5",
                      "claude-haiku-4-5",
-                     "Gemini 4 Carbon",
+                     "Gemini 4 Neon",
                      "gemini-4-hydrogen-xhigh",
                      "gpt-oss-120b",
                  })
@@ -141,18 +141,22 @@ public sealed class FlowDeckAdaptersAndGuardTests
             Assert.False(string.IsNullOrWhiteSpace(spec.CanonicalId));
         }
 
-        // Gemini 4 Neon is a permitted/active P3 Frontier Orchestrator alias normalized onto Gemini 4 Carbon (never forbidden)
+        // Legacy Gemini 4 Carbon and Neon variant identifiers normalize onto Gemini 4 Neon (never forbidden)
         foreach (var neonAlias in new[]
                  {
-                     "Gemini 4 Neon",
+                     "Gemini 4 Carbon",
+                     "gemini-4-carbon-medium",
+                     "gemini-4-carbon",
+                     "Gemini 4 Argon",
+                     "gemini-4-argon",
                      "gemini-4-neon",
                      "gemini-pro-orchestrator-neon",
                      "Orchestrator (Neon)",
                  })
         {
             var neonSpec = FlowDeckModelAllowlist.EnsureAllowed(neonAlias);
-            Assert.Equal("gemini-4-carbon-medium", neonSpec.CanonicalId);
-            Assert.Equal("Gemini 4 Carbon", neonSpec.DisplayName);
+            Assert.Equal("gemini-4-neon", neonSpec.CanonicalId);
+            Assert.Equal("Gemini 4 Neon", neonSpec.DisplayName);
             Assert.Equal("gemini", neonSpec.Family);
         }
 
@@ -165,12 +169,11 @@ public sealed class FlowDeckAdaptersAndGuardTests
             Assert.Equal("openai", astraSpec.Family);
         }
 
-        // Prohibited (ONLY Claude Fable 5.2) & legacy superseded models must throw ArgumentException
+        // Prohibited (ONLY Claude Fable 5.2) & legacy GPT superseded models must throw ArgumentException
         foreach (var banned in new[]
                  {
                      "Claude Fable 5.2",
                      "claude-fable-5-2",
-                     "Gemini 4 Argon",
                      "GPT-6 Astra",
                      "GPT-6.1 Sol",
                  })

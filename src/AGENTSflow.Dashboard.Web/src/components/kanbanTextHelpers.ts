@@ -279,10 +279,11 @@ function sliceAfterToContrast(after: string): string {
 
 export function sanitizeKanbanWriterText(raw: string): string {
   return raw
-    .replace(/Gemini 4 Argon/gi, 'Gemini 4 Carbon')
+    .replace(/Gemini 4 Argon/gi, 'Gemini 4 Neon')
+    .replace(/Gemini 4 Carbon/gi, 'Gemini 4 Neon')
     .replace(
-      /(?<![a-z0-9-])(?:Orchestrator\s*\(Neon\)|Gemini 4 Neon|gemini-pro-orchestrator-neon|gemini-4-neon)(?![a-z0-9-])/gi,
-      'Gemini 4 Carbon'
+      /(?<![a-z0-9-])(?:Orchestrator\s*\(Neon\)|Gemini 4 Neon|gemini-pro-orchestrator-neon|gemini-4-neon|gemini-4-carbon-medium|gemini-4-carbon)(?![a-z0-9-])/gi,
+      'Gemini 4 Neon'
     )
     .replace(/(?:Claude Fable 5\.2(?![0-9])|claude-fable-5-2(?![0-9]))/gi, (match, offset: number, full: string) => {
       const [start, end, left, right] = findModelClauseBounds(full, offset, match.length);
@@ -307,9 +308,9 @@ export function normalizeIssueParticipants(
   return participants.map((participant) => {
     if (
       participant.evidenceSource?.startsWith('Kanban') &&
-      /^gemini 4 argon$/i.test(participant.model ?? '')
+      /^gemini 4 (?:argon|carbon)$/i.test(participant.model ?? '')
     ) {
-      return { ...participant, model: 'Gemini 4 Carbon' };
+      return { ...participant, model: 'Gemini 4 Neon' };
     }
     return participant;
   });

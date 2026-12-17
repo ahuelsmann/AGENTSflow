@@ -82,14 +82,43 @@ export function StatusHeaderWarningBadge({
   }
 
   const isDegraded = overallStatus === 'degraded';
+  const hygieneOnlyCount =
+    warningBreakdown.staleWorktrees +
+    warningBreakdown.staleBranches +
+    warningBreakdown.extraSessions;
+  const driftCount = warningBreakdown.rulesDrift;
+  const quotaPauses = warningBreakdown.quotaPauses;
+
+  const labelParts: string[] = [];
+  if (hygieneOnlyCount > 0) {
+    labelParts.push(`Hygiene: ${hygieneOnlyCount}`);
+  }
+  if (driftCount > 0) {
+    labelParts.push(`Drift: ${driftCount}`);
+  }
+  if (quotaPauses > 0) {
+    labelParts.push(`Quota: ${quotaPauses}`);
+  }
+  if (labelParts.length === 0 && warningCount > 0) {
+    labelParts.push(`Alerts: ${warningCount}`);
+  }
+
+  const summaryText = labelParts.join(' · ');
   const badgeLabel = isDegraded
     ? warningCount > 0
-      ? `Offline · Hygiene: ${warningCount}`
+      ? `Offline · ${summaryText}`
       : 'Partially Offline'
-    : `Hygiene: ${warningCount}`;
+    : summaryText;
   const tooltip = buildBreakdownTooltip(warningBreakdown, activeScopeTag, isDegraded);
 
+  const isDriftOnly = hygieneOnlyCount === 0 && driftCount > 0;
+  const targetTabLabel = isDriftOnly ? 'Rules' : 'Hygiene';
+
   const handleOpenHygiene = () => {
+    if (isDriftOnly) {
+      onJumpToWarning('rules');
+      return;
+    }
     if (onOpenHygiene) {
       onOpenHygiene();
       return;
@@ -104,7 +133,7 @@ export function StatusHeaderWarningBadge({
       style={{ padding: 0, minWidth: 0, height: 'auto' }}
       onClick={handleOpenHygiene}
       title={tooltip}
-      aria-label={`${badgeLabel} — open Hygiene tab`}
+      aria-label={`${badgeLabel} — open ${targetTabLabel} tab`}
     >
       <Badge
         appearance="outline"

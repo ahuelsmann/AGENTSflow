@@ -67,6 +67,11 @@ builder.Services.Configure<DashboardOptions>(options =>
 {
     var explicitKeys = DashboardOptions.CaptureExplicitOverrideKeys(builder.Configuration);
     options.ApplySwarmConfigInPlace(explicitOverrideKeys: explicitKeys);
+    var serverUrls = builder.Configuration[WebHostDefaults.ServerUrlsKey];
+    if (!string.IsNullOrWhiteSpace(serverUrls))
+    {
+        options.BindUrl = serverUrls;
+    }
 });
 builder.Services.ConfigureHttpJsonOptions(json =>
 {

@@ -225,24 +225,16 @@ public sealed partial class AntigravityMonitorProvider
             return "Claude Opus 5.5";
         }
 
-        if (RecognizedCarbonRegex().IsMatch(normalized))
+        if (RecognizedNeonRegex().IsMatch(normalized) ||
+            RecognizedCarbonRegex().IsMatch(normalized) ||
+            RecognizedArgonRegex().IsMatch(normalized))
         {
-            return "Gemini 4 Carbon";
-        }
-
-        if (RecognizedArgonRegex().IsMatch(normalized))
-        {
-            return "Gemini 4 Argon";
+            return "Gemini 4 Neon";
         }
 
         if (RecognizedHydrogenRegex().IsMatch(normalized))
         {
             return "Gemini 4 Hydrogen";
-        }
-
-        if (RecognizedNeonRegex().IsMatch(normalized))
-        {
-            return "Gemini 4 Neon";
         }
 
         return rawModel;

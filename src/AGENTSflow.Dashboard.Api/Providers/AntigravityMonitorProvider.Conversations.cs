@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Data.Sqlite;
+using AGENTSflow.Dashboard.Api.Configuration;
 using AGENTSflow.Dashboard.Api.Contracts;
 
 namespace AGENTSflow.Dashboard.Api.Providers;
@@ -10,8 +11,9 @@ public sealed partial class AntigravityMonitorProvider
         "Security",
         "CA2100:Review SQL queries for security vulnerabilities",
         Justification = "Selects strictly from hardcoded column and fallback literals based on PRAGMA table_info column presence.")]
-    private static ConversationSummarySnapshot LoadConversations(string dbPath, string antigravityHomePath, DateTimeOffset now)
+    private static ConversationSummarySnapshot LoadConversations(string dbPath, ResolvedDashboardPaths paths, DateTimeOffset now)
     {
+        var antigravityHomePath = paths.AntigravityHomePath;
         if (!IsContainedSqliteDbWithSidecars(dbPath, antigravityHomePath))
         {
             throw new IOException("Antigravity conversation summaries database failed physical containment check.");
@@ -40,7 +42,9 @@ public sealed partial class AntigravityMonitorProvider
         var knownConversationIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var parentById = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var activeConversationIds = new List<string>();
+        var subAgentStatusById = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var foreignRootIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var foreignRootRows = new List<RawConversationRow>();
         var humanMonitorIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var extraInScopeRoots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var humanMonitorConversations = new List<AntigravityConversationRecord>();
@@ -79,12 +83,35 @@ public sealed partial class AntigravityMonitorProvider
                 now,
                 hasParentConversationId,
                 activeConversationIds,
+                subAgentStatusById,
                 foreignRootIds,
+                foreignRootRows,
                 humanMonitorIds,
                 humanMonitorConversations,
                 extraInScopeRoots,
                 mobaDesktopConversations);
         }
+
+        var parentIdsWithChildren = new HashSet<string>(parentById.Values, StringComparer.OrdinalIgnoreCase);
+        if (parentIdsWithChildren.Count > 0)
+        {
+            activeConversationIds.RemoveAll(id =>
+                subAgentStatusById.TryGetValue(id, out var st) &&
+                string.Equals(st, "Recent", StringComparison.Ordinal) &&
+                parentIdsWithChildren.Contains(id) &&
+                !HasConversationTranscript(antigravityHomePath, id));
+        }
+
+        ReclassifyForeignRootsByTranscriptWorkspace(
+            paths,
+            now,
+            activeConversationIds,
+            parentById,
+            knownConversationIds,
+            foreignRootIds,
+            foreignRootRows,
+            extraInScopeRoots,
+            mobaDesktopConversations);
 
         return new ConversationSummarySnapshot(
             activeConversationIds,
@@ -95,7 +122,8 @@ public sealed partial class AntigravityMonitorProvider
             knownConversationIds,
             mobaDesktopConversations,
             parentById,
-            titleById);
+            titleById,
+            subAgentStatusById);
     }
 
     private static void ClassifyConversationRow(
@@ -103,7 +131,9 @@ public sealed partial class AntigravityMonitorProvider
         DateTimeOffset now,
         bool hasParentConversationId,
         List<string> activeConversationIds,
+        Dictionary<string, string> subAgentStatusById,
         HashSet<string> foreignRootIds,
+        List<RawConversationRow> foreignRootRows,
         HashSet<string> humanMonitorIds,
         List<AntigravityConversationRecord> humanMonitorConversations,
         HashSet<string> extraInScopeRoots,
@@ -139,6 +169,10 @@ public sealed partial class AntigravityMonitorProvider
                 if (!string.IsNullOrWhiteSpace(row.Id))
                 {
                     foreignRootIds.Add(row.Id);
+                    if (!row.Killed)
+                    {
+                        foreignRootRows.Add(row);
+                    }
                 }
 
                 return;
@@ -165,10 +199,16 @@ public sealed partial class AntigravityMonitorProvider
             }
         }
 
-        if (!string.IsNullOrWhiteSpace(row.Id) &&
-            IsConversationActive(row.Status, row.NotFullyIdle, row.Killed, row.LastModifiedRaw, now))
+        var isActive = IsConversationActive(row.Status, row.NotFullyIdle, row.Killed, row.LastModifiedRaw, now);
+        var isRecentChild = !isActive &&
+                            hasParent &&
+                            !row.Killed &&
+                            IsWithinRecentWindow(row.LastModifiedRaw, now, SubAgentRecentWindow);
+
+        if (!string.IsNullOrWhiteSpace(row.Id) && (isActive || isRecentChild))
         {
             activeConversationIds.Add(row.Id);
+            subAgentStatusById[row.Id] = isActive ? "Active" : "Recent";
         }
     }
 
@@ -178,16 +218,21 @@ public sealed partial class AntigravityMonitorProvider
     }
 
     private static (AntigravityConversationRecord? ArgonSelected, AntigravityConversationRecord? OpusSelected) SelectRootHeads(
-        IReadOnlyList<AntigravityConversationRecord> mobaDesktopConversations)
+        IReadOnlyList<AntigravityConversationRecord> mobaDesktopConversations,
+        DateTimeOffset now)
     {
         var opusSelected = mobaDesktopConversations
             .Where(c => IsOpusCandidateTitle(c.Title))
-            .OrderByDescending(c => GetOpusPriorityRank(c.Title))
+            .OrderByDescending(c => IsActiveRootSession(c, now) ? 1 : 0)
+            .ThenByDescending(c => GetOpusPriorityRank(c.Title))
+            .ThenByDescending(c => ParseLastActivityUtc(c.LastModifiedRaw) ?? DateTimeOffset.MinValue)
             .FirstOrDefault();
 
         var argonSelected = mobaDesktopConversations
             .Where(c => opusSelected is null || !string.Equals(c.Id, opusSelected.Id, StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(c => GetGeminiPriorityRank(c.Title))
+            .OrderByDescending(c => IsActiveRootSession(c, now) ? 1 : 0)
+            .ThenByDescending(c => GetGeminiPriorityRank(c.Title))
+            .ThenByDescending(c => ParseLastActivityUtc(c.LastModifiedRaw) ?? DateTimeOffset.MinValue)
             .FirstOrDefault();
 
         return (argonSelected, opusSelected);
@@ -218,7 +263,8 @@ public sealed partial class AntigravityMonitorProvider
         HashSet<string> KnownConversationIds,
         List<AntigravityConversationRecord> MobaDesktopConversations,
         Dictionary<string, string> ParentById,
-        Dictionary<string, string> TitleById);
+        Dictionary<string, string> TitleById,
+        Dictionary<string, string> SubAgentStatusById);
 
     private static bool IsMobaAntigravityTitle(string? title)
     {
@@ -229,6 +275,9 @@ public sealed partial class AntigravityMonitorProvider
         }
 
         return string.Equals(trimmed, ArgonDisplayName, StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(trimmed, LegacyCarbonDisplayName, StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(trimmed, NovaHeadTitle, StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(trimmed, LegacyDesktopModel, StringComparison.OrdinalIgnoreCase) ||
                string.Equals(trimmed, OpusDisplayName, StringComparison.OrdinalIgnoreCase) ||
                (trimmed.StartsWith(AGENTSflowNamespacePrefix, StringComparison.OrdinalIgnoreCase) || trimmed.StartsWith(LegacyAiSwarmXNamespacePrefix, StringComparison.OrdinalIgnoreCase)) ||
                trimmed.StartsWith(MobaNamespacePrefix, StringComparison.OrdinalIgnoreCase) ||
@@ -285,7 +334,10 @@ public sealed partial class AntigravityMonitorProvider
     {
         var trimmed = title.Trim();
         if (string.Equals(trimmed, ArgonDisplayName, StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(trimmed, BrandedAGENTSflowGeminiDisplayName, StringComparison.OrdinalIgnoreCase) || string.Equals(trimmed, LegacyAiSwarmXGeminiDisplayName, StringComparison.OrdinalIgnoreCase))
+            string.Equals(trimmed, NovaHeadTitle, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(trimmed, LegacyCarbonDisplayName, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(trimmed, BrandedAGENTSflowGeminiDisplayName, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(trimmed, LegacyAiSwarmXGeminiDisplayName, StringComparison.OrdinalIgnoreCase))
         {
             return 7;
         }

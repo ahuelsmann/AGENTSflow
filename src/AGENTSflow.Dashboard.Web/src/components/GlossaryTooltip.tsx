@@ -3,11 +3,11 @@ import { Tooltip, tokens } from '@fluentui/react-components';
 import { QuestionCircle16Regular } from '@fluentui/react-icons';
 
 const ARCHITECT_DESC =
-  'Role Architect (Architecture, Security, Concurrency & Invariants): High-depth Frontier models across any of the 3 families (Anthropic affinity: Claude Opus 5.5; OpenAI: GPT-6.2 Sol; Google: Gemini 4 Carbon) for architecture, safety invariants, and final verification.';
+  'Role Architect (Architecture, Security, Concurrency & Invariants): High-depth Frontier models across any of the 3 families (Anthropic affinity: Claude Opus 5.5; OpenAI: GPT-6.2 Sol; Google: Gemini 4 Neon) for architecture, safety invariants, and final verification.';
 const SYSTEMS_DESC =
-  'Role Systems (Build-Graph, Protocols, Specs, Migrations & Technical Integration): Frontier models across any of the 3 families (OpenAI affinity: GPT-6.2 Sol; Anthropic: Claude Opus 5.5; Google: Gemini 4 Carbon) for solution build graphs, CI/Sonar checks, and cross-verification.';
+  'Role Systems (Build-Graph, Protocols, Specs, Migrations & Technical Integration): Frontier models across any of the 3 families (OpenAI affinity: GPT-6.2 Sol; Anthropic: Claude Opus 5.5; Google: Gemini 4 Neon) for solution build graphs, CI/Sonar checks, and cross-verification.';
 const CREATIVE_DESC =
-  'Role Creative (UI/UX, Accessibility Gate, 3D/Visuals, User/Player Perspective & Holistic Audit): Frontier models across any of the 3 families (Google affinity: Gemini 4 Carbon / Neon; Anthropic: Claude Opus 5.5; OpenAI: GPT-6.2 Sol) for large context, UI/UX design, and holistic audits.';
+  'Role Creative (UI/UX, Accessibility Gate, 3D/Visuals, User/Player Perspective & Holistic Audit): Frontier models across any of the 3 families (Google affinity: Gemini 4 Neon; Anthropic: Claude Opus 5.5; OpenAI: GPT-6.2 Sol) for large context, UI/UX design, and holistic audits.';
 const BUILDER_DESC =
   'Role Builder (Fast, Efficient Slice Implementation, Tests & Routine): Workhorse models (Gemini 4 Hydrogen, Claude Sonnet 5.5, GPT-6.3 Astra; ONLY Claude Fable 5.2 strictly prohibited) for focused TDD slices and routine work — never gives final sign-off on Class M/H gates.';
 

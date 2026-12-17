@@ -528,7 +528,9 @@ describe('AGENTSflow #91 — Decluttered 3-Zone Live Dashboard', () => {
     const rows = within(issueList).getAllByRole('listitem');
     expect(within(rows[0]).getByText('Recent')).toBeInTheDocument();
     expect(within(rows[0]).queryByText('Active')).not.toBeInTheDocument();
-    expect(within(rows[1]).getByText('slice-builder-alpha')).toBeInTheDocument();
+    const issue92Table = within(rows[1]).getByRole('img', { name: 'Round table of 1 Agent for Issue #92' });
+    expect(issue92Table).toBeInTheDocument();
+    expect(issue92Table.querySelector('[data-agent="slice-builder-alpha"]')).not.toBeNull();
   });
 
   it('displays subtle Board sync indicator and WIP warning count in LiveActiveIssuesCard', async () => {

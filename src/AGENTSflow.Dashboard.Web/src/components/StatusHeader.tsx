@@ -21,13 +21,24 @@ import {
   WeatherSunny16Regular
 } from '@fluentui/react-icons';
 import { formatAbsoluteEn, formatRelativeTimeEn } from '../api/dashboardClient';
-import type { DashboardTab, ThemePreference, WarningBreakdown, WorkspaceScope } from '../types/dashboard';
+import type {
+  DashboardTab,
+  ThemePreference,
+  WarningBreakdown,
+  WorkspaceOptionInfo,
+  WorkspaceScope
+} from '../types/dashboard';
 import { ColorLegendPopover } from './ColorLegendPopover';
 import { GlossaryTooltip } from './GlossaryTooltip';
 import { StatusHeaderTabs } from './StatusHeaderTabs';
 import { StatusHeaderWarningBadge, type WarningTarget } from './StatusHeaderWarningBadge';
 import { ContextChip } from './shared/ContextChip';
-import { PROJECT_SCOPE_OPTIONS, normalizeWorkspaceScope, scopeLabel } from './shared/projectScope';
+import {
+  buildProjectScopeOptions,
+  isLanBindOrOrigin,
+  normalizeWorkspaceScope,
+  scopeLabel
+} from './shared/projectScope';
 
 export type { WarningTarget };
 
@@ -100,6 +111,7 @@ const useStyles = makeStyles({
 
 interface StatusHeaderProps {
   overallStatus?: string;
+  bindAddress?: string | null;
   warningCount: number;
   warningBreakdown: WarningBreakdown;
   onJumpToWarning: (target: WarningTarget) => void;
@@ -119,11 +131,13 @@ interface StatusHeaderProps {
   isDark: boolean;
   selectedWorkspace?: WorkspaceScope;
   selectedWorkspaceLabel?: string;
+  availableWorkspaces?: readonly WorkspaceOptionInfo[] | null;
   onWorkspaceChange?: (workspace: WorkspaceScope) => void;
 }
 
 export function StatusHeader({
   overallStatus,
+  bindAddress,
   warningCount,
   warningBreakdown,
   onJumpToWarning,
@@ -143,14 +157,17 @@ export function StatusHeader({
   isDark,
   selectedWorkspace = 'all',
   selectedWorkspaceLabel,
+  availableWorkspaces,
   onWorkspaceChange
 }: StatusHeaderProps) {
   const styles = useStyles();
+  const isLanBound = isLanBindOrOrigin(bindAddress);
+  const scopeOptions = buildProjectScopeOptions(availableWorkspaces);
   const activeScopeTag =
-    selectedWorkspace !== 'all' ? (selectedWorkspaceLabel ?? scopeLabel(selectedWorkspace)) : null;
+    selectedWorkspace !== 'all' ? (selectedWorkspaceLabel ?? scopeLabel(selectedWorkspace, availableWorkspaces)) : null;
 
   const isScopedTab = SCOPED_TABS.has(activeTab);
-  const activeScopeDisplay = selectedWorkspaceLabel ?? scopeLabel(selectedWorkspace);
+  const activeScopeDisplay = selectedWorkspaceLabel ?? scopeLabel(selectedWorkspace, availableWorkspaces);
   const themeLabel =
     themePreference === 'light' ? 'Light' : themePreference === 'dark' ? 'Dark' : 'System';
   const themeIcon =
@@ -208,8 +225,12 @@ export function StatusHeader({
               </Button>
             )}
             <GlossaryTooltip term="Read-Only" showIcon>
-              <ContextChip appearance="tint" icon={<Eye16Regular />}>
-                Read-Only · 127.0.0.1
+              <ContextChip
+                appearance="tint"
+                icon={<Eye16Regular />}
+                title={bindAddress ? `Bound: ${bindAddress}` : undefined}
+              >
+                {isLanBound ? 'Read-Only · LAN' : 'Read-Only · 127.0.0.1'}
               </ContextChip>
             </GlossaryTooltip>
             <StatusHeaderWarningBadge
@@ -249,7 +270,7 @@ export function StatusHeader({
                     onWorkspaceChange(next);
                   }}
                 >
-                  {PROJECT_SCOPE_OPTIONS.map((option) => (
+                  {scopeOptions.map((option) => (
                     <option key={option.id} value={option.id}>
                       {option.label}
                     </option>

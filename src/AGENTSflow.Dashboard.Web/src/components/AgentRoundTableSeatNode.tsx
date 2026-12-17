@@ -144,6 +144,7 @@ export function RoundTableSeatNode({
       className="roundtable-seat"
       data-live-working={isLiveWorking ? 'true' : 'false'}
       data-seat-status={statusText.toLowerCase()}
+      data-agent={seat.participant.agent || undefined}
       style={{ cursor: 'pointer', opacity: isAssignedIdle && !isFocused && !isSelected ? 0.78 : 1 }}
       tabIndex={0}
       role="button"

@@ -142,4 +142,60 @@ public sealed class RoutineSchedulerEngineAndHostedServiceTests
         Assert.True(cycle.MaintenanceReport.DryRun);
         Assert.NotEmpty(cmdRunner.Calls);
     }
+
+    [Fact]
+    public async Task HostedService_RunNowAsync_FallsBackToResolvedWorkspacesWithPositiveProjectNumberForKanbanSync()
+    {
+        using var fx = new TempSchedulerFixture();
+        var repoDir = fx.CreateWorkspaceDir(
+            "agentsflow",
+            changelogContent: "## [4.13.0] - 2026-12-17\n",
+            propsContent: "<Project><PropertyGroup><Version>4.13.0</Version></PropertyGroup></Project>");
+        var agentsGitDir = Path.Combine(repoDir, ".git");
+        Directory.CreateDirectory(agentsGitDir);
+        await File.WriteAllTextAsync(Path.Combine(agentsGitDir, "config"), "[remote \"origin\"]\n\turl = https://github.com/ahuelsmann/AGENTSflow.git\n");
+
+        var forkDir = fx.CreateWorkspaceDir("forked-moneyflow");
+        var forkGitDir = Path.Combine(forkDir, ".git");
+        Directory.CreateDirectory(forkGitDir);
+        await File.WriteAllTextAsync(Path.Combine(forkGitDir, "config"), "[remote \"origin\"]\n\turl = https://github.com/stranger/unrelated-fork.git\n[remote \"upstream\"]\n\turl = https://github.com/ahuelsmann/MONEYflow.git\n");
+
+        var cmdRunner = new FakeCommandRunner((_, _) => new CommandResult(1, string.Empty, "gh unavailable"));
+        var resolvedPaths = new ResolvedDashboardPaths(
+            repoDir,
+            repoDir,
+            "",
+            "",
+            "",
+            "",
+            "",
+            fx.DbPath,
+            [
+                new ResolvedWorkspaceInfo("agentsflow", "AGENTSflow", repoDir, "ahuelsmann/AGENTSflow", "ahuelsmann", 5, 2),
+                new ResolvedWorkspaceInfo("moneyflow", "MONEYflow", forkDir, "ahuelsmann/MONEYflow", "ahuelsmann", 4, 2),
+                new ResolvedWorkspaceInfo("mobaflow", "MOBAflow", Path.Combine(fx.RootPath, "does-not-exist"), "ahuelsmann/MOBAflow", "ahuelsmann", 1, 3),
+                new ResolvedWorkspaceInfo("nucleora", "Nucleora", repoDir, "ahuelsmann/Nucleora", "ahuelsmann", 0, 3),
+            ]);
+
+        var service = new RoutineSchedulerHostedService(
+            new SimpleOptionsMonitor<RoutineSchedulerOptions>(new RoutineSchedulerOptions
+            {
+                Enabled = true,
+                KanbanSyncEnabled = true,
+                DryRun = true,
+                WorkspacePaths = [],
+                SwarmBusDbPath = fx.DbPath,
+            }),
+            new FakeResolvedPathsProvider(resolvedPaths),
+            cmdRunner,
+            new NullLogger<RoutineSchedulerHostedService>(),
+            new FakeHostEnvironment("Production"));
+
+        var cycle = await service.RunNowAsync(runAudit: false, runMaintenance: false, runKanbanSync: true, CancellationToken.None);
+
+        Assert.NotNull(cycle.KanbanSyncReport);
+        var wsReport = Assert.Single(cycle.KanbanSyncReport.Workspaces);
+        Assert.Equal("agentsflow", wsReport.WorkspaceId);
+        Assert.Equal(5, wsReport.GitHubProjectNumber);
+    }
 }

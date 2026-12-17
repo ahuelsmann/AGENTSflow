@@ -38,7 +38,7 @@ export function createSnapshotFixture(overrides?: Partial<DashboardSnapshot>): D
         subAgentsByModel: [
           { model: 'GPT-6.2-sol', profile: 'P2', count: 1 },
           { model: 'Claude Opus 5.5', profile: 'P1', count: 0 },
-          { model: 'Gemini 4 Carbon', profile: 'P3', count: 0 },
+          { model: 'Gemini 4 Neon', profile: 'P3', count: 0 },
           { model: 'Gemini 4 Hydrogen', profile: 'P4', count: 1 },
           { model: 'Claude Sonnet 5.5', profile: 'P4', count: 0 },
           { model: 'GPT-OSS 120B', profile: 'P2', count: 0 }
@@ -77,12 +77,12 @@ export function createSnapshotFixture(overrides?: Partial<DashboardSnapshot>): D
         },
         {
           id: 'antigravity-monitor',
-          displayName: 'Gemini 4 Carbon',
+          displayName: 'Gemini 4 Neon',
           role: 'Head of AI Strategy',
           profile: 'P3',
           tool: 'Antigravity',
           state: 'busy',
-          model: 'Gemini 4 Carbon',
+          model: 'Gemini 4 Neon',
           lastActivityUtc: nowIso,
           rateLimitResetLabel: null,
           activeSessionCount: 1,
@@ -122,7 +122,7 @@ export function createSnapshotFixture(overrides?: Partial<DashboardSnapshot>): D
           role: 'Swarm Orchestrator (orchestrator)',
           profiles: 'P3 / P1 / P2',
           tier: 'core',
-          eligibleModels: ['Gemini 4 Carbon', 'Claude Opus 5.5', 'GPT-6.2 Sol'],
+          eligibleModels: ['Gemini 4 Neon', 'Claude Opus 5.5', 'GPT-6.2 Sol'],
           responsibility: 'Coordinates swarm delegation, isolated worktrees, and Kanban sync'
         },
         {
@@ -150,7 +150,7 @@ export function createSnapshotFixture(overrides?: Partial<DashboardSnapshot>): D
           description: 'Core multi-model orchestrator',
           profileHint: 'P3',
           tier: 'core',
-          eligibleModels: ['Gemini 4 Carbon', 'Claude Opus 5.5', 'GPT-6.2 Sol'],
+          eligibleModels: ['Gemini 4 Neon', 'Claude Opus 5.5', 'GPT-6.2 Sol'],
           syncStatus: 'drift',
           repoHash: '5df3fc1eba23',
           localHash: '4c75aab1d12b',

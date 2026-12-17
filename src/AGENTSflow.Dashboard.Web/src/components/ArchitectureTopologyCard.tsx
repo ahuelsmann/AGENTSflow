@@ -58,7 +58,7 @@ export function ArchitectureTopologyCard({
         </h2>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <ContextChip appearance="tint">
-            Council: GPT-6.2 Sol (Systems) → Opus 5.5 (Architect) → Opus 5.5 Fallback (Architect) → Gemini 4 Carbon (Creative)
+            Council: GPT-6.2 Sol (Systems) → Opus 5.5 (Architect) → Opus 5.5 Fallback (Architect) → Gemini 4 Neon (Creative)
           </ContextChip>
           <StatusBadge
             tone={summary.activeSubAgentsTotal > 0 ? 'warn' : 'neutral'}

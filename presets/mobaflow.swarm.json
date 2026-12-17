@@ -68,6 +68,19 @@
         "specs/",
         "plans/"
       ]
+    },
+    {
+      "id": "nucleora",
+      "displayName": "Nucleora",
+      "repoPath": "${SWARM_REPOS_ROOT}/Nucleora",
+      "githubRepository": "ahuelsmann/Nucleora",
+      "githubProjectOwner": "ahuelsmann",
+      "githubProjectNumber": 0,
+      "codeWipLimit": 3,
+      "lowRiskDocPrefixes": [
+        "docs/",
+        "CHANGELOG.md"
+      ]
     }
   ],
   "capabilityProfiles": {
@@ -78,12 +91,12 @@
         "claude-opus-5-5",
         "GPT-6.2 Sol",
         "gpt-6.2-sol",
-        "Gemini 4 Carbon",
-        "gemini-4-carbon-medium",
         "Gemini 4 Neon",
         "gemini-4-neon",
         "gemini-pro-orchestrator-neon",
-        "Orchestrator (Neon)"
+        "Orchestrator (Neon)",
+        "Gemini 4 Carbon",
+        "gemini-4-carbon-medium"
       ],
       "prohibitedModels": [
         "Claude Fable 5.2",
@@ -99,12 +112,12 @@
         "gpt-6.2-sol",
         "Opus 5.5",
         "claude-opus-5-5",
-        "Gemini 4 Carbon",
-        "gemini-4-carbon-medium",
         "Gemini 4 Neon",
         "gemini-4-neon",
         "gemini-pro-orchestrator-neon",
         "Orchestrator (Neon)",
+        "Gemini 4 Carbon",
+        "gemini-4-carbon-medium",
         "GPT-OSS 120B",
         "gpt-oss-120b"
       ],
@@ -122,12 +135,12 @@
     "Creative": {
       "description": "UI/UX, Accessibility gate, 3D/visuals, critical user/player perspective & holistic audit (family-decoupled Frontier tier)",
       "allowedModels": [
-        "Gemini 4 Carbon",
-        "gemini-4-carbon-medium",
         "Gemini 4 Neon",
         "gemini-4-neon",
         "gemini-pro-orchestrator-neon",
         "Orchestrator (Neon)",
+        "Gemini 4 Carbon",
+        "gemini-4-carbon-medium",
         "Opus 5.5",
         "claude-opus-5-5",
         "GPT-6.2 Sol",

@@ -116,7 +116,7 @@ public sealed class MonitorProvidersTests
         Assert.Equal("idle", missingResult.State);
         Assert.Equal("ok", missingResult.Source.Status);
         Assert.Equal("Sessionless on-demand ready.", missingResult.Source.Notice);
-        Assert.Equal("Gemini 4 Carbon", missingResult.DisplayName);
+        Assert.Equal("Gemini 4 Neon", missingResult.DisplayName);
 
         var dbPath = Path.Combine(fx.AntigravityHomePath, "conversation_summaries.db");
         var recentIso = DateTimeOffset.UtcNow.AddMinutes(-2).ToString("O");
@@ -233,7 +233,7 @@ public sealed class MonitorProvidersTests
                 source TEXT
             );
             INSERT INTO conversation_summaries VALUES ('argon-1', 'Argon Head', 'CASCADE_RUN_STATUS_RUNNING', '{recentIso}', '');
-            INSERT INTO conversation_summaries VALUES ('opus-1', 'Opus Head', 'CASCADE_RUN_STATUS_IDLE', '2026-11-23T07:14:48Z', '');
+            INSERT INTO conversation_summaries VALUES ('opus-1', 'Opus Head', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '');
             INSERT INTO conversation_summaries VALUES ('worker-1', 'Worker Slice', 'CASCADE_RUN_STATUS_RUNNING', '{recentIso}', 'CORTEX_TRAJECTORY_SOURCE_CLI');
             """);
 
@@ -254,8 +254,8 @@ public sealed class MonitorProvidersTests
         Assert.Equal("GPT-6.2 Sol", gpt.DisplayName);
         Assert.Equal("Claude Opus 5.5", claude.DisplayName);
         Assert.Equal(2, antigravityHeads.Count);
-        Assert.Equal("Gemini 4 Carbon", antigravityHeads[0].DisplayName);
-        Assert.Equal("Gemini 4 Argon", antigravityHeads[0].Model);
+        Assert.Equal("Gemini 4 Neon", antigravityHeads[0].DisplayName);
+        Assert.Equal("Gemini 4 Neon", antigravityHeads[0].Model);
         Assert.Equal("busy", antigravityHeads[0].State);
         Assert.Equal(1, antigravityHeads[0].ActiveSessionCount);
         Assert.Equal(1, antigravityHeads[0].ActiveSubAgentCount);
@@ -278,11 +278,12 @@ public sealed class MonitorProvidersTests
         Assert.Equal(("GPT-6.3-astra", "Builder"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("gpt-6.3-astra"));
         Assert.Equal(("GPT-6.3-astra", "Builder"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("gpt-6.2-astra"));
         Assert.Equal(("Claude Haiku 4.5", "Builder"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("claude-haiku-4-5-20251001"));
-        Assert.Equal(("Gemini 4 Carbon", "Creative"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("Gemini 4 Neon"));
-        Assert.Equal(("Gemini 4 Carbon", "Creative"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("gemini-4-neon"));
-        Assert.Equal(("Gemini 4 Carbon", "Creative"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("gemini-pro-orchestrator-neon"));
-        Assert.Equal(("Gemini 4 Carbon", "Creative"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("Orchestrator (Neon)"));
-        Assert.Equal(("Gemini 4 Carbon", "Creative"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("Gemini 4 Carbon"));
+        Assert.Equal(("Gemini 4 Neon", "Creative"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("Gemini 4 Neon"));
+        Assert.Equal(("Gemini 4 Neon", "Creative"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("gemini-4-neon"));
+        Assert.Equal(("Gemini 4 Neon", "Creative"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("gemini-pro-orchestrator-neon"));
+        Assert.Equal(("Gemini 4 Neon", "Creative"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("Orchestrator (Neon)"));
+        Assert.Equal(("Gemini 4 Neon", "Creative"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("Gemini 4 Carbon"));
+        Assert.Equal(("Gemini 4 Neon", "Creative"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("Gemini 4 Argon"));
         Assert.Equal(("Gemini 4 Hydrogen", "Builder"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("Gemini 4 Hydrogen"));
         Assert.Equal(("Gemini 4 Hydrogen", "Builder"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("gemini-4-hydrogen-xhigh"));
         Assert.Equal(("GPT-OSS 120B", "Systems"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("GPT-OSS 120B (Antigravity)"));
@@ -381,7 +382,8 @@ public sealed class MonitorProvidersTests
             { "sessionId": "77777777-7777-7777-7777-777777777777", "name": "", "cwd": "C:\\OtherRepo\\App", "status": "busy", "updatedAt": 1795418444999 }
             """);
 
-        TempDashboardFixture.CreateSqliteDb(Path.Combine(fx.AntigravityHomePath, "conversation_summaries.db"), """
+        var recentAgIso = DateTimeOffset.UtcNow.AddMinutes(-1).ToString("O");
+        TempDashboardFixture.CreateSqliteDb(Path.Combine(fx.AntigravityHomePath, "conversation_summaries.db"), $"""
             CREATE TABLE conversation_summaries (
                 conversation_id TEXT PRIMARY KEY,
                 title TEXT,
@@ -389,10 +391,10 @@ public sealed class MonitorProvidersTests
                 last_modified_time TEXT,
                 source TEXT
             );
-            INSERT INTO conversation_summaries VALUES ('moba-gem', 'MOBAi Antigravity Gemini', 'CASCADE_RUN_STATUS_RUNNING', '2026-11-24T13:20:00Z', '');
-            INSERT INTO conversation_summaries VALUES ('moba-opus', 'MOBAi Antigravity Opus', 'CASCADE_RUN_STATUS_IDLE', '2026-11-24T13:19:00Z', '');
-            INSERT INTO conversation_summaries VALUES ('other-gem', 'NEXTi Antigravity Gemini', 'CASCADE_RUN_STATUS_RUNNING', '2026-11-24T13:21:00Z', '');
-            INSERT INTO conversation_summaries VALUES ('random-chat', 'Random Chat', 'CASCADE_RUN_STATUS_RUNNING', '2026-11-24T13:21:30Z', '');
+            INSERT INTO conversation_summaries VALUES ('moba-gem', 'MOBAi Antigravity Gemini', 'CASCADE_RUN_STATUS_RUNNING', '{recentAgIso}', '');
+            INSERT INTO conversation_summaries VALUES ('moba-opus', 'MOBAi Antigravity Opus', 'CASCADE_RUN_STATUS_IDLE', '{recentAgIso}', '');
+            INSERT INTO conversation_summaries VALUES ('other-gem', 'NEXTi Antigravity Gemini', 'CASCADE_RUN_STATUS_RUNNING', '{recentAgIso}', '');
+            INSERT INTO conversation_summaries VALUES ('random-chat', 'Random Chat', 'CASCADE_RUN_STATUS_RUNNING', '{recentAgIso}', '');
             """);
 
         var gemLogsDir = Path.Combine(fx.AntigravityHomePath, "brain", "moba-gem", ".system_generated", "logs");
@@ -414,8 +416,8 @@ public sealed class MonitorProvidersTests
         Assert.Null(claude.Source.Notice);
 
         Assert.Equal(2, antigravityHeads.Count);
-        Assert.Equal("Gemini 4 Carbon", antigravityHeads[0].DisplayName);
-        Assert.Equal("Gemini 4 Carbon", antigravityHeads[0].Model);
+        Assert.Equal("Gemini 4 Neon", antigravityHeads[0].DisplayName);
+        Assert.Equal("Gemini 4 Neon", antigravityHeads[0].Model);
         Assert.Equal(1, antigravityHeads[0].ActiveSessionCount);
         Assert.Equal(0, antigravityHeads[0].ActiveSubAgentCount);
         Assert.Null(antigravityHeads[0].Source.Notice);
@@ -469,8 +471,8 @@ public sealed class MonitorProvidersTests
         var heads = await new AntigravityMonitorProvider().GetMonitorsAsync(paths, CancellationToken.None);
 
         Assert.Equal(2, heads.Count);
-        Assert.Equal("Gemini 4 Carbon", heads[0].DisplayName);
-        Assert.Equal("Gemini 4 Carbon", heads[0].Model);
+        Assert.Equal("Gemini 4 Neon", heads[0].DisplayName);
+        Assert.Equal("Gemini 4 Neon", heads[0].Model);
         Assert.Equal(1, heads[0].ActiveSubAgentCount);
         Assert.NotNull(heads[0].ActiveSubAgentsByModel);
         Assert.Equal(1, heads[0].ActiveSubAgentsByModel!["GPT-OSS 120B"]);
@@ -896,8 +898,8 @@ public sealed class MonitorProvidersTests
 
         var agHeads = await new AntigravityMonitorProvider().GetMonitorsAsync(paths, CancellationToken.None);
         Assert.Equal(2, agHeads.Count);
-        Assert.Equal("Gemini 4 Carbon", agHeads[0].DisplayName);
-        Assert.Equal("Gemini 4 Carbon", agHeads[0].Model);
+        Assert.Equal("Gemini 4 Neon", agHeads[0].DisplayName);
+        Assert.Equal("Gemini 4 Neon", agHeads[0].Model);
         Assert.Equal("idle", agHeads[0].State);
         Assert.Equal("Claude Opus 5.5 (Fallback)", agHeads[1].DisplayName);
         Assert.Equal("Claude Opus 5.5", agHeads[1].Model);
@@ -907,6 +909,7 @@ public sealed class MonitorProvidersTests
     [Theory]
     [InlineData("MONEYflow", true)]
     [InlineData("Civitas", true)]
+    [InlineData("Nucleora", true)]
     [InlineData("RandomRepo", false)]
     public void ClaudeMonitorProvider_IsMonitoredProjectFolder_RecognizesSiblingProductRepos(string siblingName, bool expected)
     {
@@ -1066,7 +1069,7 @@ public sealed class MonitorProvidersTests
 
         var ag = await new AntigravityMonitorProvider().GetMonitorsAsync(paths, CancellationToken.None);
         Assert.All(ag, m => Assert.Equal("idle", m.State));
-        Assert.Equal("Gemini 4 Carbon", ag[0].Model);
+        Assert.Equal("Gemini 4 Neon", ag[0].Model);
         Assert.Equal("Claude Opus 5.5", ag[1].Model);
     }
 

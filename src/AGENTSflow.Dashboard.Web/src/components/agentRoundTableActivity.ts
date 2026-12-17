@@ -111,6 +111,7 @@ const MODEL_TOKENS = [
   'opus',
   'sonnet',
   'haiku',
+  'neon',
   'carbon',
   'argon',
   'hydrogen',
@@ -126,7 +127,7 @@ function extractModelToken(model: string | null | undefined): string | null {
         ? /(?:^|[\s\-_/])sol(?:$|[\s\-_/0-9.])/.test(normalized)
         : normalized.includes(token);
     if (matched) {
-      return token === 'argon' || token === 'carbon' ? 'gemini' : token;
+      return token === 'argon' || token === 'carbon' || token === 'neon' ? 'gemini' : token;
     }
   }
   return null;

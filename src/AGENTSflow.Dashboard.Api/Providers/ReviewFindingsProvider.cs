@@ -429,7 +429,8 @@ public sealed partial class ReviewFindingsProvider
     {
         if (model.Contains("Sol", StringComparison.OrdinalIgnoreCase)) return 0;
         if (model.Contains("Opus", StringComparison.OrdinalIgnoreCase)) return 1;
-        if (model.Contains("Carbon", StringComparison.OrdinalIgnoreCase)) return 2;
+        if (model.Contains("Neon", StringComparison.OrdinalIgnoreCase) ||
+            model.Contains("Carbon", StringComparison.OrdinalIgnoreCase)) return 2;
         return 3;
     }
 }

@@ -179,6 +179,12 @@ public static partial class KanbanWorkspaceDiscovery
                     return true;
                 }
 
+                if (File.Exists(current.FullName) &&
+                    (File.GetAttributes(current.FullName) & FileAttributes.ReparsePoint) != 0)
+                {
+                    return true;
+                }
+
                 current = current.Parent;
             }
 
@@ -246,4 +252,113 @@ public static partial class KanbanWorkspaceDiscovery
         obj.TryGetProperty(propName, out var el) && el.ValueKind == JsonValueKind.String
             ? el.GetString()
             : null;
+
+    public static bool LocalGitCheckoutMatchesRepository(string repoPath, string githubRepository)
+    {
+        if (string.IsNullOrWhiteSpace(repoPath) || string.IsNullOrWhiteSpace(githubRepository) || ContainsUnsafePathSegment(repoPath))
+        {
+            return false;
+        }
+
+        try
+        {
+            var fullRepo = Path.GetFullPath(repoPath);
+            if (!Directory.Exists(fullRepo) || HasReparsePointSegment(fullRepo))
+            {
+                return false;
+            }
+
+            var repoParent = Path.GetDirectoryName(fullRepo) ?? fullRepo;
+            var gitEntry = Path.Combine(fullRepo, ".git");
+            var gitDir = Directory.Exists(gitEntry) ? gitEntry : null;
+            if (gitDir is null && File.Exists(gitEntry) && !HasReparsePointSegment(gitEntry))
+            {
+                var line = File.ReadLines(gitEntry).FirstOrDefault()?.Trim();
+                if (line?.StartsWith("gitdir:", StringComparison.OrdinalIgnoreCase) == true)
+                {
+                    var raw = line["gitdir:".Length..].Trim();
+                    gitDir = Path.IsPathRooted(raw) ? raw : Path.GetFullPath(Path.Combine(fullRepo, raw));
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(gitDir) ||
+                !Directory.Exists(gitDir) ||
+                HasReparsePointSegment(gitDir) ||
+                (!IsContainedWithin(gitDir, fullRepo) && !IsContainedWithin(gitDir, repoParent)))
+            {
+                return false;
+            }
+
+            var configPath = Path.Combine(gitDir, "config");
+            var commondirFile = Path.Combine(gitDir, "commondir");
+            if (!File.Exists(configPath) && File.Exists(commondirFile) && !HasReparsePointSegment(commondirFile))
+            {
+                var rel = File.ReadAllText(commondirFile).Trim();
+                var commonDir = Path.IsPathRooted(rel) ? rel : Path.GetFullPath(Path.Combine(gitDir, rel));
+                if (!Directory.Exists(commonDir) ||
+                    HasReparsePointSegment(commonDir) ||
+                    (!IsContainedWithin(commonDir, fullRepo) && !IsContainedWithin(commonDir, repoParent)))
+                {
+                    return false;
+                }
+
+                configPath = Path.Combine(commonDir, "config");
+            }
+
+            if (!File.Exists(configPath) || HasReparsePointSegment(configPath))
+            {
+                return false;
+            }
+
+            var expectedSlug = githubRepository.Trim().TrimEnd('/');
+            var inOrigin = false;
+            foreach (var rawLine in File.ReadLines(configPath))
+            {
+                var trimmed = rawLine.Trim();
+                if (trimmed.StartsWith('['))
+                {
+                    inOrigin = string.Equals(trimmed, "[remote \"origin\"]", StringComparison.OrdinalIgnoreCase);
+                    continue;
+                }
+
+                if (inOrigin)
+                {
+                    var eqIdx = trimmed.IndexOf('=');
+                    if (eqIdx <= 0 || !string.Equals(trimmed[..eqIdx].Trim(), "url", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    var url = trimmed[(eqIdx + 1)..].Trim().TrimEnd('/');
+                    if (url.EndsWith(".git", StringComparison.OrdinalIgnoreCase))
+                    {
+                        url = url[..^4].TrimEnd('/');
+                    }
+
+                    if (url.Equals($"https://github.com/{expectedSlug}", StringComparison.OrdinalIgnoreCase) ||
+                        url.Equals($"http://github.com/{expectedSlug}", StringComparison.OrdinalIgnoreCase) ||
+                        url.Equals($"ssh://git@github.com/{expectedSlug}", StringComparison.OrdinalIgnoreCase) ||
+                        url.Equals($"git@github.com:{expectedSlug}", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    private static bool IsContainedWithin(string candidatePath, string rootPath)
+    {
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var fullCandidate = Path.GetFullPath(candidatePath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var fullRoot = Path.GetFullPath(rootPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        return string.Equals(fullCandidate, fullRoot, comparison) ||
+               fullCandidate.StartsWith(fullRoot + Path.DirectorySeparatorChar, comparison);
+    }
 }

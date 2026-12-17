@@ -65,7 +65,7 @@ describe('AGENTSflow — Decluttered 3-Zone Live Tab, Monitors & Grid Layout', (
         'GPT-6.2 Sol',
         'Claude Opus 5.5',
         'Claude Opus 5.5 (Fallback)',
-        'Gemini 4 Carbon'
+        'Gemini 4 Neon'
       ]);
       expect(within(mastersList).getByText(/Quota Pause · 12am \(Europe\/Berlin\)/)).toBeInTheDocument();
       expect(within(mastersList).getByText('Active')).toBeInTheDocument();
@@ -245,7 +245,7 @@ describe('AGENTSflow — Decluttered 3-Zone Live Tab, Monitors & Grid Layout', (
     const reloadedSection = screen.getByRole('region', { name: 'Live Monitor Status' });
     expect(
       within(within(reloadedSection).getByTestId('monitor-slot-1')).getByRole('heading', {
-        name: 'Gemini 4 Carbon'
+        name: 'Gemini 4 Neon'
       })
     ).toBeInTheDocument();
 

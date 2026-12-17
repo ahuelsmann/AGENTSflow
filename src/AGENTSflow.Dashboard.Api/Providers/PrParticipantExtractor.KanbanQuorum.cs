@@ -192,7 +192,7 @@ public static partial class PrParticipantExtractor
         {
             if (partText.Contains("Gemini", StringComparison.OrdinalIgnoreCase))
             {
-                model = "Gemini 4 Carbon";
+                model = "Gemini 4 Neon";
                 tool = "Antigravity";
             }
             else
@@ -203,7 +203,7 @@ public static partial class PrParticipantExtractor
                     (_, SwarmRoleCatalog.Architect) => "Claude Opus 5.5",
                     ("Antigravity", SwarmRoleCatalog.Builder) => "Gemini 4 Hydrogen",
                     (_, SwarmRoleCatalog.Builder) => "Claude Sonnet 5.5",
-                    _ => "Gemini 4 Carbon"
+                    _ => "Gemini 4 Neon"
                 };
             }
         }
@@ -283,7 +283,7 @@ public static partial class PrParticipantExtractor
                     ("Claude Code", _) => "Claude Opus 5.5",
                     ("ChatGPT Codex", _) => "GPT-6 Astra",
                     ("Antigravity", SwarmRoleCatalog.Builder) => "Gemini 4 Hydrogen",
-                    ("Antigravity", _) => "Gemini 4 Argon",
+                    ("Antigravity", _) => "Gemini 4 Neon",
                     _ => "Unknown Model"
                 }
                 : "Unknown Model";

@@ -63,7 +63,8 @@ const DEFAULT_DIAGRAM_WORKSPACES: readonly ResolvedDiagramWorkspace[] = [
   { id: 'mobaflow', displayName: 'MOBAflow', boardSuffix: '#1', codeWipLimit: 3 },
   { id: 'moneyflow', displayName: 'MONEYflow', boardSuffix: '#4', codeWipLimit: 3 },
   { id: 'agentsflow', displayName: 'AGENTSflow', boardSuffix: '#5', codeWipLimit: 2 },
-  { id: 'civitas', displayName: 'Civitas', boardSuffix: '#6', codeWipLimit: 3 }
+  { id: 'civitas', displayName: 'Civitas', boardSuffix: '#6', codeWipLimit: 3 },
+  { id: 'nucleora', displayName: 'Nucleora', boardSuffix: '', codeWipLimit: 3 }
 ];
 
 function extractBoardSuffix(url: string | null | undefined): string {
@@ -113,7 +114,7 @@ export function buildMultiProjectPodCards(
   return [
     {
       name: 'Core Council → Sub-Tasks → Projects',
-      body: '4-Agent Sessionless Core Council (GPT-6.2 Sol, Claude Opus 5.5, Claude Opus 5.5 Fallback, Gemini 4 Carbon) decomposes issues into Parallel / Sequential Sub-Tasks across OpenAI, Claude and Gemini (Class H/M: all 3 families; Class L: fast-path).'
+      body: '4-Agent Sessionless Core Council (GPT-6.2 Sol, Claude Opus 5.5, Claude Opus 5.5 Fallback, Gemini 4 Neon) decomposes issues into Parallel / Sequential Sub-Tasks across OpenAI, Claude and Gemini (Class H/M: all 3 families; Class L: fast-path).'
     },
     ...workspaces.map((ws) => ({
       name: ws.boardSuffix ? `${ws.displayName} ${ws.boardSuffix}` : ws.displayName,
@@ -283,7 +284,7 @@ export function buildArchitectureDiagramModel(snapshot: DashboardSnapshot, isDar
       title: 'Core Council (4 Sessionless Lead Agents)',
       badge: `4/4 Council Agents · Code WIP ${codeWipCount}/${codeWipLimit}`,
       tone: isCodeWipExceeded ? 'danger' : 'ok',
-      body: 'Sessionless on-demand coordination layer: GPT-6.2 Sol (Systems affinity), Claude Opus 5.5 via Claude Code (Architect affinity), Claude Opus 5.5 via Antigravity (Architect reserve), and Gemini 4 Carbon (Creative affinity). Any of the 3 families may staff any role based on affinity and quota posture while preserving writer-independent final reviews.'
+      body: 'Sessionless on-demand coordination layer: GPT-6.2 Sol (Systems affinity), Claude Opus 5.5 via Claude Code (Architect affinity), Claude Opus 5.5 via Antigravity (Architect reserve), and Gemini 4 Neon (Creative affinity). Any of the 3 families may staff any role based on affinity and quota posture while preserving writer-independent final reviews.'
     },
     'codex-monitor': {
       title: `GPT-6.2 Sol · Systems (${sanitizeDiagramModelLabel(codexMon?.model, 'gpt-6.2-sol')})`,
@@ -304,10 +305,10 @@ export function buildArchitectureDiagramModel(snapshot: DashboardSnapshot, isDar
       body: 'Antigravity-hosted Claude Opus acting as Architect quota reserve when Claude Code is paused, plus fresh Final Reviewer when Anthropic did not write the change.'
     },
     'antigravity-monitor': {
-      title: `Gemini 4 Carbon · Creative (${sanitizeDiagramModelLabel(agMon?.model, 'Gemini 4 Carbon')})`,
+      title: `Gemini 4 Neon · Creative (${sanitizeDiagramModelLabel(agMon?.model, 'Gemini 4 Neon')})`,
       badge: `${stateLabelShort(agMon?.state ?? 'offline')} · Sub-agents: ${agMon?.activeSubAgentCount ?? 0}`,
       tone: stateToStatusKey(agMon?.state ?? 'offline'),
-      body: 'Antigravity agent running Gemini 4 Carbon with Creative affinity (UI/UX, Accessibility gate, 3D/visuals, holistic product audit) and multi-model orchestration.'
+      body: 'Antigravity agent running Gemini 4 Neon with Creative affinity (UI/UX, Accessibility gate, 3D/visuals, holistic product audit) and multi-model orchestration.'
     },
     subagents: {
       title: 'Ephemeral Runtime Sub-Agents (Spawned per Task / PR)',
@@ -400,7 +401,7 @@ export function buildArchitectureDiagramModel(snapshot: DashboardSnapshot, isDar
       id: 'antigravity-monitor',
       x: 876,
       cx: 1006,
-      title: 'Gemini 4 Carbon',
+      title: 'Gemini 4 Neon',
       subtitle: 'UI/UX, Accessibility & Audit',
       profile: 'Creative · Antigravity Gemini',
       identityColors: p3Colors,

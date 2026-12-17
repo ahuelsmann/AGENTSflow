@@ -141,7 +141,7 @@ describe('AGENTSflow #90 — MobileCompanionView', () => {
     // Active Agents card
     const agentsCard = within(mobileView).getByRole('region', { name: 'Active Agents' });
     expect(within(agentsCard).getByText('GPT-6.2 Sol')).toBeInTheDocument();
-    expect(within(agentsCard).getByText('Gemini 4 Carbon')).toBeInTheDocument();
+    expect(within(agentsCard).getByText('Gemini 4 Neon')).toBeInTheDocument();
     expect(within(agentsCard).getByText('Busy')).toBeInTheDocument();
 
     // Open Issues & Review Findings card with expandable drawer

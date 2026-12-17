@@ -10,7 +10,7 @@ namespace AGENTSflow.SwarmBus.Core.ReadModel;
 /// </summary>
 public sealed partial class SqliteSwarmBusReadModel(TimeProvider? timeProvider = null) : ISwarmBusReadModel
 {
-    private const int RecentMessageLimit = 20;
+    private const int RecentMessageLimit = 100;
     private const int SessionLimit = 100;
     private const int ProjectLimit = 100;
     private const int SqliteBusyErrorCode = 5;
@@ -79,6 +79,7 @@ public sealed partial class SqliteSwarmBusReadModel(TimeProvider? timeProvider =
             using var connection = OpenReadOnly(databasePath);
 
             var unreadCount = ReadUnreadCount(connection);
+            var unreadCountByWorkspace = ReadUnreadCountsByWorkspace(connection, unreadCount);
             var messages = ReadRecentMessages(connection, now);
             var locks = ReadActiveLocks(connection, now);
 
@@ -103,7 +104,8 @@ public sealed partial class SqliteSwarmBusReadModel(TimeProvider? timeProvider =
                 Sessions: sessions,
                 Projects: projects,
                 QueuedIdeas: queuedIdeas,
-                SubTasks: subTasks));
+                SubTasks: subTasks,
+                UnreadCountByWorkspace: unreadCountByWorkspace));
         }
         catch (SqliteException ex) when (IsBusyOrLocked(ex))
         {
@@ -154,6 +156,35 @@ public sealed partial class SqliteSwarmBusReadModel(TimeProvider? timeProvider =
         return raw is not null && raw != DBNull.Value
             ? Convert.ToInt32(raw, CultureInfo.InvariantCulture)
             : 0;
+    }
+
+    private static Dictionary<string, int> ReadUnreadCountsByWorkspace(SqliteConnection connection, int unreadCount)
+    {
+        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        if (!GetTableColumns(connection, SwarmBusReadTable.Messages).Contains("workspace_id"))
+        {
+            if (unreadCount > 0)
+            {
+                counts["default"] = unreadCount;
+            }
+            return counts;
+        }
+
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT workspace_id, COUNT(*) FROM messages WHERE status = 'unread' GROUP BY workspace_id";
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            var rawWs = reader.IsDBNull(0) ? string.Empty : reader.GetString(0);
+            var normalizedWs = string.IsNullOrWhiteSpace(rawWs) ? "default" : WorkspaceIdAliases.Normalize(rawWs);
+            var count = reader.IsDBNull(1) ? 0 : Convert.ToInt32(reader.GetValue(1), CultureInfo.InvariantCulture);
+            if (count > 0)
+            {
+                counts[normalizedWs] = counts.GetValueOrDefault(normalizedWs) + count;
+            }
+        }
+
+        return counts;
     }
 
     private static List<SwarmBusMessageSnapshot> ReadRecentMessages(SqliteConnection connection, DateTimeOffset now)

@@ -232,7 +232,8 @@ const CARD_SUBAGENT_LABELS: Record<string, string> = {
   'Claude Haiku 4.5': 'Haiku 4.5',
   'GPT-6.2-sol': 'GPT-6.2 Sol',
   'GPT-6.3-astra': 'GPT-6.3 Astra',
-  'Gemini 4 Carbon': 'Carbon',
+  'Gemini 4 Neon': 'Neon',
+  'Gemini 4 Carbon': 'Neon',
   'Gemini 4 Hydrogen': 'Hydrogen',
   'GPT-OSS 120B': 'GPT-OSS 120B'
 };
@@ -261,7 +262,7 @@ export function resolveCardSubAgentChips(monitor: MonitorInfo): SubAgentChipDesc
       break;
     default:
       basePool = [
-        { key: 'Gemini 4 Carbon', label: 'Carbon', profile: 'Creative' },
+        { key: 'Gemini 4 Neon', label: 'Neon', profile: 'Creative' },
         { key: 'Gemini 4 Hydrogen', label: 'Hydrogen', profile: 'Builder' },
         { key: 'GPT-OSS 120B', label: 'GPT-OSS 120B', profile: 'Systems' }
       ];

@@ -368,7 +368,8 @@ public sealed partial class MultiWorkspaceProvider
         if (WorkspaceIdAliases.IsMoneyFlow(workspaceId)) return 1;
         if (WorkspaceIdAliases.IsAgentsFlow(workspaceId)) return 2;
         if (WorkspaceIdAliases.IsCivitas(workspaceId)) return 3;
-        return 4;
+        if (WorkspaceIdAliases.IsNucleora(workspaceId)) return 4;
+        return 5;
     }
 
     private static string MapGitHubRepository(string githubRepository) =>

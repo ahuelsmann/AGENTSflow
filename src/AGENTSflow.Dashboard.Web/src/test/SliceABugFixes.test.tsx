@@ -212,7 +212,7 @@ describe('Slice A B-01/B-02 SignalR scope-bound merge', () => {
 
     render(<App />);
     expect(
-      await screen.findByRole('button', { name: /Hygiene: 3 — open Hygiene tab/i })
+      await screen.findByRole('button', { name: /Hygiene: 1 · Drift: 1 · Quota: 1 — open Hygiene tab/i })
     ).toBeInTheDocument();
 
     // Delayed older SignalR push arrives after newer REST response: must not roll back warnings to 0
@@ -220,7 +220,7 @@ describe('Slice A B-01/B-02 SignalR scope-bound merge', () => {
       capturedHandlers?.onSnapshotUpdated(delayedOlderPush);
     });
     expect(
-      screen.getByRole('button', { name: /Hygiene: 3 — open Hygiene tab/i })
+      screen.getByRole('button', { name: /Hygiene: 1 · Drift: 1 · Quota: 1 — open Hygiene tab/i })
     ).toBeInTheDocument();
     expect(screen.queryByText('System Healthy')).not.toBeInTheDocument();
   });
@@ -318,7 +318,7 @@ describe('Slice A B-01/B-02 SignalR scope-bound merge', () => {
       capturedHandlers?.onSnapshotUpdated(newerPushWith3Warnings);
     });
     expect(
-      screen.getByRole('button', { name: /Hygiene: 3 — open Hygiene tab/i })
+      screen.getByRole('button', { name: /Hygiene: 1 · Drift: 1 · Quota: 1 — open Hygiene tab/i })
     ).toBeInTheDocument();
 
     // Now the older REST response (t1Iso, 0 Warnings) resolves: warnings must NOT roll back
@@ -326,7 +326,7 @@ describe('Slice A B-01/B-02 SignalR scope-bound merge', () => {
       resolveDelayedRest?.({ ok: true, json: async () => makeHealthy(t1Iso) });
     });
     expect(
-      screen.getByRole('button', { name: /Hygiene: 3 — open Hygiene tab/i })
+      screen.getByRole('button', { name: /Hygiene: 1 · Drift: 1 · Quota: 1 — open Hygiene tab/i })
     ).toBeInTheDocument();
   });
 

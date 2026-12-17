@@ -45,11 +45,12 @@ public static partial class SwarmWorkspaceConfigLoader
             }
 
             var projectOwner = ExpandRequiredString(dto.GitHubProjectOwner, $"workspaces[{i}].githubProjectOwner", envLookup);
-            if (dto.GitHubProjectNumber is null || dto.GitHubProjectNumber.Value < 1)
+            if (dto.GitHubProjectNumber is null || dto.GitHubProjectNumber.Value < 0)
             {
                 throw new SwarmConfigValidationException(
-                    $"Field 'workspaces[{i}].githubProjectNumber' must be an integer >= 1.");
+                    $"Field 'workspaces[{i}].githubProjectNumber' is required and must be an integer >= 0.");
             }
+            var projectNumber = dto.GitHubProjectNumber.Value;
 
             var wipLimit = dto.CodeWipLimit ?? DefaultCodeWipLimit;
             if (wipLimit < MinCodeWipLimit || wipLimit > MaxCodeWipLimit)
@@ -89,7 +90,7 @@ public static partial class SwarmWorkspaceConfigLoader
                 repoPath,
                 githubRepo,
                 projectOwner,
-                dto.GitHubProjectNumber.Value,
+                projectNumber,
                 wipLimit,
                 docPrefixes,
                 scripts));

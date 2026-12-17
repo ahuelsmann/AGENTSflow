@@ -91,7 +91,7 @@ export function formatShortModelName(model: string): string {
   if (lower.includes('opus')) return 'Opus';
   if (lower.includes('sonnet')) return 'Sonnet';
   if (lower.includes('haiku')) return 'Haiku';
-  if (lower.includes('carbon') || lower.includes('argon')) return 'Carbon';
+  if (lower.includes('neon') || lower.includes('carbon') || lower.includes('argon')) return 'Neon';
   if (lower.includes('hydrogen')) return 'Hydrogen';
   return model.trim() || 'Model';
 }

@@ -256,7 +256,7 @@ public sealed partial class ReviewFindingsProvider
     [GeneratedRegex(@"(?:Previous\s+verdict|prior\s+verdict|build|tests?|checks?|gate|CI|lint)\s*[:\-]?\s*PASS|^\s*PASS\s+\d+\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex NonVerdictPassLineRegex();
 
-    [GeneratedRegex(@"\b(?:Sol|Opus|Gemini|Carbon)\s*:\s*PASS\b.*,\s*(?:Sol|Opus|Gemini|Carbon)\s*:", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?:Sol|Opus|Gemini|Neon|Carbon)\s*:\s*PASS\b.*,\s*(?:Sol|Opus|Gemini|Neon|Carbon)\s*:", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex MultiModelTallyLineRegex();
 
     [GeneratedRegex(@"\bno\s+High\s+or\s+Medium\s+(?:issues|findings)\s*(?:found|remain(?:ing)?|detected|reported|left)?(?:\s*[.,;!]|$)|\b0\s+Blocker\s*/\s*High\s*/\s*Medium\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

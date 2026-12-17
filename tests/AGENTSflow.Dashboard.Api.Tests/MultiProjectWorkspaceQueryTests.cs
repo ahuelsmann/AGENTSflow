@@ -14,7 +14,7 @@ namespace AGENTSflow.Dashboard.Api.Tests;
 
 public sealed class MultiProjectWorkspaceQueryTests
 {
-    private static readonly string[] RepoFolders = ["MOBAflow", "MONEYflow", "AGENTSflow", "Civitas"];
+    private static readonly string[] RepoFolders = ["MOBAflow", "MONEYflow", "AGENTSflow", "Civitas", "Nucleora"];
 
     private sealed class Harness : IAsyncDisposable
     {
@@ -63,6 +63,7 @@ public sealed class MultiProjectWorkspaceQueryTests
                     "ahuelsmann/MONEYflow" => 22,
                     "ahuelsmann/AGENTSflow" => 33,
                     "ahuelsmann/Civitas" => 44,
+                    "ahuelsmann/Nucleora" => 55,
                     _ => 99
                 };
 
@@ -137,7 +138,7 @@ public sealed class MultiProjectWorkspaceQueryTests
     }
 
     [Fact]
-    public async Task Snapshot_WorkspaceAll_MergesPipelineAndHygieneAcrossFourProjects()
+    public async Task Snapshot_WorkspaceAll_MergesPipelineAndHygieneAcrossFiveProjects()
     {
         await using var h = CreateHarness();
         using var client = h.Factory.CreateClient();
@@ -147,14 +148,14 @@ public sealed class MultiProjectWorkspaceQueryTests
         Assert.NotNull(snapshot);
         Assert.Equal("all", snapshot.SelectedWorkspaceId);
         Assert.NotNull(snapshot.AvailableWorkspaces);
-        Assert.Equal(["mobaflow", "moneyflow", "agentsflow", "civitas"], snapshot.AvailableWorkspaces.Select(w => w.Id));
+        Assert.Equal(["mobaflow", "moneyflow", "agentsflow", "civitas", "nucleora"], snapshot.AvailableWorkspaces.Select(w => w.Id));
 
         var prs = snapshot.Pipeline.PullRequests;
-        Assert.Equal(4, prs.Count);
+        Assert.Equal(5, prs.Count);
         Assert.Equal(
-            ["AGENTSflow", "Civitas", "MOBAflow", "MONEYflow"],
+            ["AGENTSflow", "Civitas", "MOBAflow", "MONEYflow", "Nucleora"],
             prs.Select(p => p.ProjectDisplayName!).OrderBy(n => n, StringComparer.Ordinal).ToArray());
-        Assert.Equal(4, prs.Select(p => $"{p.WorkspaceId}-{p.Number}").Distinct().Count());
+        Assert.Equal(5, prs.Select(p => $"{p.WorkspaceId}-{p.Number}").Distinct().Count());
 
         Assert.NotNull(snapshot.Pipeline.ProjectBoards);
         Assert.Equal(4, snapshot.Pipeline.ProjectBoards.Count);
@@ -164,14 +165,14 @@ public sealed class MultiProjectWorkspaceQueryTests
         Assert.Contains(snapshot.Pipeline.ProjectBoards, b => b.DisplayName == "MOBAflow" && b.Url.EndsWith("/projects/1", StringComparison.Ordinal));
 
         var worktrees = snapshot.Hygiene.Worktrees;
-        Assert.Equal(8, worktrees.Count); // main + one linked worktree per repo
-        Assert.Equal(4, worktrees.Count(w => !w.IsMain));
+        Assert.Equal(10, worktrees.Count); // main + one linked worktree per repo
+        Assert.Equal(5, worktrees.Count(w => !w.IsMain));
         Assert.All(worktrees, w =>
         {
             Assert.False(string.IsNullOrEmpty(w.WorkspaceId));
             Assert.False(string.IsNullOrEmpty(w.ProjectDisplayName));
         });
-        Assert.Equal(4, worktrees.Select(w => w.WorkspaceId).Distinct().Count());
+        Assert.Equal(5, worktrees.Select(w => w.WorkspaceId).Distinct().Count());
 
         Assert.Contains("ahuelsmann/AGENTSflow", h.GhRepos);
         Assert.Contains("ahuelsmann/Civitas", h.GhRepos);

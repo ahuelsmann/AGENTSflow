@@ -21,7 +21,8 @@ public sealed partial class AntigravityMonitorProvider
         ClassifyAntigravitySubAgentsWithDetails(
             string antigravityHomePath,
             IReadOnlyList<string> subAgentIds,
-            IReadOnlyDictionary<string, string> titleById)
+            IReadOnlyDictionary<string, string> titleById,
+            IReadOnlyDictionary<string, string>? statusById = null)
     {
         var argonCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var opusCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -54,7 +55,10 @@ public sealed partial class AntigravityMonitorProvider
             var tailText = headText is null || !ParseSubagentIssueContext(title, headText).IssueNumber.HasValue
                 ? ReadTranscriptTailText(antigravityHomePath, subId)
                 : null;
-            var detail = BuildActiveSubAgentInfo(subId, canonicalModel, profile, title, headText, tailText);
+            var subStatus = statusById is not null && statusById.TryGetValue(subId, out var resolvedStatus)
+                ? resolvedStatus
+                : "Active";
+            var detail = BuildActiveSubAgentInfo(subId, canonicalModel, profile, title, headText, tailText, subStatus);
             (assignToOpus ? opusDetails : argonDetails).Add(detail);
         }
 
@@ -72,7 +76,8 @@ public sealed partial class AntigravityMonitorProvider
         string profile,
         string? title,
         string? transcriptHeadText,
-        string? transcriptTailText = null)
+        string? transcriptTailText = null,
+        string status = "Active")
     {
         var shortId = conversationId.Length > 8 ? conversationId[..8] : conversationId;
         var (workspaceId, issueNumber) = ParseSubagentIssueContext(title, transcriptHeadText, transcriptTailText);
@@ -84,7 +89,7 @@ public sealed partial class AntigravityMonitorProvider
             Model: canonicalModel,
             Profile: profile,
             Role: role,
-            Status: "Active",
+            Status: status,
             WorkspaceId: workspaceId,
             IssueNumber: issueNumber,
             EvidenceSource: "Antigravity");
@@ -347,13 +352,13 @@ public sealed partial class AntigravityMonitorProvider
         return null;
     }
 
-    [GeneratedRegex(@"\b(?<ws>AGENTSflow|MOBAflow|MONEYflow|Civitas|MOBAdev|AiSwarmX|SentiX)\s*(?:#|issue\s*#?)(?<num>\d{1,6})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?<ws>AGENTSflow|MOBAflow|MONEYflow|Civitas|Nucleora|MOBAdev|AiSwarmX|SentiX)\s*(?:#|issue\s*#?)(?<num>\d{1,6})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ProjectIssueRegex();
 
-    [GeneratedRegex(@"\b[A-Za-z0-9_.\-]+/(?<ws>AGENTSflow|MOBAflow|MONEYflow|Civitas|MOBAdev|AiSwarmX|SentiX)\b[^\r\n]{0,80}?(?:issues/|#)(?<num>\d{1,6})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b[A-Za-z0-9_.\-]+/(?<ws>AGENTSflow|MOBAflow|MONEYflow|Civitas|Nucleora|MOBAdev|AiSwarmX|SentiX)\b[^\r\n]{0,80}?(?:issues/|#)(?<num>\d{1,6})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex RepoSlugIssueRegex();
 
-    [GeneratedRegex(@"\b(?<ws>agentsflow|mobaflow|moneyflow|civitas|mobadev|aiswarmx|sentix)-issue-(?<num>\d{1,6})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?<ws>agentsflow|mobaflow|moneyflow|civitas|nucleora|mobadev|aiswarmx|sentix)-issue-(?<num>\d{1,6})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex WorkspaceIssueSlugRegex();
 
     [GeneratedRegex(@"(?:(?:feat|fix|chore|docs|refactor|test|ci|build|issue)/(?:issue[-_])?|(?:^|[\\/\s`""'(:\[])(?:[a-z0-9_\-]+-)?issue[-_])(?<num>\d{1,6})(?=[-_/\\\s`""'),.:;\]]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -365,10 +370,10 @@ public sealed partial class AntigravityMonitorProvider
     [GeneratedRegex(@"workspace_id\s*[:=]\s*[""']?(?<ws>[a-z0-9_\-]+)[""']?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex WorkspaceIdPropertyRegex();
 
-    [GeneratedRegex(@"\b[A-Za-z0-9_.\-]+/(?<ws>AGENTSflow|MOBAflow|MONEYflow|Civitas|MOBAdev|AiSwarmX|SentiX)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b[A-Za-z0-9_.\-]+/(?<ws>AGENTSflow|MOBAflow|MONEYflow|Civitas|Nucleora|MOBAdev|AiSwarmX|SentiX)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex RepoSlugRegex();
 
-    [GeneratedRegex(@"\b(?<ws>AGENTSflow|MOBAflow|MONEYflow|Civitas|MOBAdev|AiSwarmX|SentiX)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?<ws>AGENTSflow|MOBAflow|MONEYflow|Civitas|Nucleora|MOBAdev|AiSwarmX|SentiX)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ProjectNameTokenRegex();
 
     [GeneratedRegex(@"You\s+are\s+(?:the\s+)?\*\*(?<role>[^*\r\n]{3,80})\*\*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

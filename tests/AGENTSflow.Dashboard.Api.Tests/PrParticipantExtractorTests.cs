@@ -33,11 +33,11 @@ public sealed class PrParticipantExtractorTests
         Assert.Contains(participants, p => p.Role == "COO (Steering & Gate)" && p.Profile == "Architect" && p.Status == "Approved");
         Assert.Contains(participants, p => p.Role == "Companion / Auto-Review" && p.Profile == "Systems" && p.Status == "PASS");
         Assert.Contains(participants, p => p.Role == "Companion Reviewer" && p.Profile == "Systems");
-        Assert.Contains(participants, p => p.Role == "UI/UX Specialist" && p.Profile == "Creative" && p.Model == "Gemini 4 Argon");
-        Assert.Contains(participants, p => p.Role == "Head of AI Strategy" && p.Profile == "Creative" && p.Model == "Orchestrator (Neon)");
+        Assert.Contains(participants, p => p.Role == "UI/UX Specialist" && p.Profile == "Creative" && p.Model == "Gemini 4 Neon");
+        Assert.Contains(participants, p => p.Role == "Head of AI Strategy" && p.Profile == "Creative" && p.Model == "Gemini 4 Neon");
         Assert.Contains(participants, p => p.Role == "Final Reviewer" && p.Profile == "Architect" && p.Model == "Claude Opus 5.5" && p.Status == "PASS");
         Assert.Contains(participants, p => p.Role == "Cross-Family Verifier (TD/CPM)" && p.Profile == "Systems" && p.Model == "Sol 6.2" && p.Status == "PASS");
-        Assert.Contains(participants, p => p.Role == "Cross-Family Verifier" && p.Profile == "Creative" && p.Model == "Gemini 4 Argon" && p.Status == "PASS");
+        Assert.Contains(participants, p => p.Role == "Cross-Family Verifier" && p.Profile == "Creative" && p.Model == "Gemini 4 Neon" && p.Status == "PASS");
     }
 
     [Fact]
@@ -87,7 +87,7 @@ public sealed class PrParticipantExtractorTests
             "Antigravity (P3 Gemini 4 Argon + P1 Claude Opus 5.5) + Codex (P2 GPT-6.2 Sol)");
 
         Assert.Equal(3, participants.Count);
-        Assert.Contains(participants, p => p.Role == "Writer" && p.Tool == "Antigravity" && p.Profile == "Creative" && p.Model == "Gemini 4 Argon" && p.Status == "Assigned");
+        Assert.Contains(participants, p => p.Role == "Writer" && p.Tool == "Antigravity" && p.Profile == "Creative" && p.Model == "Gemini 4 Neon" && p.Status == "Assigned");
         Assert.Contains(participants, p => p.Role == "Final Reviewer (Quorum)" && p.Tool == "Antigravity" && p.Profile == "Architect" && p.Model == "Claude Opus 5.5" && p.Status == "Assigned");
         Assert.Contains(participants, p => p.Role == "Quorum TD / Companion" && p.Tool == "ChatGPT Codex" && p.Profile == "Systems" && p.Model == "GPT-6.2 Sol" && p.Status == "Assigned");
     }
@@ -111,7 +111,7 @@ public sealed class PrParticipantExtractorTests
             p.Role == "Final Reviewer" &&
             p.Profile == "Architect" &&
             p.Tool == "Antigravity" &&
-            p.Model == "Gemini 4 Carbon" &&
+            p.Model == "Gemini 4 Neon" &&
             p.Status == "PASS");
 
         // Canonical role without model/tool preserves Unknown rather than fabricating Claude/Codex.
@@ -133,7 +133,7 @@ public sealed class PrParticipantExtractorTests
             p.Role == "Quorum TD / Companion" &&
             p.Tool == "Antigravity" &&
             p.Profile == "Systems" &&
-            p.Model == "Gemini 4 Carbon");
+            p.Model == "Gemini 4 Neon");
     }
 
     [Fact]
@@ -206,11 +206,11 @@ public sealed class PrParticipantExtractorTests
         Assert.Contains(round3Participants, p => p.Role == "Companion Reviewer" && p.Profile == "Systems" && p.Model == "Unknown Model");
         Assert.Contains(round3Participants, p => p.Role == "Final Reviewer" && p.Profile == "Architect" && p.Status != "PASS");
 
-        // 4) Model placed BEFORE parentheses in Kanban Quorum preserves explicit model.
+        // 4) Model placed BEFORE parentheses in Kanban Quorum normalizes legacy Carbon to Gemini 4 Neon.
         var modelBeforeParens = PrParticipantExtractor.ParseKanbanParticipants(
             "GPT-6.2 Sol (Architect) + Gemini 4 Carbon (Creative)");
         Assert.Contains(modelBeforeParens, p => p.Role == "Writer" && p.Profile == "Architect" && p.Model == "GPT-6.2 Sol");
-        Assert.Contains(modelBeforeParens, p => p.Profile == "Creative" && p.Model == "Gemini 4 Carbon");
+        Assert.Contains(modelBeforeParens, p => p.Profile == "Creative" && p.Model == "Gemini 4 Neon");
 
         // Round 4/6 edge cases:
         // 1) Companion in multi-sentence / markdown-punctuated comment does NOT inherit Final review's model or PASS.
@@ -229,7 +229,7 @@ public sealed class PrParticipantExtractorTests
             ]);
         Assert.DoesNotContain(round4Participants, p =>
             p.Role == "Companion Reviewer" &&
-            (p.Model == "Claude Opus 5.5" || p.Model == "Gemini 4 Carbon"));
+            (p.Model == "Claude Opus 5.5" || p.Model == "Gemini 4 Neon" || p.Model == "Gemini 4 Carbon"));
         Assert.Contains(round4Participants, p =>
             p.Role == "Companion Reviewer" &&
             p.Profile == "Systems" &&

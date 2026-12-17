@@ -20,7 +20,9 @@ describe('AGENTSflow — Governance, Hygiene, Architecture & Configuration Docs'
       stubDashboardFetch();
 
       render(<App />);
-      const hygieneBtn = await screen.findByRole('button', { name: /Hygiene: 10 — open Hygiene tab/i });
+      const hygieneBtn = await screen.findByRole('button', {
+        name: /Hygiene: 8 · Drift: 1 · Quota: 1 — open Hygiene tab/i
+      });
       expect(hygieneBtn).toHaveAttribute(
         'title',
         expect.stringContaining('1 Rule Drift · 4 Stale Worktrees · 3 Stale Branches · 1 Extra Session · 1 Quota Pause')
@@ -137,8 +139,8 @@ describe('AGENTSflow — Governance, Hygiene, Architecture & Configuration Docs'
       await user.click(screen.getByRole('button', { name: 'Select Claude Opus 5.5 (Fallback)' }));
       expect(screen.getByText(/Claude Opus 5\.5 \(Fallback\) · Architect/)).toBeInTheDocument();
 
-      await user.click(screen.getByRole('button', { name: 'Select Gemini 4 Carbon' }));
-      expect(screen.getByText(/Gemini 4 Carbon · Creative/)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Select Gemini 4 Neon' }));
+      expect(screen.getByText(/Gemini 4 Neon · Creative/)).toBeInTheDocument();
 
       await user.click(screen.getByRole('button', { name: 'Select lifecycle stage 2. Ready' }));
       expect(screen.getByText('Stage 2 · Ready (Human Maintainer Trigger)')).toBeInTheDocument();
@@ -215,7 +217,9 @@ describe('AGENTSflow — Governance, Hygiene, Architecture & Configuration Docs'
     await screen.findByRole('heading', { name: 'AGENTSflow — Autonomous Dev Engine' });
     expect(screen.queryByLabelText('Git Worktrees MOBAflow')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Hygiene: 10 — open Hygiene tab/i }));
+    await user.click(
+      screen.getByRole('button', { name: /Hygiene: 8 · Drift: 1 · Quota: 1 — open Hygiene tab/i })
+    );
 
     const hygieneTab = screen.getByRole('tab', { name: /^Hygiene/i });
     expect(hygieneTab).toHaveAttribute('aria-selected', 'true');

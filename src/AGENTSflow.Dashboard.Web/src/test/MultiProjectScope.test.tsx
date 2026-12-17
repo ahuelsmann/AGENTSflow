@@ -122,7 +122,7 @@ describe('Project scope selector (StatusHeader)', () => {
     const labels = within(select)
       .getAllByRole('option')
       .map((o) => o.textContent);
-    expect(labels).toEqual(['All Projects', 'MOBAflow', 'MONEYflow', 'AGENTSflow', 'Civitas']);
+    expect(labels).toEqual(['All Projects', 'MOBAflow', 'MONEYflow', 'AGENTSflow', 'Civitas', 'Nucleora']);
     expect(select).toHaveValue('all');
 
     await user.selectOptions(select, 'agentsflow');
@@ -362,7 +362,7 @@ describe('HygieneAndSyncPanel multi-project presentation', () => {
       </FluentProvider>
     );
     expect(
-      screen.getByText('Only main branches present across MOBAflow, MONEYflow, AGENTSflow, and Civitas.')
+      screen.getByText('Only main branches present across MOBAflow, MONEYflow, AGENTSflow, Civitas, and Nucleora.')
     ).toBeInTheDocument();
   });
 });

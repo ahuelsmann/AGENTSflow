@@ -81,8 +81,8 @@
           },
           "githubProjectNumber": {
             "type": "integer",
-            "minimum": 1,
-            "description": "GitHub Projects v2 board number."
+            "minimum": 0,
+            "description": "GitHub Projects v2 board number (0 when no ProjectV2 board is attached yet)."
           },
           "codeWipLimit": {
             "type": "integer",

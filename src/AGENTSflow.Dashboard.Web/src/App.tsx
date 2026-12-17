@@ -12,6 +12,7 @@ import { LiveAgentActivitySection } from './components/LiveAgentActivitySection'
 import { MOBILE_VIEWPORT_MEDIA_QUERY, MobileCompanionView } from './components/MobileCompanionView';
 import { RecentShippedTimelineCard } from './components/RecentShippedTimelineCard';
 import { StatusHeader, type WarningTarget } from './components/StatusHeader';
+import { normalizeWorkspaceScope } from './components/shared/projectScope';
 import { SwarmBusCard } from './components/SwarmBusCard';
 import { preferredScrollBehavior, useDashboardSnapshot } from './hooks/useDashboardSnapshot';
 import { mobaDarkTheme, mobaLightTheme } from './theme/mobaFluentTheme';
@@ -209,6 +210,19 @@ export function App() {
     );
   }
 
+  const normalizedActiveScope = normalizeWorkspaceScope(selectedWorkspace) ?? 'all';
+  const communicationUnreadCount = !snapshot?.swarmBus
+    ? 0
+    : normalizedActiveScope === 'all'
+      ? snapshot.swarmBus.unreadCount
+      : snapshot.swarmBus.unreadCountByWorkspace
+        ? (snapshot.swarmBus.unreadCountByWorkspace[normalizedActiveScope] ?? 0)
+        : snapshot.swarmBus.recentMessages.filter(
+            (m) =>
+              m.status === 'unread' &&
+              (normalizeWorkspaceScope(m.workspaceId) ?? 'default') === normalizedActiveScope
+          ).length;
+
   return (
     <FluentProvider theme={isDark ? mobaDarkTheme : mobaLightTheme}>
       <div id="live-top" className={styles.appShell}>
@@ -228,6 +242,7 @@ export function App() {
         )}
         <StatusHeader
           overallStatus={snapshot?.overallStatus}
+          bindAddress={snapshot?.bindAddress}
           warningCount={snapshot?.warningCount ?? 0}
           warningBreakdown={warningBreakdown}
           onJumpToWarning={handleJumpToWarning}
@@ -245,11 +260,12 @@ export function App() {
           activeTab={activeTab}
           onTabChange={setActiveTab}
           driftBadgeCount={driftBadgeCount}
-          communicationUnreadCount={snapshot?.swarmBus?.unreadCount ?? 0}
+          communicationUnreadCount={communicationUnreadCount}
           hygieneWarningCount={hygieneWarningCount}
           isDark={isDark}
           selectedWorkspace={selectedWorkspace}
           selectedWorkspaceLabel={scope?.label}
+          availableWorkspaces={snapshot?.availableWorkspaces}
           onWorkspaceChange={handleWorkspaceChange}
         />
 
@@ -281,6 +297,7 @@ export function App() {
                 nowMs={nowMs}
                 isDark={isDark}
                 scope={scope}
+                availableWorkspaces={snapshot.availableWorkspaces}
               />
               <RecentShippedTimelineCard
                 multiWorkspace={snapshot.multiWorkspace}
@@ -310,6 +327,8 @@ export function App() {
               swarmBus={snapshot.swarmBus}
               nowMs={nowMs}
               liveConnectionState={liveConnectionState}
+              selectedWorkspace={selectedWorkspace}
+              selectedWorkspaceLabel={scope?.label}
             />
           )}
 

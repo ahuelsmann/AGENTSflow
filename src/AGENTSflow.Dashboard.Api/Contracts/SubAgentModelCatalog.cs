@@ -4,10 +4,9 @@ using AGENTSflow.SwarmBus.Core.Contracts;
 namespace AGENTSflow.Dashboard.Api.Contracts;
 
 /// <summary>
-/// Canonical sub-agent model catalog and normalization helpers (AGENTSflow #96).
+/// Canonical sub-agent model catalog and normalization helpers (AGENTSflow #96 / #97).
 /// <list type="bullet">
-/// <item><description><c>Gemini 4 Carbon</c> (<c>Creative</c> affinity): active Frontier Gemini model (<c>orchestrator</c>, <c>cross-family-reviewer</c>, <c>system-auditor</c>, On-Demand specialists).</description></item>
-/// <item><description><c>Gemini 4 Neon</c> (<c>Creative</c> Orchestrator alias): permitted/active Frontier Orchestrator variant/alias normalized onto <c>Gemini 4 Carbon</c> (<c>Creative</c>) — never forbidden.</description></item>
+/// <item><description><c>Gemini 4 Neon</c> (<c>Creative</c> affinity): primary active Frontier Gemini model (<c>orchestrator</c>, <c>cross-family-reviewer</c>, <c>system-auditor</c>, On-Demand specialists). Legacy <c>Gemini 4 Carbon</c> / <c>Gemini 4 Argon</c> identifiers normalize onto <c>Gemini 4 Neon</c>.</description></item>
 /// <item><description><c>Gemini 4 Hydrogen</c> (<c>Builder</c> tier): active fast-delivery <c>slice-builder</c> model (never gives final sign-off on Class M/H gates).</description></item>
 /// <item><description>ONLY <c>Claude Fable 5.2</c> is strictly prohibited everywhere (normalized onto <c>Claude Sonnet 5.5</c> in telemetry counts).</description></item>
 /// </list>
@@ -19,14 +18,14 @@ public static partial class SubAgentModelCatalog
         ("GPT-6.2-sol", SwarmRoleCatalog.Systems),
         ("GPT-6.3-astra", SwarmRoleCatalog.Builder),
         ("Claude Opus 5.5", SwarmRoleCatalog.Architect),
-        ("Gemini 4 Carbon", SwarmRoleCatalog.Creative),
+        ("Gemini 4 Neon", SwarmRoleCatalog.Creative),
         ("Gemini 4 Hydrogen", SwarmRoleCatalog.Builder),
         ("Claude Sonnet 5.5", SwarmRoleCatalog.Builder),
         ("Claude Haiku 4.5", SwarmRoleCatalog.Builder),
         ("GPT-OSS 120B", SwarmRoleCatalog.Systems)
     ];
 
-    public static (string Model, string Profile) Normalize(string? rawModel, string fallbackModel = "Gemini 4 Carbon")
+    public static (string Model, string Profile) Normalize(string? rawModel, string fallbackModel = "Gemini 4 Neon")
     {
         var trimmed = rawModel?.Trim() ?? string.Empty;
         var candidate = string.IsNullOrWhiteSpace(trimmed) ||
@@ -62,9 +61,9 @@ public static partial class SubAgentModelCatalog
             return ("Gemini 4 Hydrogen", SwarmRoleCatalog.Builder);
         }
 
-        if (TokenGeminiCarbonAliasRegex().IsMatch(lower))
+        if (TokenGeminiNeonAliasRegex().IsMatch(lower))
         {
-            return ("Gemini 4 Carbon", SwarmRoleCatalog.Creative);
+            return ("Gemini 4 Neon", SwarmRoleCatalog.Creative);
         }
 
         if (TokenGptOssRegex().IsMatch(lower))
@@ -85,7 +84,7 @@ public static partial class SubAgentModelCatalog
 
         if (TokenGeminiFallbackRegex().IsMatch(lower))
         {
-            return ("Gemini 4 Carbon", SwarmRoleCatalog.Creative);
+            return ("Gemini 4 Neon", SwarmRoleCatalog.Creative);
         }
 
         return (candidate, SwarmRoleCatalog.Creative);
@@ -127,7 +126,7 @@ public static partial class SubAgentModelCatalog
                         continue;
                     }
 
-                    var (normModel, normProfile) = Normalize(kvp.Key, monitor.Model ?? "Gemini 4 Carbon");
+                    var (normModel, normProfile) = Normalize(kvp.Key, monitor.Model ?? "Gemini 4 Neon");
                     counts[normModel] = counts.GetValueOrDefault(normModel) + kvp.Value;
                     profiles.TryAdd(normModel, normProfile);
                 }
@@ -138,7 +137,7 @@ public static partial class SubAgentModelCatalog
                     ? "GPT-6.2-sol"
                     : monitor.Tool.Contains("Claude", StringComparison.OrdinalIgnoreCase)
                         ? "Claude Opus 5.5"
-                        : "Gemini 4 Carbon";
+                        : "Gemini 4 Neon";
                 var (normModel, normProfile) = Normalize(monitor.Model, fallback);
                 counts[normModel] = counts.GetValueOrDefault(normModel) + monitor.ActiveSubAgentCount;
                 profiles.TryAdd(normModel, normProfile);
@@ -179,9 +178,9 @@ public static partial class SubAgentModelCatalog
     [GeneratedRegex(@"(?:^|[\s\-_./()])hydrogen(?:$|[\s\-_./()]|\d+(?:$|[\s\-_./()]))", RegexOptions.CultureInvariant)]
     private static partial Regex TokenHydrogenRegex();
 
-    // Permitted P3 Orchestrator alias "Gemini 4 Neon" ("Orchestrator (Neon)") and legacy "Argon" normalize onto Gemini 4 Carbon (P3).
+    // Active Frontier Gemini model "Gemini 4 Neon" ("Orchestrator (Neon)") and legacy "Carbon"/"Argon" aliases normalize onto Gemini 4 Neon (Creative).
     [GeneratedRegex(@"(?:^|[\s\-_./()])(?:argon|carbon|neon)(?:$|[\s\-_./()]|\d+(?:$|[\s\-_./()]))", RegexOptions.CultureInvariant)]
-    private static partial Regex TokenGeminiCarbonAliasRegex();
+    private static partial Regex TokenGeminiNeonAliasRegex();
 
     [GeneratedRegex(@"(?:^|[\s\-_./()])(?:gemini|antigravity)(?:$|[\s\-_./()]|\d+(?:$|[\s\-_./()]))", RegexOptions.CultureInvariant)]
     private static partial Regex TokenGeminiFallbackRegex();

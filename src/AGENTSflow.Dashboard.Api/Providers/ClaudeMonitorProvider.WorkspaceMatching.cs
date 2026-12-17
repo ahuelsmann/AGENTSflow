@@ -6,7 +6,7 @@ namespace AGENTSflow.Dashboard.Api.Providers;
 public sealed partial class ClaudeMonitorProvider
 {
     /// <summary>Sibling product checkouts (next to AGENTSflow/MOBAflow) whose Claude project folders are monitored.</summary>
-    private static readonly string[] MonitoredSiblingRepoNames = ["MONEYflow", "Civitas"];
+    private static readonly string[] MonitoredSiblingRepoNames = ["MONEYflow", "Civitas", "Nucleora"];
 
     internal static bool IsMonitoredProjectFolder(
         string? folderName,

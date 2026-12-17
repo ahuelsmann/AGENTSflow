@@ -129,7 +129,8 @@ public sealed record SwarmBusReadSnapshot(
     IReadOnlyList<SwarmBusSessionSnapshot> Sessions,
     IReadOnlyList<SwarmBusProjectSnapshot> Projects,
     IReadOnlyList<SwarmBusIdeaSnapshot> QueuedIdeas,
-    IReadOnlyList<SwarmBusSubTaskSnapshot> SubTasks)
+    IReadOnlyList<SwarmBusSubTaskSnapshot> SubTasks,
+    IReadOnlyDictionary<string, int>? UnreadCountByWorkspace = null)
 {
     public static SwarmBusReadSnapshot CreateUninitialized(DateTimeOffset now) =>
         new(

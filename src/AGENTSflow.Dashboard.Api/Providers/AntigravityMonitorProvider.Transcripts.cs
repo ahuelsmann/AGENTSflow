@@ -16,12 +16,12 @@ public sealed partial class AntigravityMonitorProvider
         IReadOnlyList<string> transcriptCandidateIds,
         DateTimeOffset now)
     {
-        var quotaPrefix = GetModelQuotaKeyPrefix(monitorModel);
+        var quotaPrefixes = GetModelQuotaKeyPrefixes(monitorModel);
         var hasPositiveQuotaSnapshot = false;
         DateTimeOffset? positiveSnapshotUtc = null;
         DateTimeOffset? latestExpiredResetUtc = null;
 
-        if (!string.IsNullOrWhiteSpace(quotaPrefix) && transcriptCandidateIds.Count > 0)
+        if (quotaPrefixes.Count > 0 && transcriptCandidateIds.Count > 0)
         {
             var snapshots = new List<(DateTimeOffset LastWriteUtc, string Text)>();
             foreach (var candidateId in transcriptCandidateIds)
@@ -39,8 +39,9 @@ public sealed partial class AntigravityMonitorProvider
                 foreach (Match match in AntigravityQuotaEntryRegex().Matches(text))
                 {
                     var entryModel = match.Groups["model"].Value;
-                    if (string.Equals(entryModel, quotaPrefix, StringComparison.OrdinalIgnoreCase) ||
-                        entryModel.StartsWith(quotaPrefix + "-", StringComparison.OrdinalIgnoreCase))
+                    if (quotaPrefixes.Any(prefix =>
+                        string.Equals(entryModel, prefix, StringComparison.OrdinalIgnoreCase) ||
+                        entryModel.StartsWith(prefix + "-", StringComparison.OrdinalIgnoreCase)))
                     {
                         lastMatchingEntry = match;
                     }
@@ -159,50 +160,42 @@ public sealed partial class AntigravityMonitorProvider
             : $"{resetLocal.ToString("MMM d, HH:mm", CultureInfo.InvariantCulture)} · quota exhausted";
     }
 
-    private static string? GetModelQuotaKeyPrefix(string? model)
+    private static IReadOnlyList<string> GetModelQuotaKeyPrefixes(string? model)
     {
         if (string.IsNullOrWhiteSpace(model))
         {
-            return null;
+            return [];
         }
 
         var lower = model.Trim().ToLowerInvariant();
         if (RecognizedOpusRegex().IsMatch(lower))
         {
-            return "claude-opus-5-5";
+            return ["claude-opus-5-5"];
         }
 
         if (RecognizedSonnetRegex().IsMatch(lower))
         {
-            return "claude-sonnet-5-5";
+            return ["claude-sonnet-5-5"];
         }
 
         if (RecognizedGptOssRegex().IsMatch(lower))
         {
-            return "gpt-oss-120b";
+            return ["gpt-oss-120b"];
         }
 
-        if (RecognizedCarbonRegex().IsMatch(lower))
+        if (RecognizedNeonRegex().IsMatch(lower) ||
+            RecognizedCarbonRegex().IsMatch(lower) ||
+            RecognizedArgonRegex().IsMatch(lower))
         {
-            return "gemini-4-carbon";
-        }
-
-        if (RecognizedArgonRegex().IsMatch(lower))
-        {
-            return "gemini-4-argon";
+            return ["gemini-4-neon", "gemini-4-carbon", "gemini-4-argon"];
         }
 
         if (RecognizedHydrogenRegex().IsMatch(lower))
         {
-            return "gemini-4-hydrogen";
+            return ["gemini-4-hydrogen"];
         }
 
-        if (RecognizedNeonRegex().IsMatch(lower))
-        {
-            return "gemini-4-neon";
-        }
-
-        return null;
+        return [];
     }
 
     internal static string InspectConversationModel(

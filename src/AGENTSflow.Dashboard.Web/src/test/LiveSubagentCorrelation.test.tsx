@@ -165,7 +165,7 @@ describe('AGENTSflow — Live Subagent-to-Issue Card Correlation (#78)', () => {
     expect(screen.queryByText(/^\d+ Active$/)).not.toBeInTheDocument();
     expect(
       within(closedTable as unknown as HTMLElement).getByRole('button', {
-        name: /Creative Writer · Gemini 4 Carbon · Assigned$/i
+        name: /Creative Writer · Gemini 4 Neon · Assigned$/i
       })
     ).toHaveAttribute('data-seat-status', 'assigned');
   });
@@ -302,9 +302,9 @@ describe('AGENTSflow — Live Subagent-to-Issue Card Correlation (#78)', () => {
 
     const activitySection = await screen.findByRole('region', { name: 'Live Agent Activity' });
     const mastersList = within(activitySection).getByRole('list', { name: 'Master Agents' });
-    const carbonCard = within(mastersList).getByRole('heading', { name: 'Gemini 4 Carbon' }).closest('div[role="listitem"]') as HTMLElement;
-    expect(within(carbonCard).getByText(/Quota Pause/)).toBeInTheDocument();
-    expect(within(carbonCard).queryByText('Active')).not.toBeInTheDocument();
+    const neonCard = within(mastersList).getByRole('heading', { name: 'Gemini 4 Neon' }).closest('div[role="listitem"]') as HTMLElement;
+    expect(within(neonCard).getByText(/Quota Pause/)).toBeInTheDocument();
+    expect(within(neonCard).queryByText('Active')).not.toBeInTheDocument();
 
     const fallbackCard = within(mastersList).getByRole('heading', { name: 'Claude Opus 5.5 (Fallback)' }).closest('div[role="listitem"]') as HTMLElement;
     expect(within(fallbackCard).getByText('Active')).toBeInTheDocument();
@@ -314,6 +314,10 @@ describe('AGENTSflow — Live Subagent-to-Issue Card Correlation (#78)', () => {
     const issuesSection = screen.getByRole('region', { name: 'Active Issues' });
     expect(within(issuesSection).getByText('#86')).toBeInTheDocument();
     expect(within(issuesSection).getByText('Slice Implementer')).toBeInTheDocument();
-    expect(within(issuesSection).getByText('opus-sub')).toBeInTheDocument();
+    expect(
+      within(issuesSection).getByRole('button', {
+        name: /Architect Slice Implementer · Claude Opus 5\.5 · Active/i
+      })
+    ).toHaveAttribute('data-agent', 'opus-sub');
   });
 });

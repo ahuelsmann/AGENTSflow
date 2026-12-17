@@ -26,6 +26,7 @@ import type {
   PipelineResponse,
   PullRequestInfo,
   WorkflowRunInfo,
+  WorkspaceOptionInfo,
   WorkspaceScope
 } from '../types/dashboard';
 import { LiveActiveIssueRow } from './LiveActiveIssueRow';
@@ -35,6 +36,7 @@ import { usePipelineStyles } from './pipelineCardStyles';
 import { ContextChip } from './shared/ContextChip';
 import {
   PROJECT_SCOPE_OPTIONS,
+  buildProjectScopeOptions,
   normalizeWorkspaceScope,
   type ProjectScopeInfo
 } from './shared/projectScope';
@@ -134,7 +136,8 @@ export function LiveActiveIssuesCard({
   kanbanSync,
   nowMs,
   isDark,
-  scope
+  scope,
+  availableWorkspaces
 }: {
   pipeline: PipelineResponse;
   monitors?: readonly MonitorInfo[];
@@ -142,6 +145,7 @@ export function LiveActiveIssuesCard({
   nowMs: number;
   isDark: boolean;
   scope?: ProjectScopeInfo;
+  availableWorkspaces?: readonly WorkspaceOptionInfo[] | null;
 }) {
   const styles = useLocalStyles();
   const pipelineStyles = usePipelineStyles();
@@ -176,13 +180,7 @@ export function LiveActiveIssuesCard({
   const currentIssuePool = effectiveViewMode === 'backlog' ? backlogIssues : activeIssues;
 
   const projectFilterOptions = useMemo(() => {
-    const knownOrder: { id: WorkspaceScope; label: string }[] = [
-      { id: 'all', label: 'All' },
-      { id: 'civitas', label: 'Civitas' },
-      { id: 'agentsflow', label: 'AGENTSflow' },
-      { id: 'mobaflow', label: 'MOBAflow' },
-      { id: 'moneyflow', label: 'MONEYflow' }
-    ];
+    const knownOrder = buildProjectScopeOptions(availableWorkspaces, 'All');
     const seen = new Set(knownOrder.map((o) => o.id));
     for (const issue of allIssues) {
       const ws = normalizeWorkspaceScope(issue.workspaceId);
@@ -193,7 +191,7 @@ export function LiveActiveIssuesCard({
       }
     }
     return knownOrder;
-  }, [allIssues]);
+  }, [allIssues, availableWorkspaces]);
 
   const effectiveProjectFilter: WorkspaceScope =
     scope && scope.id !== 'all' ? scope.id : projectFilter;
@@ -229,18 +227,23 @@ export function LiveActiveIssuesCard({
   const projectBoards = (pipeline.projectBoards ?? []).filter(
     (b) => b.available && isSafeHttpUrl(b.url)
   );
+  const isUnconfiguredSync = Boolean(
+    kanbanSync && kanbanSync.ok && kanbanSync.workspaces.length === 0
+  );
   const wipWarningCount =
     kanbanSync?.warnings.filter((w) => w.code === 'WIP_LIMIT_EXCEEDED').length ?? 0;
   const syncHasError = Boolean(kanbanSync && !kanbanSync.ok);
   const syncTitle = kanbanSync
-    ? [
-        `Last board sync: ${formatAbsoluteEn(kanbanSync.lastSyncAtUtc)}`,
-        `Updated: ${kanbanSync.updatedCount}`,
-        kanbanSync.addedCount > 0 ? `Added: ${kanbanSync.addedCount}` : null,
-        ...kanbanSync.warnings.map((w) => w.message)
-      ]
-        .filter(Boolean)
-        .join(' · ')
+    ? isUnconfiguredSync
+      ? 'No workspaces with GitHubProjectNumber > 0 configured for Kanban sync'
+      : [
+          `Last board sync: ${formatAbsoluteEn(kanbanSync.lastSyncAtUtc)}`,
+          `Updated: ${kanbanSync.updatedCount}`,
+          kanbanSync.addedCount > 0 ? `Added: ${kanbanSync.addedCount}` : null,
+          ...kanbanSync.warnings.map((w) => w.message)
+        ]
+          .filter(Boolean)
+          .join(' · ')
     : undefined;
 
   return (
@@ -269,8 +272,11 @@ export function LiveActiveIssuesCard({
                       : tokens.colorNeutralForeground3
                 }}
               >
-                Board sync: {formatRelativeTimeEn(kanbanSync.lastSyncAtUtc, nowMs)}
-                {syncHasError ? ' · Sync error' : wipWarningCount > 0 ? ` · ${wipWarningCount} WIP` : ''}
+                {isUnconfiguredSync
+                  ? 'Board sync: unconfigured'
+                  : `Board sync: ${formatRelativeTimeEn(kanbanSync.lastSyncAtUtc, nowMs)}${
+                      syncHasError ? ' · Sync error' : wipWarningCount > 0 ? ` · ${wipWarningCount} WIP` : ''
+                    }`}
               </Text>
             )}
           </div>
@@ -451,6 +457,8 @@ export function LiveActiveIssuesCard({
                   key={`${issue.workspaceId ?? 'default'}-${issue.itemKind ?? 'Issue'}-${issue.number}`}
                   issue={issue}
                   pullRequestsByKey={pullRequestsByKey}
+                  monitors={monitors}
+                  showRoundTable={effectiveViewMode === 'active'}
                   nowMs={nowMs}
                   isDark={isDark}
                   pipelineStyles={pipelineStyles}

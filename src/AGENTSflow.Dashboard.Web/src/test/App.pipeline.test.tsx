@@ -81,7 +81,7 @@ describe('AGENTSflow — Pipeline, Main Landing Queue & CI Workflow Runs', () =>
       expect(screen.queryByText('No PR yet')).not.toBeInTheDocument();
 
       expect(screen.getAllByText('COO (Claude)').length).toBeGreaterThanOrEqual(1);
-      expect(screen.getAllByText('Unassigned').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText('Awaiting Agent Assignment').length).toBeGreaterThanOrEqual(1);
 
       expect(
         screen.getByText('ci: keep documentation consistent within each pull request')
@@ -91,7 +91,7 @@ describe('AGENTSflow — Pipeline, Main Landing Queue & CI Workflow Runs', () =>
     10_000
   );
 
-  it('omits redundant Writer pill when issue has Round Table participants and normalizes Kanban Argon model to Carbon', async () => {
+  it('omits redundant Writer pill when issue has Round Table participants and normalizes Kanban Argon model to Neon', async () => {
     const snap = createSnapshotFixture();
     snap.pipeline.activeIssues![2].writer = 'REDUNDANT_MULTI_AGENT_WRITER_TEXT';
     snap.pipeline.activeIssues![2].participants = [
@@ -116,7 +116,7 @@ describe('AGENTSflow — Pipeline, Main Landing Queue & CI Workflow Runs', () =>
       within(issuesSection).queryByText(/REDUNDANT_MULTI_AGENT_WRITER_TEXT/)
     ).not.toBeInTheDocument();
     expect(within(issuesSection).getAllByText('COO (Claude)').length).toBeGreaterThanOrEqual(1);
-    expect(within(issuesSection).getByText('Gemini 4 Carbon')).toBeInTheDocument();
+    expect(within(issuesSection).getByText('Gemini 4 Neon')).toBeInTheDocument();
   });
 
   it('renders Main Landing Queue in exact arrival order with Just landed on main strip', async () => {

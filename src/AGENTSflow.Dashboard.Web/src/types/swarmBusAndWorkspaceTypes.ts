@@ -172,6 +172,7 @@ export interface SwarmBusResponse {
   projects?: SwarmBusProjectStateInfo[] | null;
   queuedIdeas?: SwarmBusIdeaInfo[] | null;
   subTasks?: ProjectSubTaskInfo[] | null;
+  unreadCountByWorkspace?: Record<string, number> | null;
 }
 
 export interface VirtualMasterSeatInfo {

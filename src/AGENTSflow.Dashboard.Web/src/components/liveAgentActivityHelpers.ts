@@ -60,7 +60,7 @@ function extractIssueFromText(text: string | null | undefined): number | null {
 
 function inferWorkspaceFromText(text: string | null | undefined): string | null {
   if (!text) return null;
-  const match = /\b(AGENTSflow|MOBAflow|MONEYflow|Civitas|MOBAdev|AiSwarmX|SentiX)\b/i.exec(text);
+  const match = /\b(AGENTSflow|MOBAflow|MONEYflow|Civitas|Nucleora|MOBAdev|AiSwarmX|SentiX)\b/i.exec(text);
   if (!match) return null;
   return normalizeWorkspaceScope(match[1]);
 }
@@ -222,7 +222,7 @@ export function resolveLiveSubAgentEntries(params: {
             : undefined
         : undefined;
 
-    const normModel = normalizeSubAgentModel(sub.model, parent?.model ?? 'Gemini 4 Carbon');
+    const normModel = normalizeSubAgentModel(sub.model, parent?.model ?? 'Gemini 4 Neon');
     const taskLabel = !isGenericRoleLabel(sub.role)
       ? sub.role.trim()
       : matchedIssue?.title ?? matchedWorktree?.branch ?? 'Running Sub-Agent';
@@ -265,7 +265,7 @@ export function resolveLiveSubAgentEntries(params: {
     if (byModel && Object.keys(byModel).length > 0) {
       for (const [rawModel, count] of Object.entries(byModel)) {
         if (!count || count <= 0) continue;
-        const norm = normalizeSubAgentModel(rawModel, monitor.model ?? 'Gemini 4 Carbon');
+        const norm = normalizeSubAgentModel(rawModel, monitor.model ?? 'Gemini 4 Neon');
         entries.push({
           key: `agg:${monitor.id}:${norm.model}`,
           conversationId: `agg:${monitor.id}:${norm.model}`,

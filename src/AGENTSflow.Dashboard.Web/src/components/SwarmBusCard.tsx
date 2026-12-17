@@ -1,11 +1,12 @@
 import { useState, type Ref } from 'react';
 import { Badge, Card, makeStyles, tokens } from '@fluentui/react-components';
 import { Chat16Regular } from '@fluentui/react-icons';
-import type { SwarmBusResponse } from '../types/dashboard';
+import type { SwarmBusResponse, WorkspaceScope } from '../types/dashboard';
 import { SwarmBusFilterBar, type StatusFilter } from './SwarmBusFilterBar';
 import { SwarmBusLocksSection } from './SwarmBusLocksSection';
 import { SwarmBusMessageList } from './SwarmBusMessageList';
 import { ContextChip } from './shared/ContextChip';
+import { normalizeWorkspaceScope, scopeLabel } from './shared/projectScope';
 
 export { formatRemainingUtc } from './SwarmBusLocksSection';
 export type { StatusFilter } from './SwarmBusFilterBar';
@@ -14,6 +15,8 @@ interface SwarmBusCardProps {
   swarmBus?: SwarmBusResponse | null;
   nowMs: number;
   liveConnectionState?: 'live' | 'reconnecting' | 'polling';
+  selectedWorkspace?: WorkspaceScope;
+  selectedWorkspaceLabel?: string;
   sectionRef?: Ref<HTMLElement>;
 }
 
@@ -60,6 +63,8 @@ export function SwarmBusCard({
   swarmBus,
   nowMs,
   liveConnectionState = 'polling',
+  selectedWorkspace = 'all',
+  selectedWorkspaceLabel,
   sectionRef
 }: SwarmBusCardProps) {
   const styles = useStyles();
@@ -69,10 +74,29 @@ export function SwarmBusCard({
     return null;
   }
 
-  const unreadTotal = swarmBus.unreadCount;
-  const unreadInFeed = swarmBus.recentMessages.filter((m) => m.status === 'unread').length;
-  const confirmedTotal = swarmBus.recentMessages.filter((m) => m.status === 'acked').length;
-  const filteredMessages = swarmBus.recentMessages.filter((m) => {
+  const activeScope = normalizeWorkspaceScope(selectedWorkspace) ?? 'all';
+  const isScoped = activeScope !== 'all';
+  const matchesScope = (wsId?: string | null) =>
+    !isScoped || (normalizeWorkspaceScope(wsId) ?? 'default') === activeScope;
+
+  const scopedSessions = (swarmBus.sessions ?? []).filter((s) => matchesScope(s.workspaceId));
+  const scopedIdeas = (swarmBus.queuedIdeas ?? []).filter((i) => matchesScope(i.workspaceId));
+  const scopedLocks = swarmBus.activeLocks.filter((l) => matchesScope(l.workspaceId));
+  const scopedMessages = swarmBus.recentMessages.filter((m) => matchesScope(m.workspaceId));
+
+  const unreadInFeed = scopedMessages.filter((m) => m.status === 'unread').length;
+  const dbUnreadForScope =
+    isScoped && swarmBus.unreadCountByWorkspace
+      ? (swarmBus.unreadCountByWorkspace[activeScope] ?? 0)
+      : null;
+  const unreadTotal = !isScoped
+    ? swarmBus.unreadCount
+    : dbUnreadForScope !== null
+      ? dbUnreadForScope
+      : unreadInFeed;
+  const activeLockCount = isScoped ? scopedLocks.length : swarmBus.activeLockCount;
+  const confirmedTotal = scopedMessages.filter((m) => m.status === 'acked').length;
+  const filteredMessages = scopedMessages.filter((m) => {
     if (statusFilter === 'unread') return m.status === 'unread';
     if (statusFilter === 'acked') return m.status === 'acked';
     return true;
@@ -92,6 +116,11 @@ export function SwarmBusCard({
             <Chat16Regular aria-hidden="true" />
             <h2 className={styles.title}>Swarm Bus · Cross-Tool MCP</h2>
             <ContextChip appearance="tint">Read-Only Feed</ContextChip>
+            {isScoped && (
+              <ContextChip appearance="outline" size="small">
+                Scope: {selectedWorkspaceLabel ?? scopeLabel(activeScope)}
+              </ContextChip>
+            )}
             <Badge
               appearance="tint"
               color={
@@ -112,30 +141,30 @@ export function SwarmBusCard({
           <div className={styles.badges}>
             <Badge
               appearance="tint"
-              color={swarmBus.unreadCount > 0 ? 'warning' : 'success'}
+              color={unreadTotal > 0 ? 'warning' : 'success'}
             >
-              {swarmBus.unreadCount} Unread
+              {unreadTotal} Unread
             </Badge>
             <Badge
               appearance="tint"
-              color={swarmBus.activeLockCount > 0 ? 'warning' : 'subtle'}
+              color={activeLockCount > 0 ? 'warning' : 'subtle'}
             >
-              {swarmBus.activeLockCount} Locks
+              {activeLockCount} Locks
             </Badge>
           </div>
         </div>
 
         <SwarmBusLocksSection
-          sessions={swarmBus.sessions}
-          queuedIdeas={swarmBus.queuedIdeas}
-          activeLocks={swarmBus.activeLocks}
+          sessions={scopedSessions}
+          queuedIdeas={scopedIdeas}
+          activeLocks={scopedLocks}
           nowMs={nowMs}
         />
 
         <SwarmBusFilterBar
           statusFilter={statusFilter}
           onStatusFilterChange={setStatusFilter}
-          totalInFeed={swarmBus.recentMessages.length}
+          totalInFeed={scopedMessages.length}
           unreadInFeed={unreadInFeed}
           unreadTotal={unreadTotal}
           confirmedTotal={confirmedTotal}

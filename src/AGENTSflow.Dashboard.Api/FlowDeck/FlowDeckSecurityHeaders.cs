@@ -138,31 +138,32 @@ public static class FlowDeckSecurityHeaders
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(environment);
 
-        var scheme = "http";
-        var port = 5179;
-        var includeBareDefaultPort = false;
-
-        if (!string.IsNullOrWhiteSpace(options.BindUrl) &&
-            Uri.TryCreate(options.BindUrl.Trim(), UriKind.Absolute, out var bindUri) &&
-            (string.Equals(bindUri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) ||
-             string.Equals(bindUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)))
+        var origins = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (!string.IsNullOrWhiteSpace(options.BindUrl))
         {
-            scheme = bindUri.Scheme.ToLowerInvariant();
-            port = bindUri.Port;
-            includeBareDefaultPort = bindUri.IsDefaultPort;
+            foreach (var rawEntry in options.BindUrl.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (Uri.TryCreate(rawEntry, UriKind.Absolute, out var bindUri) &&
+                    (string.Equals(bindUri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(bindUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)))
+                {
+                    var scheme = bindUri.Scheme.ToLowerInvariant();
+                    var portText = bindUri.Port.ToString(CultureInfo.InvariantCulture);
+                    origins.Add($"{scheme}://127.0.0.1:{portText}");
+                    origins.Add($"{scheme}://localhost:{portText}");
+                    if (bindUri.IsDefaultPort)
+                    {
+                        origins.Add($"{scheme}://127.0.0.1");
+                        origins.Add($"{scheme}://localhost");
+                    }
+                }
+            }
         }
 
-        var portText = port.ToString(CultureInfo.InvariantCulture);
-        var origins = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        if (origins.Count == 0)
         {
-            $"{scheme}://127.0.0.1:{portText}",
-            $"{scheme}://localhost:{portText}",
-        };
-
-        if (includeBareDefaultPort)
-        {
-            origins.Add($"{scheme}://127.0.0.1");
-            origins.Add($"{scheme}://localhost");
+            origins.Add("http://127.0.0.1:5179");
+            origins.Add("http://localhost:5179");
         }
 
         if (environment.IsDevelopment())

@@ -155,6 +155,8 @@ function mergeParticipantsWithSubAgents(
     const roleLabel = sub.role && sub.role !== 'Subagent' ? sub.role : 'Subagent';
     const candidateAgent = sub.shortId || sub.conversationId;
     const normalizedSubProfile = normalizeRoleProfile(sub.profile);
+    const subStatus = sub.status || 'Active';
+    const isLiveActiveSub = subStatus.trim().toLowerCase() !== 'recent';
     const duplicateIndex = merged.findIndex(
       (p) =>
         p.agent.toLowerCase() === candidateAgent.toLowerCase() &&
@@ -164,10 +166,12 @@ function mergeParticipantsWithSubAgents(
     if (duplicateIndex >= 0) {
       merged[duplicateIndex] = {
         ...merged[duplicateIndex],
-        status: sub.status || 'Active',
+        status: subStatus,
         evidenceSource: sub.evidenceSource || merged[duplicateIndex].evidenceSource
       };
-      liveIndices.add(duplicateIndex);
+      if (isLiveActiveSub) {
+        liveIndices.add(duplicateIndex);
+      }
       continue;
     }
 
@@ -177,10 +181,12 @@ function mergeParticipantsWithSubAgents(
       role: roleLabel,
       profile: normalizedSubProfile,
       model: sub.model,
-      status: sub.status || 'Active',
+      status: subStatus,
       evidenceSource: sub.evidenceSource
     };
-    liveIndices.add(merged.length);
+    if (isLiveActiveSub) {
+      liveIndices.add(merged.length);
+    }
     merged.push(entry);
   }
 

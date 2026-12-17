@@ -109,7 +109,7 @@ public static partial class PrParticipantExtractor
                 Tool: "Antigravity",
                 Role: "Writer",
                 Profile: SwarmRoleCatalog.Creative,
-                Model: "Gemini 4 Argon",
+                Model: "Gemini 4 Neon",
                 Status: "Implemented",
                 EvidenceSource: "Branch / PR Comment")));
         }
@@ -172,7 +172,7 @@ public static partial class PrParticipantExtractor
                 Tool: "Antigravity",
                 Role: "UI/UX Specialist",
                 Profile: SwarmRoleCatalog.Creative,
-                Model: "Gemini 4 Argon",
+                Model: "Gemini 4 Neon",
                 Status: "Consulted · PASS",
                 EvidenceSource: "PR Comment")));
         }
@@ -184,7 +184,7 @@ public static partial class PrParticipantExtractor
                 Tool: "Antigravity",
                 Role: "Head of AI Strategy",
                 Profile: SwarmRoleCatalog.Creative,
-                Model: "Orchestrator (Neon)",
+                Model: "Gemini 4 Neon",
                 Status: "Involved",
                 EvidenceSource: "PR Comment")));
         }
@@ -326,7 +326,7 @@ public static partial class PrParticipantExtractor
                 text,
                 allowLegacyGeminiFallback ? "Antigravity Verifier" : "Independent Verifier",
                 allowLegacyGeminiFallback ? "Antigravity" : "Unknown",
-                allowLegacyGeminiFallback ? "Gemini 4 Argon" : "Unknown Model");
+                allowLegacyGeminiFallback ? "Gemini 4 Neon" : "Unknown Model");
 
             candidates.Add((5, new TaskParticipantInfo(
                 Agent: agent,
@@ -345,12 +345,10 @@ public static partial class PrParticipantExtractor
         string fallbackTool,
         string fallbackModel)
     {
-        if (text.Contains("Gemini 4 Carbon", StringComparison.OrdinalIgnoreCase))
-            return ("Antigravity Verifier", "Antigravity", "Gemini 4 Carbon");
-        if (text.Contains("Neon", StringComparison.OrdinalIgnoreCase))
-            return ("Antigravity Verifier", "Antigravity", "Orchestrator (Neon)");
-        if (text.Contains("Argon", StringComparison.OrdinalIgnoreCase))
-            return ("Antigravity Verifier", "Antigravity", "Gemini 4 Argon");
+        if (text.Contains("Neon", StringComparison.OrdinalIgnoreCase) ||
+            text.Contains("Carbon", StringComparison.OrdinalIgnoreCase) ||
+            text.Contains("Argon", StringComparison.OrdinalIgnoreCase))
+            return ("Antigravity Verifier", "Antigravity", "Gemini 4 Neon");
         if (text.Contains("Hydrogen", StringComparison.OrdinalIgnoreCase))
             return ("Antigravity Builder", "Antigravity", "Gemini 4 Hydrogen");
         if (text.Contains("GPT-OSS", StringComparison.OrdinalIgnoreCase))

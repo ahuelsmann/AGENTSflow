@@ -29,7 +29,8 @@ public sealed class ReviewFindingsProviderTests
         Assert.Equal("Claude Opus 5.5", ReviewFindingsProvider.SanitizeModelName("claude-opus-5-5"));
         Assert.Equal("Claude Opus 5.5", ReviewFindingsProvider.SanitizeModelName("<synthetic>", "claude-opus-p1-final"));
         Assert.Equal("Claude Fable 5.2 (Deprecated)", ReviewFindingsProvider.SanitizeModelName("Claude Fable 5.2"));
-        Assert.Equal("Gemini 4 Carbon", ReviewFindingsProvider.SanitizeModelName("gemini-4-argon"));
+        Assert.Equal("Gemini 4 Neon", ReviewFindingsProvider.SanitizeModelName("gemini-4-argon"));
+        Assert.Equal("Gemini 4 Neon", ReviewFindingsProvider.SanitizeModelName("gemini-4-carbon"));
         Assert.Equal("Gemini", ReviewFindingsProvider.SanitizeModelName(null, "antigravity-gemini"));
         Assert.Equal("Claude", ReviewFindingsProvider.SanitizeModelName("claude"));
         Assert.Equal("Unknown Model", ReviewFindingsProvider.SanitizeModelName("maintainer", null));

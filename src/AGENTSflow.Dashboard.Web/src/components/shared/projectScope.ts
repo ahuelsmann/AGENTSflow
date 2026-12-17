@@ -1,4 +1,4 @@
-import type { WorkspaceScope } from '../../types/dashboard';
+import type { WorkspaceOptionInfo, WorkspaceScope } from '../../types/dashboard';
 
 export interface ProjectScopeOption {
   id: WorkspaceScope;
@@ -10,8 +10,67 @@ export const PROJECT_SCOPE_OPTIONS: readonly ProjectScopeOption[] = [
   { id: 'mobaflow', label: 'MOBAflow' },
   { id: 'moneyflow', label: 'MONEYflow' },
   { id: 'agentsflow', label: 'AGENTSflow' },
-  { id: 'civitas', label: 'Civitas' }
+  { id: 'civitas', label: 'Civitas' },
+  { id: 'nucleora', label: 'Nucleora' }
 ];
+
+export function buildProjectScopeOptions(
+  availableWorkspaces?: readonly WorkspaceOptionInfo[] | null,
+  allLabel = 'All Projects'
+): ProjectScopeOption[] {
+  const options: ProjectScopeOption[] = [{ id: 'all', label: allLabel }];
+  const seen = new Set<string>(['all']);
+
+  if (availableWorkspaces && availableWorkspaces.length > 0) {
+    for (const ws of availableWorkspaces) {
+      const normalized = normalizeWorkspaceScope(ws.id) ?? ws.id.trim().toLowerCase();
+      if (!normalized || normalized === 'all' || seen.has(normalized)) {
+        continue;
+      }
+      seen.add(normalized);
+      options.push({
+        id: normalized,
+        label: ws.displayName?.trim() || formatWorkspaceDisplayName(normalized)
+      });
+    }
+    return options;
+  }
+
+  for (const fallback of PROJECT_SCOPE_OPTIONS) {
+    if (!seen.has(fallback.id)) {
+      seen.add(fallback.id);
+      options.push(fallback);
+    }
+  }
+  return options;
+}
+
+const PRIVATE_IPV4_BIND_PATTERN =
+  /(?:^|\/\/|\[?)(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3})(?::|\/|$)/i;
+
+export function isLanBindOrOrigin(bindAddress?: string | null): boolean {
+  if (typeof window !== 'undefined' && window.location?.hostname) {
+    const host = window.location.hostname.toLowerCase();
+    if (host && host !== '127.0.0.1' && host !== 'localhost' && host !== '::1' && host !== '[::1]') {
+      return true;
+    }
+  }
+  if (!bindAddress) {
+    return false;
+  }
+  return bindAddress
+    .split(/[;,]/)
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean)
+    .some(
+      (entry) =>
+        entry.includes('0.0.0.0') ||
+        entry.includes('[::]') ||
+        entry.includes('//*') ||
+        entry.includes('//+') ||
+        PRIVATE_IPV4_BIND_PATTERN.test(entry)
+    );
+}
 
 export const WORKSPACE_STORAGE_KEY = 'agentsflow-workspace';
 /** Pre-#69 storage key, read as a fallback until the next write. */

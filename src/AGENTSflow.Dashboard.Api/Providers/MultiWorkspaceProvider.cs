@@ -18,7 +18,7 @@ public sealed partial class MultiWorkspaceProvider
     [
         new SeatTemplate("codex", "ChatGPT Codex", SwarmRoleCatalog.Systems, "ChatGPT Codex", "GPT-6.2 Sol"),
         new SeatTemplate("claude-opus", "Claude Code", SwarmRoleCatalog.Architect, "Claude Code", "Claude Opus 5.5"),
-        new SeatTemplate("antigravity-gemini", "Antigravity", SwarmRoleCatalog.Creative, "Antigravity", "Gemini 4 Carbon")
+        new SeatTemplate("antigravity-gemini", "Antigravity", SwarmRoleCatalog.Creative, "Antigravity", "Gemini 4 Neon")
     ];
 
     private readonly ICommandRunner _commandRunner;

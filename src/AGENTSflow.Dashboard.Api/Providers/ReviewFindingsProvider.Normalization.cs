@@ -72,11 +72,11 @@ public sealed partial class ReviewFindingsProvider
             return "Gemini 4 Hydrogen";
         }
 
-        if (lower.Contains("carbon", StringComparison.Ordinal) ||
-            lower.Contains("argon", StringComparison.Ordinal) ||
-            lower.Contains("neon", StringComparison.Ordinal))
+        if (lower.Contains("neon", StringComparison.Ordinal) ||
+            lower.Contains("carbon", StringComparison.Ordinal) ||
+            lower.Contains("argon", StringComparison.Ordinal))
         {
-            return "Gemini 4 Carbon";
+            return "Gemini 4 Neon";
         }
 
         if (lower.Contains("claude", StringComparison.Ordinal))

@@ -12,8 +12,9 @@ import {
   Open16Regular
 } from '@fluentui/react-icons';
 import { formatAbsoluteEn, formatRelativeTimeEn } from '../api/dashboardClient';
-import { getStatusStyles } from '../theme/mobaFluentTheme';
-import type { ActiveIssueInfo, PullRequestInfo } from '../types/dashboard';
+import { getStatusStyles, type AccentTone } from '../theme/mobaFluentTheme';
+import type { ActiveIssueInfo, MonitorInfo, PullRequestInfo } from '../types/dashboard';
+import { AgentRoundTable } from './AgentRoundTable';
 import {
   CheckBadge,
   KanbanStatusBadge,
@@ -138,12 +139,16 @@ const useRowStyles = makeStyles({
 export function LiveActiveIssueRow({
   issue,
   pullRequestsByKey,
+  monitors,
+  showRoundTable = false,
   nowMs,
   isDark,
   pipelineStyles
 }: {
   issue: ActiveIssueInfo;
   pullRequestsByKey: ReadonlyMap<string, PullRequestInfo>;
+  monitors?: readonly MonitorInfo[];
+  showRoundTable?: boolean;
   nowMs: number;
   isDark: boolean;
   pipelineStyles: PipelineCardStyles;
@@ -153,6 +158,9 @@ export function LiveActiveIssueRow({
   const isClosed = ['CLOSED', 'MERGED'].includes(issue.gitHubState.toUpperCase());
   const normalizedParticipants = normalizeIssueParticipants(issue.participants);
   const liveSubAgents = !isClosed ? (issue.activeSubAgents ?? []) : [];
+  const showWriterFallback =
+    normalizedParticipants.length === 0 && liveSubAgents.length === 0 && Boolean(issue.writer);
+  const showAgentChipsLine = !showRoundTable;
   const okColors = getStatusStyles('ok', isDark);
 
   const issuePrKey = `${(issue.workspaceId ?? 'default').toLowerCase()}|${issue.number}`;
@@ -221,100 +229,130 @@ export function LiveActiveIssueRow({
         </MessageBar>
       )}
 
-      <div className={styles.agentLine}>
-        <div className={styles.agentChips}>
-          {liveSubAgents.length > 0 ? (
-            liveSubAgents.map((sub) => {
-              const statusLabel = (sub.status || 'Active').trim();
-              const isRecent = statusLabel.toLowerCase() === 'recent';
-              return (
-                <span
-                  key={sub.conversationId}
-                  className={styles.livePill}
-                  style={{
-                    borderColor: isRecent ? tokens.colorNeutralStroke1 : okColors.border
-                  }}
-                  title={`${sub.profile} · ${sub.model} · ${statusLabel} · ${sub.role} (${sub.evidenceSource})`}
-                >
-                  {!isRecent && (
+      {(showAgentChipsLine || showWriterFallback || selfPr || issue.linkedPullRequests.length > 0) && (
+        <div className={styles.agentLine}>
+          {(showAgentChipsLine || showWriterFallback) && (
+            <div className={styles.agentChips}>
+              {!showRoundTable && liveSubAgents.length > 0 ? (
+                liveSubAgents.map((sub) => {
+                  const statusLabel = (sub.status || 'Active').trim();
+                  const isRecent = statusLabel.toLowerCase() === 'recent';
+                  return (
                     <span
-                      className="pulse-dot"
-                      style={{ backgroundColor: okColors.solid }}
-                      aria-hidden="true"
-                    />
-                  )}
-                  <StatusBadge tone={isRecent ? 'neutral' : 'ok'} size="small">
-                    {statusLabel}
-                  </StatusBadge>
-                  <ModelBadge model={sub.model} isDark={isDark} />
-                  {sub.role && sub.role !== 'Subagent' && (
-                    <span className={styles.roleLabel}>{sub.role}</span>
-                  )}
-                  <span className={`${styles.shortId} mono`}>{sub.shortId}</span>
-                </span>
-              );
-            })
-          ) : normalizedParticipants.length > 0 ? (
-            normalizedParticipants.map((p, idx) => {
-              const showAgentName =
-                Boolean(p.agent) && p.agent.trim().toLowerCase() !== p.role.trim().toLowerCase();
-              return (
-                <span
-                  key={`${p.agent}-${p.role}-${idx}`}
-                  className={styles.assignedPill}
-                  title={`Assigned: ${p.agent} · ${p.role} · ${p.model} (${p.evidenceSource})`}
-                >
+                      key={sub.conversationId}
+                      className={styles.livePill}
+                      style={{
+                        borderColor: isRecent ? tokens.colorNeutralStroke1 : okColors.border
+                      }}
+                      title={`${sub.profile} · ${sub.model} · ${statusLabel} · ${sub.role} (${sub.evidenceSource})`}
+                    >
+                      {!isRecent && (
+                        <span
+                          className="pulse-dot"
+                          style={{ backgroundColor: okColors.solid }}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <StatusBadge tone={isRecent ? 'neutral' : 'ok'} size="small">
+                        {statusLabel}
+                      </StatusBadge>
+                      <ModelBadge model={sub.model} isDark={isDark} />
+                      {sub.role && sub.role !== 'Subagent' && (
+                        <span className={styles.roleLabel}>{sub.role}</span>
+                      )}
+                      <span className={`${styles.shortId} mono`}>{sub.shortId}</span>
+                    </span>
+                  );
+                })
+              ) : !showRoundTable && normalizedParticipants.length > 0 ? (
+                normalizedParticipants.map((p, idx) => {
+                  const showAgentName =
+                    Boolean(p.agent) && p.agent.trim().toLowerCase() !== p.role.trim().toLowerCase();
+                  return (
+                    <span
+                      key={`${p.agent}-${p.role}-${idx}`}
+                      className={styles.assignedPill}
+                      title={`Assigned: ${p.agent} · ${p.role} · ${p.model} (${p.evidenceSource})`}
+                    >
+                      <Badge appearance="outline" color="subtle" shape="rounded" size="small">
+                        Assigned
+                      </Badge>
+                      <ModelBadge model={p.model} isDark={isDark} />
+                      {showAgentName && <span className={styles.agentName}>{p.agent}</span>}
+                      {p.role && <span className={styles.roleLabel}>{p.role}</span>}
+                    </span>
+                  );
+                })
+              ) : issue.writer ? (
+                <span className={styles.assignedPill}>
                   <Badge appearance="outline" color="subtle" shape="rounded" size="small">
                     Assigned
                   </Badge>
-                  <ModelBadge model={p.model} isDark={isDark} />
-                  {showAgentName && <span className={styles.agentName}>{p.agent}</span>}
-                  {p.role && <span className={styles.roleLabel}>{p.role}</span>}
+                  <span>{sanitizeKanbanWriterText(issue.writer)}</span>
                 </span>
-              );
-            })
-          ) : issue.writer ? (
-            <span className={styles.assignedPill}>
-              <Badge appearance="outline" color="subtle" shape="rounded" size="small">
-                Assigned
-              </Badge>
-              <span>{sanitizeKanbanWriterText(issue.writer)}</span>
-            </span>
-          ) : (
-            <Text size={200} style={{ color: tokens.colorNeutralForeground3 }}>
-              Unassigned
-            </Text>
+              ) : !showRoundTable ? (
+                <Text size={200} style={{ color: tokens.colorNeutralForeground3 }}>
+                  Unassigned
+                </Text>
+              ) : null}
+            </div>
+          )}
+
+          {(selfPr || issue.linkedPullRequests.length > 0) && (
+            <div className={styles.ciRow}>
+              {selfPr && (
+                <>
+                  <CheckBadge label="CI" status={selfPr.ciStatus} />
+                  {selfPr.sonarStatus !== 'none' && (
+                    <CheckBadge label="Sonar" status={selfPr.sonarStatus} />
+                  )}
+                </>
+              )}
+              {issue.linkedPullRequests.map((prRef) => {
+                const matchedPr = pullRequestsByKey.get(
+                  `${(issue.workspaceId ?? 'default').toLowerCase()}|${prRef.number}`
+                );
+                return (
+                  <span key={prRef.number} className={styles.ciRow}>
+                    <BranchFork16Regular
+                      style={{ width: 13, height: 13, color: tokens.colorNeutralForeground3 }}
+                      aria-hidden="true"
+                    />
+                    <LinkedPullRequestPill prRef={prRef} className={pipelineStyles.issuePillLink} />
+                    {matchedPr && <CheckBadge label="CI" status={matchedPr.ciStatus} />}
+                  </span>
+                );
+              })}
+            </div>
           )}
         </div>
+      )}
 
-        {(selfPr || issue.linkedPullRequests.length > 0) && (
-          <div className={styles.ciRow}>
-            {selfPr && (
-              <>
-                <CheckBadge label="CI" status={selfPr.ciStatus} />
-                {selfPr.sonarStatus !== 'none' && (
-                  <CheckBadge label="Sonar" status={selfPr.sonarStatus} />
-                )}
-              </>
-            )}
-            {issue.linkedPullRequests.map((prRef) => {
-              const matchedPr = pullRequestsByKey.get(
-                `${(issue.workspaceId ?? 'default').toLowerCase()}|${prRef.number}`
-              );
-              return (
-                <span key={prRef.number} className={styles.ciRow}>
-                  <BranchFork16Regular
-                    style={{ width: 13, height: 13, color: tokens.colorNeutralForeground3 }}
-                    aria-hidden="true"
-                  />
-                  <LinkedPullRequestPill prRef={prRef} className={pipelineStyles.issuePillLink} />
-                  {matchedPr && <CheckBadge label="CI" status={matchedPr.ciStatus} />}
-                </span>
-              );
-            })}
-          </div>
-        )}
-      </div>
+      {showRoundTable && (
+        <AgentRoundTable
+          centerLabel={`${isPr ? 'PR' : 'Issue'} #${issue.number}`}
+          centerSub={
+            issue.riskClass
+              ? `Class ${issue.riskClass}`
+              : (issue.area ?? (isPr ? 'Pull Request' : 'GitHub Issue'))
+          }
+          centerStatus={issue.kanbanStatus}
+          centerTone={
+            isClosed
+              ? ('red' as AccentTone)
+              : issue.kanbanStatus.toLowerCase() === 'ready'
+                ? ('green' as AccentTone)
+                : issue.kanbanStatus.toLowerCase() === 'in progress'
+                  ? ('gold' as AccentTone)
+                  : ('neutral' as AccentTone)
+          }
+          isTerminal={isClosed}
+          participants={normalizedParticipants}
+          activeSubAgents={issue.activeSubAgents}
+          monitors={monitors}
+          isDark={isDark}
+        />
+      )}
 
       {issue.reviewFindings && issue.reviewFindings.totalCount > 0 && (
         <IssueReviewFindingsBlock summary={issue.reviewFindings} isDark={isDark} />

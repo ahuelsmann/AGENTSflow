@@ -7,6 +7,8 @@ Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onwar
 
 ## [Unreleased]
 
+## [4.13.0] - 2026-12-17
+
 ### Added
 - **SwarmBus Multi-Machine & Team Federation via MQTT 5 (`AGENTSflow.SwarmBus.Federation.Mqtt`, `ADR-0007` Accepted — Slices 1–2, `Closes #72`):**
   - **Modular Opt-In Bridge (`src/AGENTSflow.SwarmBus.Federation.Mqtt/`):** Implemented the standalone `net10.0` MQTT 5 federation module using `MQTTnet` (`5.2.0.1603`, `NuGetAudit=all` clean) behind a testable `IMqttFederationTransport` (`MqttNetFederationTransport` for production MQTT 5.0 + TLS 1.3 + QoS 1 + Last Will + `ResponseTopic`/`CorrelationData` + strict `SUBACK`/`PUBACK` refusal checks; MCP/CLI/Dashboard host wiring remains follow-up Slices 3–4).
@@ -20,6 +22,21 @@ Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onwar
 - **A2A Protocol Consolidation & Minimalist Agent Harness Spike (`ADR-0008`, `Closes #82`):** Added [`docs/adr/0008-a2a-protocol-consolidation-spike.md`](docs/adr/0008-a2a-protocol-consolidation-spike.md) and registered it (`Accepted`) in [`docs/adr/README.md`](docs/adr/README.md), evaluating A2A Protocol v1.0 & `Microsoft.Agents.AI.A2A` (`RC` client vs. `Preview` hosting), defining the 3-layer protocol consolidation map across local `SwarmBus v2.2` / `IAgentTurnAdapter` / VS `MCP-only` (`#75`), `#72` MQTT 5 team federation (`ADR-0007`), and `agent-nexus`, capturing host-bounded *Freehand with MAF* harness lessons for `FlowDeck`, and recording the **`Adopt Envelope Now, Defer A2A Hosting Until GA`** decision.
 - **SwarmBus Multi-Machine & Team Federation Design Note (`ADR-0007`, `Refs #72`, `#82`, `agent-nexus`):** Added [`docs/adr/0007-swarmbus-mqtt-team-federation-design.md`](docs/adr/0007-swarmbus-mqtt-team-federation-design.md) (`Accepted`, Class H) specifying the local-first SQLite + optional MQTT 5 bridge (`AGENTSflow.SwarmBus.Federation.Mqtt`), Home-Authority distributed lock/claim RPC model with fail-closed mirrors, zero-trust pre-LLM metadata-only & anti-prompt-injection boundary aligned with `agent-nexus`, A2A v1.0 forward-compatible JSON envelope (`#82`), and the open Maintainer Go decision table (`D1`–`D4`).
 - **Visual Studio BYOM / Copilot SDK 2.0 Adapter Spike (`ADR-0006`, `Closes #75`):** Added [`docs/adr/0006-vs-byom-copilot-sdk-adapter-spike.md`](docs/adr/0006-vs-byom-copilot-sdk-adapter-spike.md) and registered it in [`docs/adr/README.md`](docs/adr/README.md), evaluating Visual Studio 18.12+ Agent Mode (BYOM / Copilot Fusion), GitHub Copilot CLI (`1.0.126-4`), and Microsoft Copilot SDK 2.0 across local telemetry, cross-family independence, and dispatch boundaries — recommending **`MCP-only` now** via `.mcp.json` (`mobai-swarm-bus`), **deferring** an optional sessionless Copilot CLI `IAgentTurnAdapter`, **rejecting/deferring** Copilot SDK 2.0 in `FlowDeck`, and requiring strict model-family provenance tagging (banning `auto`/Fusion routing on cross-family review gates).
+- **`Nucleora` 5th Workspace & Dynamic Scope Discovery (`presets/mobaflow.swarm.json`, `WorkspaceIdAliases.cs`, `MultiWorkspaceProvider.Resolution.cs`, `LiveActiveIssuesCard.tsx`, `Closes #97`):** Added `Nucleora` as the 5th code workspace (allowing optional `githubProjectNumber: 0` when no GitHub ProjectV2 board is bound) with dynamic `availableWorkspaces` filter pills and workspace-scoped filtering across the `Communication` (`SwarmBusCard`) tab.
+- **Restored `AgentRoundTable` in Decluttered `Live` View (`LiveActiveIssueRow.tsx`, `AgentRoundTable.tsx`, `Closes #97`):** Restored the visual issue round-tables (`AgentRoundTable`) inside each active issue row in `Active` view — including seats for `Active`, `Recent` (calm styling), and `Assigned` roles — while keeping `ROTER FADEN`, `Project Workspaces`, `Swarm Activity Pulse`, and legacy `MonitorCards` removed.
+
+### Changed
+- **Canonical Multi-Model Role Architecture & Family Decoupling (`Closes #96`):** Replaced legacy `P1`–`P4` labels with canonical `Architect`, `Systems`, `Creative`, and `Builder` roles ("Affinity, Not Lock-In") across specs, governance rules, role cards, and dashboard surfaces.
+- **`Gemini 4 Neon` Promoted to Primary Active Gemini Model (`SubAgentModelCatalog.cs`, `AntigravityMonitorProvider*.cs`, `presets/*.swarm.json`, `agents/`, Web UI, `Closes #97`):** Flipped catalog normalization so `Gemini 4 Carbon` / `Gemini 4 Argon` legacy aliases normalize onto `"Gemini 4 Neon"`, switched all primary dashboard labels, role cards, network rules, and presets to `Gemini 4 Neon`, and preserved `Gemini 4 Carbon` strictly as a read-only legacy/quota alias.
+
+### Fixed
+- **Antigravity Sub-Agent Visibility (`Nova` + Repo-Path Transcript Check + 10m `Recent` Window) & Stale Idle Head Cleanup (`AntigravityMonitorProvider*.cs`, `Closes #97`):**
+  - Recognized `"Nova"`, `"Gemini 4 Neon"`, and active/recent custom-titled root conversations whose contained transcript mentions configured repo paths/slugs so live Antigravity sub-agents are surfaced without pulling in unrelated chats.
+  - Added a `10 min` `Recent` visibility window (`Status: "Recent"` vs `"Active"`) for unkilled leaf sub-agent turns (`IDLE` / `not_fully_idle = 0`) and excluded stale `>12h` idle fallback roots so expired sessions report `idle` with `0` active sessions instead of `19d ago`.
+- **Dashboard Accuracy, Safety & UX Consistency (`StatusHeaderWarningBadge.tsx`, `StatusHeader.tsx`, `RoutineSchedulerHostedService.cs`, `LiveActiveIssuesCard.tsx`, `Closes #97`, `Closes #95`):**
+  - Split header alert pill cleanly into `Hygiene: N · Drift: M` (matching individual `Hygiene` and `Rules` tab counts) and routed drift-only clicks directly to `Rules`.
+  - Passed dynamic `bindAddress` into `StatusHeader` (`Read-Only · LAN` vs `Read-Only · 127.0.0.1`), enabled `RoutineSchedulerHostedService` fallback to `resolved.Workspaces` (`GitHubProjectNumber > 0`), and showed `"Board sync: unconfigured"` when zero boards are configured.
+  - Enforced `--no-optional-locks` on read-only git calls and prevented single-instance / SWR contention races (`#95`).
 
 ## [4.12.0] - 2026-12-15
 

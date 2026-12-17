@@ -120,7 +120,8 @@ public sealed record SwarmBusResponse(
     IReadOnlyList<SwarmBusSessionInfo>? Sessions = null,
     IReadOnlyList<SwarmBusProjectStateInfo>? Projects = null,
     IReadOnlyList<SwarmBusIdeaInfo>? QueuedIdeas = null,
-    IReadOnlyList<ProjectSubTaskInfo>? SubTasks = null);
+    IReadOnlyList<ProjectSubTaskInfo>? SubTasks = null,
+    IReadOnlyDictionary<string, int>? UnreadCountByWorkspace = null);
 
 public sealed record VirtualMasterSeatInfo(
     string SeatId,

@@ -33,7 +33,11 @@ import {
 } from './MobileCompanionSections';
 import { useMobileCompanionStyles } from './mobileCompanionStyles';
 import { ContextChip } from './shared/ContextChip';
-import { PROJECT_SCOPE_OPTIONS, normalizeWorkspaceScope } from './shared/projectScope';
+import {
+  buildProjectScopeOptions,
+  isLanBindOrOrigin,
+  normalizeWorkspaceScope
+} from './shared/projectScope';
 
 export const MOBILE_VIEWPORT_MEDIA_QUERY = '(max-width: 767px)';
 
@@ -51,16 +55,6 @@ interface MobileCompanionViewProps {
   liveConnectionState: LiveConnectionState;
   onRefresh: () => void;
   onSwitchToDesktop: () => void;
-}
-
-function isLanBrowserOrigin(bindAddress?: string | null): boolean {
-  if (typeof window !== 'undefined' && window.location?.hostname) {
-    const host = window.location.hostname.toLowerCase();
-    if (host && host !== '127.0.0.1' && host !== 'localhost' && host !== '::1' && host !== '[::1]') {
-      return true;
-    }
-  }
-  return Boolean(bindAddress && bindAddress.includes('0.0.0.0'));
 }
 
 function selectMobileIssues(activeIssues: readonly ActiveIssueInfo[] | undefined): ActiveIssueInfo[] {
@@ -89,7 +83,8 @@ export function MobileCompanionView({
   onSwitchToDesktop
 }: MobileCompanionViewProps) {
   const styles = useMobileCompanionStyles();
-  const isLan = isLanBrowserOrigin(snapshot?.bindAddress);
+  const isLan = isLanBindOrOrigin(snapshot?.bindAddress);
+  const scopeOptions = buildProjectScopeOptions(snapshot?.availableWorkspaces);
   const connectionTone: StatusKey =
     liveConnectionState === 'live' ? 'ok' : liveConnectionState === 'reconnecting' ? 'warn' : 'neutral';
   const connectionStyles = getStatusStyles(connectionTone, isDark);
@@ -173,7 +168,7 @@ export function MobileCompanionView({
                 onWorkspaceChange(normalizeWorkspaceScope(data.value) ?? 'all');
               }}
             >
-              {PROJECT_SCOPE_OPTIONS.map((opt) => (
+              {scopeOptions.map((opt) => (
                 <option key={opt.id} value={opt.id}>
                   {opt.label}
                 </option>

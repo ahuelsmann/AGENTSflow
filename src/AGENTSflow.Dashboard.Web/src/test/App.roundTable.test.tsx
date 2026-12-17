@@ -564,7 +564,7 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
 
     const table81 = await screen.findByRole('img', { name: 'Round table of 2 Agents for Issue #81' });
     const seat81Writer = within(table81 as unknown as HTMLElement).getByRole('button', {
-      name: /Creative Writer · Gemini 4 Carbon · Assigned$/i
+      name: /Creative Writer · Gemini 4 Neon · Assigned$/i
     });
     expect(seat81Writer).toHaveAttribute('data-live-working', 'false');
     expect(seat81Writer).toHaveAttribute('data-seat-status', 'assigned');
@@ -574,7 +574,7 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
 
     const table82 = screen.getByRole('img', { name: 'Round table of 2 Agents for Issue #82' });
     const seat82Parent = within(table82 as unknown as HTMLElement).getByRole('button', {
-      name: /Creative Writer · Gemini 4 Carbon · Assigned$/i
+      name: /Creative Writer · Gemini 4 Neon · Assigned$/i
     });
     expect(seat82Parent).toHaveAttribute('data-live-working', 'false');
     expect(seat82Parent).toHaveAttribute('data-seat-status', 'assigned');

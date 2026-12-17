@@ -14,7 +14,9 @@ public sealed partial class AntigravityMonitorProvider
         string? extraNotice)
     {
         var argonSubAgentCount = argonSubAgentsByModel.Values.Sum();
-        var subAgentBusy = argonSubAgentCount > 0 &&
+        var anyActiveArgonSubAgent = argonSubAgents.Any(static s =>
+            string.Equals(s.Status, "Active", StringComparison.OrdinalIgnoreCase));
+        var subAgentBusy = anyActiveArgonSubAgent &&
             !(context.HostState.HostFallbackRunning && !hasAffirmativeGeminiSubAgent);
         if (argonSelected is null)
         {
@@ -34,6 +36,7 @@ public sealed partial class AntigravityMonitorProvider
                 argonSubAgents);
         }
 
+        var argonOwnIsActive = IsActiveRootSession(argonSelected, context.Now);
         var legacyMatched = string.Equals(argonSelected.Title.Trim(), LegacyDisplayName, StringComparison.OrdinalIgnoreCase);
         var fallbackModel = legacyMatched ? LegacyDesktopModel : DefaultArgonModel;
         var detectedModel = context.HostState.ArgonDetectedModel;
@@ -44,14 +47,54 @@ public sealed partial class AntigravityMonitorProvider
             : detectedModel;
         var quotaLookupModel = isAffirmativeGemini ? model : fallbackModel;
         var quotaConversationId = isFallbackClaude ? string.Empty : argonSelected.Id;
-        var lastActivityUtc = ParseLastActivityUtc(argonSelected.LastModifiedRaw);
-        var rateLimitResetLabel = DetectAntigravityRateLimit(
-            context.AntigravityHomePath,
-            quotaConversationId,
-            quotaLookupModel,
-            lastActivityUtc,
-            context.CandidateIds,
-            context.Now);
+        var rawArgonActivityUtc = ParseLastActivityUtc(argonSelected.LastModifiedRaw);
+        var lastActivityUtc = argonOwnIsActive ? rawArgonActivityUtc : null;
+        var effectiveQuotaConversationId = argonOwnIsActive ? quotaConversationId : string.Empty;
+        if (!argonOwnIsActive && !subAgentBusy && argonSubAgentCount == 0)
+        {
+            return BuildSessionlessHeadMonitor(
+                context,
+                ArgonMonitorId,
+                ArgonDisplayName,
+                ArgonRole,
+                ArgonProfile,
+                model,
+                quotaConversationId: string.Empty,
+                hostRunning: false,
+                hostActivityUtc: null,
+                subAgentRunning: false,
+                argonSubAgentCount,
+                argonSubAgentsByModel,
+                argonSubAgents);
+        }
+
+        var rateLimitResetLabel = argonOwnIsActive || subAgentBusy
+            ? DetectAntigravityRateLimit(
+                context.AntigravityHomePath,
+                effectiveQuotaConversationId,
+                quotaLookupModel,
+                rawArgonActivityUtc,
+                context.CandidateIds,
+                context.Now)
+            : null;
+        if (!argonOwnIsActive && !subAgentBusy && argonSubAgentCount == 0 && string.IsNullOrEmpty(rateLimitResetLabel))
+        {
+            return BuildSessionlessHeadMonitor(
+                context,
+                ArgonMonitorId,
+                ArgonDisplayName,
+                ArgonRole,
+                ArgonProfile,
+                model,
+                quotaConversationId: string.Empty,
+                hostRunning: false,
+                hostActivityUtc: null,
+                subAgentRunning: false,
+                argonSubAgentCount,
+                argonSubAgentsByModel,
+                argonSubAgents);
+        }
+
         var suppressedByActiveFallback = context.HostState.HostFallbackRunning && !isAffirmativeGemini;
         var isRunning = (!isFallbackClaude && !suppressedByActiveFallback && IsHostConversationRunning(argonSelected))
             || subAgentBusy;
@@ -66,7 +109,7 @@ public sealed partial class AntigravityMonitorProvider
             rateLimitResetLabel,
             lastActivityUtc,
             activityForState,
-            activeSessionCount: 1 + extraSessionCount,
+            activeSessionCount: (argonOwnIsActive ? 1 : 0) + extraSessionCount,
             activeSubAgentCount: argonSubAgentCount,
             activeSubAgentsByModel: argonSubAgentsByModel,
             activeSubAgents: argonSubAgents,
@@ -82,6 +125,8 @@ public sealed partial class AntigravityMonitorProvider
         IReadOnlyList<ActiveSubAgentInfo> opusSubAgents)
     {
         var opusSubAgentCount = opusSubAgentsByModel.Values.Sum();
+        var anyActiveOpusSubAgent = opusSubAgents.Any(static s =>
+            string.Equals(s.Status, "Active", StringComparison.OrdinalIgnoreCase));
         var hostFallbackRunning = context.HostState.HostFallbackRunning;
         var hostFallbackActivityUtc = context.HostState.HostFallbackActivityUtc;
         var hostFallbackModel = context.HostState.HostFallbackModel;
@@ -99,13 +144,14 @@ public sealed partial class AntigravityMonitorProvider
                 quotaConversationId: context.HostState.HostFallbackConversationId ?? string.Empty,
                 hostRunning: hostFallbackRunning,
                 hostActivityUtc: hostFallbackActivityUtc,
-                subAgentRunning: opusSubAgentCount > 0,
+                subAgentRunning: anyActiveOpusSubAgent,
                 opusSubAgentCount,
                 opusSubAgentsByModel,
                 opusSubAgents);
         }
 
         var opusOwnRunning = IsHostConversationRunning(opusSelected);
+        var opusOwnIsActive = IsActiveRootSession(opusSelected, context.Now);
         var opusOwnFreshRunning = IsFreshRunningHost(opusSelected, context.Now, context.BusyIdleThreshold, out var opusOwnActivityUtc);
         var opusOwnModel = InspectConversationModel(
             context.AntigravityHomePath,
@@ -119,21 +165,44 @@ public sealed partial class AntigravityMonitorProvider
         var model = preferHostFallback && !string.IsNullOrWhiteSpace(hostFallbackModel)
             ? hostFallbackModel
             : opusOwnModel;
+        var rawOpusActivityUtc = preferHostFallback
+            ? hostFallbackActivityUtc
+            : ParseLastActivityUtc(opusSelected.LastModifiedRaw);
         var effectiveLastActivityUtc = preferHostFallback
             ? hostFallbackActivityUtc
-            : opusOwnActivityUtc;
+            : (opusOwnIsActive ? opusOwnActivityUtc : null);
         var quotaConversationId = preferHostFallback
             ? (context.HostState.HostFallbackConversationId ?? opusSelected.Id)
-            : opusSelected.Id;
-        var rateLimitResetLabel = DetectAntigravityRateLimit(
-            context.AntigravityHomePath,
-            quotaConversationId,
-            model,
-            effectiveLastActivityUtc,
-            context.CandidateIds,
-            context.Now);
-        var isBusy = opusOwnRunning || opusSubAgentCount > 0 || hostFallbackRunning;
-        var activityForState = opusSubAgentCount > 0
+            : (opusOwnIsActive ? opusSelected.Id : string.Empty);
+        var rateLimitResetLabel = opusOwnIsActive || hostFallbackRunning || anyActiveOpusSubAgent
+            ? DetectAntigravityRateLimit(
+                context.AntigravityHomePath,
+                quotaConversationId,
+                model,
+                rawOpusActivityUtc,
+                context.CandidateIds,
+                context.Now)
+            : null;
+        if (!opusOwnIsActive && !hostFallbackRunning && !anyActiveOpusSubAgent && string.IsNullOrEmpty(rateLimitResetLabel))
+        {
+            return BuildSessionlessHeadMonitor(
+                context,
+                OpusMonitorId,
+                OpusDisplayName,
+                OpusRole,
+                OpusProfile,
+                model,
+                quotaConversationId: string.Empty,
+                hostRunning: false,
+                hostActivityUtc: null,
+                subAgentRunning: false,
+                opusSubAgentCount,
+                opusSubAgentsByModel,
+                opusSubAgents);
+        }
+
+        var isBusy = opusOwnRunning || anyActiveOpusSubAgent || hostFallbackRunning;
+        var activityForState = anyActiveOpusSubAgent
             ? context.Now
             : effectiveLastActivityUtc;
         return BuildResolvedMonitorInfo(
@@ -146,7 +215,7 @@ public sealed partial class AntigravityMonitorProvider
             rateLimitResetLabel,
             effectiveLastActivityUtc,
             activityForState,
-            activeSessionCount: 1,
+            activeSessionCount: (opusOwnIsActive || hostFallbackRunning) ? 1 : 0,
             activeSubAgentCount: opusSubAgentCount,
             activeSubAgentsByModel: opusSubAgentsByModel,
             activeSubAgents: opusSubAgents,

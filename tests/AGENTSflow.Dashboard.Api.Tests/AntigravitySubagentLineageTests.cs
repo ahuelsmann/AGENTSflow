@@ -261,7 +261,7 @@ public sealed class AntigravitySubagentLineageTests
             .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
 
         Assert.Equal("standby", standingFallbackHeads[0].State);
-        Assert.Equal("Gemini 4 Carbon", standingFallbackHeads[0].Model);
+        Assert.Equal("Gemini 4 Neon", standingFallbackHeads[0].Model);
         Assert.Equal(0, standingFallbackHeads[0].ActiveSubAgentCount);
 
         Assert.Equal("busy", standingFallbackHeads[1].State);
@@ -556,6 +556,118 @@ public sealed class AntigravitySubagentLineageTests
         Assert.True(AntigravityMonitorProvider.IsConversationActive("CASCADE_RUN_STATUS_IDLE", true, false, "", now));
         Assert.True(AntigravityMonitorProvider.IsConversationActive("CASCADE_RUN_STATUS_IDLE", true, false, "not-a-timestamp", now));
         Assert.False(AntigravityMonitorProvider.IsConversationActive("CASCADE_RUN_STATUS_RUNNING", true, true, now.ToString("O"), now));
+    }
+
+    [Fact]
+    public async Task NovaAndNeonHeads_SurfaceActiveAndRecentSubAgents_ExcludeUnrelatedAndIgnore19dIdleFallback()
+    {
+        using var fx = new TempDashboardFixture();
+        var now = new DateTimeOffset(2026, 12, 17, 19, 30, 0, TimeSpan.Zero);
+        var activeIso = now.AddSeconds(-30).ToString("O");
+        var recentIso = now.AddMinutes(-5).ToString("O");
+        var staleChildIso = now.AddMinutes(-11).ToString("O");
+        var nineteenDaysAgoIso = now.AddDays(-19).ToString("O");
+
+        // 1. 'Nova' root with running child, 5m-recent idle child, 11m-old idle child, killed child,
+        //    unrelated chat ('Google AI Ultra Familienfreigabe'), and 19d-old IDLE Opus fallback.
+        CreateSummariesDb(fx.AntigravityHomePath, $"""
+            INSERT INTO conversation_summaries VALUES ('24047663-nova', 'Nova', 'CASCADE_RUN_STATUS_IDLE', '{activeIso}', '', 1, 0, '');
+            INSERT INTO conversation_summaries VALUES ('sub-running', 'AGENTSflow #97', 'CASCADE_RUN_STATUS_RUNNING', '{activeIso}', '', 1, 0, '24047663-nova');
+            INSERT INTO conversation_summaries VALUES ('sub-recent', 'MOBAflow #321', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 0, 0, '24047663-nova');
+            INSERT INTO conversation_summaries VALUES ('sub-too-old', 'MOBAflow #320', 'CASCADE_RUN_STATUS_IDLE', '{staleChildIso}', '', 0, 0, '24047663-nova');
+            INSERT INTO conversation_summaries VALUES ('sub-killed', 'AGENTSflow #97', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 0, 1, '24047663-nova');
+            INSERT INTO conversation_summaries VALUES ('unrelated-chat', 'Google AI Ultra Familienfreigabe', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 0, 0, '');
+            INSERT INTO conversation_summaries VALUES ('unrelated-sub', '', 'CASCADE_RUN_STATUS_RUNNING', '{activeIso}', '', 1, 0, 'unrelated-chat');
+            INSERT INTO conversation_summaries VALUES ('opus-19d-idle', 'AiSwarmX Antigravity Opus', 'CASCADE_RUN_STATUS_IDLE', '{nineteenDaysAgoIso}', '', 0, 0, '');
+            """);
+
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "24047663-nova", "gemini-4-neon");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "sub-running", "gemini-4-hydrogen-xhigh");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "sub-recent", "gemini-4-hydrogen-xhigh");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "sub-too-old", "gemini-4-hydrogen-xhigh");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "sub-killed", "gemini-4-hydrogen-xhigh");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "unrelated-sub", "gemini-4-hydrogen-xhigh");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "opus-19d-idle", "claude-opus-5-5-medium");
+        TempDashboardFixture.CreateSqliteDb(Path.Combine(fx.AntigravityHomePath, "conversations", "opus-19d-idle.db"), """
+            CREATE TABLE steps (idx INTEGER PRIMARY KEY, step_type INTEGER, step_payload BLOB);
+            INSERT INTO steps VALUES (1, 17, CAST('RESOURCE_EXHAUSTED (code 429)' AS BLOB));
+            """);
+
+        var heads = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
+            .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
+
+        Assert.Equal("Gemini 4 Neon", heads[0].DisplayName);
+        Assert.Equal("busy", heads[0].State);
+        Assert.Equal(1, heads[0].ActiveSessionCount);
+        Assert.Equal(2, heads[0].ActiveSubAgentCount);
+        Assert.NotNull(heads[0].ActiveSubAgents);
+
+        var runningSub = Assert.Single(heads[0].ActiveSubAgents!, s => s.ConversationId == "sub-running");
+        Assert.Equal("Active", runningSub.Status);
+        Assert.Equal("agentsflow", runningSub.WorkspaceId);
+        Assert.Equal(97, runningSub.IssueNumber);
+
+        var recentSub = Assert.Single(heads[0].ActiveSubAgents!, s => s.ConversationId == "sub-recent");
+        Assert.Equal("Recent", recentSub.Status);
+        Assert.Equal("mobaflow", recentSub.WorkspaceId);
+        Assert.Equal(321, recentSub.IssueNumber);
+
+        Assert.DoesNotContain(heads[0].ActiveSubAgents!, s => s.ConversationId is "sub-too-old" or "sub-killed" or "unrelated-sub");
+
+        // 19d-old IDLE Opus fallback (even with old HTTP 429 in its DB) must stay idle with 0 active sessions
+        Assert.Equal("idle", heads[1].State);
+        Assert.Equal(0, heads[1].ActiveSessionCount);
+        Assert.Null(heads[1].LastActivityUtc);
+        Assert.Null(heads[1].RateLimitResetLabel);
+
+        // 2. Custom-titled root whose transcript references exact known repo path is included;
+        //    sibling checkout prefix ('...-unrelated'), bare repo slug prose, and unrelated chat remain excluded
+        CreateSummariesDb(fx.AntigravityHomePath, $"""
+            INSERT INTO conversation_summaries VALUES ('custom-workspace-root', 'Dashboard Audit Session', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 0, '');
+            INSERT INTO conversation_summaries VALUES ('custom-child', 'Nucleora #12', 'CASCADE_RUN_STATUS_RUNNING', '{activeIso}', '', 1, 0, 'custom-workspace-root');
+            INSERT INTO conversation_summaries VALUES ('sibling-prefix-root', 'Other Repo Fork', 'CASCADE_RUN_STATUS_RUNNING', '{activeIso}', '', 1, 0, '');
+            INSERT INTO conversation_summaries VALUES ('sibling-prefix-sub', '', 'CASCADE_RUN_STATUS_RUNNING', '{activeIso}', '', 1, 0, 'sibling-prefix-root');
+            INSERT INTO conversation_summaries VALUES ('space-copy-root', 'Copy Repo Chat', 'CASCADE_RUN_STATUS_RUNNING', '{activeIso}', '', 1, 0, '');
+            INSERT INTO conversation_summaries VALUES ('space-copy-sub', '', 'CASCADE_RUN_STATUS_RUNNING', '{activeIso}', '', 1, 0, 'space-copy-root');
+            INSERT INTO conversation_summaries VALUES ('slug-prose-root', 'Reviewing OSS Docs', 'CASCADE_RUN_STATUS_RUNNING', '{activeIso}', '', 1, 0, '');
+            INSERT INTO conversation_summaries VALUES ('slug-prose-sub', '', 'CASCADE_RUN_STATUS_RUNNING', '{activeIso}', '', 1, 0, 'slug-prose-root');
+            INSERT INTO conversation_summaries VALUES ('foreign-no-path', 'Private Holiday Chat', 'CASCADE_RUN_STATUS_RUNNING', '{activeIso}', '', 1, 0, '');
+            INSERT INTO conversation_summaries VALUES ('foreign-no-path-sub', '', 'CASCADE_RUN_STATUS_RUNNING', '{activeIso}', '', 1, 0, 'foreign-no-path');
+            """);
+        var customLogsDir = Path.Combine(fx.AntigravityHomePath, "brain", "custom-workspace-root", ".system_generated", "logs");
+        Directory.CreateDirectory(customLogsDir);
+        var escapedRepoPath = fx.AgentsFlowPath.Replace("\\", "\\\\");
+        await File.WriteAllTextAsync(
+            Path.Combine(customLogsDir, "transcript.jsonl"),
+            $"{{\"model\":\"gemini-4-neon\",\"cwd\":\"{escapedRepoPath}\"}}\n");
+        var siblingLogsDir = Path.Combine(fx.AntigravityHomePath, "brain", "sibling-prefix-root", ".system_generated", "logs");
+        Directory.CreateDirectory(siblingLogsDir);
+        await File.WriteAllTextAsync(
+            Path.Combine(siblingLogsDir, "transcript.jsonl"),
+            $"{{\"model\":\"gemini-4-neon\",\"cwd\":\"{escapedRepoPath}-unrelated\"}}\n");
+        var spaceCopyLogsDir = Path.Combine(fx.AntigravityHomePath, "brain", "space-copy-root", ".system_generated", "logs");
+        Directory.CreateDirectory(spaceCopyLogsDir);
+        await File.WriteAllTextAsync(
+            Path.Combine(spaceCopyLogsDir, "transcript.jsonl"),
+            $"{{\"model\":\"gemini-4-neon\",\"cwd\":\"{escapedRepoPath} Copy\"}}\n");
+        var slugLogsDir = Path.Combine(fx.AntigravityHomePath, "brain", "slug-prose-root", ".system_generated", "logs");
+        Directory.CreateDirectory(slugLogsDir);
+        await File.WriteAllTextAsync(
+            Path.Combine(slugLogsDir, "transcript.jsonl"),
+            "{\"model\":\"gemini-4-neon\",\"text\":\"Looked at ahuelsmann/AGENTSflow README\"}\n");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "custom-child", "gemini-4-hydrogen-xhigh");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "sibling-prefix-sub", "gemini-4-hydrogen-xhigh");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "space-copy-sub", "gemini-4-hydrogen-xhigh");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "slug-prose-sub", "gemini-4-hydrogen-xhigh");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "foreign-no-path-sub", "gemini-4-hydrogen-xhigh");
+
+        var workspaceHeads = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
+            .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
+        Assert.Equal(1, workspaceHeads[0].ActiveSubAgentCount);
+        var nucleoraSub = Assert.Single(workspaceHeads[0].ActiveSubAgents!);
+        Assert.Equal("custom-child", nucleoraSub.ConversationId);
+        Assert.Equal("nucleora", nucleoraSub.WorkspaceId);
+        Assert.Equal(12, nucleoraSub.IssueNumber);
     }
 
     private static void CreateSummariesDb(string antigravityHomePath, string insertSql)

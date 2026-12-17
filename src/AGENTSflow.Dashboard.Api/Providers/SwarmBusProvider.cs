@@ -80,5 +80,6 @@ public class SwarmBusProvider(ISwarmBusReadModel? readModel = null)
                 .Select(t => new ProjectSubTaskInfo(
                     t.Id, t.WorkspaceId, t.IssueNumber, t.Title, t.ExecutionMode, t.Status,
                     t.AssignedFamily, t.AssignedModel, t.Role, t.OwnerAgent, t.RiskClass, t.UpdatedAtUtc))
-                .ToList());
+                .ToList(),
+            UnreadCountByWorkspace: snapshot.UnreadCountByWorkspace);
 }
