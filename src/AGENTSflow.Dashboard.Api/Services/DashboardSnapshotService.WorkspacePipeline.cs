@@ -159,7 +159,7 @@ public sealed partial class DashboardSnapshotService
         }
 
         var keyLock = GetWorkspacePipelineLock(key);
-        await keyLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await WaitForWorkspacePipelineLockAsync(key, keyLock, cancellationToken).ConfigureAwait(false);
         try
         {
             now = _timeProvider.GetUtcNow();
@@ -203,7 +203,7 @@ public sealed partial class DashboardSnapshotService
                         attempt == 0 ? prefetchedDefault : null,
                         allKey,
                         cancellationToken,
-                        allowStaleWhileRevalidate))
+                        attempt == 0 && allowStaleWhileRevalidate))
                     .ToArray();
 
                 var results = await Task.WhenAll(tasks).ConfigureAwait(false);
@@ -275,7 +275,7 @@ public sealed partial class DashboardSnapshotService
         }
 
         var wsLock = GetWorkspacePipelineLock(wsCacheKey);
-        await wsLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await WaitForWorkspacePipelineLockAsync(wsCacheKey, wsLock, cancellationToken).ConfigureAwait(false);
         try
         {
             var now = _timeProvider.GetUtcNow();

@@ -71,7 +71,7 @@ public sealed partial class DashboardSnapshotService
                             selected,
                             forceRefresh: false,
                             cancellationToken,
-                            allowStaleWhileRevalidate: allowStaleWhileRevalidate)
+                            allowStaleWhileRevalidate: false)
                         .ConfigureAwait(false);
                     pipeline = resolution.Response;
                     pipelineGen = resolution.Generation;
@@ -223,12 +223,12 @@ public sealed partial class DashboardSnapshotService
         bool allowStaleWhileRevalidate,
         out HygieneView value)
     {
-        var swrBackgroundInFlight = allowStaleWhileRevalidate && IsBackgroundWorkspacePipelineRefreshInFlight(key);
         lock (_workspaceCachePublishGate)
         {
+            var swrBackgroundInFlight = allowStaleWhileRevalidate && IsBackgroundWorkspacePipelineRefreshInFlight(key);
             if (_workspaceHygieneCache.TryGetValue(key, out var cached) &&
                 now < cached.ExpiresAtUtc &&
-                (cached.DefaultGeneration == 0 || cached.DefaultGeneration == Volatile.Read(ref _defaultPipelineGeneration)) &&
+                ((swrBackgroundInFlight && chosen.Count > 1) || cached.DefaultGeneration == 0 || cached.DefaultGeneration == Volatile.Read(ref _defaultPipelineGeneration)) &&
                 (!_workspacePipelineCache.TryGetValue(key, out var latestPipeline) ||
                  cached.Value.PipelineGeneration >= latestPipeline.Generation) &&
                 (swrBackgroundInFlight || !HasNewerPartPipelineLocked(chosen, options, paths, cached.Value.PipelineGeneration)) &&

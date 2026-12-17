@@ -212,10 +212,14 @@ public sealed class SliceAConcurrencyTests
     {
         using var fx = CreateMultiWorkspaceFixture(out var configPath);
         var time = new AdvanceableTimeProvider(new DateTimeOffset(2026, 12, 6, 12, 0, 0, TimeSpan.Zero));
+        var mobaPrNumber = 42;
         var mobaPrOpenFetches = 0;
         var advanceClockInLocalWork = 1;
+        var armSecondMobaPause = 0;
+        var secondMobaStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondMobaProceed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        var runner = new AsyncCommandRunner((fileName, args, _) =>
+        var runner = new AsyncCommandRunner(async (fileName, args, ct) =>
         {
             if (fileName == "gh")
             {
@@ -225,18 +229,23 @@ public sealed class SliceAConcurrencyTests
                 {
                     if (repo == "ahuelsmann/MOBAflow")
                     {
-                        Interlocked.Increment(ref mobaPrOpenFetches);
+                        var fetchCount = Interlocked.Increment(ref mobaPrOpenFetches);
+                        if (fetchCount == 2 && Interlocked.CompareExchange(ref armSecondMobaPause, 0, 1) == 1)
+                        {
+                            secondMobaStarted.TrySetResult();
+                            await secondMobaProceed.Task.WaitAsync(ct).ConfigureAwait(false);
+                        }
                     }
 
-                    var num = repo == "ahuelsmann/MOBAflow" ? 42 : 11;
-                    return Task.FromResult(new CommandResult(0,
+                    var num = repo == "ahuelsmann/MOBAflow" ? Volatile.Read(ref mobaPrNumber) : 11;
+                    return new CommandResult(0,
                         $$"""[{"number":{{num}},"title":"PR {{num}}","url":"https://github.com/{{repo}}/pull/{{num}}","headRefName":"feat/test","isDraft":false,"mergeStateStatus":"CLEAN","updatedAt":"2026-12-06T12:00:00Z"}]""",
-                        string.Empty));
+                        string.Empty);
                 }
 
-                return Task.FromResult((args.Contains("pr") || args.Contains("issue") || args.Contains("run"))
+                return (args.Contains("pr") || args.Contains("issue") || args.Contains("run"))
                     ? new CommandResult(0, "[]", string.Empty)
-                    : new CommandResult(1, string.Empty, "skip"));
+                    : new CommandResult(1, string.Empty, "skip");
             }
 
             if (fileName == "git" && args.Contains("worktree") &&
@@ -246,23 +255,344 @@ public sealed class SliceAConcurrencyTests
                 time.Advance(TimeSpan.FromSeconds(15));
             }
 
-            return Task.FromResult(new CommandResult(0, string.Empty, string.Empty));
+            return new CommandResult(0, string.Empty, string.Empty);
         });
 
         var options = BuildOptions(fx, configPath);
         options.GitHubCacheTtlSeconds = 5;
         var service = CreateService(fx, configPath, runner, options, time);
 
-        // 1. Single All Projects snapshot fetches default MOBAflow once even though local work outlasted the 5s TTL.
-        var snapshot = await service.GetSnapshotAsync(forceRefresh: false, "all", CancellationToken.None);
-        Assert.Contains(snapshot.Pipeline.PullRequests, p => p.WorkspaceId == "mobaflow" && p.Number == 42);
-        Assert.Equal(1, Volatile.Read(ref mobaPrOpenFetches));
+        using var testCts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        Task<Contracts.DashboardSnapshot>? nextSnapshotTask = null;
+        try
+        {
+            // 1. Single All Projects snapshot fetches default MOBAflow once even though local work outlasted the 5s TTL.
+            var snapshot = await service.GetSnapshotAsync(forceRefresh: false, "all", testCts.Token)
+                .WaitAsync(TimeSpan.FromSeconds(15), testCts.Token);
+            Assert.Contains(snapshot.Pipeline.PullRequests, p => p.WorkspaceId == "mobaflow" && p.Number == 42);
+            Assert.Equal(1, Volatile.Read(ref mobaPrOpenFetches));
 
-        // 2. Original expiry was preserved (not silently extended), so the next request sees expiry and triggers a background refresh once.
-        var nextSnapshot = await service.GetSnapshotAsync(forceRefresh: false, "all", CancellationToken.None);
-        Assert.Contains(nextSnapshot.Pipeline.PullRequests, p => p.WorkspaceId == "mobaflow" && p.Number == 42);
-        await service.WaitForBackgroundPipelineRefreshForTestingAsync();
-        Assert.Equal(2, Volatile.Read(ref mobaPrOpenFetches));
+            // 2. Original expiry was preserved (not silently extended), so the next request sees expiry, serves stale #42
+            //    while the background refresh is held, and then refreshes the aggregate to #420 without a redundant refetch.
+            Volatile.Write(ref mobaPrNumber, 420);
+            Volatile.Write(ref armSecondMobaPause, 1);
+            nextSnapshotTask = service.GetSnapshotAsync(forceRefresh: false, "all", testCts.Token);
+            var nextSnapshot = await nextSnapshotTask.WaitAsync(TimeSpan.FromSeconds(15), testCts.Token);
+            Assert.Contains(nextSnapshot.Pipeline.PullRequests, p => p.WorkspaceId == "mobaflow" && p.Number == 42);
+
+            await secondMobaStarted.Task.WaitAsync(TimeSpan.FromSeconds(15), testCts.Token);
+            secondMobaProceed.TrySetResult();
+            await service.WaitForBackgroundPipelineRefreshForTestingAsync().WaitAsync(TimeSpan.FromSeconds(15), testCts.Token);
+            Assert.Equal(2, Volatile.Read(ref mobaPrOpenFetches));
+
+            var afterRefresh = await service.GetSnapshotAsync(forceRefresh: false, "all", testCts.Token)
+                .WaitAsync(TimeSpan.FromSeconds(15), testCts.Token);
+            Assert.Contains(afterRefresh.Pipeline.PullRequests, p => p.WorkspaceId == "mobaflow" && p.Number == 420);
+            Assert.Equal(2, Volatile.Read(ref mobaPrOpenFetches));
+        }
+        finally
+        {
+            testCts.Cancel();
+            secondMobaProceed.TrySetResult();
+            if (nextSnapshotTask is not null)
+            {
+                try
+                {
+                    await nextSnapshotTask.WaitAsync(TimeSpan.FromSeconds(15));
+                }
+                catch
+                {
+                    // Cleanup drain after test failure or cancellation.
+                }
+            }
+
+            await service.WaitForBackgroundPipelineRefreshForTestingAsync().WaitAsync(TimeSpan.FromSeconds(15));
+        }
+    }
+
+    [Fact]
+    public async Task DashboardSnapshotService_SwrAllProjectsSnapshotDoesNotThrowContentionWhenDefaultAdvancesWhileWorkspaceRefreshInFlight()
+    {
+        using var fx = CreateMultiWorkspaceFixture(out var configPath);
+        var time = new AdvanceableTimeProvider(new DateTimeOffset(2026, 12, 6, 12, 0, 0, TimeSpan.Zero));
+        var options = BuildOptions(fx, configPath);
+        options.GitHubCacheTtlSeconds = 5;
+        options.LocalCacheTtlSeconds = 60;
+
+        var mobaPrNumber = 42;
+        var armAgentsPause = 0;
+        var wsAgentsStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var wsAgentsProceed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var armHygienePause = 0;
+        var hygieneStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var hygieneProceed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var runner = new AsyncCommandRunner(async (fileName, args, ct) =>
+        {
+            if (fileName == "gh")
+            {
+                var repoIndex = args.ToList().IndexOf("--repo");
+                var repo = repoIndex >= 0 ? args[repoIndex + 1] : string.Empty;
+                if (args.Contains("pr") && args.Contains("open"))
+                {
+                    if (repo == "ahuelsmann/AGENTSflow" && Interlocked.CompareExchange(ref armAgentsPause, 0, 1) == 1)
+                    {
+                        wsAgentsStarted.TrySetResult();
+                        await wsAgentsProceed.Task.WaitAsync(ct).ConfigureAwait(false);
+                    }
+
+                    var num = repo == "ahuelsmann/MOBAflow" ? Volatile.Read(ref mobaPrNumber) : 11;
+                    return new CommandResult(0,
+                        $$"""[{"number":{{num}},"title":"PR {{num}}","url":"https://github.com/{{repo}}/pull/{{num}}","headRefName":"feat/test","isDraft":false,"mergeStateStatus":"CLEAN","updatedAt":"2026-12-06T12:00:00Z"}]""",
+                        string.Empty);
+                }
+
+                return (args.Contains("pr") || args.Contains("issue") || args.Contains("run"))
+                    ? new CommandResult(0, "[]", string.Empty)
+                    : new CommandResult(1, string.Empty, "skip");
+            }
+
+            if (fileName == "git" && args.Contains("worktree"))
+            {
+                var cIndex = args.ToList().IndexOf("-C");
+                var repoPath = cIndex >= 0 ? args[cIndex + 1] : string.Empty;
+                if (repoPath.EndsWith("AGENTSflow", StringComparison.OrdinalIgnoreCase) &&
+                    Interlocked.CompareExchange(ref armHygienePause, 0, 1) == 1)
+                {
+                    hygieneStarted.TrySetResult();
+                    await hygieneProceed.Task.WaitAsync(ct).ConfigureAwait(false);
+                }
+            }
+
+            return new CommandResult(0, string.Empty, string.Empty);
+        });
+
+        var service = CreateService(fx, configPath, runner, options, time);
+
+        using var testCts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        Task<DashboardSnapshotService.HygieneView>? coldHygieneTask = null;
+        try
+        {
+            // 1. Seed warm All Projects pipeline & hygiene caches (#42, default generation 1).
+            var initial = await service.GetSnapshotAsync(forceRefresh: false, "all", testCts.Token);
+            Assert.Contains(initial.Pipeline.PullRequests, p => p.WorkspaceId == "mobaflow" && p.Number == 42);
+
+            // 2. Expire GitHub TTL while LocalCacheTtlSeconds remains warm, and hold ws|all in flight on AGENTSflow.
+            time.Advance(TimeSpan.FromSeconds(15));
+            Volatile.Write(ref armAgentsPause, 1);
+            Assert.True(service.TryTriggerBackgroundPipelineRefresh(options, "all"));
+            await wsAgentsStarted.Task.WaitAsync(TimeSpan.FromSeconds(15), testCts.Token);
+
+            // 3. Advance past the in-flight default TTL and publish #420 while ws|all remains blocked on AGENTSflow.
+            time.Advance(TimeSpan.FromSeconds(10));
+            Volatile.Write(ref mobaPrNumber, 420);
+            var refreshedDefault = await service.GetPipelineAsync(forceRefresh: false, testCts.Token)
+                .WaitAsync(TimeSpan.FromSeconds(15), testCts.Token);
+            Assert.Contains(refreshedDefault.PullRequests, p => p.Number == 420);
+
+            // 4. Warm SWR snapshot must return immediately without throwing WorkspacePipelineContentionException.
+            var swrSnapshot = await service.GetSnapshotAsync(forceRefresh: false, "all", testCts.Token)
+                .WaitAsync(TimeSpan.FromSeconds(15), testCts.Token);
+            Assert.Contains(swrSnapshot.Pipeline.PullRequests, p => p.WorkspaceId == "mobaflow" && p.Number == 42);
+
+            // 5. Cold hygiene cache path (after LocalCacheTtlSeconds expires) must wait for ws|all instead of spinning on stale SWR cache.
+            var paths = options.ResolvePaths();
+            var targets = DashboardSnapshotService.ResolveWorkspaceTargets(options, paths);
+            var staleResolution = await service.GetWorkspacePipelineDetailsAsync(
+                    options,
+                    paths,
+                    targets,
+                    "all",
+                    forceRefresh: false,
+                    testCts.Token,
+                    allowStaleWhileRevalidate: true)
+                .WaitAsync(TimeSpan.FromSeconds(15), testCts.Token);
+            time.Advance(TimeSpan.FromSeconds(65));
+            Volatile.Write(ref armHygienePause, 1);
+            var retryWaitingOnPipelineLock = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            service.OnWorkspacePipelineLockWaitForTesting = lockKey =>
+            {
+                if (lockKey.StartsWith($"{DashboardSnapshotService.AllWorkspaces}|", StringComparison.OrdinalIgnoreCase))
+                {
+                    retryWaitingOnPipelineLock.TrySetResult();
+                }
+            };
+            coldHygieneTask = Task.Run(() => service.GetWorkspaceHygieneViewAsync(
+                options,
+                paths,
+                targets,
+                "all",
+                forceRefresh: false,
+                testCts.Token,
+                resolvedPipeline: staleResolution.Response,
+                resolvedPipelineGeneration: staleResolution.Generation,
+                pipelineEpoch: staleResolution.ForceRefreshEpoch,
+                resolvedDefaultPipelineGeneration: staleResolution.DefaultGeneration,
+                allowStaleWhileRevalidate: true));
+            await hygieneStarted.Task.WaitAsync(TimeSpan.FromSeconds(15), testCts.Token);
+            hygieneProceed.TrySetResult();
+
+            // Wait deterministically until attempt 1 reaches keyLock.WaitAsync behind ws|all before releasing ws|all.
+            await retryWaitingOnPipelineLock.Task.WaitAsync(TimeSpan.FromSeconds(15), testCts.Token);
+            Assert.False(coldHygieneTask.IsCompleted);
+            wsAgentsProceed.TrySetResult();
+
+            var coldHygieneView = await coldHygieneTask.WaitAsync(TimeSpan.FromSeconds(15), testCts.Token);
+            Assert.NotNull(coldHygieneView.Pipeline);
+            Assert.Contains(coldHygieneView.Pipeline.PullRequests, p => p.WorkspaceId == "mobaflow" && p.Number == 420);
+        }
+        finally
+        {
+            testCts.Cancel();
+            wsAgentsProceed.TrySetResult();
+            hygieneProceed.TrySetResult();
+            if (coldHygieneTask is not null)
+            {
+                try
+                {
+                    await coldHygieneTask.WaitAsync(TimeSpan.FromSeconds(15));
+                }
+                catch
+                {
+                    // Cleanup drain after test failure or cancellation.
+                }
+            }
+
+            await service.WaitForBackgroundPipelineRefreshForTestingAsync().WaitAsync(TimeSpan.FromSeconds(15));
+        }
+    }
+
+    [Fact]
+    public async Task DashboardSnapshotService_ForegroundAggregateRetryDisablesPartSwrWhenPartRefreshInFlight()
+    {
+        using var fx = CreateMultiWorkspaceFixture(out var configPath);
+        var time = new AdvanceableTimeProvider(new DateTimeOffset(2026, 12, 6, 12, 0, 0, TimeSpan.Zero));
+        var options = BuildOptions(fx, configPath);
+        options.GitHubCacheTtlSeconds = 5;
+        options.LocalCacheTtlSeconds = 60;
+
+        var mobaPrNumber = 42;
+        var moneyPrNumber = 22;
+        var armMoneyPause = 0;
+        var moneyPauseStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var moneyPauseProceed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var armAllAgentsAttempt0Pause = 0;
+        var allAgentsAttempt0Started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var allAgentsAttempt0Proceed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var runner = new AsyncCommandRunner(async (fileName, args, ct) =>
+        {
+            if (fileName == "gh")
+            {
+                var repoIndex = args.ToList().IndexOf("--repo");
+                var repo = repoIndex >= 0 ? args[repoIndex + 1] : string.Empty;
+                if (args.Contains("pr") && args.Contains("open"))
+                {
+                    if (repo == "ahuelsmann/MONEYflow" && Interlocked.CompareExchange(ref armMoneyPause, 0, 1) == 1)
+                    {
+                        moneyPauseStarted.TrySetResult();
+                        await moneyPauseProceed.Task.WaitAsync(ct).ConfigureAwait(false);
+                    }
+                    else if (repo == "ahuelsmann/AGENTSflow" &&
+                        Interlocked.CompareExchange(ref armAllAgentsAttempt0Pause, 0, 1) == 1)
+                    {
+                        allAgentsAttempt0Started.TrySetResult();
+                        await allAgentsAttempt0Proceed.Task.WaitAsync(ct).ConfigureAwait(false);
+                    }
+
+                    var num = repo switch
+                    {
+                        "ahuelsmann/MOBAflow" => Volatile.Read(ref mobaPrNumber),
+                        "ahuelsmann/MONEYflow" => Volatile.Read(ref moneyPrNumber),
+                        _ => 11
+                    };
+                    return new CommandResult(0,
+                        $$"""[{"number":{{num}},"title":"PR {{num}}","url":"https://github.com/{{repo}}/pull/{{num}}","headRefName":"feat/test","isDraft":false,"mergeStateStatus":"CLEAN","updatedAt":"2026-12-06T12:00:00Z"}]""",
+                        string.Empty);
+                }
+
+                return (args.Contains("pr") || args.Contains("issue") || args.Contains("run"))
+                    ? new CommandResult(0, "[]", string.Empty)
+                    : new CommandResult(1, string.Empty, "skip");
+            }
+
+            return new CommandResult(0, string.Empty, string.Empty);
+        });
+
+        var service = CreateService(fx, configPath, runner, options, time);
+        using var testCts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        Task<Contracts.DashboardSnapshot>? allTask = null;
+        try
+        {
+            // 1. Seed MONEYflow (#22) while leaving AGENTSflow/Civitas cold so attempt 0 executes AGENTSflow synchronously.
+            var seededMoney = await service.GetPipelineAsync(forceRefresh: false, "moneyflow", testCts.Token)
+                .WaitAsync(TimeSpan.FromSeconds(15), testCts.Token);
+            Assert.Contains(seededMoney.PullRequests, p => p.Number == 22);
+
+            // 2. Expire MONEYflow and refresh default (#420).
+            time.Advance(TimeSpan.FromSeconds(10));
+            Volatile.Write(ref mobaPrNumber, 420);
+            await service.GetPipelineAsync(forceRefresh: false, testCts.Token).WaitAsync(TimeSpan.FromSeconds(15), testCts.Token);
+
+            // 3. Start ws|moneyflow #1 (#220) in flight, and pause foreground All Projects attempt 0 inside AGENTSflow.
+            Volatile.Write(ref moneyPrNumber, 220);
+            Volatile.Write(ref armMoneyPause, 1);
+            Assert.True(service.TryTriggerBackgroundPipelineRefresh(options, "moneyflow"));
+            await moneyPauseStarted.Task.WaitAsync(TimeSpan.FromSeconds(15), testCts.Token);
+
+            Volatile.Write(ref armAllAgentsAttempt0Pause, 1);
+            allTask = Task.Run(() => service.GetSnapshotAsync(forceRefresh: false, "all", testCts.Token), testCts.Token);
+            await allAgentsAttempt0Started.Task.WaitAsync(TimeSpan.FromSeconds(15), testCts.Token);
+
+            // 4. Finish ws|moneyflow #1 (#220) so attempt 0 becomes part-stale, then start ws|moneyflow #2 (#221) in flight.
+            moneyPauseProceed.TrySetResult();
+            await service.WaitForBackgroundPipelineRefreshForTestingAsync().WaitAsync(TimeSpan.FromSeconds(15), testCts.Token);
+
+            time.Advance(TimeSpan.FromSeconds(10));
+            Volatile.Write(ref moneyPrNumber, 221);
+            moneyPauseStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            moneyPauseProceed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Volatile.Write(ref armMoneyPause, 1);
+            Assert.True(service.TryTriggerBackgroundPipelineRefresh(options, "moneyflow"));
+            await moneyPauseStarted.Task.WaitAsync(TimeSpan.FromSeconds(15), testCts.Token);
+
+            // 5. Release attempt 0, verify attempt 1 queues on MONEYflow's lock behind ws|moneyflow #2, then release ws|moneyflow #2.
+            var attempt1WaitingOnMoneyLock = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            service.OnWorkspacePipelineLockWaitForTesting = lockKey =>
+            {
+                if (lockKey.StartsWith("moneyflow|", StringComparison.OrdinalIgnoreCase))
+                {
+                    attempt1WaitingOnMoneyLock.TrySetResult();
+                }
+            };
+            allAgentsAttempt0Proceed.TrySetResult();
+            await attempt1WaitingOnMoneyLock.Task.WaitAsync(TimeSpan.FromSeconds(15), testCts.Token);
+            Assert.False(allTask.IsCompleted);
+            moneyPauseProceed.TrySetResult();
+
+            var result = await allTask.WaitAsync(TimeSpan.FromSeconds(15), testCts.Token);
+            Assert.Contains(result.Pipeline.PullRequests, p => p.WorkspaceId == "mobaflow" && p.Number == 420);
+            Assert.Contains(result.Pipeline.PullRequests, p => p.WorkspaceId == "moneyflow" && p.Number == 221);
+        }
+        finally
+        {
+            testCts.Cancel();
+            moneyPauseProceed.TrySetResult();
+            allAgentsAttempt0Proceed.TrySetResult();
+            if (allTask is not null)
+            {
+                try
+                {
+                    await allTask.WaitAsync(TimeSpan.FromSeconds(15));
+                }
+                catch
+                {
+                    // Cleanup drain after test failure or cancellation.
+                }
+            }
+
+            await service.WaitForBackgroundPipelineRefreshForTestingAsync().WaitAsync(TimeSpan.FromSeconds(15));
+        }
     }
 
     [Fact]
@@ -1360,13 +1690,14 @@ public sealed class SliceAConcurrencyTests
             new WorktreeProvider(runner),
             new SwarmBusProvider(),
             new MultiWorkspaceProvider(runner),
-            timeProvider: timeProvider);
+            timeProvider: timeProvider,
+            reviewFindingsProvider: new ReviewFindingsProvider(runner, timeProvider));
 
     private sealed class AdvanceableTimeProvider(DateTimeOffset startUtc) : TimeProvider
     {
-        private DateTimeOffset _utcNow = startUtc;
-        public void Advance(TimeSpan delta) => _utcNow = _utcNow.Add(delta);
-        public override DateTimeOffset GetUtcNow() => _utcNow;
+        private long _utcTicks = startUtc.UtcTicks;
+        public void Advance(TimeSpan delta) => Interlocked.Add(ref _utcTicks, delta.Ticks);
+        public override DateTimeOffset GetUtcNow() => new(Interlocked.Read(ref _utcTicks), TimeSpan.Zero);
     }
 
     private static string FindWorktreeRoot()

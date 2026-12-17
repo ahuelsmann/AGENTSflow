@@ -84,6 +84,41 @@ public sealed partial class DashboardSnapshotService
         });
     }
 
+    internal Action<string>? OnWorkspacePipelineLockWaitForTesting { get; set; }
+
+    private async Task WaitForWorkspacePipelineLockAsync(
+        string lockKey,
+        SemaphoreSlim keyLock,
+        CancellationToken cancellationToken)
+    {
+        var lockWaitTask = keyLock.WaitAsync(cancellationToken);
+        try
+        {
+            if (!lockWaitTask.IsCompleted)
+            {
+                OnWorkspacePipelineLockWaitForTesting?.Invoke(lockKey);
+            }
+
+            await lockWaitTask.ConfigureAwait(false);
+        }
+        catch
+        {
+            _ = lockWaitTask.ContinueWith(
+                static (t, state) =>
+                {
+                    if (t.IsCompletedSuccessfully)
+                    {
+                        ((SemaphoreSlim)state!).Release();
+                    }
+                },
+                keyLock,
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+            throw;
+        }
+    }
+
     internal async Task WaitForBackgroundPipelineRefreshForTestingAsync()
     {
         while (true)
