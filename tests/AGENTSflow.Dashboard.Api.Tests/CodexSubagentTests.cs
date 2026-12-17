@@ -38,7 +38,7 @@ public sealed class CodexSubagentTests
 
         var activeSub = Assert.Single(monitor.ActiveSubAgents, s => s.ConversationId == "sub-civitas-63");
         Assert.Equal("GPT-6.3-astra", activeSub.Model);
-        Assert.Equal("P2", activeSub.Profile);
+        Assert.Equal("Builder", activeSub.Profile);
         Assert.Equal("civitas", activeSub.WorkspaceId);
         Assert.Equal(63, activeSub.IssueNumber);
         Assert.Equal("Active", activeSub.Status);

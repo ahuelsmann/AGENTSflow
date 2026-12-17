@@ -131,6 +131,10 @@ public sealed partial class SwarmBusStore
               status TEXT NOT NULL DEFAULT 'claimed' CHECK(status IN ('claimed','completed','released')),
               expires_at_utc TEXT,
               completed_at_utc TEXT,
+              verdict TEXT,
+              reviewer_model TEXT,
+              risk_class TEXT,
+              signoff_verified INTEGER NOT NULL DEFAULT 0,
               UNIQUE(workspace_id, pr_number, head_sha, role)
             );
             """);
@@ -139,7 +143,11 @@ public sealed partial class SwarmBusStore
             (ColWorkspaceId, "ALTER TABLE review_claims ADD COLUMN workspace_id TEXT NOT NULL DEFAULT 'default';"),
             (ColStatus, "ALTER TABLE review_claims ADD COLUMN status TEXT NOT NULL DEFAULT 'claimed';"),
             ("expires_at_utc", "ALTER TABLE review_claims ADD COLUMN expires_at_utc TEXT;"),
-            ("completed_at_utc", "ALTER TABLE review_claims ADD COLUMN completed_at_utc TEXT;")
+            ("completed_at_utc", "ALTER TABLE review_claims ADD COLUMN completed_at_utc TEXT;"),
+            ("verdict", "ALTER TABLE review_claims ADD COLUMN verdict TEXT;"),
+            ("reviewer_model", "ALTER TABLE review_claims ADD COLUMN reviewer_model TEXT;"),
+            ("risk_class", "ALTER TABLE review_claims ADD COLUMN risk_class TEXT;"),
+            ("signoff_verified", "ALTER TABLE review_claims ADD COLUMN signoff_verified INTEGER NOT NULL DEFAULT 0;")
         ]);
     }
 

@@ -106,7 +106,8 @@ public sealed class GovernanceProviderTests
 
         Assert.Equal("ok", result.Source.Status);
         Assert.Equal(4, result.Profiles.Count);
-        Assert.Equal("P1", result.Profiles[0].Profile);
+        Assert.Equal("Architect", result.Profiles[0].Profile);
+        Assert.Equal(["Architect", "Systems", "Creative", "Builder"], result.Profiles.Select(p => p.Profile).ToArray());
         Assert.Equal(2, result.Roles.Count);
         var cooRole = Assert.Single(result.Roles, r => r.Role.Contains("COO", StringComparison.Ordinal));
         Assert.Contains("board", cooRole.Responsibility);
@@ -125,14 +126,14 @@ public sealed class GovernanceProviderTests
 
         var driftedAgent = Assert.Single(result.Agents, a => a.FileName == "orchestrator.md");
         Assert.Equal("drift", driftedAgent.SyncStatus);
-        Assert.Equal("P3", driftedAgent.ProfileHint);
+        Assert.Equal("Creative", driftedAgent.ProfileHint);
         Assert.Equal("core", driftedAgent.Tier);
         Assert.NotNull(driftedAgent.EligibleModels);
         Assert.Equal(3, driftedAgent.EligibleModels.Count);
 
         var missingClaude = Assert.Single(result.Agents, a => a.FileName == "cross-family-reviewer.md");
         Assert.Equal("missing_local", missingClaude.SyncStatus);
-        Assert.Equal("P1", missingClaude.ProfileHint);
+        Assert.Equal("Architect", missingClaude.ProfileHint);
         Assert.Equal("core", missingClaude.Tier);
         Assert.Equal("Claude Code", result.Agents[0].Tool);
     }
@@ -218,8 +219,8 @@ public sealed class GovernanceProviderTests
 
         Assert.Equal("ok", result.Source.Status);
         Assert.Equal(2, result.Profiles.Count);
-        Assert.Contains(result.Profiles, p => p.Profile == "P1" && p.Models.Contains("Opus 5.5", StringComparison.Ordinal));
-        Assert.Contains(result.Profiles, p => p.Profile == "P2" && p.Models.Contains("GPT-6.2 Sol", StringComparison.Ordinal));
+        Assert.Contains(result.Profiles, p => p.Profile == "Architect" && p.Models.Contains("Opus 5.5", StringComparison.Ordinal));
+        Assert.Contains(result.Profiles, p => p.Profile == "Systems" && p.Models.Contains("GPT-6.2 Sol", StringComparison.Ordinal));
         Assert.DoesNotContain(result.Profiles, p => p.Models.Contains("Legacy Model", StringComparison.Ordinal));
     }
 
@@ -245,7 +246,7 @@ public sealed class GovernanceProviderTests
 
         var result = await provider.GetGovernanceAsync(paths, CancellationToken.None);
 
-        var p4 = Assert.Single(result.Profiles, p => p.Profile == "P4");
+        var p4 = Assert.Single(result.Profiles, p => p.Profile == "Builder");
         Assert.Contains("Claude Sonnet 5.5", p4.Models, StringComparison.Ordinal);
         Assert.Contains("Claude Fable 5.2 prohibited", p4.Models, StringComparison.Ordinal);
         Assert.DoesNotContain("Claude Sonnet 5.5 prohibited", p4.Models, StringComparison.OrdinalIgnoreCase);
@@ -274,11 +275,11 @@ public sealed class GovernanceProviderTests
 
         var result = await provider.GetGovernanceAsync(paths, CancellationToken.None);
 
-        var p3 = Assert.Single(result.Profiles, p => p.Profile == "P3");
+        var p3 = Assert.Single(result.Profiles, p => p.Profile == "Creative");
         Assert.Contains("Gemini 4 Carbon", p3.Models, StringComparison.Ordinal);
         Assert.Contains("Gemini 4 Neon", p3.Models, StringComparison.Ordinal);
 
-        var p4 = Assert.Single(result.Profiles, p => p.Profile == "P4");
+        var p4 = Assert.Single(result.Profiles, p => p.Profile == "Builder");
         Assert.Contains("Gemini 4 Hydrogen", p4.Models, StringComparison.Ordinal);
         Assert.Contains("ONLY Claude Fable 5.2 (claude-fable-5-2) is strictly prohibited", p4.Models, StringComparison.Ordinal);
         Assert.Contains("Claude Fable 5.2 is strictly prohibited (claude-fable-5-2)", p4.Models, StringComparison.Ordinal);
@@ -290,7 +291,7 @@ public sealed class GovernanceProviderTests
 
         var presetPath = Path.Combine(FindWorktreeRoot(), "presets", "mobaflow.swarm.json");
         var presetConfig = SwarmWorkspaceConfigLoader.LoadFromFile(presetPath, new Dictionary<string, string?>());
-        var p3Config = presetConfig.CapabilityProfiles["P3"];
+        var p3Config = presetConfig.CapabilityProfiles["Creative"];
         Assert.Contains("Gemini 4 Neon", p3Config.AllowedModels);
         Assert.Contains("gemini-4-neon", p3Config.AllowedModels);
         Assert.Contains("gemini-pro-orchestrator-neon", p3Config.AllowedModels);

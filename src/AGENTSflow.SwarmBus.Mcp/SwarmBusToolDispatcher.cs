@@ -198,6 +198,11 @@ internal static partial class SwarmBusToolDispatcher
 
     private static Task<ReviewClaimResult> ExecuteReviewClaimAsync(SwarmBusStore store, JsonElement args, CancellationToken ct)
     {
+        IReadOnlyList<string>? writerFamilies = TryGetProperty(args, out var wfElem, "writer_families", "writerFamilies") &&
+                                                wfElem.ValueKind == JsonValueKind.Array
+            ? GetStringList(args, "writer_families", "writerFamilies")
+            : null;
+
         var request = new ReviewClaimRequest(
             Action: GetString(args, "action") ?? "claim",
             Agent: GetString(args, "agent"),
@@ -205,7 +210,12 @@ internal static partial class SwarmBusToolDispatcher
             HeadSha: GetString(args, "head_sha", "headSha", "head", "sha"),
             Role: GetString(args, "role"),
             TtlMinutes: GetOptionalInt32(args, "ttl_minutes", "ttlMinutes"),
-            WorkspaceId: GetString(args, "workspace_id", "workspaceId"));
+            WorkspaceId: GetString(args, "workspace_id", "workspaceId"),
+            WriterFamilies: writerFamilies,
+            ReviewerFamily: GetString(args, "reviewer_family", "reviewerFamily"),
+            ReviewerModel: GetString(args, "reviewer_model", "reviewerModel"),
+            RiskClass: GetString(args, "risk_class", "riskClass"),
+            Verdict: GetString(args, "verdict"));
         return store.ReviewClaimAsync(request, ct);
     }
 

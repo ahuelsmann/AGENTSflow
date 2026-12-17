@@ -144,6 +144,20 @@ public sealed partial class SwarmBusStore
 
         var now = _timeProvider.GetUtcNow();
         var existing = ReadSingleProjectStateInTx(connection, workspaceId, now);
+        ValidateProjectRoundVerdictsInTx(
+            existing,
+            request.LifecyclePhase,
+            request.SolStatus,
+            request.OpusStatus,
+            request.GeminiStatus,
+            request.LastAuditSha,
+            request.WriterFamilies,
+            request.ReviewerFamily,
+            request.ReviewerModel,
+            request.RiskClass,
+            request.SolModel,
+            request.OpusModel,
+            request.GeminiModel);
         var previousLeadAgent = existing is not null && existing.IsLeadActive ? existing.LeadAgent : null;
 
         var activeGoal = NormalizeOptionalText(request.ActiveGoal) ?? existing?.ActiveGoal;
@@ -206,6 +220,20 @@ public sealed partial class SwarmBusStore
         var workspaceId = PathPatternMatcher.NormalizeWorkspaceId(request.WorkspaceId);
         var now = _timeProvider.GetUtcNow();
         var existing = ReadSingleProjectStateInTx(connection, workspaceId, now);
+        ValidateProjectRoundVerdictsInTx(
+            existing,
+            request.LifecyclePhase,
+            request.SolStatus,
+            request.OpusStatus,
+            request.GeminiStatus,
+            request.LastAuditSha,
+            request.WriterFamilies,
+            request.ReviewerFamily,
+            request.ReviewerModel,
+            request.RiskClass,
+            request.SolModel,
+            request.OpusModel,
+            request.GeminiModel);
 
         var activeGoal = NormalizeOptionalText(request.ActiveGoal) ?? existing?.ActiveGoal;
         var currentSlice = NormalizeOptionalText(request.CurrentSlice) ?? existing?.CurrentSlice;

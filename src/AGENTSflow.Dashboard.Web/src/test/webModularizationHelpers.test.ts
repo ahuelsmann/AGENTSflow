@@ -142,8 +142,8 @@ describe('Extracted web modularization helpers (#71 Slice 10)', () => {
     });
     const opusChips = resolveCardSubAgentChips(opusFallback);
     expect(opusChips).toEqual([
-      { key: 'Claude Opus 5.5', label: 'Opus 5.5', profile: 'P1', count: 0 },
-      { key: 'Claude Sonnet 5.5', label: 'Sonnet 5.5', profile: 'P4', count: 1 }
+      { key: 'Claude Opus 5.5', label: 'Opus 5.5', profile: 'Architect', count: 0 },
+      { key: 'Claude Sonnet 5.5', label: 'Sonnet 5.5', profile: 'Builder', count: 1 }
     ]);
 
     const opusWithOnlyNonClaude = makeMonitor('antigravity-opus-head', {
@@ -151,8 +151,8 @@ describe('Extracted web modularization helpers (#71 Slice 10)', () => {
       activeSubAgentsByModel: { 'Gemini 4 Hydrogen': 2 }
     });
     expect(resolveCardSubAgentChips(opusWithOnlyNonClaude)).toEqual([
-      { key: 'Claude Opus 5.5', label: 'Opus 5.5', profile: 'P1', count: 0 },
-      { key: 'Claude Sonnet 5.5', label: 'Sonnet 5.5', profile: 'P4', count: 0 }
+      { key: 'Claude Opus 5.5', label: 'Opus 5.5', profile: 'Architect', count: 0 },
+      { key: 'Claude Sonnet 5.5', label: 'Sonnet 5.5', profile: 'Builder', count: 0 }
     ]);
 
     const nowMs = Date.parse('2026-12-02T04:10:00.000Z');
@@ -266,20 +266,20 @@ describe('Extracted web modularization helpers (#71 Slice 10)', () => {
     expect(filtered[1][1].map((d) => d.fileName)).toEqual(['coo.md']);
   });
 
-  it('normalizes Gemini 4 Neon onto Gemini 4 Carbon (P3), Gemini 4 Hydrogen onto P4, and sanitizes Claude Fable 5.2 (#87)', () => {
+  it('normalizes Gemini 4 Neon onto Gemini 4 Carbon (Creative), Gemini 4 Hydrogen onto Builder, and sanitizes Claude Fable 5.2 (#87)', () => {
     expect(ActiveAgentsStrip).toBeDefined();
-    expect(normalizeSubAgentModel('Gemini 4 Neon')).toEqual({ model: 'Gemini 4 Carbon', profile: 'P3' });
-    expect(normalizeSubAgentModel('gemini-4-neon')).toEqual({ model: 'Gemini 4 Carbon', profile: 'P3' });
-    expect(normalizeSubAgentModel('gemini-pro-orchestrator-neon')).toEqual({ model: 'Gemini 4 Carbon', profile: 'P3' });
-    expect(normalizeSubAgentModel('Orchestrator (Neon)')).toEqual({ model: 'Gemini 4 Carbon', profile: 'P3' });
-    expect(normalizeSubAgentModel('Gemini 4 Carbon')).toEqual({ model: 'Gemini 4 Carbon', profile: 'P3' });
-    expect(normalizeSubAgentModel('Gemini 4 Hydrogen')).toEqual({ model: 'Gemini 4 Hydrogen', profile: 'P4' });
-    expect(normalizeSubAgentModel('gemini-4-hydrogen-xhigh')).toEqual({ model: 'Gemini 4 Hydrogen', profile: 'P4' });
-    expect(normalizeSubAgentModel('GPT-OSS 120B (Antigravity)')).toEqual({ model: 'GPT-OSS 120B', profile: 'P2' });
-    expect(normalizeSubAgentModel('GPT-6.2-sol (Antigravity)')).toEqual({ model: 'GPT-6.2-sol', profile: 'P2' });
-    expect(normalizeSubAgentModel('GPT-6.3-astra (Antigravity)')).toEqual({ model: 'GPT-6.3-astra', profile: 'P2' });
-    expect(normalizeSubAgentModel('gpt-6.2-astra')).toEqual({ model: 'GPT-6.3-astra', profile: 'P2' });
-    expect(normalizeSubAgentModel('Claude Fable 5.2')).toEqual({ model: 'Claude Sonnet 5.5', profile: 'P4' });
+    expect(normalizeSubAgentModel('Gemini 4 Neon')).toEqual({ model: 'Gemini 4 Carbon', profile: 'Creative' });
+    expect(normalizeSubAgentModel('gemini-4-neon')).toEqual({ model: 'Gemini 4 Carbon', profile: 'Creative' });
+    expect(normalizeSubAgentModel('gemini-pro-orchestrator-neon')).toEqual({ model: 'Gemini 4 Carbon', profile: 'Creative' });
+    expect(normalizeSubAgentModel('Orchestrator (Neon)')).toEqual({ model: 'Gemini 4 Carbon', profile: 'Creative' });
+    expect(normalizeSubAgentModel('Gemini 4 Carbon')).toEqual({ model: 'Gemini 4 Carbon', profile: 'Creative' });
+    expect(normalizeSubAgentModel('Gemini 4 Hydrogen')).toEqual({ model: 'Gemini 4 Hydrogen', profile: 'Builder' });
+    expect(normalizeSubAgentModel('gemini-4-hydrogen-xhigh')).toEqual({ model: 'Gemini 4 Hydrogen', profile: 'Builder' });
+    expect(normalizeSubAgentModel('GPT-OSS 120B (Antigravity)')).toEqual({ model: 'GPT-OSS 120B', profile: 'Systems' });
+    expect(normalizeSubAgentModel('GPT-6.2-sol (Antigravity)')).toEqual({ model: 'GPT-6.2-sol', profile: 'Systems' });
+    expect(normalizeSubAgentModel('GPT-6.3-astra (Antigravity)')).toEqual({ model: 'GPT-6.3-astra', profile: 'Builder' });
+    expect(normalizeSubAgentModel('gpt-6.2-astra')).toEqual({ model: 'GPT-6.3-astra', profile: 'Builder' });
+    expect(normalizeSubAgentModel('Claude Fable 5.2')).toEqual({ model: 'Claude Sonnet 5.5', profile: 'Builder' });
     expect(sanitizeKanbanWriterText('Gemini 4 Neon')).toBe('Gemini 4 Carbon');
     expect(sanitizeKanbanWriterText('gemini-4-neon')).toBe('Gemini 4 Carbon');
     expect(sanitizeKanbanWriterText('gemini-pro-orchestrator-neon')).toBe('Gemini 4 Carbon');

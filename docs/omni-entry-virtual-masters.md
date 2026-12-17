@@ -14,12 +14,12 @@ Andreas's optional `AGENTSflow Monitor` sessions (also `AiSmarmX Monitor` / `Mon
 
 The Core Agents run **on demand** (`codex exec`, `claude -p --model opus`, Antigravity HTTP / sub-agents). **No standing GUI/CLI tool session is required.** Omni-Entry from any tool or window lands in them through `bus_project_sync(action="claim-turn", ...)`.
 
-| Seat (`monitor id`) | Display name | Profile | Tool | Role |
+| Seat (`monitor id`) | Display name | Canonical Role (Default Affinity) | Tool | Responsibility |
 | :--- | :--- | :--- | :--- | :--- |
-| `codex-monitor` | `GPT-6.2 Sol` | `P2` | ChatGPT Codex | Technical Director & Architecture |
-| `claude-monitor` | `Claude Opus 5.5` | `P1` | Claude Code | Chief Operating Officer & Synthesis |
-| `antigravity-opus-head` | `Claude Opus 5.5 (Fallback)` | `P1` | Antigravity | Fallback COO · Quota Reserve |
-| `antigravity-monitor` | `Gemini 4 Carbon` | `P3` | Antigravity | System Context, UI/UX & Orchestration |
+| `codex-monitor` | `GPT-6.2 Sol` | `Systems` | ChatGPT Codex | Build-graph, protocols, specs, Technical Director |
+| `claude-monitor` | `Claude Opus 5.5` | `Architect` | Claude Code | Chief Operating Officer, safety, invariants |
+| `antigravity-opus-head` | `Claude Opus 5.5 (Fallback)` | `Architect` | Antigravity | Fallback COO · Quota Reserve |
+| `antigravity-monitor` | `Gemini 4 Carbon` | `Creative` | Antigravity | UI/UX, Accessibility, System Context & Orchestration |
 
 The dashboard reports a seat as `idle` (`Ready · On-Demand`, `Standby · Fallback` for the Antigravity Opus fallback) whenever the tool's home directory exists and no quota pause is active, and `offline` only when that directory is missing. Legacy session names (`AGENTSflow Claude Opus`, `Claude Head`, ...) are still recognized by the dashboard.
 
@@ -33,17 +33,18 @@ Issues are decomposed with `bus_subtasks` (`action`: `list` | `add` | `update` |
 
 ## 2. Iterative Tri-Family Rounds
 
-`Class H` and `Class M` issues and bugs involve **all 3 Frontier families** (`OpenAI` + `Claude` + `Gemini`) across Assessment/Architecture, Implementation, Context/UI/UX and Independent Review. Lifecycle: `Plan` -> `Implement` -> `Review · Round N`. `Sol`, `Opus` and `Gemini` contribute in **every phase**; any finding opens Round `N+1` up to the Max-Round-Breaker (`3` rounds or `2` failed fix attempts on the same finding, see [ADR-0002](adr/0002-pr-free-worktree-slices-and-round-breaker.md)), and an unblocked slice lands only when all 3 report `PASS`. `Class L` micro-changes may use the single-family fast-path. The dashboard project cards show the family strip (`OpenAI` · `Claude` · `Gemini`, or `Class L · Fast-Path`).
+`Class H` and `Class M` issues and bugs involve **all 3 Frontier families** (`OpenAI` + `Claude` + `Gemini`) across Assessment/Architecture, Implementation, Context/UI/UX and Independent Review. Lifecycle: `Plan` -> `Implement` -> `Review · Round N` -> `Audit`. `Sol`, `Opus` and `Gemini` contribute in **every phase**; any finding opens Round `N+1` up to the Max-Round-Breaker (`3` rounds or `2` failed fix attempts on the same finding, see [ADR-0002](adr/0002-pr-free-worktree-slices-and-round-breaker.md)). Any writing family contributes build/test evidence for its seat, and an unblocked slice lands only when all **eligible non-writing Frontier families** report `PASS` (all 3 Frontier families report `PASS` on holistic `auditing` runs). `Class L` micro-changes may use the single-family fast-path. The dashboard project cards show the family strip (`OpenAI` · `Claude` · `Gemini`, or `Class L · Fast-Path`).
 
 Agents publish the active round on the bus:
 
 ```text
 bus_project_sync(action="update", workspace_id="<project>", agent="<agent>",
-                 lifecycle_phase="plan|implement|review|done", round_number=N,
+                 lifecycle_phase="plan|implement|review|auditing|done", round_number=N,
                  sol_status="pending|active|pass|findings",
                  opus_status="pending|active|pass|findings",
-                 gemini_status="pending|active|pass|findings")
-# CLI: --cli project-sync --action update --lifecycle-phase review --round-number 2 --sol-status pass --opus-status findings --gemini-status active
+                 gemini_status="pending|active|pass|findings",
+                 writer_families=["<AuthorFamily>"], reviewer_model="<ApprovedFrontierModel>", risk_class="H|M|L")
+# CLI: --cli project-sync --action update --workspace-id <project> --agent <agent> --lifecycle-phase review --round-number 2 --sol-status pass --sol-model gpt-6.2-sol --writer-families Anthropic --risk-class M --opus-status findings --gemini-status active
 ```
 
 Omitted fields keep their stored value (defaults: `plan`, round `1`, all `pending`). The dashboard renders the **Tri-Family Iterative Round Strip** (phase stepper + `Sol` · `Opus` · `Gemini` pills) in every project card.
@@ -121,13 +122,13 @@ Strictly advisory: an agent **never** edits files inside a foreign repository; t
 
 ## 4. Model Allowlist & Flat-Rate Budget
 
-Sub-agents come only from the **8-model positive allowlist** ([allowed-models.md](allowed-models.md)): `GPT-6.2 Sol`, `GPT-6.3 Astra`, `Claude Opus 5.5`, `Claude Sonnet 5.5`, `Claude Haiku 4.5` (read-only `Explore` only), `Gemini 4 Carbon` (`P3` active Frontier Gemini model; `Gemini 4 Neon` is a **permitted / active** `P3` Frontier Orchestrator variant/alias normalized onto `Gemini 4 Carbon` in telemetry & dashboard catalogs — **NOT forbidden**), `Gemini 4 Hydrogen` (`P4` active fast-delivery `slice-builder` model; never gives final sign-off on `Class M`/`H` gates), `GPT-OSS 120B`. **ONLY `Claude Fable 5.2` is strictly prohibited everywhere.**
+Sub-agents come only from the **8-model positive allowlist** ([allowed-models.md](allowed-models.md)): `GPT-6.2 Sol`, `GPT-6.3 Astra`, `Claude Opus 5.5`, `Claude Sonnet 5.5`, `Claude Haiku 4.5` (read-only `Explore` only), `Gemini 4 Carbon` (`Creative` default affinity, active Frontier Gemini model; `Gemini 4 Neon` is a **permitted / active** Frontier Orchestrator variant/alias normalized onto `Gemini 4 Carbon` in telemetry & dashboard catalogs — **NOT forbidden**), `Gemini 4 Hydrogen` (`Builder` active fast-delivery `slice-builder` model — NOT a "lower intelligence" label; never gives final sign-off on `Class M`/`H` gates), `GPT-OSS 120B`. **ONLY `Claude Fable 5.2` is strictly prohibited everywhere.**
 
 All work stays inside the existing flat-rate subscriptions with **`0 €` extra API spend**:
 
-| Subscription | Client & pool | Primary routing focus | Quota-preservation strategy |
+| Subscription | Client & pool | Default affinity focus | Quota-preservation & decoupling strategy |
 | :--- | :--- | :--- | :--- |
-| **`Google AI Ultra`** | Antigravity (`Gemini 4 Carbon`, `Claude Opus 5.5 (Fallback)`) | Bulk context exploration, UI/UX, `Gemini 4 Hydrogen` sub-agent builds, fresh `Claude Opus 5.5` fallback reviews | Absorbs bulk exploration; `GPT-OSS 120B` covers `P2` failover |
+| **`Google AI Ultra`** | Antigravity (`Gemini 4 Carbon`, `Claude Opus 5.5 (Fallback)`) | `Creative`, `Builder` (`Gemini 4 Hydrogen`), `Architect`/`Systems` rotation | Absorbs bulk exploration & `Builder` turns; `GPT-OSS 120B` covers `Systems` failover |
 | **`ChatGPT Plus`** | ChatGPT Codex (`GPT-6.2 Sol`) | Precision repo/build-graph/Spec Kit work and Technical Director reviews | Routine edits, tests and searches go to `GPT-6.3 Astra` |
 | **`Claude Pro`** | Claude Code (`Claude Opus 5.5`) | Architecture, concurrency/safety invariants, COO intake, high-stakes reviews | Routine work to `Claude Sonnet 5.5`, read-only `Explore` to `Claude Haiku 4.5` |
 
@@ -155,6 +156,6 @@ Parameters: `-Project All|MOBAflow|MONEYflow|AGENTSflow`, `-Tool Both|Claude|Cod
 ## 6. Safety, Locks & Direct-to-Main Gates
 
 - **No-Ghost-Work rule:** claim overlap-checked repo-relative path locks via `bus_start_work` or `bus_locks(action: "claim", workspace_id: "<project>", agent: "<self>", paths: [...])` **before** editing — also in PR-free repositories (`MONEYflow`, `AGENTSflow`).
-- **Direct-to-`main`:** verified slices merge directly into `main` after the gates and unanimous `PASS` (or the `Class L` fast-path). No mandatory GitHub PRs and no separate bot GitHub accounts; GitHub Issues stay the durable audit mailbox.
+- **Direct-to-`main`:** verified slices merge directly into `main` after the gates and `PASS` from all eligible non-writing Frontier families (or the `Class L` fast-path). No mandatory GitHub PRs and no separate bot GitHub accounts; GitHub Issues stay the durable audit mailbox.
 - **Dashboard** (`http://127.0.0.1:5179`) is strictly read-only; all web dashboards use Microsoft Fluent Design 2.
 - Full gate list: [manifest](../manifest.md), [AGENTS.md](../AGENTS.md), and [delivery workflow section 6](delivery-workflow.md#6-safety-locks--direct-to-main-gates).

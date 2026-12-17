@@ -23,12 +23,13 @@ instructions govern work in this repository. Open only the relevant entries in t
 Smart-Council defaults to ON for substantive strategy, product management, product and UI, architecture, risk, and open
 design prompts. Consult the three Frontier Families in parallel through sessionless assignments.
 
-| Family | Required model | Profile |
+| Family | Frontier model | Default Affinity Role |
 | --- | --- | --- |
-| Anthropic | Claude Opus 5.5 | P1 |
-| OpenAI | GPT-6.2 Sol | P2 |
-| Google | Gemini 4 Carbon | P3 |
+| Anthropic | Claude Opus 5.5 | Architect |
+| OpenAI | GPT-6.2 Sol | Systems |
+| Google | Gemini 4 Carbon | Creative |
 
+- Canonical roles replace legacy `P1`–`P4` aliases on all writes: `Architect`, `Systems`, `Creative`, `Builder` (explicitly NOT a "lower intelligence" label). Any of the 3 model families may staff any of the 4 roles (`12` valid combinations) by configurable affinity and quota posture ("Affinity, Not Lock-In"), subject to two hard invariants: **(1)** the model family that wrote **ANY** part of the change **NEVER** gives its final verdict (fallbacks cannot bypass this; `Unknown` is never independent), and **(2)** minimum tier floors remain mandatory (`Gemini 4 Hydrogen` and routine `Builder`-tier models never sign off `Class M`/`H` gates).
 - Give each family the same scope, constraints and evidence. Synthesize areas of agreement, explicit dissent and the
   decisions that need the maintainer. Record missing input as pending.
 - Use the fast Solo lane for pure operational or execution commands. `@alle` forces Council consultation and
@@ -49,7 +50,7 @@ affected area.
 | M | Features, UI behavior or modular refactors | Design Go and full Tri-Family rounds |
 | L | Documentation, instructions, test/tooling-only dependency updates or `<=3`-file fixes without behavior change | Single-family fast path with an independent check |
 
-Class H/M and Release, OSS, Security and Legal gates require unanimous `PASS` from all three Frontier Families.
+On Class H/M and Release, OSS, Security and Legal gates, any writing family contributes build/test/implementation evidence for its own seat while all eligible non-writing Frontier Families must report `PASS` (Hard Invariant #1: the model family that wrote ANY part of the change NEVER gives its final verdict; all three Frontier Families report `PASS` on holistic 3-family system audits).
 A Class L slice subject to one of these gates follows the full gate.
 
 1. **Plan.** For H/M, write a short design note covering the goal, files, approach, risks and tests. Obtain the design Go.

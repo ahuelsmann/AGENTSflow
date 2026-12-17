@@ -3,6 +3,7 @@ using Microsoft.Data.Sqlite;
 using AGENTSflow.Dashboard.Api.Configuration;
 using AGENTSflow.Dashboard.Api.Contracts;
 using AGENTSflow.Dashboard.Api.Security;
+using AGENTSflow.SwarmBus.Core.Contracts;
 
 namespace AGENTSflow.Dashboard.Api.Providers;
 
@@ -23,8 +24,8 @@ public sealed partial class CodexMonitorProvider
     private const string LegacyAiSwarmXNamespacePrefix = "AiSwarmX ";
     private const string MobaNamespacePrefix = "MOBAi ";
     private const string MobaAltPrefix = "MOBA ";
-    private const string Role = "Technical Director & Architecture";
-    private const string Profile = "P2";
+    private const string Role = "Systems · Build-Graph, Specs & Integration";
+    private const string Profile = SwarmRoleCatalog.Systems;
     private const string Tool = "ChatGPT Codex";
     private static readonly TimeSpan BusyThreshold = TimeSpan.FromMinutes(DashboardOptions.DefaultBusyIdleAfterMinutes);
     private static readonly TimeSpan SubAgentActiveWindow = TimeSpan.FromMinutes(DashboardOptions.DefaultBusyIdleAfterMinutes);

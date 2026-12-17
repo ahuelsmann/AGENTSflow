@@ -93,7 +93,7 @@ function MergeGatesStrip({
       ? [{ label: 'Companion', state: companionState }]
       : []),
     { label: 'CI & Sonar', state: ciSonarState },
-    { label: 'P1 Final', state: finalState },
+    { label: 'Architect Final', state: finalState },
     { label: 'Cross-Family', state: crossState },
     { label: 'Auto-Merge', state: isMerged || pr.autoMergeEnabled ? 'pass' : 'todo' }
   ];

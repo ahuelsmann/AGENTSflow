@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using AGENTSflow.Dashboard.Api.Contracts;
+using AGENTSflow.SwarmBus.Core.Contracts;
 
 namespace AGENTSflow.Dashboard.Api.Providers;
 
@@ -134,48 +135,6 @@ public static partial class PrParticipantExtractor
         }
     }
 
-    private static string ResolveToolName(string text)
-    {
-        if (text.Contains("Codex", StringComparison.OrdinalIgnoreCase) ||
-            text.Contains("ChatGPT", StringComparison.OrdinalIgnoreCase) ||
-            text.Contains("GPT-6", StringComparison.OrdinalIgnoreCase) ||
-            text.Contains("Sol", StringComparison.OrdinalIgnoreCase))
-        {
-            return "ChatGPT Codex";
-        }
-
-        if (text.Contains("Miko", StringComparison.OrdinalIgnoreCase) ||
-            text.Contains("External Advisory", StringComparison.OrdinalIgnoreCase))
-        {
-            return "External Advisory";
-        }
-
-        if (text.Contains("Maintainer", StringComparison.OrdinalIgnoreCase) ||
-            text.Contains("Human", StringComparison.OrdinalIgnoreCase))
-        {
-            return "Maintainer";
-        }
-
-        if (text.Contains("Antigravity", StringComparison.OrdinalIgnoreCase) ||
-            text.Contains("Gemini", StringComparison.OrdinalIgnoreCase) ||
-            text.Contains("Carbon", StringComparison.OrdinalIgnoreCase) ||
-            text.Contains("Argon", StringComparison.OrdinalIgnoreCase) ||
-            text.Contains("Neon", StringComparison.OrdinalIgnoreCase) ||
-            text.Contains("Hydrogen", StringComparison.OrdinalIgnoreCase))
-        {
-            return "Antigravity";
-        }
-
-        if (text.Contains("Claude", StringComparison.OrdinalIgnoreCase) ||
-            text.Contains("Opus", StringComparison.OrdinalIgnoreCase) ||
-            text.Contains("Sonnet", StringComparison.OrdinalIgnoreCase))
-        {
-            return "Claude Code";
-        }
-
-        return "Antigravity";
-    }
-
     private static TaskParticipantInfo BuildQuorumParticipant(
         string defaultTool,
         string outerText,
@@ -183,13 +142,14 @@ public static partial class PrParticipantExtractor
         bool isWriter)
     {
         var combined = $"{outerText} {partText}".Trim();
-        var profileMatch = ProfileCodeRegex().Match(partText);
+        var profileMatch = MatchProfileCode(partText);
         if (!profileMatch.Success)
         {
-            profileMatch = ProfileCodeRegex().Match(combined);
+            profileMatch = MatchProfileCode(combined);
         }
 
-        var tool = defaultTool;
+        var partTool = ResolveToolName(partText);
+        var tool = !string.Equals(partTool, "Unknown", StringComparison.Ordinal) ? partTool : defaultTool;
         if (partText.Contains("Miko", StringComparison.OrdinalIgnoreCase) ||
             partText.Contains("External Advisory", StringComparison.OrdinalIgnoreCase))
         {
@@ -202,14 +162,15 @@ public static partial class PrParticipantExtractor
         }
 
         var profile = profileMatch.Success
-            ? profileMatch.Groups[1].Value.ToUpperInvariant()
+            ? SwarmRoleCatalog.NormalizeRoleOrSelf(profileMatch.Groups[1].Value)
             : tool switch
             {
-                "ChatGPT Codex" => "P2",
-                "Antigravity" => "P3",
+                "ChatGPT Codex" => SwarmRoleCatalog.Systems,
+                "Antigravity" => SwarmRoleCatalog.Creative,
                 "External Advisory" => "EXT",
                 "Maintainer" => "HUMAN",
-                _ => "P1"
+                "Claude Code" => SwarmRoleCatalog.Architect,
+                _ => "Unknown"
             };
 
         string model;
@@ -221,57 +182,35 @@ public static partial class PrParticipantExtractor
         {
             model = "Maintainer";
         }
-        else if (partText.Contains("Opus 5.5", StringComparison.OrdinalIgnoreCase) ||
-                 (profile == "P1" && partText.Contains("Opus", StringComparison.OrdinalIgnoreCase)))
+        else if (TryResolveExplicitModelIdentity(partText, defaultTool, out var explicitModel, out var resolvedModelTool) ||
+                 TryResolveExplicitModelIdentity(outerText, defaultTool, out explicitModel, out resolvedModelTool))
         {
-            model = "Claude Opus 5.5";
+            model = explicitModel;
+            tool = resolvedModelTool;
         }
-        else if (partText.Contains("Sonnet 5.5", StringComparison.OrdinalIgnoreCase) ||
-                 partText.Contains("Sonnet", StringComparison.OrdinalIgnoreCase))
+        else if (profileMatch.Success && profileMatch.Groups[1].Value is ['P' or 'p', ..])
         {
-            model = "Claude Sonnet 5.5";
-        }
-        else if (partText.Contains("GPT-6.2 Sol", StringComparison.OrdinalIgnoreCase) ||
-                 partText.Contains("Sol 6.2", StringComparison.OrdinalIgnoreCase) ||
-                 partText.Contains("Sol", StringComparison.OrdinalIgnoreCase))
-        {
-            model = "GPT-6.2 Sol";
-        }
-        else if (partText.Contains("Astra", StringComparison.OrdinalIgnoreCase))
-        {
-            model = "GPT-6 Astra";
-        }
-        else if (partText.Contains("GPT-OSS", StringComparison.OrdinalIgnoreCase))
-        {
-            model = "GPT-OSS 120B";
-        }
-        else if (partText.Contains("Hydrogen", StringComparison.OrdinalIgnoreCase))
-        {
-            model = "Gemini 4 Hydrogen";
-        }
-        else if (partText.Contains("Neon", StringComparison.OrdinalIgnoreCase))
-        {
-            model = "Orchestrator (Neon)";
-        }
-        else if (partText.Contains("Argon", StringComparison.OrdinalIgnoreCase))
-        {
-            model = "Gemini 4 Argon";
-        }
-        else if (partText.Contains("Carbon", StringComparison.OrdinalIgnoreCase) ||
-                 partText.Contains("Gemini", StringComparison.OrdinalIgnoreCase))
-        {
-            model = "Gemini 4 Carbon";
+            if (partText.Contains("Gemini", StringComparison.OrdinalIgnoreCase))
+            {
+                model = "Gemini 4 Carbon";
+                tool = "Antigravity";
+            }
+            else
+            {
+                model = (tool, profile) switch
+                {
+                    ("ChatGPT Codex", _) => "GPT-6.2 Sol",
+                    (_, SwarmRoleCatalog.Architect) => "Claude Opus 5.5",
+                    ("Antigravity", SwarmRoleCatalog.Builder) => "Gemini 4 Hydrogen",
+                    (_, SwarmRoleCatalog.Builder) => "Claude Sonnet 5.5",
+                    _ => "Gemini 4 Carbon"
+                };
+            }
         }
         else
         {
-            model = (tool, profile) switch
-            {
-                ("ChatGPT Codex", _) => "GPT-6.2 Sol",
-                (_, "P1") => "Claude Opus 5.5",
-                ("Antigravity", "P4") => "Gemini 4 Hydrogen",
-                (_, "P4") => "Claude Sonnet 5.5",
-                _ => "Gemini 4 Carbon"
-            };
+            // Model-family decoupled canonical role without explicit model token: preserve Unknown identity.
+            model = "Unknown Model";
         }
 
         string role;
@@ -279,38 +218,27 @@ public static partial class PrParticipantExtractor
         if (isWriter)
         {
             role = "Writer";
-            agent = tool switch
-            {
-                "ChatGPT Codex" => "Codex Writer",
-                "Antigravity" => partText.Contains("Head of UI/UX", StringComparison.OrdinalIgnoreCase)
-                    ? "Head of UI/UX"
-                    : partText.Contains("Head of MOBAnews", StringComparison.OrdinalIgnoreCase)
-                        ? "Head of MOBAnews"
-                        : "Antigravity Writer",
-                _ => "Claude Writer"
-            };
+            agent = ResolveDecoupledAgentName(tool, model, partText, "Writer");
         }
-        else if (profile == "P1")
+        else if (profile == SwarmRoleCatalog.Architect)
         {
             role = "Final Reviewer (Quorum)";
-            agent = tool == "Antigravity" ? "Opus 5.5 (Antigravity)" : "Fresh Claude Reviewer";
+            agent = ResolveDecoupledAgentName(tool, model, partText, "Reviewer");
         }
-        else if (profile == "P2")
+        else if (profile == SwarmRoleCatalog.Systems)
         {
             role = "Quorum TD / Companion";
-            agent = "Codex (GPT-6.2 Sol)";
+            agent = ResolveDecoupledAgentName(tool, model, partText, "Companion");
         }
-        else if (profile == "P4")
+        else if (profile == SwarmRoleCatalog.Builder)
         {
-            role = "Fast Slice Swarm";
-            agent = tool == "Antigravity" ? "Sonnet 5.5 (Antigravity)" : "Fast Slice Builder";
+            role = "Builder Slice Swarm";
+            agent = ResolveDecoupledAgentName(tool, model, partText, "Builder");
         }
         else
         {
-            role = "UI/UX & Docs Swarm";
-            agent = partText.Contains("Head of UI/UX", StringComparison.OrdinalIgnoreCase)
-                ? "Head of UI/UX"
-                : "Antigravity Specialist";
+            role = "Creative UI/UX & Docs Swarm";
+            agent = ResolveDecoupledAgentName(tool, model, partText, "Specialist");
         }
 
         return new TaskParticipantInfo(
@@ -329,52 +257,38 @@ public static partial class PrParticipantExtractor
         string status,
         string evidenceSource)
     {
-        var profileMatch = ProfileCodeRegex().Match(writerText);
+        var profileMatch = MatchProfileCode(writerText);
+        var isLegacyProfileCode = profileMatch.Success && profileMatch.Groups[1].Value is ['P' or 'p', ..];
+        var hintTool = ResolveWriterHostTool(writerText, branch);
+        var hasExplicitModel = TryResolveExplicitModelIdentity(writerText, hintTool, out var explicitModel, out var explicitTool);
 
-        string tool;
-        string agent;
-        if (writerText.Contains("Codex", StringComparison.OrdinalIgnoreCase) ||
-            writerText.Contains("GPT", StringComparison.OrdinalIgnoreCase) ||
-            writerText.Contains("Sol", StringComparison.OrdinalIgnoreCase) ||
-            branch.StartsWith("codex/", StringComparison.OrdinalIgnoreCase))
-        {
-            tool = "ChatGPT Codex";
-            agent = "Codex Writer";
-        }
-        else if (writerText.Contains("Antigravity", StringComparison.OrdinalIgnoreCase) ||
-                 writerText.Contains("Gemini", StringComparison.OrdinalIgnoreCase) ||
-                 writerText.Contains("Hydrogen", StringComparison.OrdinalIgnoreCase) ||
-                 writerText.Contains("Argon", StringComparison.OrdinalIgnoreCase) ||
-                 writerText.Contains("Neon", StringComparison.OrdinalIgnoreCase) ||
-                 branch.StartsWith("antigravity/", StringComparison.OrdinalIgnoreCase))
-        {
-            tool = "Antigravity";
-            agent = "Antigravity Writer";
-        }
-        else
-        {
-            tool = "Claude Code";
-            agent = "Claude Writer";
-        }
-
+        var tool = hasExplicitModel ? explicitTool : hintTool;
         var profile = profileMatch.Success
-            ? profileMatch.Groups[1].Value.ToUpperInvariant()
+            ? SwarmRoleCatalog.NormalizeRoleOrSelf(profileMatch.Groups[1].Value)
             : tool switch
             {
-                "ChatGPT Codex" => "P2",
-                "Antigravity" => "P3",
-                _ => "P1"
+                "ChatGPT Codex" => SwarmRoleCatalog.Systems,
+                "Antigravity" => SwarmRoleCatalog.Creative,
+                "Claude Code" => SwarmRoleCatalog.Architect,
+                _ => "Unknown"
             };
 
-        var model = (tool, profile) switch
-        {
-            ("Claude Code", "P4") => "Claude Sonnet 5.5",
-            ("Claude Code", _) => "Claude Opus 5.5",
-            ("ChatGPT Codex", _) => "GPT-6 Astra",
-            ("Antigravity", "P4") => "Gemini 4 Hydrogen",
-            _ => "Gemini 4 Argon"
-        };
+        // Preserve Unknown Model when canonical writers omit an explicit model token (even on claude/codex branches).
+        var model = hasExplicitModel
+            ? explicitModel
+            : isLegacyProfileCode
+                ? (tool, profile) switch
+                {
+                    ("Claude Code", SwarmRoleCatalog.Builder) => "Claude Sonnet 5.5",
+                    ("Claude Code", _) => "Claude Opus 5.5",
+                    ("ChatGPT Codex", _) => "GPT-6 Astra",
+                    ("Antigravity", SwarmRoleCatalog.Builder) => "Gemini 4 Hydrogen",
+                    ("Antigravity", _) => "Gemini 4 Argon",
+                    _ => "Unknown Model"
+                }
+                : "Unknown Model";
 
+        var agent = ResolveDecoupledAgentName(tool, model, writerText, "Writer");
         return new TaskParticipantInfo(
             Agent: agent,
             Tool: tool,
@@ -385,6 +299,28 @@ public static partial class PrParticipantExtractor
             EvidenceSource: evidenceSource);
     }
 
-    [GeneratedRegex(@"\b(P[1-4])\b", RegexOptions.IgnoreCase)]
-    private static partial Regex ProfileCodeRegex();
+    private static string ResolveWriterHostTool(string writerText, string branch)
+    {
+        if (writerText.Contains("Antigravity", StringComparison.OrdinalIgnoreCase) ||
+            branch.StartsWith("antigravity/", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Antigravity";
+        }
+
+        if (writerText.Contains("Codex", StringComparison.OrdinalIgnoreCase) ||
+            writerText.Contains("ChatGPT", StringComparison.OrdinalIgnoreCase) ||
+            branch.StartsWith("codex/", StringComparison.OrdinalIgnoreCase))
+        {
+            return "ChatGPT Codex";
+        }
+
+        if (writerText.Contains("Claude", StringComparison.OrdinalIgnoreCase) ||
+            branch.StartsWith("claude/", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Claude Code";
+        }
+
+        var fromToken = ResolveToolName(writerText);
+        return fromToken;
+    }
 }

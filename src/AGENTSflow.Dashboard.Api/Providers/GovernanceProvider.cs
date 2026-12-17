@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using AGENTSflow.Dashboard.Api.Configuration;
 using AGENTSflow.Dashboard.Api.Contracts;
 using AGENTSflow.Dashboard.Api.Security;
+using AGENTSflow.SwarmBus.Core.Contracts;
 
 namespace AGENTSflow.Dashboard.Api.Providers;
 
@@ -71,9 +72,10 @@ public sealed partial class GovernanceProvider
             }
 
             var rawProfile = CleanMarkdown(row[0]);
-            var profileCode = rawProfile.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? rawProfile;
-            var profileName = rawProfile.Length > profileCode.Length
-                ? rawProfile[profileCode.Length..].Trim()
+            var rawProfileCode = rawProfile.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? rawProfile;
+            var profileCode = SwarmRoleCatalog.NormalizeRoleOrSelf(rawProfileCode);
+            var profileName = rawProfile.Length > rawProfileCode.Length
+                ? rawProfile[rawProfileCode.Length..].Trim()
                 : profileCode;
 
             result.Add(new CapabilityProfileInfo(

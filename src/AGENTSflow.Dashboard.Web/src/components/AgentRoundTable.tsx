@@ -14,6 +14,7 @@ import {
   RoundTableSteeringSpokes,
   RoundTableWorkflowArcs
 } from './AgentRoundTableSvgParts';
+import { normalizeRoleProfile } from './RoleAndModelIcons';
 
 export { isParticipantActivelyWorking } from './agentRoundTableActivity';
 
@@ -96,25 +97,68 @@ function resolveSubAgentTool(evidenceSource: string): string {
   return 'Antigravity';
 }
 
+const PARTICIPANT_STATUS_PRIORITY: Record<string, number> = {
+  blocked: 7,
+  pass: 6,
+  approved: 5,
+  findings: 4,
+  active: 3,
+  implemented: 2,
+  reviewed: 2,
+  assigned: 1
+};
+
+function resolveParticipantStatusRank(status: string | null | undefined): number {
+  return PARTICIPANT_STATUS_PRIORITY[(status ?? '').trim().toLowerCase()] ?? 0;
+}
+
 function mergeParticipantsWithSubAgents(
   participants: TaskParticipantInfo[],
   activeSubAgents: readonly ActiveSubAgentInfo[] | null | undefined,
   isTerminal: boolean
 ): { merged: TaskParticipantInfo[]; liveSubAgentIndices: Set<number> } {
-  if (isTerminal || !activeSubAgents || activeSubAgents.length === 0) {
-    return { merged: participants, liveSubAgentIndices: new Set() };
+  const normalizedParticipants: TaskParticipantInfo[] = [];
+  for (const participant of participants) {
+    const normalized: TaskParticipantInfo = {
+      ...participant,
+      profile: normalizeRoleProfile(participant.profile)
+    };
+    const existingIndex = normalizedParticipants.findIndex(
+      (existing) =>
+        existing.agent.toLowerCase() === normalized.agent.toLowerCase() &&
+        existing.role.toLowerCase() === normalized.role.toLowerCase() &&
+        existing.profile.toLowerCase() === normalized.profile.toLowerCase() &&
+        existing.model.toLowerCase() === normalized.model.toLowerCase()
+    );
+    if (existingIndex < 0) {
+      normalizedParticipants.push(normalized);
+      continue;
+    }
+
+    const existing = normalizedParticipants[existingIndex];
+    if (resolveParticipantStatusRank(normalized.status) >= resolveParticipantStatusRank(existing.status)) {
+      normalizedParticipants[existingIndex] = {
+        ...existing,
+        ...normalized
+      };
+    }
   }
 
-  const merged = [...participants];
+  if (isTerminal || !activeSubAgents || activeSubAgents.length === 0) {
+    return { merged: normalizedParticipants, liveSubAgentIndices: new Set() };
+  }
+
+  const merged = [...normalizedParticipants];
   const liveIndices = new Set<number>();
 
   for (const sub of activeSubAgents) {
     const roleLabel = sub.role && sub.role !== 'Subagent' ? sub.role : 'Subagent';
     const candidateAgent = sub.shortId || sub.conversationId;
+    const normalizedSubProfile = normalizeRoleProfile(sub.profile);
     const duplicateIndex = merged.findIndex(
       (p) =>
         p.agent.toLowerCase() === candidateAgent.toLowerCase() &&
-        p.profile.toLowerCase() === sub.profile.toLowerCase() &&
+        p.profile.toLowerCase() === normalizedSubProfile.toLowerCase() &&
         p.model.toLowerCase() === sub.model.toLowerCase()
     );
     if (duplicateIndex >= 0) {
@@ -131,7 +175,7 @@ function mergeParticipantsWithSubAgents(
       agent: candidateAgent,
       tool: resolveSubAgentTool(sub.evidenceSource),
       role: roleLabel,
-      profile: sub.profile,
+      profile: normalizedSubProfile,
       model: sub.model,
       status: sub.status || 'Active',
       evidenceSource: sub.evidenceSource

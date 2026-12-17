@@ -383,15 +383,28 @@ public sealed partial class GovernanceProvider
 
     private static string? InferProfileHint(string fileName, string content)
     {
-        if (fileName.StartsWith("p1-", StringComparison.OrdinalIgnoreCase)) return "P1";
-        if (fileName.StartsWith("p2-", StringComparison.OrdinalIgnoreCase)) return "P2";
-        if (fileName.StartsWith("p4-", StringComparison.OrdinalIgnoreCase)) return "P4";
-        if (fileName.StartsWith("head-of-", StringComparison.OrdinalIgnoreCase)) return "P3";
+        if (fileName.StartsWith("p1-", StringComparison.OrdinalIgnoreCase)) return SwarmRoleCatalog.Architect;
+        if (fileName.StartsWith("p2-", StringComparison.OrdinalIgnoreCase)) return SwarmRoleCatalog.Systems;
+        if (fileName.StartsWith("p4-", StringComparison.OrdinalIgnoreCase)) return SwarmRoleCatalog.Builder;
+        if (fileName.StartsWith("head-of-", StringComparison.OrdinalIgnoreCase)) return SwarmRoleCatalog.Creative;
 
         var match = ProfileRegex().Match(content);
-        return match.Success ? match.Groups[1].Value.ToUpperInvariant() : null;
+        if (match.Success)
+        {
+            return SwarmRoleCatalog.NormalizeRoleOrSelf(match.Groups[1].Value);
+        }
+
+        if (fileName.Contains("slice-builder", StringComparison.OrdinalIgnoreCase)) return SwarmRoleCatalog.Builder;
+        if (fileName.Contains("orchestrator", StringComparison.OrdinalIgnoreCase) ||
+            fileName.Contains("system-auditor", StringComparison.OrdinalIgnoreCase)) return SwarmRoleCatalog.Creative;
+        if (fileName.Contains("security-auditor", StringComparison.OrdinalIgnoreCase)) return SwarmRoleCatalog.Systems;
+        if (fileName.Contains("cross-family-reviewer", StringComparison.OrdinalIgnoreCase) ||
+            fileName.Contains("legal-and-licensing", StringComparison.OrdinalIgnoreCase) ||
+            fileName.Contains("technical-writer", StringComparison.OrdinalIgnoreCase)) return SwarmRoleCatalog.Architect;
+
+        return null;
     }
 
-    [GeneratedRegex(@"\b(P[1-4])\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(Architect|Systems|Creative|Builder|P[1-4])\b", RegexOptions.IgnoreCase)]
     private static partial Regex ProfileRegex();
 }

@@ -233,6 +233,9 @@ public sealed partial class ReviewFindingsProvider
     private static bool LooksLikeReviewPayload(string body) =>
         body.Contains("Findings:", StringComparison.OrdinalIgnoreCase) ||
         body.Contains("Concrete Findings:", StringComparison.OrdinalIgnoreCase) ||
+        body.Contains("Architect final", StringComparison.OrdinalIgnoreCase) ||
+        body.Contains("Systems review", StringComparison.OrdinalIgnoreCase) ||
+        body.Contains("Creative review", StringComparison.OrdinalIgnoreCase) ||
         body.Contains("P1 final", StringComparison.OrdinalIgnoreCase) ||
         body.Contains("P2 review", StringComparison.OrdinalIgnoreCase);
 
@@ -313,19 +316,24 @@ public sealed partial class ReviewFindingsProvider
     private static string ResolveRoleFromSwarmBusMessage(string? sender, string? topic, string body)
     {
         var lower = $"{sender} {topic} {body}".ToLowerInvariant();
-        if (lower.Contains("p1", StringComparison.Ordinal) && lower.Contains("final", StringComparison.Ordinal))
+        if ((lower.Contains("architect", StringComparison.Ordinal) || lower.Contains("p1", StringComparison.Ordinal)) &&
+            lower.Contains("final", StringComparison.Ordinal))
         {
-            return "P1 Final Reviewer";
+            return "Architect Final Reviewer";
         }
 
-        if (lower.Contains("p2", StringComparison.Ordinal) || lower.Contains("architecture", StringComparison.Ordinal))
+        if (lower.Contains("systems", StringComparison.Ordinal) ||
+            lower.Contains("p2", StringComparison.Ordinal) ||
+            lower.Contains("architecture", StringComparison.Ordinal))
         {
-            return "P2 Architecture Reviewer";
+            return "Systems Reviewer";
         }
 
-        if (lower.Contains("p3", StringComparison.Ordinal) || lower.Contains("ui/ux", StringComparison.Ordinal))
+        if (lower.Contains("creative", StringComparison.Ordinal) ||
+            lower.Contains("p3", StringComparison.Ordinal) ||
+            lower.Contains("ui/ux", StringComparison.Ordinal))
         {
-            return "P3 UI/UX & Docs Reviewer";
+            return "Creative UI/UX & Docs Reviewer";
         }
 
         return "Cross-Family Reviewer";

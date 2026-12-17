@@ -12,6 +12,7 @@ public sealed partial class SwarmBusStore
         (2, "virtual-master-and-subtasks", ApplyVirtualMasterAndSubTasksMigration),
         (3, "flowdeck-orchestration", ApplyFlowDeckSchemaMigration),
         (4, "sealed-history-and-retention-indexes", ApplySealedHistoryAndRetentionMigration),
+        (5, "review-claims-signoff-audit", ApplyReviewClaimsSignOffColumnsMigration),
     ];
 
     /// <summary>
@@ -86,7 +87,7 @@ public sealed partial class SwarmBusStore
 
         if (existingUserVersion < SwarmBusConstants.CurrentSchemaVersion)
         {
-            ExecuteNonQuery(connection, "PRAGMA user_version = 4;");
+            ExecuteNonQuery(connection, $"PRAGMA user_version = {SwarmBusConstants.CurrentSchemaVersion};");
         }
     }
 
@@ -293,4 +294,7 @@ public sealed partial class SwarmBusStore
             END;
             """);
     }
+
+    private static void ApplyReviewClaimsSignOffColumnsMigration(SqliteConnection connection) =>
+        EnsureReviewClaimsTable(connection);
 }

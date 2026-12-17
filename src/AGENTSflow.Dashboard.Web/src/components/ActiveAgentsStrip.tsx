@@ -53,22 +53,22 @@ const useStyles = makeStyles({
 });
 
 /**
- * Canonical 8-model dashboard catalog & normalizer:
- * - Gemini 4 Carbon (P3): active Frontier Gemini model.
- * - Gemini 4 Neon (P3, Orchestrator Alias): permitted/active P3 Frontier Orchestrator variant
- *   normalized onto Gemini 4 Carbon (P3) — NOT forbidden.
- * - Gemini 4 Hydrogen (P4): active fast-delivery Slice Builder model (never final sign-off).
+ * Canonical 8-model dashboard catalog & normalizer (AGENTSflow #96):
+ * - Gemini 4 Carbon (Creative affinity): active Frontier Gemini model.
+ * - Gemini 4 Neon (Creative Orchestrator Alias): permitted/active Frontier Orchestrator variant
+ *   normalized onto Gemini 4 Carbon (Creative) — NOT forbidden.
+ * - Gemini 4 Hydrogen (Builder tier): active fast-delivery Slice Builder model (never final sign-off).
  * - ONLY Claude Fable 5.2 is strictly prohibited everywhere.
  */
 const CANONICAL_SUBAGENT_MODELS: ReadonlyArray<{ model: string; profile: string }> = [
-  { model: 'GPT-6.2-sol', profile: 'P2' },
-  { model: 'GPT-6.3-astra', profile: 'P2' },
-  { model: 'Claude Opus 5.5', profile: 'P1' },
-  { model: 'Gemini 4 Carbon', profile: 'P3' },
-  { model: 'Gemini 4 Hydrogen', profile: 'P4' },
-  { model: 'Claude Sonnet 5.5', profile: 'P4' },
-  { model: 'Claude Haiku 4.5', profile: 'P4' },
-  { model: 'GPT-OSS 120B', profile: 'P2' }
+  { model: 'GPT-6.2-sol', profile: 'Systems' },
+  { model: 'GPT-6.3-astra', profile: 'Builder' },
+  { model: 'Claude Opus 5.5', profile: 'Architect' },
+  { model: 'Gemini 4 Carbon', profile: 'Creative' },
+  { model: 'Gemini 4 Hydrogen', profile: 'Builder' },
+  { model: 'Claude Sonnet 5.5', profile: 'Builder' },
+  { model: 'Claude Haiku 4.5', profile: 'Builder' },
+  { model: 'GPT-OSS 120B', profile: 'Systems' }
 ];
 
 export function normalizeSubAgentModel(
@@ -85,37 +85,37 @@ export function normalizeSubAgentModel(
   const lower = candidate.toLowerCase();
 
   if (lower.includes('opus')) {
-    return { model: 'Claude Opus 5.5', profile: 'P1' };
+    return { model: 'Claude Opus 5.5', profile: 'Architect' };
   }
   if (lower.includes('sonnet') || lower.includes('fable')) {
-    return { model: 'Claude Sonnet 5.5', profile: 'P4' };
+    return { model: 'Claude Sonnet 5.5', profile: 'Builder' };
   }
   if (lower.includes('haiku')) {
-    return { model: 'Claude Haiku 4.5', profile: 'P4' };
+    return { model: 'Claude Haiku 4.5', profile: 'Builder' };
   }
   if (lower.includes('claude')) {
-    return { model: 'Claude Opus 5.5', profile: 'P1' };
+    return { model: 'Claude Opus 5.5', profile: 'Architect' };
   }
   if (lower.includes('hydrogen')) {
-    return { model: 'Gemini 4 Hydrogen', profile: 'P4' };
+    return { model: 'Gemini 4 Hydrogen', profile: 'Builder' };
   }
   if (lower.includes('argon') || lower.includes('carbon') || lower.includes('neon')) {
-    return { model: 'Gemini 4 Carbon', profile: 'P3' };
+    return { model: 'Gemini 4 Carbon', profile: 'Creative' };
   }
   if (lower.includes('gpt-oss') || lower.includes('120b')) {
-    return { model: 'GPT-OSS 120B', profile: 'P2' };
+    return { model: 'GPT-OSS 120B', profile: 'Systems' };
   }
   if (lower.includes('astra')) {
-    return { model: 'GPT-6.3-astra', profile: 'P2' };
+    return { model: 'GPT-6.3-astra', profile: 'Builder' };
   }
   if (lower.includes('gpt') || /\bsol\b/i.test(lower) || lower.includes('codex')) {
-    return { model: 'GPT-6.2-sol', profile: 'P2' };
+    return { model: 'GPT-6.2-sol', profile: 'Systems' };
   }
   if (lower.includes('gemini') || lower.includes('antigravity')) {
-    return { model: 'Gemini 4 Carbon', profile: 'P3' };
+    return { model: 'Gemini 4 Carbon', profile: 'Creative' };
   }
 
-  return { model: candidate, profile: 'P3' };
+  return { model: candidate, profile: 'Creative' };
 }
 
 export function deriveSubAgentsByModel(monitorsResponse: MonitorsResponse): SubAgentModelCount[] {
@@ -170,7 +170,7 @@ export function deriveSubAgentsByModel(monitorsResponse: MonitorsResponse): SubA
     }
     result.push({
       model,
-      profile: profiles.get(model) ?? 'P3',
+      profile: profiles.get(model) ?? 'Creative',
       count
     });
   }

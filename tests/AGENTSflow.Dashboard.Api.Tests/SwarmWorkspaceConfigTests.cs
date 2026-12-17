@@ -56,7 +56,7 @@ public sealed partial class SwarmWorkspaceConfigTests
         Assert.Equal(["docs/", "schemas/", "presets/", "CHANGELOG.md"], agentsFlow.LowRiskDocPrefixes);
 
         Assert.Equal(4, config.CapabilityProfiles.Count);
-        foreach (var profileKey in new[] { "P1", "P2", "P3", "P4" })
+        foreach (var profileKey in new[] { "Architect", "Systems", "Creative", "Builder" })
         {
             Assert.True(config.CapabilityProfiles.TryGetValue(profileKey, out var profile));
             Assert.NotNull(profile);
@@ -66,10 +66,10 @@ public sealed partial class SwarmWorkspaceConfigTests
         }
 
         Assert.Equal(4, config.StandingAgents.Count);
-        Assert.Contains(config.StandingAgents, a => a.Id == "claude-opus" && a.Family == "claude" && a.Profile == "P1" && a.WakeAdapter.Kind == "claude-ephemeral");
-        Assert.Contains(config.StandingAgents, a => a.Id == "codex" && a.Family == "openai" && a.Profile == "P2" && a.WakeAdapter.Kind == "codex-queue");
-        Assert.Contains(config.StandingAgents, a => a.Id == "antigravity-gemini" && a.Family == "gemini" && a.Profile == "P3" && a.WakeAdapter.Kind == "antigravity-http");
-        Assert.Contains(config.StandingAgents, a => a.Id == "antigravity-opus" && a.Family == "claude" && a.Profile == "P1" && a.WakeAdapter.Kind == "antigravity-http");
+        Assert.Contains(config.StandingAgents, a => a.Id == "claude-opus" && a.Family == "claude" && a.Profile == "Architect" && a.WakeAdapter.Kind == "claude-ephemeral");
+        Assert.Contains(config.StandingAgents, a => a.Id == "codex" && a.Family == "openai" && a.Profile == "Systems" && a.WakeAdapter.Kind == "codex-queue");
+        Assert.Contains(config.StandingAgents, a => a.Id == "antigravity-gemini" && a.Family == "gemini" && a.Profile == "Creative" && a.WakeAdapter.Kind == "antigravity-http");
+        Assert.Contains(config.StandingAgents, a => a.Id == "antigravity-opus" && a.Family == "claude" && a.Profile == "Architect" && a.WakeAdapter.Kind == "antigravity-http");
 
         Assert.True(config.Bus.LockTtlMinutes >= 5);
         Assert.Equal("http://127.0.0.1:5179", config.Dashboard.BindUrl);
@@ -339,7 +339,7 @@ public sealed partial class SwarmWorkspaceConfigTests
     [InlineData("\"lockTtlMinutes\": 30", "\"lockTtlMinutes\": 4")]
     [InlineData("\"swarmName\": \"MOBAflow Agent Swarm\"", "\"SwarmName\": \"MOBAflow Agent Swarm\"")]
     [InlineData("\"swarmName\": \"MOBAflow Agent Swarm\"", "\"swarmName\": \"MOBAflow Agent Swarm\", \"unexpectedProp\": true")]
-    [InlineData("\"P4\": {", "\"P4_removed\": {")]
+    [InlineData("\"Builder\": {", "\"Builder_removed\": {")]
     [InlineData("\"Opus 5.5\"", "\"Claude Fable 5.2\"")]
     [InlineData("\"claude-fable-5-2\"", "\"claude-other-model\"")]
     [InlineData("\"repoPath\": \"${SWARM_REPOS_ROOT}/AGENTSflow\"", "\"repoPath\": \"../escape/AGENTSflow\"")]

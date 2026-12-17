@@ -1,11 +1,11 @@
 # AI Strategy and Orchestration Pilots
 
-The **`orchestrator`** core role (rotating across `Gemini 4 Carbon` `P3`, `Claude Opus 5.5` `P1`, and `GPT-6.2 Sol` `P2` under the Smart `4+4` Multi-Model Role Architecture) evaluates and refines the multi-model agent network across **Antigravity**, **Claude Code** and **ChatGPT Codex** under the maxim **"Quality, Quality, Quality"**. It guards [manifest.md](../manifest.md) and keeps sanitized setup backups versioned in `ahuelsmann/AGENTSflow`.
+The **`orchestrator`** core role (rotating across `Gemini 4 Carbon` `Creative`, `Claude Opus 5.5` `Architect`, and `GPT-6.2 Sol` `Systems` under the Smart `4+4` Multi-Model Role Architecture and "Affinity, Not Lock-In") evaluates and refines the multi-model agent network across **Antigravity**, **Claude Code** and **ChatGPT Codex** under the maxim **"Quality, Quality, Quality"**. It guards [manifest.md](../manifest.md) and keeps sanitized setup backups versioned in `ahuelsmann/AGENTSflow`.
 
 ## 1. System Hierarchy (Level Human -> 4 Core Agents -> Sub-Agents)
 
 - **Level Human:** optional `AGENTSflow Monitor` sessions in Codex, Claude Code and Antigravity (human input layer only).
-- **4 Sessionless Core Agents** (no standing GUI/CLI sessions; invoked on demand): `GPT-6.2 Sol` (`P2`, `codex exec`), `Claude Opus 5.5` (`P1`, `claude -p`), `Claude Opus 5.5 (Fallback)` (`P1`, Antigravity Reserve), `Gemini 4 Carbon` (`P3`).
+- **4 Sessionless Core Agents** (no standing GUI/CLI sessions; invoked on demand; default affinities): `GPT-6.2 Sol` (`Systems`, `codex exec`), `Claude Opus 5.5` (`Architect`, `claude -p`), `Claude Opus 5.5 (Fallback)` (`Architect`, Antigravity Reserve), `Gemini 4 Carbon` (`Creative`).
 - **Dynamic Sub-Agents:** spawned per issue and sub-task from the [8-model allowlist](allowed-models.md), archived or removed with their worktree on completion (`--no-session-persistence`, `codex archive`, ephemeral `agy --agent`).
 - The `orchestrator` role (with cross-family `cross-family-reviewer` input) applies the scorecard in section 2 whenever a new model, reasoning tier or orchestration mode is considered.
 
@@ -16,7 +16,7 @@ The **`orchestrator`** core role (rotating across `Gemini 4 Carbon` `P3`, `Claud
 3. **Latency & responsiveness:** does multi-step turn completion improve compared with single-model runs?
 4. **Quota efficiency:** how does the mode affect the shared rolling and weekly quotas of the three plans?
 
-**Review integrity guardrail:** formal `P3` UX/code sign-off and `H` safety judgments run on standalone `Gemini 4 Carbon`, `Claude Opus 5.5` or `GPT-6.2 Sol`. A final verdict is never delegated to `Gemini 4 Hydrogen` or any other `P4` execution model.
+**Review integrity guardrails (Hard Invariants #1 & #2):** formal `Creative` UX/code sign-off, `Systems` verification, and `Architect` `H` safety judgments run on Frontier models (`Gemini 4 Carbon`/`Neon`, `Claude Opus 5.5`, `GPT-6.2 Sol`) from a model family that wrote NO part of the change. A final verdict is never delegated to `Gemini 4 Hydrogen` or any routine `Builder` execution model, and `Unknown` is never treated as independent.
 
 ## 3. SwarmBus v2.2 Connectivity
 
@@ -24,10 +24,10 @@ Strategy work, pilots and evaluations are recorded on the bus (`bus_project_sync
 
 ## 4. Model Allowlist & Flat-Rate Budget
 
-- **Claude ceiling:** **ONLY `Claude Fable 5.2` is strictly prohibited** across all tools and profiles because of disproportionate token and budget burn. The maximum Claude tier is `Claude Opus 5.5` (`P1`); `Claude Sonnet 5.5` serves `P4` routine work; `Claude Haiku 4.5` is read-only `Explore` only.
+- **Claude ceiling:** **ONLY `Claude Fable 5.2` is strictly prohibited** across all tools and roles because of disproportionate token and budget burn. The maximum Claude tier is Frontier `Claude Opus 5.5` (`Architect`/`Systems`/`Creative`); `Claude Sonnet 5.5` serves `Builder` slice work; `Claude Haiku 4.5` is read-only `Explore` only.
 - **Budget:** existing flat-rate plans only (**ChatGPT Plus**, **Claude Pro**, **Google AI Ultra**), `0 €` extra API spend. New subscriptions or pay-as-you-go spend need explicit maintainer approval.
-- **Quota shield and failover:** `Claude Opus 5.5` (Claude Code) focuses on intake, steering and `H` safety architecture; bulk writing goes to `GPT-6.2 Sol` / `GPT-6.3 Astra` and `Gemini 4 Carbon` / `Gemini 4 Hydrogen` / `Claude Sonnet 5.5`. During a Claude Code quota pause, `Claude Opus 5.5 (Fallback)` in Antigravity takes over `P1` architecture and final review, `GPT-OSS 120B` serves `P2` failover, and cross-family diversity is kept.
-- **Model decision record:** `Gemini 4 Carbon` (`P3`) is the active Frontier Gemini core model (`orchestrator`, `cross-family-reviewer`, `system-auditor`, On-Demand specialists) on the existing Google AI Ultra plan; `Gemini 4 Neon` (`P3`, Orchestrator alias) is a **permitted / active** P3 Frontier Orchestrator variant/alias normalized onto `Gemini 4 Carbon` (`P3`) in telemetry and dashboard catalogs (**NOT forbidden**); `Gemini 4 Hydrogen` (`P4`) is the active fast-delivery `slice-builder` model (never gives final sign-off on `Class M`/`H` gates); legacy superseded models (`Gemini 4 Argon`, `GPT-6 Astra`, `GPT-6.1 Sol`) are not selected for new runs.
+- **Quota shield and failover ("Affinity, Not Lock-In"):** Any of the 3 Frontier families may rotate across `Architect`, `Systems`, and `Creative` based on quota headroom, while bulk `Builder` slices use `GPT-6.3 Astra`, `Gemini 4 Hydrogen`, and `Claude Sonnet 5.5` (explicitly fast delivery, NOT "lower intelligence"). During a Claude Code quota pause, `Claude Opus 5.5 (Fallback)` in Antigravity covers `Anthropic` Frontier work (except reviewing `Anthropic`-authored changes), `GPT-OSS 120B` serves `Systems` failover, and writer-independent review gates stay enforced.
+- **Model decision record:** `Gemini 4 Carbon` (`Creative` default affinity) is the active Frontier Gemini core model (`orchestrator`, `cross-family-reviewer`, `system-auditor`, On-Demand specialists) on the existing Google AI Ultra plan; `Gemini 4 Neon` (Orchestrator alias) is a **permitted / active** Frontier Orchestrator variant/alias normalized onto `Gemini 4 Carbon` in telemetry and dashboard catalogs (**NOT forbidden**); `Gemini 4 Hydrogen` (`Builder`) is the active fast-delivery `slice-builder` model (never gives final sign-off on `Class M`/`H` gates); legacy superseded models (`Gemini 4 Argon`, `GPT-6 Astra`, `GPT-6.1 Sol`) are not selected for new runs.
 
 ## 5. N-Project Scopes & Private Kanban
 

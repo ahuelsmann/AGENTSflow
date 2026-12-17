@@ -67,12 +67,13 @@ public sealed record FlowDeckApprovedModelSpec(
     string CanonicalId,
     string DisplayName,
     string Family,
-    bool ExploreReadOnlyOnly = false);
+    bool ExploreReadOnlyOnly = false,
+    string Tier = "Frontier");
 
 /// <summary>
 /// Enforces the binding 8-model <c>AGENTSflow</c> allowlist (<c>docs/allowed-models.md</c>):
-/// <c>Gemini 4 Carbon</c> (<c>P3</c>) and its permitted <c>P3</c> Orchestrator alias <c>Gemini 4 Neon</c>
-/// resolve to <c>gemini-4-carbon-medium</c>, <c>Gemini 4 Hydrogen</c> (<c>P4</c>) resolves to
+/// <c>Gemini 4 Carbon</c> (<c>Creative</c> affinity) and its permitted <c>Creative</c> Orchestrator alias <c>Gemini 4 Neon</c>
+/// resolve to <c>gemini-4-carbon-medium</c>, <c>Gemini 4 Hydrogen</c> (<c>Builder</c> tier) resolves to
 /// <c>gemini-4-hydrogen-xhigh</c>, and ONLY <c>Claude Fable 5.2</c> is strictly prohibited everywhere.
 /// </summary>
 public static class FlowDeckModelAllowlist
@@ -85,14 +86,14 @@ public static class FlowDeckModelAllowlist
 
     private static readonly FlowDeckApprovedModelSpec[] Catalog =
     [
-        new("gpt-6.2-sol", "GPT-6.2 Sol", "openai"),
-        new("gpt-6.3-astra", "GPT-6.3 Astra", "openai"),
-        new("claude-opus-5-5", "Opus 5.5", "claude"),
-        new("claude-sonnet-5-5", "Sonnet 5.5", "claude"),
-        new("claude-haiku-4-5", "Claude Haiku 4.5", "claude", ExploreReadOnlyOnly: true),
-        new("gemini-4-carbon-medium", "Gemini 4 Carbon", "gemini"),
-        new("gemini-4-hydrogen-xhigh", "Gemini 4 Hydrogen", "gemini"),
-        new("gpt-oss-120b", "GPT-OSS 120B", "openai"),
+        new("gpt-6.2-sol", "GPT-6.2 Sol", "openai", Tier: "Frontier"),
+        new("gpt-6.3-astra", "GPT-6.3 Astra", "openai", Tier: "Builder"),
+        new("claude-opus-5-5", "Opus 5.5", "claude", Tier: "Frontier"),
+        new("claude-sonnet-5-5", "Sonnet 5.5", "claude", Tier: "Builder"),
+        new("claude-haiku-4-5", "Claude Haiku 4.5", "claude", ExploreReadOnlyOnly: true, Tier: "Builder"),
+        new("gemini-4-carbon-medium", "Gemini 4 Carbon", "gemini", Tier: "Frontier"),
+        new("gemini-4-hydrogen-xhigh", "Gemini 4 Hydrogen", "gemini", Tier: "Builder"),
+        new("gpt-oss-120b", "GPT-OSS 120B", "openai", Tier: "Frontier"),
     ];
 
     private static readonly Dictionary<string, FlowDeckApprovedModelSpec> Lookup = BuildLookup();
@@ -198,6 +199,63 @@ public static class FlowDeckModelAllowlist
         return spec;
     }
 
+    public static bool TryResolveApprovedModel(string? rawModel, out FlowDeckApprovedModelSpec spec)
+    {
+        spec = default!;
+        if (string.IsNullOrWhiteSpace(rawModel))
+        {
+            return false;
+        }
+
+        var candidate = rawModel.Trim();
+        if (candidate.Contains("fable", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (Lookup.TryGetValue(candidate, out var direct))
+        {
+            spec = direct;
+            return true;
+        }
+
+        // Strip trailing parenthetical host/pool qualifier (e.g., "Claude Opus 5.5 (Fallback)", "GPT-OSS 120B (Antigravity)").
+        // Never allow cross-family spoofing qualifiers such as "GPT-6.2 Sol (Claude)".
+        var parenIdx = candidate.LastIndexOf('(');
+        if (parenIdx > 0 && candidate.EndsWith(')'))
+        {
+            var inner = candidate[(parenIdx + 1)..^1].Trim().ToLowerInvariant();
+            var withoutSuffix = candidate[..parenIdx].Trim();
+            if (Lookup.TryGetValue(withoutSuffix, out var qualified) &&
+                IsCompatibleParentheticalQualifier(inner, qualified.Family))
+            {
+                spec = qualified;
+                return true;
+            }
+        }
+
+        // Normalize dash-case GPT-6.2-sol / GPT-6.3-astra style dashboard identifiers only when exact.
+        var spaceNormalized = candidate.Replace("GPT-6.2-sol", "GPT-6.2 Sol", StringComparison.OrdinalIgnoreCase)
+            .Replace("GPT-6.3-astra", "GPT-6.3 Astra", StringComparison.OrdinalIgnoreCase);
+        if (Lookup.TryGetValue(spaceNormalized, out var dashResolved))
+        {
+            spec = dashResolved;
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool IsCompatibleParentheticalQualifier(string inner, string modelFamily) =>
+        inner switch
+        {
+            "fallback" or "reserve" or "antigravity" => true,
+            "claude" or "claude code" or "anthropic" => string.Equals(modelFamily, "claude", StringComparison.Ordinal),
+            "codex" or "chatgpt codex" or "openai" => string.Equals(modelFamily, "openai", StringComparison.Ordinal),
+            "google" => string.Equals(modelFamily, "gemini", StringComparison.Ordinal),
+            _ => false
+        };
+
     private static Dictionary<string, FlowDeckApprovedModelSpec> BuildLookup()
     {
         var map = new Dictionary<string, FlowDeckApprovedModelSpec>(StringComparer.OrdinalIgnoreCase);
@@ -208,14 +266,18 @@ public static class FlowDeckModelAllowlist
         }
 
         map["Claude Opus 5.5"] = map["claude-opus-5-5"];
+        map["Antigravity Opus 5.5"] = map["claude-opus-5-5"];
         map["Claude Sonnet 5.5"] = map["claude-sonnet-5-5"];
         map["Haiku 4.5"] = map["claude-haiku-4-5"];
-        // Gemini 4 Neon is a permitted/active P3 Frontier Orchestrator alias normalized onto Gemini 4 Carbon (NOT forbidden).
+        map["GPT-6.2-sol"] = map["gpt-6.2-sol"];
+        map["Sol 6.2"] = map["gpt-6.2-sol"];
+        map["GPT-6.3-astra"] = map["gpt-6.3-astra"];
+        // Gemini 4 Neon is a permitted/active Creative Frontier Orchestrator alias normalized onto Gemini 4 Carbon (NOT forbidden).
         map["Gemini 4 Neon"] = map["gemini-4-carbon-medium"];
         map["gemini-4-neon"] = map["gemini-4-carbon-medium"];
         map["gemini-pro-orchestrator-neon"] = map["gemini-4-carbon-medium"];
         map["Orchestrator (Neon)"] = map["gemini-4-carbon-medium"];
-        // Legacy GPT-6.2 Astra identifiers normalize onto canonical GPT-6.3 Astra for historical telemetry safety.
+        // Legacy GPT-6.2 Astra identifiers normalize onto canonical GPT-6.3 Astra (Builder tier) for historical telemetry safety.
         map["GPT-6.2 Astra"] = map["gpt-6.3-astra"];
         map["gpt-6.2-astra"] = map["gpt-6.3-astra"];
         return map;

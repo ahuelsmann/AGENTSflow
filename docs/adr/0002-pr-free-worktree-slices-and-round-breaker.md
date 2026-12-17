@@ -9,9 +9,10 @@ Concurrent writers need disjoint ownership and a bounded review process for smal
 ## Decision
 
 Use one writer, one isolated worktree and workspace-scoped SwarmBus path locks per slice. The COO fast-forwards
-`main` to the verified task head after validation and review. Use Plan → Implement → Review · Round N with three
-independent family verdicts and unanimous `PASS` for H/M work and Release, OSS, Security and Legal gates.
-Eligible Class L changes use an independent fast-path check.
+`main` to the verified task head after validation and review. Use Plan → Implement → Review · Round N with
+writer-seat evidence and independent `PASS` from all eligible non-writing Frontier families for H/M work and Release,
+OSS, Security and Legal gates (and full 3-family `PASS` across holistic system audits). Eligible Class L changes use
+an independent fast-path check.
 
 ## Consequences
 

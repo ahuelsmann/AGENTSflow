@@ -164,4 +164,46 @@ public sealed class ReviewFindingsLedgerTests
             Summary: "Invalid status must throw instead of inventing a default.",
             WorkspaceId: "agentsflow")));
     }
+
+    [Fact]
+    public void BusReviewFinding_CanonicalizesLegacyRolesOnRecordAndLegacyJsonlRead()
+    {
+        using var fx = new TempBusFixture();
+        var store = fx.CreateStore();
+
+        var legacyWrite = store.ReviewFinding(new ReviewFindingRequest(
+            Action: "record",
+            Repo: "example/AGENTSflow",
+            IssueNumber: 96,
+            ModelFamily: "Gemini 4 Carbon",
+            Role: "P3",
+            Severity: "medium",
+            Summary: "Verify role canonicalization before ledger write.",
+            WorkspaceId: "agentsflow"));
+
+        Assert.True(legacyWrite.Ok);
+        Assert.Equal("Creative", legacyWrite.Finding?.Role);
+
+        var p3VerifyWrite = store.ReviewFinding(new ReviewFindingRequest(
+            Action: "record",
+            Repo: "example/AGENTSflow",
+            IssueNumber: 96,
+            ModelFamily: "GPT-6.2 Sol",
+            Role: "p3-verification",
+            Severity: "low",
+            Summary: "Verify verification slot canonicalization.",
+            WorkspaceId: "agentsflow"));
+        Assert.Equal("creative-verification", p3VerifyWrite.Finding?.Role);
+
+        // Seed raw legacy JSONL row and confirm raw persisted lines have no P3 plus list normalizes historical P1 -> Architect.
+        var ledgerPath = SwarmBusStore.ResolveReviewFindingsLedgerPath(fx.DbPath);
+        var rawLedger = File.ReadAllText(ledgerPath);
+        Assert.DoesNotContain("\"role\":\"P3\"", rawLedger, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"p3-verification\"", rawLedger, StringComparison.Ordinal);
+
+        File.AppendAllText(ledgerPath, "{\"id\":\"rf-legacy-hist\",\"repo\":\"example/AGENTSflow\",\"issueNumber\":96,\"modelFamily\":\"Claude Opus 5.5\",\"role\":\"P1\",\"severity\":\"high\",\"category\":\"Safety\",\"summary\":\"Historical P1 ledger item.\",\"status\":\"open\",\"round\":1,\"timestampUtc\":\"2026-11-20T00:00:00.000Z\",\"workspaceId\":\"agentsflow\"}\n");
+
+        var listed = store.ReviewFinding(new ReviewFindingRequest(Action: "list", IssueNumber: 96, WorkspaceId: "agentsflow"));
+        Assert.Contains(listed.Findings!, f => f.Id == "rf-legacy-hist" && f.Role == "Architect");
+    }
 }

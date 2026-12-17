@@ -172,10 +172,10 @@ export function ArchitectureLifecycleAndBoundaryCards({
               Axis 1 · AI Identity (WHO)
             </text>
             {[
-              { y: 42, label: 'P2 · ChatGPT / Codex (Teal)', c: p2Colors },
-              { y: 66, label: 'P1 · Claude / Opus (Orange)', c: p1Colors },
-              { y: 90, label: 'P3 · Antigravity / Gemini (Blue)', c: p3Colors },
-              { y: 114, label: 'P4 · Fast Delivery (Pink + Flash)', c: p4Colors },
+              { y: 42, label: 'Systems · OpenAI / Codex (Teal)', c: p2Colors },
+              { y: 66, label: 'Architect · Anthropic / Claude (Orange)', c: p1Colors },
+              { y: 90, label: 'Creative · Google / Gemini (Blue)', c: p3Colors },
+              { y: 114, label: 'Builder · Fast Slices (Pink + Flash)', c: p4Colors },
               { y: 138, label: 'Triad · Steering Council (Purple)', c: triadColors }
             ].map((row) => (
               <g key={row.label}>

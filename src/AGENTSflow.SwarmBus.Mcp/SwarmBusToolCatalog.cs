@@ -85,9 +85,19 @@ internal static partial class SwarmBusToolCatalog
                 ["agent"] = StringProp("Reviewing agent identifier."),
                 ["pr_number"] = IntProp("Pull request number."),
                 ["head_sha"] = StringProp("Exact 40-char hex PR head commit SHA."),
-                ["role"] = EnumProp(["companion", "final", "p3-verification"], null),
+                ["role"] = EnumProp(["companion", "final", "creative-verification"], null),
                 ["ttl_minutes"] = IntProp("Lease duration in minutes for claim (1..1440).", 60),
-                ["workspace_id"] = StringProp("Optional workspace scope (defaults to 'default').")
+                ["workspace_id"] = StringProp("Optional workspace scope (defaults to 'default')."),
+                ["writer_families"] = new JsonObject
+                {
+                    ["type"] = "array",
+                    ["items"] = new JsonObject { ["type"] = "string" },
+                    ["description"] = "Complete list of writer model families/models that edited this change (Hard Invariant #1)."
+                },
+                ["reviewer_family"] = StringProp("Declaring reviewer family (Anthropic, OpenAI, or Google)."),
+                ["reviewer_model"] = StringProp("Exact allowlisted Frontier reviewer model ID/display name (Hard Invariant #2)."),
+                ["risk_class"] = EnumProp(["H", "M", "L"], null),
+                ["verdict"] = EnumProp(["pass", "approved", "findings", "blocked"], null)
             },
             ["action"]),
 
@@ -230,7 +240,19 @@ internal static partial class SwarmBusToolCatalog
                 ["opus_status"] = EnumProp(["pending", "active", "pass", "findings"], null),
                 ["gemini_status"] = EnumProp(["pending", "active", "pass", "findings"], null),
                 ["last_audit_sha"] = StringProp("Commit SHA (7..40 hex chars) verified by the last System Audit."),
-                ["last_audit_at_utc"] = StringProp("ISO-8601 UTC timestamp of the last recorded System Audit.")
+                ["last_audit_at_utc"] = StringProp("ISO-8601 UTC timestamp of the last recorded System Audit."),
+                ["writer_families"] = new JsonObject
+                {
+                    ["type"] = "array",
+                    ["items"] = new JsonObject { ["type"] = "string" },
+                    ["description"] = "Complete list of writer model families/models required when recording PASS review verdicts."
+                },
+                ["reviewer_family"] = StringProp("Optional declared reviewer family when recording PASS verdict."),
+                ["reviewer_model"] = StringProp("Verified allowlisted Frontier reviewer model identifier."),
+                ["risk_class"] = EnumProp(["H", "M", "L"], null),
+                ["sol_model"] = StringProp("Verified Frontier OpenAI model identifier when sol_status='pass'."),
+                ["opus_model"] = StringProp("Verified Frontier Anthropic model identifier when opus_status='pass'."),
+                ["gemini_model"] = StringProp("Verified Frontier Google model identifier when gemini_status='pass'.")
             },
             ["action"]),
 

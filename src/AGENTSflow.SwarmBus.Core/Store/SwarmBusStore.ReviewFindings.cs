@@ -76,7 +76,7 @@ public sealed partial class SwarmBusStore
 
         var modelFamily = RequireNonEmpty(request.ModelFamily, "bus_review_finding record requires non-empty \"model_family\".", nameof(request));
         var summary = RequireNonEmpty(request.Summary, "bus_review_finding record requires non-empty \"summary\".", nameof(request));
-        var role = string.IsNullOrWhiteSpace(request.Role) ? "Cross-Family Reviewer" : TruncateField(request.Role.Trim(), 80);
+        var role = NormalizeReviewFindingRole(request.Role);
         var severity = ValidateLedgerSeverity(request.Severity);
         var category = string.IsNullOrWhiteSpace(request.Category) ? "General" : TruncateField(request.Category.Trim(), 60);
         var status = ValidateLedgerStatus(request.Status, defaultWhenOmitted: "open");
@@ -286,7 +286,7 @@ public sealed partial class SwarmBusStore
                     !string.IsNullOrWhiteSpace(item.Summary) &&
                     item.IssueNumber > 0)
                 {
-                    results.Add(item);
+                    results.Add(item with { Role = NormalizeReviewFindingRole(item.Role) });
                 }
             }
             catch (JsonException)
@@ -418,6 +418,16 @@ public sealed partial class SwarmBusStore
                 $"Unsupported review finding status '{raw}'. Expected: open or fixed.",
                 nameof(raw))
         };
+    }
+
+    private static string NormalizeReviewFindingRole(string? rawRole)
+    {
+        if (string.IsNullOrWhiteSpace(rawRole)) return "Cross-Family Reviewer";
+        var trimmed = rawRole.Trim();
+        if (SwarmRoleCatalog.TryNormalizeRole(trimmed, out var canonicalRole)) return canonicalRole;
+        if (string.Equals(trimmed, SwarmRoleCatalog.LegacyCreativeVerificationClaimRole, StringComparison.OrdinalIgnoreCase))
+            return SwarmRoleCatalog.CanonicalCreativeVerificationClaimRole;
+        return TruncateField(trimmed, 80);
     }
 
     private static string TruncateField(string value, int maxLen) =>

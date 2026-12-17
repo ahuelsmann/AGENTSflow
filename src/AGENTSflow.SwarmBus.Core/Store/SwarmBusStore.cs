@@ -239,14 +239,15 @@ public sealed partial class SwarmBusStore
         }
 
         var headSha = NormalizeHeadSha(request.HeadSha, required: true, nameof(request))!;
-        var role = (request.Role ?? string.Empty).Trim().ToLowerInvariant();
-        if (!SwarmBusConstants.ValidReviewRoles.Contains(role))
+        var rawRole = (request.Role ?? string.Empty).Trim().ToLowerInvariant();
+        if (!SwarmBusConstants.ValidReviewRoles.Contains(rawRole))
         {
             throw new ArgumentException(
                 $"bus_review_claim requires \"role\" to be one of: {string.Join(", ", SwarmBusConstants.ValidReviewRoles)}.",
                 nameof(request));
         }
 
+        var role = SwarmRoleCatalog.NormalizeReviewClaimRole(rawRole);
         return (request.PrNumber.Value, headSha, role);
     }
 
@@ -257,15 +258,15 @@ public sealed partial class SwarmBusStore
             return null;
         }
 
-        var role = rawRole.Trim().ToLowerInvariant();
-        if (!SwarmBusConstants.ValidReviewRoles.Contains(role))
+        var trimmedRole = rawRole.Trim().ToLowerInvariant();
+        if (!SwarmBusConstants.ValidReviewRoles.Contains(trimmedRole))
         {
             throw new ArgumentException(
                 $"bus_review_claim list \"role\" must be one of: {string.Join(", ", SwarmBusConstants.ValidReviewRoles)}.",
                 paramName);
         }
 
-        return role;
+        return SwarmRoleCatalog.NormalizeReviewClaimRole(trimmedRole);
     }
 
     private static string? NormalizeHeadSha(string? rawSha, bool required, string paramName)

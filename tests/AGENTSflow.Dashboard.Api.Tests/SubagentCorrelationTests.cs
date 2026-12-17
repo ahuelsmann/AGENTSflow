@@ -70,7 +70,7 @@ public sealed class SubagentCorrelationTests
         var civitasSub = Assert.Single(argon.ActiveSubAgents, s => s.IssueNumber == 22);
         Assert.Equal("civitas", civitasSub.WorkspaceId);
         Assert.Equal("Gemini 4 Hydrogen", civitasSub.Model);
-        Assert.Equal("P4", civitasSub.Profile);
+        Assert.Equal("Builder", civitasSub.Profile);
         Assert.Equal("Active", civitasSub.Status);
         Assert.Equal("sub-civi", civitasSub.ShortId);
 

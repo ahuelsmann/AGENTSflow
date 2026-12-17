@@ -1,7 +1,7 @@
 # AGENTSflow — Autonomous Dev Engine Dashboard — Architektur- & UI/UX-Konzept
 
-**Status:** Umgesetzt (aktuell v4.2.x, `SwarmBus v2.2`). Maßgeblich ist der Abschnitt **10. Aktuelle Architektur**; die Abschnitte 1–9 dokumentieren die schrittweise Entstehung (Baseline v3.x) und enthalten historische Referenzen (z. B. PR-Gates vor dem PR-freien Direct-to-`main`-Cutover, stehende Monitor-Sessions). Dauerhaft gültig: **`Claude Fable 5.2`-Verbot (8 erlaubte Modelle)**, Antigravity-Quota-Failover, Zero-Token-Hygiene/Watchdog, `Architecture`-Tab, 2-Achsen-WCAG-AA-Farbsystem und **Microsoft Fluent Design 2**.\r
-**Verantwortlich:** `Gemini 4 Carbon` (`Head of AI Strategy`, `P3`) gemeinsam mit `Head of UI/UX` (`P3`)\r
+**Status:** Umgesetzt (aktuell v4.2.x, `SwarmBus v2.2`). Maßgeblich ist der Abschnitt **10. Aktuelle Architektur**; die Abschnitte 1–9 dokumentieren die schrittweise Entstehung (Baseline v3.x) und enthalten historische Referenzen (z. B. PR-Gates vor dem PR-freien Direct-to-`main`-Cutover, stehende Monitor-Sessions, Legacy-Kürzel `P1`–`P4`). Dauerhaft gültig: **`Claude Fable 5.2`-Verbot (8 erlaubte Modelle)**, kanonische Rollen (`Architect`, `Systems`, `Creative`, `Builder`) mit Modellfamilien-Entkopplung („Affinity, Not Lock-In“), Antigravity-Quota-Failover, Zero-Token-Hygiene/Watchdog, `Architecture`-Tab, 2-Achsen-WCAG-AA-Farbsystem und **Microsoft Fluent Design 2**.\r
+**Verantwortlich:** `Gemini 4 Carbon` (`Head of AI Strategy`, `Creative`) gemeinsam mit `Head of UI/UX` (`Creative`)\r
 **Ziel-Repository:** `ahuelsmann/AGENTSflow` (`PUBLIC`, unter `dashboard/`)\
 **Stack:** ASP.NET Core Minimal API (`.NET 10`) + React (`TypeScript` + `Vite`)
 
@@ -9,11 +9,11 @@
 
 ## 1. Ziel, Leitprinzipien & Abgrenzung
 
-Das **AGENTSflow — Autonomous Dev Engine Dashboard** macht das Multi-Model-Agentennetzwerk über **Claude Code**, **ChatGPT Codex** und **Antigravity** auf einen Blick transparent: welche Monitore laufen, welche Modelle/Profile (`P1`–`P4`) aktiv sind, welche Regeln/Agenten synchron sind und welche Aufgaben/PRs in `MOBAflow` gerade in Arbeit sind.
+Das **AGENTSflow — Autonomous Dev Engine Dashboard** macht das Multi-Model-Agentennetzwerk über **Claude Code**, **ChatGPT Codex** und **Antigravity** auf einen Blick transparent: welche Monitore laufen, welche Modelle/Rollen (`Architect`, `Systems`, `Creative`, `Builder`) aktiv sind, welche Regeln/Agenten synchron sind und welche Aufgaben/PRs in `MOBAflow` gerade in Arbeit sind.
 
 ### Vier verbindliche Leitprinzipien
 1. **Zero-Duplication (keine zweite Wahrheitsquelle):** Das Dashboard pflegt keine eigene Datenbank für Regeln, Aufgaben oder Status. Es aggregiert ausschließlich **live** aus den Originalquellen (`AGENTSflow`, `MOBAflow`, lokale Tool-Metadaten, GitHub). Dadurch entstehen keine Konflikte zwischen `AGENTSflow` und `MOBAflow`.
-2. **Strikt Read-Only („Mission Control“, keine Fernsteuerung):** Keine Schreib-, Merge-, Start- oder Prompt-Aktionen im Dashboard. Operative Steuerung, Locks und Auto-Merge verbleiben vollständig beim `Claude Opus 5.5` (`COO`, `P1`) und den übrigen Core Agents.
+2. **Strikt Read-Only („Mission Control“, keine Fernsteuerung):** Keine Schreib-, Merge-, Start- oder Prompt-Aktionen im Dashboard. Operative Steuerung, Locks und Auto-Merge verbleiben vollständig beim `Claude Opus 5.5` (`COO`, `Architect`) und den übrigen Core Agents.
 3. **Lokal-Only (`127.0.0.1`) als Standard + optionales Read-Only-Heim-WLAN-Opt-in (`-Lan`):** Standardmäßig bindet Kestrel ausschließlich an Loopback (`http://127.0.0.1:5179`). Nur bei explizitem Opt-in (`-Lan` / `AGENTSFLOW_DASHBOARD_ALLOW_LAN=1`) wird strikt lesend für RFC-1918-Heimnetz-Clients (inkl. abgespeckter Smartphone-Ansicht `MobileCompanionView` / Android-PWA-Metadaten, `#90`) gebunden — kein Cloud-Hosting, kein öffentlicher Zugriff, Fail-Closed `403 Forbidden` für nicht-RFC-1918-IPs und alle schreibenden/FlowDeck-Endpunkte.
 4. **Harte Datenquellen-Whitelist (Privacy & Secrets-Schutz):** Credential-Dateien, Tokens und rohe Chat-Inhalte werden niemals eingelesen oder an das Frontend ausgeliefert.
 
@@ -63,7 +63,7 @@ AGENTSflow/
 | **Claude Monitor** | `~/.claude/sessions/*.json` + nur die letzten ~20 Zeilen der aktiven `.jsonl` | Name, Status (`busy`/`idle`), Modell-ID, Zeitstempel; für Kontingent-Pause ausschließlich Regex-Match auf Limit-Reset-Zeit (keine Chat-Texte!) |
 | **Codex Monitor** | `~/.codex/state_5.sqlite` (`threads WHERE archived = 0`), `~/.codex/automations/*/automation.toml` | Aktive Thread-Anzahl, Monitor-Name, Modell (`gpt-6.2-sol`), letztes Update, Automation-Status (`ACTIVE`) |
 | **Antigravity Monitor** | `~/.gemini/antigravity/conversation_summaries.db` | Aktive Sessions, Titel, Status (`RUNNING`/`IDLE`), letzter Zeitstempel |
-| **Governance & Regeln** | `AGENTSflow` (`manifest.md`, `agents/`, `skills/`), `MOBAflow` (`AGENTS.md`, `master-coordination.instructions.md`, `docs/AI-DEVELOPMENT.md`) | Rollen, Profile (`P1`–`P4`), Modell-Zuordnung, Risikoklassen (`H`/`M`/`L`), Skills |
+| **Governance & Regeln** | `AGENTSflow` (`manifest.md`, `agents/`, `skills/`), `MOBAflow` (`AGENTS.md`, `master-coordination.instructions.md`, `docs/AI-DEVELOPMENT.md`) | Rollen & Profile (`Architect`, `Systems`, `Creative`, `Builder`; Legacy `P1`–`P4` beim Lesen gemappt), Modell-Zuordnung, Risikoklassen (`H`/`M`/`L`), Skills |
 | **Sync / Drift-Check** | SHA-256-Vergleich (normalisierte Zeilenenden) zwischen `~/.gemini/config/{agents,rules}/`, `~/.claude/agents/` und `AGENTSflow/agents/` | `Synchron`, `Abweichung / Drift` (Dateiname + kurze Diff-Kategorie) oder `Quelle fehlt` |
 | **Aufgaben-Pipeline** | `gh pr list --repo ahuelsmann/MOBAflow --state open --json ...` (optional `gh project item-list 1`, sofern `read:project` vorhanden) | PR-Nummer, Titel, Branch, `Draft`/`Ready`, `Auto-Merge`, `CLEAN`/`BEHIND`, CI-/Sonar-Status, erkannte Risikoklasse |
 | **Worktrees** | `git -C <MOBAflow> worktree list --porcelain` | Branch, Ordnername (gekürzt), Zuordnung zu offenem PR (`Aktiv` vs. `Veraltet / Gemergt`) |
@@ -85,7 +85,7 @@ Alle Endpunkte liefern `application/json` und sind strikt auf `GET` begrenzt. Je
 | `GET /api/health` | Backend-Laufzeitstatus, `.NET`-Version, Erreichbarkeit je Provider |
 | `GET /api/snapshot` | Vollständiger aggregierter Dashboard-Zustand (Monitore, Governance, Pipeline, Hygiene) für 1-Request-Start |
 | `GET /api/monitors` | Live-Status der 3 stehenden Monitore (`Claude Monitor`, `Codex Monitor`, `Antigravity Monitor`) |
-| `GET /api/governance` | Rollen-, Profil- (`P1`–`P4`), Modell- und Risikoklassen-Matrix (`H`/`M`/`L`), Skills & Drift-Status |
+| `GET /api/governance` | Rollen-, Profil- (`Architect`, `Systems`, `Creative`, `Builder`), Modell- und Risikoklassen-Matrix (`H`/`M`/`L`), Skills & Drift-Status |
 | `GET /api/pipeline` | Offene `MOBAflow`-PRs inkl. CI-/Sonar-Status, Merge-Zustand und optionalem Kanban-Mapping |
 | `GET /api/hygiene` | Session-Zähler pro Tool (Soll `= 1`) und `MOBAflow`-Worktree-Bestand |
 
@@ -93,7 +93,7 @@ Alle Endpunkte liefern `application/json` und sind strikt auf `GET` begrenzt. Je
 
 ## 5. UI/UX-Design & Informationsarchitektur
 
-*(Co-Design mit `Head of UI/UX`, `P3`)*
+*(Co-Design mit `Head of UI/UX`, `Creative`)*
 
 ### 5.1 Informationsarchitektur & Visuelle Hierarchie (< 3 s Systemüberblick)
 Das Dashboard folgt einer ruhigen, strikt **lesenden** Cockpit-Struktur (`127.0.0.1`, keinerlei Schreib- oder Ausführungsaktionen) mit klarer Priorisierung:
@@ -214,5 +214,6 @@ Die Umsetzung läuft parallel zum `MOBAflow`-Refactoring in 3 kleinen, unabhäng
 - **Hierarchie:** `Level Human` (optionale `AGENTSflow Monitor`-Sessions in Codex, Claude Code und Antigravity; reine Eingabeschicht, **keine** Agent-Karten und **keine** Session-Hygiene-Warnungen) → **4 sessionlose Core Agents** (`GPT-6.2 Sol`, `Claude Opus 5.5`, `Claude Opus 5.5 (Fallback)`, `Gemini 4 Carbon`; keine stehenden GUI/CLI-Sessions nötig) → **Dynamic Sub-Agents** aus der 8-Modelle-Allowlist. Die früheren Karten `Claude Monitor` / `Codex Monitor` / `Antigravity Monitor` aus den Abschnitten 1–9 entsprechen den Core-Agent-Plätzen (`claude-monitor`, `codex-monitor`, `antigravity-monitor`, `antigravity-opus-head`); der Zustand `Ready · On-Demand` bzw. `Standby · Fallback` ersetzt „offline“, solange das Tool-Home-Verzeichnis existiert.
 - **Projekt-Raster (N Projekte):** Eine Karte je `workspace_id` (`mobaflow`, `moneyflow`, `agentsflow`, …) mit Familien-Leiste (`OpenAI` · `Claude` · `Gemini` bzw. `Class L · Fast-Path`), Sub-Task-Zählern (`bus_subtasks`) und dem **Tri-Family Iterative Round Strip** (Phasen-Stepper `Plan` → `Implement` → `Review · Round N` plus `Sol` · `Opus` · `Gemini`-Pills). Projekte werden über den Workspace-Selektor gefiltert; Kanban-Quellen sind die 3 privaten Boards (`MOBAflow` #1, `MONEYflow` #4, `AGENTSflow` #5).
 - **Alle Agents über SwarmBus:** Core und Sub-Agents melden über `bus_send`, `bus_subtasks`, `bus_locks`, `bus_project_sync` und `bus_ideas`; das Dashboard liest den Bus ausschließlich lesend (`GET`).
+- **Rollen & Modellfamilien-Entkopplung („Affinity, Not Lock-In“, `#96`):** Kanonische Rollennamen **`Architect`** *(Architektur, Sicherheit, Nebenläufigkeit, Invarianten)*, **`Systems`** *(Build-Graph, Protokolle, Specs, Migrationen, Integration)*, **`Creative`** *(UI/UX, Barrierefreiheit, 3D/Visuals, User-/Player-Perspektive, Holistic Audit)* und **`Builder`** *(schnelle, effiziente Slice-Umsetzung, Tests & Routine — ausdrücklich kein „Lower-Intelligence“-Label)* ersetzen Legacy-`P1`–`P4`-Kürzel (Legacy-Eingaben `P1`–`P4` bzw. `p3-verification` werden beim Lesen gemappt, geschrieben werden ausschließlich die kanonischen Namen). Jede der 3 Familien (`Anthropic`, `OpenAI`, `Google`) darf jede der 4 Rollen besetzen (`12` gültige Kombinationen), unter zwei harten Invarianten: *(1) Keine Familie prüft Änderungen final ab, an deren Entstehung sie mitgeschrieben hat (`Unknown` gilt nie als unabhängig)*, und *(2) `Builder`-Tier-Modelle (z. B. `Gemini 4 Hydrogen`) geben niemals ein finales `Class M`/`H`-Sign-Off*.
 - **Design System:** **Microsoft Fluent Design 2** einheitlich für alle Web-Dashboards (`MOBAflow` / `MOBAdemo`, `MONEYflow Shadow Dashboard`, `AGENTSflow`): `@fluentui/react-components` + `@fluentui/react-icons`, `#0078D4`-Brand-Ramp, Light/Dark-Tokens, `Segoe UI Variable`, 2-Achsen-Farbsystem (Identität vs. Status).
 - **Betrieb:** Lokale Notebook-Ausführung innerhalb der Flatrate-Abos (`ChatGPT Plus`, `Claude Pro`, `Google AI Ultra`, `0 €` API-Mehrkosten); der Cloud-Pilot (`MOBAflow #337`) ist geparkt. Verifizierte Slices werden direkt nach `main` gemergt (PR-frei).

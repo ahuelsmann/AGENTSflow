@@ -197,10 +197,10 @@ export function buildArchitectureDiagramModel(snapshot: DashboardSnapshot, isDar
   const dangerColors = getStatusStyles('danger', isDark);
   const neutralColors = getStatusStyles('neutral', isDark);
 
-  const p2Colors = getIdentityStyles('p2', isDark);
-  const p1Colors = getIdentityStyles('p1', isDark);
-  const p3Colors = getIdentityStyles('p3', isDark);
-  const p4Colors = getIdentityStyles('p4', isDark);
+  const p2Colors = getIdentityStyles('systems', isDark);
+  const p1Colors = getIdentityStyles('architect', isDark);
+  const p3Colors = getIdentityStyles('creative', isDark);
+  const p4Colors = getIdentityStyles('builder', isDark);
   const triadColors = getIdentityStyles('triad', isDark);
 
   const summary = deriveActiveAgentsSummary(snapshot.monitors);
@@ -283,37 +283,37 @@ export function buildArchitectureDiagramModel(snapshot: DashboardSnapshot, isDar
       title: 'Core Council (4 Sessionless Lead Agents)',
       badge: `4/4 Council Agents · Code WIP ${codeWipCount}/${codeWipLimit}`,
       tone: isCodeWipExceeded ? 'danger' : 'ok',
-      body: 'Sessionless on-demand coordination layer: GPT-6.2 Sol (P2 Technical Director & Architecture), Claude Opus 5.5 via Claude Code (P1 COO & Synthesis), Claude Opus 5.5 via Antigravity (P1 Fallback COO · Quota Reserve), and Gemini 4 Carbon (P3 System Context, UI/UX & Orchestration). No open tool session is required; Omni-Entry from any tool lands in the Council via SwarmBus. Class H/M issues are decomposed into parallel and sequential sub-tasks covering OpenAI, Claude and Gemini.'
+      body: 'Sessionless on-demand coordination layer: GPT-6.2 Sol (Systems affinity), Claude Opus 5.5 via Claude Code (Architect affinity), Claude Opus 5.5 via Antigravity (Architect reserve), and Gemini 4 Carbon (Creative affinity). Any of the 3 families may staff any role based on affinity and quota posture while preserving writer-independent final reviews.'
     },
     'codex-monitor': {
-      title: `GPT-6.2 Sol · P2 (${sanitizeDiagramModelLabel(codexMon?.model, 'gpt-6.2-sol')})`,
+      title: `GPT-6.2 Sol · Systems (${sanitizeDiagramModelLabel(codexMon?.model, 'gpt-6.2-sol')})`,
       badge: `${stateLabelShort(codexMon?.state ?? 'offline')} · Sub-agents: ${codexMon?.activeSubAgentCount ?? 0}`,
       tone: stateToStatusKey(codexMon?.state ?? 'offline'),
-      body: 'Sessionless ChatGPT Codex agent (codex exec) acting as Technical Director & Architecture. Tracks Kanban slices, dispatches Codex Writer / Reviewer sub-agents in isolated worktrees, and runs read-only P2 cross-family reviews.'
+      body: 'Sessionless ChatGPT Codex agent (codex exec) with Systems affinity (build-graph, protocols, specs, integration). Tracks Kanban slices, dispatches sub-agents in isolated worktrees, and runs read-only cross-family reviews.'
     },
     'claude-monitor': {
-      title: `Claude Opus 5.5 · P1 (${sanitizeDiagramModelLabel(claudeMon?.model, 'Claude Opus 5.5')})`,
+      title: `Claude Opus 5.5 · Architect (${sanitizeDiagramModelLabel(claudeMon?.model, 'Claude Opus 5.5')})`,
       badge: `${stateLabelShort(claudeMon?.state ?? 'offline')} · Sub-agents: ${claudeMon?.activeSubAgentCount ?? 0}`,
       tone: stateToStatusKey(claudeMon?.state ?? 'offline'),
-      body: 'Sessionless Claude Code agent (claude -p --model opus) acting as Chief Operating Officer & Synthesis and Kanban single-writer. Spawns fresh P1 sub-agents for deep architectural implementation and clean-context Final Reviews.'
+      body: 'Sessionless Claude Code agent (claude -p --model opus) with Architect affinity (architecture, security, concurrency, invariants) and Kanban coordination. Spawns fresh sub-agents for implementation and clean-context Final Reviews.'
     },
     'antigravity-opus-head': {
-      title: `Claude Opus 5.5 (Fallback) · P1 (${sanitizeDiagramModelLabel(opusMon?.model, 'Claude Opus 5.5')})`,
+      title: `Claude Opus 5.5 (Fallback) · Architect (${sanitizeDiagramModelLabel(opusMon?.model, 'Claude Opus 5.5')})`,
       badge: `${stateLabelShort(opusMon?.state ?? 'offline')} · Sub-agents: ${opusMon?.activeSubAgentCount ?? 0}`,
       tone: stateToStatusKey(opusMon?.state ?? 'offline'),
-      body: 'Antigravity-hosted Claude Opus acting as Fallback COO and quota reserve when Claude Code is paused, plus Fresh P1 Final Reviewer.'
+      body: 'Antigravity-hosted Claude Opus acting as Architect quota reserve when Claude Code is paused, plus fresh Final Reviewer when Anthropic did not write the change.'
     },
     'antigravity-monitor': {
-      title: `Gemini 4 Carbon · P3 (${sanitizeDiagramModelLabel(agMon?.model, 'Gemini 4 Carbon')})`,
+      title: `Gemini 4 Carbon · Creative (${sanitizeDiagramModelLabel(agMon?.model, 'Gemini 4 Carbon')})`,
       badge: `${stateLabelShort(agMon?.state ?? 'offline')} · Sub-agents: ${agMon?.activeSubAgentCount ?? 0}`,
       tone: stateToStatusKey(agMon?.state ?? 'offline'),
-      body: 'Antigravity agent running Gemini 4 Carbon. Owns system context, UI/UX architecture (WinUI 3, MAUI, AGENTSflow cockpit) and orchestration of Gemini sub-agents.'
+      body: 'Antigravity agent running Gemini 4 Carbon with Creative affinity (UI/UX, Accessibility gate, 3D/visuals, holistic product audit) and multi-model orchestration.'
     },
     subagents: {
       title: 'Ephemeral Runtime Sub-Agents (Spawned per Task / PR)',
       badge: `${summary.activeSubAgentsTotal} Active Runtime · ${participantSeatCount} Pipeline Seats`,
       tone: 'ok',
-      body: 'Short-lived specialists created inside tool sessions for a specific slice (Writer, Solution Architect, Companion Reviewer, Fresh P1 Final Reviewer, Cross-Family Verifier, UI/UX, MOBAnews, or P4 Fast Delivery). They work strictly inside isolated git worktrees and terminate when their slice closes.'
+      body: 'Short-lived specialists created inside tool sessions for a specific slice (Architect, Systems, Creative, Builder). They work strictly inside isolated git worktrees and terminate when their slice closes.'
     },
     delivery: {
       title: 'Repositories & GitHub Project Source of Truth',
@@ -349,7 +349,7 @@ export function buildArchitectureDiagramModel(snapshot: DashboardSnapshot, isDar
       title: 'Stage 4 · In review (CI, Sonar & Cross-Family Gates)',
       countLabel: `${inReviewCount} issue(s) · ${openPrCount} Open PR(s)`,
       tone: openPrCount > 0 ? 'warn' : 'neutral',
-      body: 'Automated GitHub CI & SonarCloud run alongside a Fresh P1 Final Reviewer and Cross-Family Verifier (distinct AI vendor family). PRs stay Draft/Blocked until every required gate turns green.'
+      body: 'Automated GitHub CI & SonarCloud run alongside fresh Frontier reviewers (where the model family that wrote any part of the change never gives its final verdict). PRs stay Draft/Blocked until every required gate turns green.'
     },
     done: {
       title: 'Stage 5 · Done (Head-Bound Auto-Merge & Branch Hygiene)',
@@ -371,8 +371,8 @@ export function buildArchitectureDiagramModel(snapshot: DashboardSnapshot, isDar
       x: 24,
       cx: 154,
       title: 'GPT-6.2 Sol',
-      subtitle: 'Technical Director & Architecture',
-      profile: 'P2 · ChatGPT Codex',
+      subtitle: 'Build-Graph, Specs & Integration',
+      profile: 'Systems · ChatGPT Codex',
       identityColors: p2Colors,
       monitor: codexMon
     },
@@ -381,8 +381,8 @@ export function buildArchitectureDiagramModel(snapshot: DashboardSnapshot, isDar
       x: 308,
       cx: 438,
       title: 'Claude Opus 5.5',
-      subtitle: 'COO & Synthesis',
-      profile: 'P1 · Claude Code',
+      subtitle: 'Architecture, Security & Invariants',
+      profile: 'Architect · Claude Code',
       identityColors: p1Colors,
       monitor: claudeMon
     },
@@ -391,8 +391,8 @@ export function buildArchitectureDiagramModel(snapshot: DashboardSnapshot, isDar
       x: 592,
       cx: 722,
       title: 'Claude Opus 5.5 (Fallback)',
-      subtitle: 'Fallback COO · Quota Reserve',
-      profile: 'P1 · Antigravity Opus',
+      subtitle: 'Architect Reserve · Quota Failover',
+      profile: 'Architect · Antigravity Opus',
       identityColors: p1Colors,
       monitor: opusMon
     },
@@ -401,8 +401,8 @@ export function buildArchitectureDiagramModel(snapshot: DashboardSnapshot, isDar
       x: 876,
       cx: 1006,
       title: 'Gemini 4 Carbon',
-      subtitle: 'Context, UI/UX & Orchestration',
-      profile: 'P3 · Antigravity Gemini',
+      subtitle: 'UI/UX, Accessibility & Audit',
+      profile: 'Creative · Antigravity Gemini',
       identityColors: p3Colors,
       monitor: agMon
     }
@@ -414,7 +414,7 @@ export function buildArchitectureDiagramModel(snapshot: DashboardSnapshot, isDar
     { id: 'planned', x: 20, label: '1. Planned / Inbox', sublabel: 'Triage & Spec', count: `${plannedCount} item(s)`, colors: neutralColors },
     { id: 'ready', x: 249, label: '2. Ready', sublabel: 'Maintainer Trigger', count: `${readyCount} ready`, colors: okColors },
     { id: 'in-progress', x: 478, label: '3. In progress', sublabel: 'Worktree + Sub-Agents', count: `${inProgressCount} active · WIP ${codeWipCount}/${codeWipLimit}`, colors: inProgressNodeColors },
-    { id: 'in-review', x: 707, label: '4. In review', sublabel: 'CI + Sonar + P1 + X-Fam', count: `${openPrCount} open PR(s)`, colors: warnColors },
+    { id: 'in-review', x: 707, label: '4. In review', sublabel: 'CI + Sonar + X-Family', count: `${openPrCount} open PR(s)`, colors: warnColors },
     { id: 'done', x: 936, label: '5. Done', sublabel: 'Auto-Merge + Hygiene', count: `${mergedCount} merged`, colors: okColors }
   ];
 

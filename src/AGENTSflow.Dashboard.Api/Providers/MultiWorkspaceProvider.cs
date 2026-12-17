@@ -1,5 +1,6 @@
 using AGENTSflow.Dashboard.Api.Configuration;
 using AGENTSflow.Dashboard.Api.Contracts;
+using AGENTSflow.SwarmBus.Core.Contracts;
 
 namespace AGENTSflow.Dashboard.Api.Providers;
 
@@ -15,9 +16,9 @@ public sealed partial class MultiWorkspaceProvider
 
     private static readonly SeatTemplate[] CanonicalSeats =
     [
-        new SeatTemplate("codex", "ChatGPT Codex", "P2", "ChatGPT Codex", "GPT-6.2 Sol"),
-        new SeatTemplate("claude-opus", "Claude Code", "P1", "Claude Code", "Claude Opus 5.5"),
-        new SeatTemplate("antigravity-gemini", "Antigravity", "P3", "Antigravity", "Gemini 4 Carbon")
+        new SeatTemplate("codex", "ChatGPT Codex", SwarmRoleCatalog.Systems, "ChatGPT Codex", "GPT-6.2 Sol"),
+        new SeatTemplate("claude-opus", "Claude Code", SwarmRoleCatalog.Architect, "Claude Code", "Claude Opus 5.5"),
+        new SeatTemplate("antigravity-gemini", "Antigravity", SwarmRoleCatalog.Creative, "Antigravity", "Gemini 4 Carbon")
     ];
 
     private readonly ICommandRunner _commandRunner;

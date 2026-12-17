@@ -33,7 +33,7 @@ import { GlossaryTooltip } from './GlossaryTooltip';
 import { useGovernanceMatrixStyles } from './governanceMatrixStyles';
 import { GovernanceProfilesAndRolesSection } from './GovernanceProfilesAndRolesSection';
 import { RuleDiffPreview, SyncBadge } from './GovernanceRuleDiffPreview';
-import { ModelBadge, ProfileBadge, RoleBadge } from './RoleAndModelIcons';
+import { ModelBadge, normalizeRoleProfile, ProfileBadge, RoleBadge } from './RoleAndModelIcons';
 
 interface GovernanceMatrixViewProps {
   governance: GovernanceResponse;
@@ -62,7 +62,7 @@ const GIT_STRATEGY_INVARIANTS = [
   },
   {
     title: '5. Verified Direct-to-Main Integration',
-    detail: 'Integrated directly to main only after green CI/Release/lint gates, Sonar = 0, and unanimous 3-family PASS.'
+    detail: 'Integrated directly to main only after green CI/Release/lint gates, Sonar = 0, and non-writing Frontier PASS.'
   }
 ];
 
@@ -80,11 +80,23 @@ export function formatRoleTierLabel(tier: string | null | undefined): 'Core' | '
   return 'Unknown';
 }
 
+const LEGACY_PROFILE_TOKENS: Record<string, string> = {
+  Architect: 'P1',
+  Systems: 'P2',
+  Creative: 'P3',
+  Builder: 'P4'
+};
+
 function matchesProfileFilter(profilesText: string | null | undefined, profileFilter: string): boolean {
   if (profileFilter === 'ALL') {
     return true;
   }
-  return (profilesText ?? '').toUpperCase().includes(profileFilter);
+  const upper = (profilesText ?? '').toUpperCase();
+  if (upper.includes(profileFilter.toUpperCase())) {
+    return true;
+  }
+  const legacyToken = LEGACY_PROFILE_TOKENS[profileFilter];
+  return legacyToken ? upper.includes(legacyToken) : false;
 }
 
 function rowKey(agent: AgentSyncItem): string {
@@ -126,7 +138,7 @@ export function GovernanceMatrixView({
       const mappedProfiles = roleProfilesById.get(agent.name.trim().toLowerCase());
       const profileMatches = mappedProfiles !== undefined
         ? matchesProfileFilter(mappedProfiles, profileFilter)
-        : agent.profileHint === profileFilter;
+        : normalizeRoleProfile(agent.profileHint) === profileFilter;
       if (!profileMatches) {
         return false;
       }
@@ -256,9 +268,9 @@ export function GovernanceMatrixView({
       <div className={styles.filterBar} role="region" aria-label="Matrix filters">
         <div className={styles.filterGroup}>
           <Text size={200} weight="semibold" style={{ color: tokens.colorNeutralForeground2 }}>
-            Profile:
+            Role:
           </Text>
-          {['ALL', 'P1', 'P2', 'P3', 'P4'].map((p) => (
+          {['ALL', 'Architect', 'Systems', 'Creative', 'Builder'].map((p) => (
             <ToggleButton
               key={p}
               size="small"

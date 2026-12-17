@@ -151,7 +151,7 @@ public sealed record WorkspaceScriptsConfig(
     string? QualityGates = null);
 
 /// <summary>
-/// Model allowlist and prohibition rules for a capability profile (<c>P1</c>–<c>P4</c>).
+/// Model allowlist and prohibition rules for a Swarm role profile (<c>Architect</c>, <c>Systems</c>, <c>Creative</c>, <c>Builder</c>; legacy aliases <c>P1</c>–<c>P4</c>).
 /// </summary>
 public sealed record CapabilityProfileDefinition(
     string Description,

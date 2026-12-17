@@ -418,8 +418,8 @@ public sealed class MultiWorkspaceAndSwarmBusV21Tests
         Assert.Equal(1, agentsFlowPod.ActiveLockCount);
         Assert.Equal(1, agentsFlowPod.QueuedIdeaCount);
 
-        // 3 seats in P2 -> P1 -> P3 order
-        Assert.Equal(["P2", "P1", "P3"], agentsFlowPod.Seats.Select(s => s.Profile).ToArray());
+        // 3 seats in Systems -> Architect -> Creative order
+        Assert.Equal(["Systems", "Architect", "Creative"], agentsFlowPod.Seats.Select(s => s.Profile).ToArray());
 
         // Seat 1 (codex): active testing session
         var codexSeat = agentsFlowPod.Seats[0];
@@ -487,7 +487,7 @@ public sealed class MultiWorkspaceAndSwarmBusV21Tests
         Assert.Equal("mobaflow", pod.WorkspaceId);
         Assert.Equal("MOBAflow", pod.DisplayName);
         Assert.Equal(3, pod.Seats.Count);
-        Assert.Equal(["P2", "P1", "P3"], pod.Seats.Select(s => s.Profile).ToArray());
+        Assert.Equal(["Systems", "Architect", "Creative"], pod.Seats.Select(s => s.Profile).ToArray());
     }
 
     [Fact]

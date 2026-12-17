@@ -77,7 +77,7 @@ public sealed class SwarmBusDurabilityTests
         Assert.Equal(SwarmBusConstants.CurrentSchemaVersion, diag.MigrationsTableVersion);
 
         var migrations = await store1.GetAppliedMigrationsAsync();
-        Assert.Equal([1, 2, 3, 4], migrations.Select(m => m.Version).ToArray());
+        Assert.Equal([1, 2, 3, 4, 5], migrations.Select(m => m.Version).ToArray());
 
         var status = await store1.GetStatusAsync(limit: 10, workspaceId: "agentsflow");
         Assert.Equal(SwarmBusConstants.CurrentSchemaVersion, status.SchemaVersion);
@@ -90,10 +90,21 @@ public sealed class SwarmBusDurabilityTests
         var activeLock = Assert.Single(store1.ListLocks("agentsflow"));
         Assert.Equal("src/Core", activeLock.PathPattern);
 
-        // Expanded columns (last_audit_sha, lifecycle_phase) work immediately
+        // Expanded columns (last_audit_sha, lifecycle_phase) work immediately once auditing enters and 3-family audit PASS is verified
+        store1.UpdateProjectState(new ProjectStateUpdateRequest(
+            WorkspaceId: "agentsflow",
+            Agent: "codex",
+            LifecyclePhase: "auditing"));
         var syncRes = store1.UpdateProjectState(new ProjectStateUpdateRequest(
             WorkspaceId: "agentsflow",
             Agent: "codex",
+            LifecyclePhase: "done",
+            SolStatus: "pass",
+            OpusStatus: "pass",
+            GeminiStatus: "pass",
+            SolModel: "gpt-6.2-sol",
+            OpusModel: "claude-opus-5-5",
+            GeminiModel: "gemini-4-carbon-medium",
             LastAuditSha: "0123456789abcdef0123456789abcdef01234567"));
         Assert.True(syncRes.Ok);
         Assert.Equal("0123456789abcdef0123456789abcdef01234567", syncRes.ProjectState!.LastAuditSha);
@@ -140,7 +151,7 @@ public sealed class SwarmBusDurabilityTests
 
         var reopened = new SwarmBusStore(mismatchDbPath);
         var diag = reopened.GetSchemaDiagnostics();
-        Assert.True(diag.IsConsistent); // Re-applying missing check bumped user_version back to 4
+        Assert.True(diag.IsConsistent); // Re-applying missing check bumped user_version back to 5
 
         TempBusFixture.ExecuteRawSql(mismatchDbPath, "PRAGMA user_version = 2;");
         Assert.Throws<InvalidOperationException>(() => reopened.GetSchemaVersion());
@@ -148,9 +159,9 @@ public sealed class SwarmBusDurabilityTests
         // Rolling upgrade guard: if an external newer binary advances BOTH markers after this store initialized,
         // subsequent writes & reads on this already-initialized store must fail closed.
         TempBusFixture.ExecuteRawSql(mismatchDbPath, """
-            PRAGMA user_version = 5;
+            PRAGMA user_version = 6;
             INSERT INTO schema_migrations (version, name, applied_at_utc)
-            VALUES (5, 'future-migration', '2026-12-08T13:00:00.000Z');
+            VALUES (6, 'future-migration', '2026-12-08T13:00:00.000Z');
             """);
         Assert.Throws<InvalidOperationException>(() => reopened.SendMessage(new SwarmSendRequest(
             "codex", "claude-opus", "blocked", "must-fail-closed")));
@@ -221,7 +232,18 @@ public sealed class SwarmBusDurabilityTests
             store.UpdateProjectState(new ProjectStateUpdateRequest(
                 WorkspaceId: "agentsflow",
                 Agent: "codex",
+                LifecyclePhase: "auditing"));
+            store.UpdateProjectState(new ProjectStateUpdateRequest(
+                WorkspaceId: "agentsflow",
+                Agent: "codex",
                 ActiveGoal: "Keep durable state",
+                LifecyclePhase: "done",
+                SolStatus: "pass",
+                OpusStatus: "pass",
+                GeminiStatus: "pass",
+                SolModel: "gpt-6.2-sol",
+                OpusModel: "claude-opus-5-5",
+                GeminiModel: "gemini-4-carbon-medium",
                 LastAuditSha: "abcdef0123456789abcdef0123456789abcdef01"));
 
             // 3. FlowDeck history: 2 unreferenced terminal turns + 1 terminal turn tied to pending approval + 1 running turn

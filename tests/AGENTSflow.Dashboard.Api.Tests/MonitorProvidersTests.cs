@@ -270,26 +270,26 @@ public sealed class MonitorProvidersTests
         Assert.Equal(0, antigravityHeads[1].ActiveSubAgentCount);
 
         var summary = AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.BuildSummaryList([gpt, claude, .. antigravityHeads]);
-        Assert.Contains(summary, x => x.Model == "Gemini 4 Hydrogen" && x.Profile == "P4" && x.Count == 1);
-        Assert.Contains(summary, x => x.Model == "GPT-6.2-sol" && x.Profile == "P2" && x.Count == 0);
-        Assert.Contains(summary, x => x.Model == "GPT-6.3-astra" && x.Profile == "P2" && x.Count == 0);
-        Assert.Contains(summary, x => x.Model == "Claude Opus 5.5" && x.Profile == "P1" && x.Count == 0);
-        Assert.Contains(summary, x => x.Model == "Claude Haiku 4.5" && x.Profile == "P4" && x.Count == 0);
-        Assert.Equal(("GPT-6.3-astra", "P2"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("gpt-6.3-astra"));
-        Assert.Equal(("GPT-6.3-astra", "P2"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("gpt-6.2-astra"));
-        Assert.Equal(("Claude Haiku 4.5", "P4"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("claude-haiku-4-5-20251001"));
-        Assert.Equal(("Gemini 4 Carbon", "P3"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("Gemini 4 Neon"));
-        Assert.Equal(("Gemini 4 Carbon", "P3"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("gemini-4-neon"));
-        Assert.Equal(("Gemini 4 Carbon", "P3"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("gemini-pro-orchestrator-neon"));
-        Assert.Equal(("Gemini 4 Carbon", "P3"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("Orchestrator (Neon)"));
-        Assert.Equal(("Gemini 4 Carbon", "P3"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("Gemini 4 Carbon"));
-        Assert.Equal(("Gemini 4 Hydrogen", "P4"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("Gemini 4 Hydrogen"));
-        Assert.Equal(("Gemini 4 Hydrogen", "P4"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("gemini-4-hydrogen-xhigh"));
-        Assert.Equal(("GPT-OSS 120B", "P2"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("GPT-OSS 120B (Antigravity)"));
-        Assert.Equal(("GPT-6.2-sol", "P2"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("GPT-6.2-sol (Antigravity)"));
-        Assert.Equal(("GPT-6.3-astra", "P2"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("GPT-6.3-astra (Antigravity)"));
-        Assert.Equal(("GPT-6.3-astra", "P2"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("GPT-6.2-astra (Antigravity)"));
-        Assert.Equal(("Claude Sonnet 5.5", "P4"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("Claude Fable 5.2"));
+        Assert.Contains(summary, x => x.Model == "Gemini 4 Hydrogen" && x.Profile == "Builder" && x.Count == 1);
+        Assert.Contains(summary, x => x.Model == "GPT-6.2-sol" && x.Profile == "Systems" && x.Count == 0);
+        Assert.Contains(summary, x => x.Model == "GPT-6.3-astra" && x.Profile == "Builder" && x.Count == 0);
+        Assert.Contains(summary, x => x.Model == "Claude Opus 5.5" && x.Profile == "Architect" && x.Count == 0);
+        Assert.Contains(summary, x => x.Model == "Claude Haiku 4.5" && x.Profile == "Builder" && x.Count == 0);
+        Assert.Equal(("GPT-6.3-astra", "Builder"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("gpt-6.3-astra"));
+        Assert.Equal(("GPT-6.3-astra", "Builder"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("gpt-6.2-astra"));
+        Assert.Equal(("Claude Haiku 4.5", "Builder"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("claude-haiku-4-5-20251001"));
+        Assert.Equal(("Gemini 4 Carbon", "Creative"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("Gemini 4 Neon"));
+        Assert.Equal(("Gemini 4 Carbon", "Creative"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("gemini-4-neon"));
+        Assert.Equal(("Gemini 4 Carbon", "Creative"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("gemini-pro-orchestrator-neon"));
+        Assert.Equal(("Gemini 4 Carbon", "Creative"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("Orchestrator (Neon)"));
+        Assert.Equal(("Gemini 4 Carbon", "Creative"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("Gemini 4 Carbon"));
+        Assert.Equal(("Gemini 4 Hydrogen", "Builder"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("Gemini 4 Hydrogen"));
+        Assert.Equal(("Gemini 4 Hydrogen", "Builder"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("gemini-4-hydrogen-xhigh"));
+        Assert.Equal(("GPT-OSS 120B", "Systems"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("GPT-OSS 120B (Antigravity)"));
+        Assert.Equal(("GPT-6.2-sol", "Systems"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("GPT-6.2-sol (Antigravity)"));
+        Assert.Equal(("GPT-6.3-astra", "Builder"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("GPT-6.3-astra (Antigravity)"));
+        Assert.Equal(("GPT-6.3-astra", "Builder"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("GPT-6.2-astra (Antigravity)"));
+        Assert.Equal(("Claude Sonnet 5.5", "Builder"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("Claude Fable 5.2"));
         Assert.Equal(8, summary.Count);
     }
 
@@ -1056,13 +1056,13 @@ public sealed class MonitorProvidersTests
         Assert.Equal("Claude Opus 5.5", claude.Model);
         Assert.Equal("ok", claude.Source.Status);
         Assert.Equal("Sessionless on-demand ready.", claude.Source.Notice);
-        Assert.Equal("Chief Operating Officer & Synthesis", claude.Role);
+        Assert.Equal("Architect · Architecture, Security & Synthesis", claude.Role);
 
         var codex = await new CodexMonitorProvider().GetMonitorAsync(paths, CancellationToken.None);
         Assert.Equal("idle", codex.State);
         Assert.Equal("gpt-6.2-sol", codex.Model);
         Assert.Equal("Sessionless on-demand ready.", codex.Source.Notice);
-        Assert.Equal("Technical Director & Architecture", codex.Role);
+        Assert.Equal("Systems · Build-Graph, Specs & Integration", codex.Role);
 
         var ag = await new AntigravityMonitorProvider().GetMonitorsAsync(paths, CancellationToken.None);
         Assert.All(ag, m => Assert.Equal("idle", m.State));

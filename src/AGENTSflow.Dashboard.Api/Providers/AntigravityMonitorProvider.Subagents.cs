@@ -44,7 +44,7 @@ public sealed partial class AntigravityMonitorProvider
 
             var (canonicalModel, profile) = assignToOpus || isAffirmativeGemini
                 ? SubAgentModelCatalog.Normalize(rawModel, DefaultArgonModel)
-                : (rawModel, "P3");
+                : (rawModel, SwarmRoleCatalog.Creative);
 
             var targetCounts = assignToOpus ? opusCounts : argonCounts;
             targetCounts[canonicalModel] = targetCounts.GetValueOrDefault(canonicalModel) + 1;

@@ -646,7 +646,7 @@ public sealed class PipelineAndWorktreeProviderTests
         var issue430 = result.ActiveIssues[1];
         var writer = Assert.Single(issue430.Participants);
         Assert.Equal("Writer", writer.Role);
-        Assert.Equal("P4", writer.Profile);
+        Assert.Equal("Builder", writer.Profile);
         Assert.Equal("Antigravity", writer.Tool);
         Assert.Equal("Gemini 4 Hydrogen", writer.Model);
         Assert.Equal("Assigned", writer.Status);

@@ -31,7 +31,7 @@ public sealed class SliceAConcurrencyTests
             fx.AntigravityHomePath, fx.GeminiConfigPath, string.Empty);
 
         var result = await provider.GetGovernanceAsync(paths, CancellationToken.None);
-        var p4 = Assert.Single(result.Profiles, p => p.Profile == "P4");
+        var p4 = Assert.Single(result.Profiles, p => p.Profile == "Builder");
         Assert.Contains("Claude Fable 5.2, Gemini 4 Hydrogen, and GPT-OSS 120B are prohibited", p4.Models, StringComparison.Ordinal);
         Assert.Contains("Prohibited models: Claude Fable 5.2", p4.Models, StringComparison.Ordinal);
         Assert.Contains("Do not use (Claude Fable 5.2, Gemini 4 Hydrogen)", p4.Models, StringComparison.Ordinal);

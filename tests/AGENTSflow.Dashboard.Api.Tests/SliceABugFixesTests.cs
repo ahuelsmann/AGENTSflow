@@ -60,7 +60,7 @@ public sealed class SliceABugFixesTests
 
         var result = await provider.GetGovernanceAsync(paths, CancellationToken.None);
 
-        var p4 = Assert.Single(result.Profiles, p => p.Profile == "P4");
+        var p4 = Assert.Single(result.Profiles, p => p.Profile == "Builder");
         Assert.Contains("Claude Fable 5.2 is strictly prohibited", p4.Models, StringComparison.Ordinal);
         Assert.Contains("prohibited: Claude Fable 5.2", p4.Models, StringComparison.Ordinal);
         Assert.Contains("Do not use Claude Fable 5.2", p4.Models, StringComparison.Ordinal);

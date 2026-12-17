@@ -1,6 +1,7 @@
 using AGENTSflow.Dashboard.Api.Configuration;
 using AGENTSflow.Dashboard.Api.Contracts;
 using AGENTSflow.Dashboard.Api.Security;
+using AGENTSflow.SwarmBus.Core.Contracts;
 
 namespace AGENTSflow.Dashboard.Api.Providers;
 
@@ -22,8 +23,8 @@ public sealed partial class ClaudeMonitorProvider
     private const string LegacyAiSwarmXNamespacePrefix = "AiSwarmX ";
     private const string MobaNamespacePrefix = "MOBAi ";
     private const string MobaAltPrefix = "MOBA ";
-    private const string Role = "Chief Operating Officer & Synthesis";
-    private const string Profile = "P1";
+    private const string Role = "Architect · Architecture, Security & Synthesis";
+    private const string Profile = SwarmRoleCatalog.Architect;
     private const string Tool = "Claude Code";
 
     private readonly TimeProvider _timeProvider;

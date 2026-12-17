@@ -124,14 +124,46 @@
     "capabilityProfiles": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Model capability profiles P1 through P4.",
-      "required": [
-        "P1",
-        "P2",
-        "P3",
-        "P4"
+      "description": "Model capability profiles Architect, Systems, Creative, and Builder (legacy P1-P4 aliases accepted on read, one key per role).",
+      "allOf": [
+        {
+          "oneOf": [
+            { "required": ["Architect"], "not": { "required": ["P1"] } },
+            { "required": ["P1"], "not": { "required": ["Architect"] } }
+          ]
+        },
+        {
+          "oneOf": [
+            { "required": ["Systems"], "not": { "required": ["P2"] } },
+            { "required": ["P2"], "not": { "required": ["Systems"] } }
+          ]
+        },
+        {
+          "oneOf": [
+            { "required": ["Creative"], "not": { "required": ["P3"] } },
+            { "required": ["P3"], "not": { "required": ["Creative"] } }
+          ]
+        },
+        {
+          "oneOf": [
+            { "required": ["Builder"], "not": { "required": ["P4"] } },
+            { "required": ["P4"], "not": { "required": ["Builder"] } }
+          ]
+        }
       ],
       "properties": {
+        "Architect": {
+          "$ref": "#/$defs/capabilityProfile"
+        },
+        "Systems": {
+          "$ref": "#/$defs/capabilityProfile"
+        },
+        "Creative": {
+          "$ref": "#/$defs/capabilityProfile"
+        },
+        "Builder": {
+          "$ref": "#/$defs/capabilityProfile"
+        },
         "P1": {
           "$ref": "#/$defs/capabilityProfile"
         },
@@ -182,6 +214,10 @@
           "profile": {
             "type": "string",
             "enum": [
+              "Architect",
+              "Systems",
+              "Creative",
+              "Builder",
               "P1",
               "P2",
               "P3",

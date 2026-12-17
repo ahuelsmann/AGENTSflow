@@ -51,9 +51,9 @@ const useStyles = makeStyles({
 });
 
 const TARGET_AGENT_OPTIONS: readonly { value: FlowDeckTargetAgent; label: string }[] = [
-  { value: 'claude-opus', label: 'claude-opus (P1 Depth)' },
-  { value: 'codex', label: 'codex (P2 Engineering)' },
-  { value: 'antigravity-gemini', label: 'antigravity-gemini (P3 Context)' },
+  { value: 'claude-opus', label: 'claude-opus (Architect affinity)' },
+  { value: 'codex', label: 'codex (Systems affinity)' },
+  { value: 'antigravity-gemini', label: 'antigravity-gemini (Creative affinity)' },
   { value: 'all', label: 'all (Tri-Family Broadcast)' }
 ];
 

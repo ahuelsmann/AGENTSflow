@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using AGENTSflow.Dashboard.Api.Security;
+using AGENTSflow.SwarmBus.Core.Contracts;
 
 namespace AGENTSflow.Dashboard.Api.Configuration;
 
@@ -16,14 +17,6 @@ public static partial class SwarmWorkspaceConfigLoader
         "claude",
         "openai",
         "gemini"
-    };
-
-    private static readonly HashSet<string> AllowedProfiles = new(StringComparer.Ordinal)
-    {
-        "P1",
-        "P2",
-        "P3",
-        "P4"
     };
 
     private static readonly HashSet<string> AllowedWakeAdapterKinds = new(StringComparer.Ordinal)
@@ -62,25 +55,81 @@ public static partial class SwarmWorkspaceConfigLoader
     }
 
     private static IReadOnlyDictionary<string, CapabilityProfileDefinition> ParseCapabilityProfiles(
-        CapabilityProfilesDto? dto)
+        CapabilityProfilesDto? dto,
+        string? rawJson = null)
     {
         if (dto is null)
         {
             throw new SwarmConfigValidationException("Section 'capabilityProfiles' is required.");
         }
 
+        if (!string.IsNullOrWhiteSpace(rawJson))
+        {
+            EnsureNoConcurrentAliasKeysInRawJson(rawJson);
+        }
+
         return new Dictionary<string, CapabilityProfileDefinition>(StringComparer.Ordinal)
         {
-            ["P1"] = ParseProfile(dto.P1, "capabilityProfiles.P1"),
-            ["P2"] = ParseProfile(dto.P2, "capabilityProfiles.P2"),
-            ["P3"] = ParseProfile(dto.P3, "capabilityProfiles.P3"),
-            ["P4"] = ParseProfile(dto.P4, "capabilityProfiles.P4")
+            [SwarmRoleCatalog.Architect] = ParseCanonicalOrLegacyProfile(dto.Architect, dto.P1, SwarmRoleCatalog.Architect, "P1"),
+            [SwarmRoleCatalog.Systems] = ParseCanonicalOrLegacyProfile(dto.Systems, dto.P2, SwarmRoleCatalog.Systems, "P2"),
+            [SwarmRoleCatalog.Creative] = ParseCanonicalOrLegacyProfile(dto.Creative, dto.P3, SwarmRoleCatalog.Creative, "P3"),
+            [SwarmRoleCatalog.Builder] = ParseCanonicalOrLegacyProfile(dto.Builder, dto.P4, SwarmRoleCatalog.Builder, "P4")
         };
+    }
+
+    private static void EnsureNoConcurrentAliasKeysInRawJson(string rawJson)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(rawJson);
+        if (doc.RootElement.ValueKind != System.Text.Json.JsonValueKind.Object ||
+            !doc.RootElement.TryGetProperty("capabilityProfiles", out var capEl) ||
+            capEl.ValueKind != System.Text.Json.JsonValueKind.Object)
+        {
+            return;
+        }
+
+        ReadOnlySpan<(string Canonical, string Legacy)> pairs =
+        [
+            (SwarmRoleCatalog.Architect, "P1"),
+            (SwarmRoleCatalog.Systems, "P2"),
+            (SwarmRoleCatalog.Creative, "P3"),
+            (SwarmRoleCatalog.Builder, "P4")
+        ];
+
+        foreach (var (canonical, legacy) in pairs)
+        {
+            if (capEl.TryGetProperty(canonical, out _) && capEl.TryGetProperty(legacy, out _))
+            {
+                throw new SwarmConfigValidationException(
+                    $"Section 'capabilityProfiles' must not define both '{canonical}' and legacy alias '{legacy}'.");
+            }
+        }
+    }
+
+    private static CapabilityProfileDefinition ParseCanonicalOrLegacyProfile(
+        CapabilityProfileDto? canonicalDto,
+        CapabilityProfileDto? legacyDto,
+        string canonicalKey,
+        string legacyKey)
+    {
+        if (canonicalDto is not null && legacyDto is not null)
+        {
+            throw new SwarmConfigValidationException(
+                $"Section 'capabilityProfiles' must not define both '{canonicalKey}' and legacy alias '{legacyKey}'.");
+        }
+
+        var selected = canonicalDto ?? legacyDto;
+        var pathPrefix = canonicalDto is not null
+            ? $"capabilityProfiles.{canonicalKey}"
+            : $"capabilityProfiles.{legacyKey}";
+        var enforceFrontierTierFloor = canonicalDto is not null &&
+                                       !string.Equals(canonicalKey, SwarmRoleCatalog.Builder, StringComparison.Ordinal);
+        return ParseProfile(selected, pathPrefix, enforceFrontierTierFloor);
     }
 
     private static CapabilityProfileDefinition ParseProfile(
         CapabilityProfileDto? dto,
-        string pathPrefix)
+        string pathPrefix,
+        bool enforceFrontierTierFloor)
     {
         if (dto is null)
         {
@@ -102,6 +151,17 @@ public static partial class SwarmWorkspaceConfigLoader
         {
             throw new SwarmConfigValidationException(
                 $"Field '{pathPrefix}.allowedModels' must not permit prohibited model '{forbiddenAllowed}'.");
+        }
+
+        if (enforceFrontierTierFloor)
+        {
+            var nonFrontierModel = allowedModels.FirstOrDefault(
+                allowed => !SwarmRoleCatalog.CanModelSignOffClassMH(allowed));
+            if (nonFrontierModel is not null)
+            {
+                throw new SwarmConfigValidationException(
+                    $"Field '{pathPrefix}.allowedModels' violates the Frontier minimum tier floor: model '{nonFrontierModel}' is not an approved Frontier model.");
+            }
         }
 
         var prohibitedSet = new HashSet<string>(prohibitedModels, StringComparer.OrdinalIgnoreCase);
@@ -165,11 +225,12 @@ public static partial class SwarmWorkspaceConfigLoader
                 $"Field 'standingAgents[{index}].family' value '{family}' must be one of: claude, openai, gemini.");
         }
 
-        var profile = RequireNonEmptyLiteral(dto.Profile, $"standingAgents[{index}].profile");
-        if (!AllowedProfiles.Contains(profile) || !capabilityProfiles.ContainsKey(profile))
+        var rawProfile = RequireNonEmptyLiteral(dto.Profile, $"standingAgents[{index}].profile");
+        if (!SwarmRoleCatalog.TryNormalizeRole(rawProfile, out var profile) ||
+            !capabilityProfiles.ContainsKey(profile))
         {
             throw new SwarmConfigValidationException(
-                $"Field 'standingAgents[{index}].profile' value '{profile}' must be one of: P1, P2, P3, P4.");
+                $"Field 'standingAgents[{index}].profile' value '{rawProfile}' must be one of: Architect, Systems, Creative, Builder (or legacy P1-P4).");
         }
 
         var role = RequireNonEmptyLiteral(dto.Role, $"standingAgents[{index}].role");

@@ -29,7 +29,7 @@ public static class SwarmBusConstants
     public const int MinLeadTurnTtlMinutes = 1;
     public const int MaxLeadTurnTtlMinutes = 240;
     public const int MaxProjectDecisions = 20;
-    public const int CurrentSchemaVersion = 4;
+    public const int CurrentSchemaVersion = 5;
     public const long DefaultMessagesMaxBytes = 32L * 1024 * 1024;
     public const long DefaultFlowDeckHistoryMaxBytes = 64L * 1024 * 1024;
     public const string MessagesMaxBytesEnvVar = "AGENTSFLOW_SWARMBUS__MESSAGES_MAX_BYTES";
@@ -54,7 +54,8 @@ public static class SwarmBusConstants
     {
         "companion",
         "final",
-        "p3-verification"
+        SwarmRoleCatalog.CanonicalCreativeVerificationClaimRole,
+        SwarmRoleCatalog.LegacyCreativeVerificationClaimRole
     };
 
     public static readonly IReadOnlySet<string> ValidQueueStatuses = new HashSet<string>(StringComparer.OrdinalIgnoreCase)

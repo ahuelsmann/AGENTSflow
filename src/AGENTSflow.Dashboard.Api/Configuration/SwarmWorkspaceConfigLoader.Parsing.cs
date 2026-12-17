@@ -272,6 +272,19 @@ public static partial class SwarmWorkspaceConfigLoader
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     private sealed class CapabilityProfilesDto
     {
+        [JsonPropertyName("Architect")]
+        public CapabilityProfileDto? Architect { get; set; }
+
+        [JsonPropertyName("Systems")]
+        public CapabilityProfileDto? Systems { get; set; }
+
+        [JsonPropertyName("Creative")]
+        public CapabilityProfileDto? Creative { get; set; }
+
+        [JsonPropertyName("Builder")]
+        public CapabilityProfileDto? Builder { get; set; }
+
+        // Legacy P1-P4 aliases accepted on read for backward compatibility.
         [JsonPropertyName("P1")]
         public CapabilityProfileDto? P1 { get; set; }
 

@@ -205,16 +205,16 @@ export function formatIdleStateLabel(
 
 export function resolveMonitorMandate(monitor: MonitorInfo): string {
   if (monitor.id === 'antigravity-opus-head' || /antigravity opus|opus head/i.test(monitor.displayName)) {
-    return 'AGENTSflow Antigravity Opus (P1 Opus 5.5) · Acting COO & Sub-Agent Swarm Spawner';
+    return 'AGENTSflow Antigravity Opus (Architect · Opus 5.5) · Acting COO & Sub-Agent Swarm Spawner';
   }
   if (monitor.id === 'antigravity-monitor' || /antigravity gemini|argon head/i.test(monitor.displayName)) {
-    return 'AGENTSflow Antigravity Gemini (P3) · AI Strategy, UI/UX & Sub-Agent Swarm Spawner';
+    return 'AGENTSflow Antigravity Gemini (Creative) · UI/UX, Accessibility & Sub-Agent Swarm Spawner';
   }
   if (monitor.id === 'claude-monitor' || /claude/i.test(monitor.displayName)) {
-    return 'AGENTSflow Claude Opus (P1 COO) · Kanban Single-Writer & Swarm Spawner';
+    return 'AGENTSflow Claude Opus (Architect COO) · Kanban Single-Writer & Swarm Spawner';
   }
   if (monitor.id === 'codex-monitor' || /chatgpt|gpt head|codex/i.test(monitor.displayName)) {
-    return 'AGENTSflow ChatGPT Codex (P2 TD & CPM) · Architecture Veto & Cross-Family Swarm Spawner';
+    return 'AGENTSflow ChatGPT Codex (Systems TD & CPM) · Architecture Veto & Cross-Family Swarm Spawner';
   }
   return monitor.role;
 }
@@ -242,28 +242,28 @@ export function resolveCardSubAgentChips(monitor: MonitorInfo): SubAgentChipDesc
   switch (monitor.id) {
     case 'codex-monitor':
       basePool = [
-        { key: 'GPT-6.2-sol', label: 'GPT-6.2 Sol', profile: 'P2' },
-        { key: 'GPT-6.3-astra', label: 'GPT-6.3 Astra', profile: 'P2' }
+        { key: 'GPT-6.2-sol', label: 'GPT-6.2 Sol', profile: 'Systems' },
+        { key: 'GPT-6.3-astra', label: 'GPT-6.3 Astra', profile: 'Builder' }
       ];
       break;
     case 'claude-monitor':
       basePool = [
-        { key: 'Claude Opus 5.5', label: 'Opus 5.5', profile: 'P1' },
-        { key: 'Claude Sonnet 5.5', label: 'Sonnet 5.5', profile: 'P4' },
-        { key: 'Claude Haiku 4.5', label: 'Haiku 4.5', profile: 'P4' }
+        { key: 'Claude Opus 5.5', label: 'Opus 5.5', profile: 'Architect' },
+        { key: 'Claude Sonnet 5.5', label: 'Sonnet 5.5', profile: 'Builder' },
+        { key: 'Claude Haiku 4.5', label: 'Haiku 4.5', profile: 'Builder' }
       ];
       break;
     case 'antigravity-opus-head':
       basePool = [
-        { key: 'Claude Opus 5.5', label: 'Opus 5.5', profile: 'P1' },
-        { key: 'Claude Sonnet 5.5', label: 'Sonnet 5.5', profile: 'P4' }
+        { key: 'Claude Opus 5.5', label: 'Opus 5.5', profile: 'Architect' },
+        { key: 'Claude Sonnet 5.5', label: 'Sonnet 5.5', profile: 'Builder' }
       ];
       break;
     default:
       basePool = [
-        { key: 'Gemini 4 Carbon', label: 'Carbon', profile: 'P3' },
-        { key: 'Gemini 4 Hydrogen', label: 'Hydrogen', profile: 'P4' },
-        { key: 'GPT-OSS 120B', label: 'GPT-OSS 120B', profile: 'P2' }
+        { key: 'Gemini 4 Carbon', label: 'Carbon', profile: 'Creative' },
+        { key: 'Gemini 4 Hydrogen', label: 'Hydrogen', profile: 'Builder' },
+        { key: 'GPT-OSS 120B', label: 'GPT-OSS 120B', profile: 'Systems' }
       ];
       break;
   }
@@ -311,7 +311,7 @@ export function resolveCardSubAgentChips(monitor: MonitorInfo): SubAgentChipDesc
     chips.push({
       key: modelKey,
       label: CARD_SUBAGENT_LABELS[modelKey] ?? modelKey,
-      profile: profiles.get(modelKey) ?? 'P3',
+      profile: profiles.get(modelKey) ?? 'Creative',
       count
     });
   }

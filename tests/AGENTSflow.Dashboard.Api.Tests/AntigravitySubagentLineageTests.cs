@@ -456,9 +456,9 @@ public sealed class AntigravitySubagentLineageTests
         Assert.DoesNotContain(hardenedHeads[0].ActiveSubAgents ?? [], s => s.ConversationId == "../../outside");
         Assert.False(hardenedHeads[0].ActiveSubAgentsByModel!.ContainsKey("Claude Opus 5.5"));
         Assert.False(hardenedHeads[0].ActiveSubAgentsByModel!.ContainsKey("GPT-OSS 120B"));
-        Assert.Equal(("solar-v1", "P3"), SubAgentModelCatalog.Normalize("solar-v1"));
-        Assert.Equal(("sonnet5preview", "P3"), SubAgentModelCatalog.Normalize("sonnet5preview"));
-        Assert.Equal(("astral-v1", "P3"), SubAgentModelCatalog.Normalize("astral-v1"));
+        Assert.Equal(("solar-v1", "Creative"), SubAgentModelCatalog.Normalize("solar-v1"));
+        Assert.Equal(("sonnet5preview", "Creative"), SubAgentModelCatalog.Normalize("sonnet5preview"));
+        Assert.Equal(("astral-v1", "Creative"), SubAgentModelCatalog.Normalize("astral-v1"));
         Assert.Equal("Gemini 4 Neon", AntigravityMonitorProvider.FormatAntigravityModel("Orchestrator (Neon)", "fallback"));
 
         // Claude SQLite HTTP 429 on standing Argon whose transcript model is Claude must NOT pause Carbon

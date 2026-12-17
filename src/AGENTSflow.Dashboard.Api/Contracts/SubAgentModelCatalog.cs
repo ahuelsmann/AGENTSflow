@@ -1,13 +1,14 @@
 using System.Text.RegularExpressions;
+using AGENTSflow.SwarmBus.Core.Contracts;
 
 namespace AGENTSflow.Dashboard.Api.Contracts;
 
 /// <summary>
-/// Canonical sub-agent model catalog and normalization helpers.
+/// Canonical sub-agent model catalog and normalization helpers (AGENTSflow #96).
 /// <list type="bullet">
-/// <item><description><c>Gemini 4 Carbon</c> (<c>P3</c>): active Frontier Gemini model (<c>orchestrator</c>, <c>cross-family-reviewer</c>, <c>system-auditor</c>, On-Demand specialists).</description></item>
-/// <item><description><c>Gemini 4 Neon</c> (<c>P3</c>, Orchestrator alias): permitted/active <c>P3</c> Frontier Orchestrator variant/alias normalized onto <c>Gemini 4 Carbon</c> (<c>P3</c>) — never forbidden.</description></item>
-/// <item><description><c>Gemini 4 Hydrogen</c> (<c>P4</c>): active fast-delivery <c>slice-builder</c> model (never gives final sign-off on Class M/H gates).</description></item>
+/// <item><description><c>Gemini 4 Carbon</c> (<c>Creative</c> affinity): active Frontier Gemini model (<c>orchestrator</c>, <c>cross-family-reviewer</c>, <c>system-auditor</c>, On-Demand specialists).</description></item>
+/// <item><description><c>Gemini 4 Neon</c> (<c>Creative</c> Orchestrator alias): permitted/active Frontier Orchestrator variant/alias normalized onto <c>Gemini 4 Carbon</c> (<c>Creative</c>) — never forbidden.</description></item>
+/// <item><description><c>Gemini 4 Hydrogen</c> (<c>Builder</c> tier): active fast-delivery <c>slice-builder</c> model (never gives final sign-off on Class M/H gates).</description></item>
 /// <item><description>ONLY <c>Claude Fable 5.2</c> is strictly prohibited everywhere (normalized onto <c>Claude Sonnet 5.5</c> in telemetry counts).</description></item>
 /// </list>
 /// </summary>
@@ -15,14 +16,14 @@ public static partial class SubAgentModelCatalog
 {
     public static readonly IReadOnlyList<(string Model, string Profile)> CanonicalModels =
     [
-        ("GPT-6.2-sol", "P2"),
-        ("GPT-6.3-astra", "P2"),
-        ("Claude Opus 5.5", "P1"),
-        ("Gemini 4 Carbon", "P3"),
-        ("Gemini 4 Hydrogen", "P4"),
-        ("Claude Sonnet 5.5", "P4"),
-        ("Claude Haiku 4.5", "P4"),
-        ("GPT-OSS 120B", "P2")
+        ("GPT-6.2-sol", SwarmRoleCatalog.Systems),
+        ("GPT-6.3-astra", SwarmRoleCatalog.Builder),
+        ("Claude Opus 5.5", SwarmRoleCatalog.Architect),
+        ("Gemini 4 Carbon", SwarmRoleCatalog.Creative),
+        ("Gemini 4 Hydrogen", SwarmRoleCatalog.Builder),
+        ("Claude Sonnet 5.5", SwarmRoleCatalog.Builder),
+        ("Claude Haiku 4.5", SwarmRoleCatalog.Builder),
+        ("GPT-OSS 120B", SwarmRoleCatalog.Systems)
     ];
 
     public static (string Model, string Profile) Normalize(string? rawModel, string fallbackModel = "Gemini 4 Carbon")
@@ -38,56 +39,56 @@ public static partial class SubAgentModelCatalog
         var lower = candidate.ToLowerInvariant();
         if (TokenOpusRegex().IsMatch(lower))
         {
-            return ("Claude Opus 5.5", "P1");
+            return ("Claude Opus 5.5", SwarmRoleCatalog.Architect);
         }
 
         if (TokenSonnetRegex().IsMatch(lower))
         {
-            return ("Claude Sonnet 5.5", "P4");
+            return ("Claude Sonnet 5.5", SwarmRoleCatalog.Builder);
         }
 
         if (TokenHaikuRegex().IsMatch(lower))
         {
-            return ("Claude Haiku 4.5", "P4");
+            return ("Claude Haiku 4.5", SwarmRoleCatalog.Builder);
         }
 
         if (ExactClaudeTokenRegex().IsMatch(lower))
         {
-            return ("Claude Opus 5.5", "P1");
+            return ("Claude Opus 5.5", SwarmRoleCatalog.Architect);
         }
 
         if (TokenHydrogenRegex().IsMatch(lower))
         {
-            return ("Gemini 4 Hydrogen", "P4");
+            return ("Gemini 4 Hydrogen", SwarmRoleCatalog.Builder);
         }
 
         if (TokenGeminiCarbonAliasRegex().IsMatch(lower))
         {
-            return ("Gemini 4 Carbon", "P3");
+            return ("Gemini 4 Carbon", SwarmRoleCatalog.Creative);
         }
 
         if (TokenGptOssRegex().IsMatch(lower))
         {
-            return ("GPT-OSS 120B", "P2");
+            return ("GPT-OSS 120B", SwarmRoleCatalog.Systems);
         }
 
         if (TokenAstraRegex().IsMatch(lower))
         {
-            return ("GPT-6.3-astra", "P2");
+            return ("GPT-6.3-astra", SwarmRoleCatalog.Builder);
         }
 
         if (TokenGptOrCodexRegex().IsMatch(lower) ||
             TokenSolRegex().IsMatch(lower))
         {
-            return ("GPT-6.2-sol", "P2");
+            return ("GPT-6.2-sol", SwarmRoleCatalog.Systems);
         }
 
         if (TokenGeminiFallbackRegex().IsMatch(lower))
         {
-            return ("Gemini 4 Carbon", "P3");
+            return ("Gemini 4 Carbon", SwarmRoleCatalog.Creative);
         }
 
-        return (candidate, "P3");
+        return (candidate, SwarmRoleCatalog.Creative);
     }
 
     public static bool IsClaudeModel(string? model)
@@ -157,7 +158,7 @@ public static partial class SubAgentModelCatalog
                 continue;
             }
 
-            result.Add(new SubAgentModelCount(kvp.Key, profiles.GetValueOrDefault(kvp.Key, "P3"), kvp.Value));
+            result.Add(new SubAgentModelCount(kvp.Key, profiles.GetValueOrDefault(kvp.Key, SwarmRoleCatalog.Creative), kvp.Value));
         }
 
         return result;

@@ -1,6 +1,6 @@
 import { STATUS_TONES, type AccentTone, type StatusToneKey } from '../theme/mobaFluentTheme';
 import type { MonitorInfo, TaskParticipantInfo } from '../types/dashboard';
-import { resolveProfileTone, resolveToolTone } from './RoleAndModelIcons';
+import { normalizeRoleProfile, resolveProfileTone, resolveToolTone } from './RoleAndModelIcons';
 
 export function resolveSeatIdentityTone(participant: TaskParticipantInfo): AccentTone {
   const profileTone = resolveProfileTone(participant.profile);
@@ -137,20 +137,21 @@ function isCompatibleStandingMonitor(
   participantProfile: string,
   participantModelToken: string | null
 ): boolean {
-  const monitorProfile = (monitor.profile ?? '').trim().toLowerCase();
+  const monitorProfile = normalizeRoleProfile(monitor.profile).toLowerCase();
+  const normalizedParticipantProfile = normalizeRoleProfile(participantProfile).toLowerCase();
   const monitorModelToken = extractModelToken(monitor.model);
 
-  if (participantProfile && monitorProfile && participantProfile !== monitorProfile) {
+  if (normalizedParticipantProfile && monitorProfile && normalizedParticipantProfile !== monitorProfile) {
     return false;
   }
   if (participantModelToken && monitorModelToken && participantModelToken !== monitorModelToken) {
     return false;
   }
-  if (!participantProfile && !participantModelToken) {
+  if (!normalizedParticipantProfile && !participantModelToken) {
     return true;
   }
   return (
-    (participantProfile !== '' && monitorProfile === participantProfile) ||
+    (normalizedParticipantProfile !== '' && monitorProfile === normalizedParticipantProfile) ||
     (participantModelToken !== null && monitorModelToken === participantModelToken)
   );
 }

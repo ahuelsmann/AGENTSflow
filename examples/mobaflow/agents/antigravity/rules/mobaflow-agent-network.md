@@ -4,12 +4,12 @@ Global Antigravity rule for all projects governed by `AGENTSflow` (`mobaflow`, `
 
 ## 1. Smart 4+4 Multi-Model Role Architecture (No Single-Model Lock-In)
 
-> **Multi-Model Invariant:** No single role may ever depend on only one AI model. Every role defines **at least 2 eligible frontier/worker model families** across Google Gemini, Anthropic Claude, and OpenAI GPT/Codex for multi-perspective reviews, rotation, and quota failover.
+> **Multi-Model Invariant ("Affinity, Not Lock-In"):** No single role may ever depend on only one AI model or fixed family. Any of the 3 model families (`Anthropic`, `OpenAI`, `Google`) may staff any of the 4 canonical roles (`Architect`, `Systems`, `Creative`, `Builder` — `12` valid combinations) based on configurable family affinities and quota headroom.
 
 - **Level Human:** optional `AGENTSflow Monitor` entry sessions in Codex, Claude Code, and Antigravity. Human input layer only, excluded from agent cards and session-hygiene warnings.
 - **4 Daily Core Roles** (sessionless, invoked on demand):
   1. `orchestrator` (`Gemini 4 Carbon` / `Claude Opus 5.5` / `GPT-6.2 Sol`)
-  2. `slice-builder` (`Gemini 4 Hydrogen` / `Claude Sonnet 5.5` / `GPT-6.3 Astra`; `Gemini 4 Hydrogen` never gives final sign-off)
+  2. `slice-builder` (`Gemini 4 Hydrogen` / `Claude Sonnet 5.5` / `GPT-6.3 Astra`; `Builder` is NOT a "lower intelligence" label; `Gemini 4 Hydrogen` never gives final sign-off on `Class M`/`H` gates)
   3. `cross-family-reviewer` (`GPT-6.2 Sol` / `Claude Opus 5.5` / `Gemini 4 Carbon`)
   4. `system-auditor` (`Gemini 4 Carbon` / `Claude Opus 5.5` / `GPT-6.2 Sol`)
 - **4 On-Demand Gate Specialists** (invoked ONLY for release, design, OSS, security, legal, or doc gates — NOT daily feature churn):
@@ -17,14 +17,15 @@ Global Antigravity rule for all projects governed by `AGENTSflow` (`mobaflow`, `
   6. `legal-and-licensing` (`Claude Opus 5.5` / `Gemini 4 Carbon`)
   7. `head-of-ui-ux` (`Gemini 4 Carbon` / `Claude Opus 5.5`)
   8. `technical-writer` (`Claude Opus 5.5` / `Gemini 4 Carbon`)
-- **Profiles:** `P1` Depth/Architecture/Safety, `P2` Repo/Build/Fact Precision, `P3` System Context/Product/UI-UX, `P4` Cadence/Triage/Fast Delivery.
+- **Canonical Roles** *(replacing legacy `P1`–`P4`)*: `Architect` *(architecture, security, concurrency, invariants)*, `Systems` *(build-graph, protocols, specs, migrations, technical integration)*, `Creative` *(UI/UX, Accessibility gate, 3D/visuals, critical user/player perspective, holistic audit)*, `Builder` *(fast, efficient slice implementation, tests & routine)*.
 
 ## 2. Mandatory Cross-Family Review & Iterative Tri-Family Rounds
 
-- **Mandatory Cross-Family Review before every `Class M`/`H` commit:** `Plan` -> `Implement` -> `Review · Round N` -> `Audit`. Before creating a `Class M`/`H` commit, a fresh read-only `cross-family-reviewer` from a foreign model family checks the working diff (`bus_send`); the writer's family never gives the final verdict on its own work. Any finding opens Round `N+1` until all three Frontier Families (`GPT-6.2 Sol`, `Claude Opus 5.5`, `Gemini 4 Carbon`) report `PASS` (Max-Round-Breaker: `3` rounds or `2` failed fix attempts on the same finding).
+- **Hard Invariant #1 — Writer-Based Cross-Family Review before every `Class M`/`H` commit:** `Plan` -> `Implement` -> `Review · Round N` -> `Audit`. **The model family that wrote ANY part of the change NEVER gives its final verdict** (regardless of whether `Builder`, `Architect`, `Systems`, or `Creative` wrote code; fallbacks never bypass this; `Unknown` is never independent). Before creating a `Class M`/`H` commit, a fresh read-only `cross-family-reviewer` from a foreign model family checks the working diff (`bus_send`). Any finding opens Round `N+1` until all **eligible non-writing Frontier Families** (`GPT-6.2 Sol`, `Claude Opus 5.5`, `Gemini 4 Carbon` outside writer families) report `PASS` (Max-Round-Breaker: `3` rounds or `2` failed fix attempts on the same finding; full 3-family `PASS` applies across holistic `Audit` runs).
+- **Hard Invariant #2 — Minimum Tier Floor Per Role:** Family affinity is flexible across all `12` `(family, role)` combinations, while minimum tier floors remain mandatory (`Gemini 4 Hydrogen` and routine `Builder`-tier models never give final sign-off on `Class M`/`H` gates).
 - Apply the [Smart 4+4 Multi-Model Role Matrix](../../../../../agents/roles/README.md) to applicable on-demand gates (`Release`, `OSS`, `Security`, `Legal`, major `UI/UX`, `Docs`).
 - **Mandatory System Audit (`Audit`, `skills/swarm-system-audit/SKILL.md`, `system-auditor`):** cold-eye 4-axis audit on multi-slice closure/releases, global contract/config/workspace additions, and every `<= 8` merged commits on `main` (`last_audit_sha`).
-- Publish with `bus_project_sync` (`lifecycle_phase`, `round_number`, `sol_status`, `opus_status`, `gemini_status`) and claim committed revision slots via `bus_review_claim` (`head_sha`, `role`).
+- Publish with `bus_project_sync` (`lifecycle_phase`, `round_number`, `sol_status`, `opus_status`, `gemini_status`) and claim committed revision slots via `bus_review_claim` (`head_sha`, `role` — write `creative-verification`, reading legacy `p3-verification` as an alias).
 - `Class L` micro-changes (docs, wiki, test/tooling-only, <=3-file non-behavioral) outside release, OSS, security, and legal gates may use the single-family fast-path.
 - `Class H`/`M` need a short design note (goal, files, approach, risks, tests) before code (`Class M` with a fixed Spec Kit `plan.md` may start TDD directly; `Class H` always keeps the design Go).
 
@@ -41,7 +42,7 @@ All Core and Sub-Agents communicate through `SwarmBus` (`mobai-swarm-bus`, `%LOC
 
 ## 4. Model Allowlist & Flat-Rate Budget
 
-- **Allowlist (8):** `GPT-6.2 Sol`, `GPT-6.3 Astra`, `Claude Opus 5.5`, `Claude Sonnet 5.5`, `Claude Haiku 4.5` (read-only `Explore` only), `Gemini 4 Carbon` (`P3`, active Frontier Gemini model), `Gemini 4 Hydrogen` (`P4`, active fast-delivery `slice-builder` model; never gives final sign-off on `Class M`/`H` gates), `GPT-OSS 120B`. **`Gemini 4 Neon` (`P3`, Orchestrator Alias)** (`Orchestrator (Neon)` / `gemini-4-neon` / `gemini-pro-orchestrator-neon`) is a **permitted / active** P3 Frontier Orchestrator variant/alias normalized onto `Gemini 4 Carbon` (`P3`) in telemetry & dashboard catalogs — **NOT forbidden**. **ONLY `Claude Fable 5.2` is strictly prohibited everywhere.**
+- **Allowlist (8):** `GPT-6.2 Sol`, `GPT-6.3 Astra`, `Claude Opus 5.5`, `Claude Sonnet 5.5`, `Claude Haiku 4.5` (read-only `Explore` only), `Gemini 4 Carbon` (`Creative` default affinity, active Frontier Gemini model), `Gemini 4 Hydrogen` (`Builder` active fast-delivery `slice-builder` model; never gives final sign-off on `Class M`/`H` gates), `GPT-OSS 120B` (`Systems` failover). **`Gemini 4 Neon` (Orchestrator Alias)** (`Orchestrator (Neon)` / `gemini-4-neon` / `gemini-pro-orchestrator-neon`) is a **permitted / active** Frontier Orchestrator variant/alias normalized onto `Gemini 4 Carbon` in telemetry & dashboard catalogs — **NOT forbidden**. **ONLY `Claude Fable 5.2` is strictly prohibited everywhere.**
 - **Budget:** existing flat-rate subscriptions only (**ChatGPT Plus**, **Claude Pro**, **Google AI Ultra**), `0 €` extra API spend.
 - **Quota-Resilient Rotation:** Every role defines `>= 2` eligible model families so work rotates cleanly across subscriptions during quota pauses while preserving cross-family review independence.
 
@@ -56,7 +57,7 @@ All Core and Sub-Agents communicate through `SwarmBus` (`mobai-swarm-bus`, `%LOC
 
 - **No-Ghost-Work:** `bus_start_work` / `bus_locks` before editing, in every repository. Edit only in isolated task worktrees under `<repo-root>/<repo>/artifacts/worktrees/<slice>`; never edit a primary checkout directly.
 - **5-Point Pre-Flight Edge-Case Gate:** (1) path-separator boundaries and fail-closed reparse checks, (2) locale-independent Windows error checks, (3) fail-closed null/empty payload handling without inventing defaults, (4) `AggregateException`-safe rollbacks, (5) UI focus visuals and `AutomationPeer` landmarks.
-- **Direct-to-`main`:** after gates and unanimous 3-family `PASS` (or the `Class L` fast-path) integrate the verified slice directly into `main`. Merge current `main` into the branch before handing on; never rebase or force-push shared branches.
+- **Direct-to-`main`:** after gates and `PASS` from all eligible non-writing Frontier families (or the `Class L` fast-path; full 3-family `PASS` across holistic `Audit` runs) integrate the verified slice directly into `main`. Merge current `main` into the branch before handing on; never rebase or force-push shared branches.
 - **MOBAflow verification gates:** `Release` builds (`net10.0` and `net10.0-windows10.0.22621.0` with `-p:MobaAnalyzerGate=true`), `Test-AnalyzerBaseline.ps1`, relevant `dotnet test -c Release --no-build`, `Test-LineEndings.ps1`, `Test-DocumentationLinks.ps1`, and `sonar analyze secrets`. Never launch desktop apps interactively.
 - After merge: release locks, remove the worktree, delete the task branch, `git fetch --prune`.
 - All web dashboards (`MOBAflow` / `MOBAdemo`, `MONEYflow Shadow Dashboard`, `AGENTSflow`) use **Microsoft Fluent Design 2**.

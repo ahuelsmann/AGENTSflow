@@ -2,6 +2,7 @@ import { Text, makeStyles, tokens } from '@fluentui/react-components';
 import { Bot16Regular } from '@fluentui/react-icons';
 import { getStatusStyles } from '../theme/mobaFluentTheme';
 import type { ActiveSubAgentInfo } from '../types/dashboard';
+import { normalizeRoleProfile } from './RoleAndModelIcons';
 
 const useStyles = makeStyles({
   strip: {
@@ -69,7 +70,8 @@ export function LiveSubAgentsStrip({
         <span>Live Subagents:</span>
       </span>
       {subAgents.map((sub) => {
-        const tooltip = `${sub.profile} · ${sub.model} · ${sub.status} · ${sub.role} · ID: ${sub.shortId} · Evidence: ${sub.evidenceSource}`;
+        const canonicalProfile = normalizeRoleProfile(sub.profile);
+        const tooltip = `${canonicalProfile} · ${sub.model} · ${sub.status} · ${sub.role} · ID: ${sub.shortId} · Evidence: ${sub.evidenceSource}`;
         return (
           <span
             key={sub.conversationId}
@@ -79,7 +81,7 @@ export function LiveSubAgentsStrip({
               borderColor: okColors.border
             }}
             title={tooltip}
-            aria-label={`${sub.model} · ${sub.status} (${sub.profile}, ${sub.role})`}
+            aria-label={`${sub.model} · ${sub.status} (${canonicalProfile}, ${sub.role})`}
           >
             <span
               className="pulse-dot"
@@ -87,7 +89,7 @@ export function LiveSubAgentsStrip({
               aria-hidden="true"
             />
             <span className={`${styles.profileTag} mono`} style={{ color: okColors.fg }}>
-              {sub.profile}
+              {canonicalProfile}
             </span>
             <Text size={200} weight="semibold" style={{ color: tokens.colorNeutralForeground1 }}>
               {sub.model} · {sub.status}

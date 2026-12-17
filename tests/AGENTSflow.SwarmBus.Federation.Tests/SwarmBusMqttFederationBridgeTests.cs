@@ -149,7 +149,10 @@ public sealed class SwarmBusMqttFederationBridgeTests
             CurrentSlice: "Slice 1",
             LifecyclePhase: "review",
             RoundNumber: 1,
-            SolStatus: "pass"));
+            SolStatus: "pass",
+            WriterFamilies: ["Anthropic"],
+            SolModel: "gpt-6.2-sol",
+            RiskClass: "M"));
 
         await homeBridge.PublishProjectStateAsync("agentsflow");
         var mirroredState = peerBridge.GetMirroredProjectState("agentsflow");

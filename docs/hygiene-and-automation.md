@@ -98,17 +98,17 @@ pwsh -NoProfile -File C:\Repo\ahuelsmann\AGENTSflow\dashboard\Start-Dashboard.ps
 
 ## 4. Ephemeral Claude CLI Worker (Option A — `scripts/Invoke-ClaudeEphemeralWorker.ps1`)
 
-Invokes `claude.exe --print --no-session-persistence` for bounded, one-shot `P1`/`P4` reviews (`-Mode Review`, read-only `--permission-mode plan`) or isolated worktree fixes (`-Mode ScopedFix`, `--permission-mode acceptEdits`, refusing `MOBAflow` root and guarding against concurrent `busy` Desktop COO runs unless `-Force` is passed).
+Invokes `claude.exe --print --no-session-persistence` for bounded, one-shot `Architect`/`Builder` reviews (`-Mode Review`, read-only `--permission-mode plan`) or isolated worktree fixes (`-Mode ScopedFix`, `--permission-mode acceptEdits`, refusing `MOBAflow` root and guarding against concurrent `busy` Desktop COO runs unless `-Force` is passed).
 
 - **No session forks:** Uses `--no-session-persistence` rather than `--resume` against the running Claude Desktop session so any open Level Human `AGENTSflow Monitor` session stays intact.
 - **Audit trail:** Appends every run (UTC timestamp, `TargetLabel`, `Mode`, `Model`, exit code, duration, output preview) to `%LOCALAPPDATA%\AGENTSflow\claude-workers.log`.
 
 ```powershell
-# Run an independent read-only P1 review inside an isolated PR worktree
+# Run an independent read-only Architect review inside an isolated PR worktree
 pwsh -NoProfile -File C:\Repo\ahuelsmann\AGENTSflow\scripts\Invoke-ClaudeEphemeralWorker.ps1 `
   -Mode Review -Model claude-opus-5-5 `
   -WorkingDirectory C:\Repo\ahuelsmann\MOBAflow\artifacts\worktrees\issue-510-helptopics-s1 `
-  -TargetLabel "PR#540-P1-Review" -Json -Prompt "Perform P1 review..."
+  -TargetLabel "PR#540-Architect-Review" -Json -Prompt "Perform Architect review..."
 ```
 
 ---

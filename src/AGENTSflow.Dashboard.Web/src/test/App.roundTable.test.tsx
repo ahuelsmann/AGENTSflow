@@ -164,7 +164,7 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
     );
     try {
       const liveSubSeat = await screen.findByRole('button', {
-        name: /P4 Slice Builder · Gemini 4 Hydrogen · Active · Live working/i
+        name: /Builder Slice Builder · Gemini 4 Hydrogen · Active · Live working/i
       });
       expect(liveSubSeat).toHaveAttribute('data-live-working', 'true');
       expect(liveSubSeat).toHaveAttribute('data-seat-status', 'active');
@@ -177,7 +177,7 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
       expect(issueSvg.querySelectorAll('.roundtable-flow-active[data-flow-active="true"]').length).toBeGreaterThanOrEqual(1);
 
       const writerSeat = screen.getByRole('button', {
-        name: /P2 Writer · GPT-6\.2 Sol · Assigned$/i
+        name: /Systems Writer · GPT-6\.2 Sol · Assigned$/i
       });
       expect(writerSeat).toHaveAttribute('data-live-working', 'false');
       expect(writerSeat).toHaveAttribute('data-seat-status', 'assigned');
@@ -185,7 +185,7 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
       expect(writerSeat.querySelector('.roundtable-pulse-dot')).toBeNull();
 
       const reviewerSeat = screen.getByRole('button', {
-        name: /P1 Final Reviewer · Claude Opus 5\.5 · Assigned/i
+        name: /Architect Final Reviewer · Claude Opus 5\.5 · Assigned/i
       });
       expect(reviewerSeat).toHaveAttribute('data-live-working', 'false');
       expect(reviewerSeat.querySelector('.roundtable-pulse-halo')).toBeNull();
@@ -213,7 +213,7 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
     );
 
     const standbyWriterSeat = await screen.findByRole('button', {
-      name: /P2 Writer · GPT-6\.2 Sol · Assigned$/i
+      name: /Systems Writer · GPT-6\.2 Sol · Assigned$/i
     });
     expect(standbyWriterSeat).toHaveAttribute('data-live-working', 'false');
     expect(standbyWriterSeat).toHaveAttribute('data-seat-status', 'assigned');
@@ -270,7 +270,7 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
     );
 
     const cooSeat = await screen.findByRole('button', {
-      name: /P1 Chief Operating Officer \(COO\) · Claude Opus 5\.5 · Active · Live working/i
+      name: /Architect Chief Operating Officer \(COO\) · Claude Opus 5\.5 · Active · Live working/i
     });
     const svg = cooSeat.closest('svg') as SVGSVGElement;
     const activeLines = svg.querySelectorAll('line.roundtable-flow-active[data-flow-active="true"]');
@@ -442,14 +442,14 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
     expect(viewHeight).toBeGreaterThanOrEqual(cy + rOrbit + 14);
 
     const writerSeat = within(roundTableSvg as unknown as HTMLElement).getByRole('button', {
-      name: /P2 Writer · GPT-6\.2 Sol · Implemented/i
+      name: /Systems Writer · GPT-6\.2 Sol · Implemented/i
     });
     expect(writerSeat.classList.contains('roundtable-seat')).toBe(true);
     expect(writerSeat).toHaveAttribute('aria-pressed', 'false');
 
     const seatTitle = writerSeat.querySelector('title');
     expect(seatTitle?.textContent).toBe(
-      'P2 · Writer · ChatGPT Codex · GPT-6.2 Sol · Implemented · Evidence: Slice Header'
+      'Systems · Writer · ChatGPT Codex · GPT-6.2 Sol · Implemented · Evidence: Slice Header'
     );
 
     fireEvent.mouseEnter(writerSeat);
@@ -564,7 +564,7 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
 
     const table81 = await screen.findByRole('img', { name: 'Round table of 2 Agents for Issue #81' });
     const seat81Writer = within(table81 as unknown as HTMLElement).getByRole('button', {
-      name: /P3 Writer · Gemini 4 Carbon · Assigned$/i
+      name: /Creative Writer · Gemini 4 Carbon · Assigned$/i
     });
     expect(seat81Writer).toHaveAttribute('data-live-working', 'false');
     expect(seat81Writer).toHaveAttribute('data-seat-status', 'assigned');
@@ -574,13 +574,13 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
 
     const table82 = screen.getByRole('img', { name: 'Round table of 2 Agents for Issue #82' });
     const seat82Parent = within(table82 as unknown as HTMLElement).getByRole('button', {
-      name: /P3 Writer · Gemini 4 Carbon · Assigned$/i
+      name: /Creative Writer · Gemini 4 Carbon · Assigned$/i
     });
     expect(seat82Parent).toHaveAttribute('data-live-working', 'false');
     expect(seat82Parent).toHaveAttribute('data-seat-status', 'assigned');
 
     const seat82LiveSub = within(table82 as unknown as HTMLElement).getByRole('button', {
-      name: /P4 Subagent · Gemini 4 Hydrogen · Active · Live working/i
+      name: /Builder Subagent · Gemini 4 Hydrogen · Active · Live working/i
     });
     expect(seat82LiveSub).toHaveAttribute('data-live-working', 'true');
     expect(seat82LiveSub).toHaveAttribute('data-seat-status', 'active');

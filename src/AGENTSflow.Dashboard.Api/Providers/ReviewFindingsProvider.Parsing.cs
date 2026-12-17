@@ -250,7 +250,7 @@ public sealed partial class ReviewFindingsProvider
     [GeneratedRegex(@"\b(?:Round|R)\s*(\d{1,2})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex RoundNumberRegex();
 
-    [GeneratedRegex(@"^(?:\*\*|##\s*)?(?:(?:VERDICT|Verdict)\s*:\s*PASS\b|(?:P[123]|Round\s*\d+|#?\d+\s+P[123])[^:\n]{0,60}:\s*PASS\b|PASS(?:\*\*|[.!:—–-]|\s|$))", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?:\*\*|##\s*)?(?:(?:VERDICT|Verdict)\s*:\s*PASS\b|(?:Architect|Systems|Creative|P[123]|Round\s*\d+|#?\d+\s+(?:Architect|Systems|Creative|P[123]))[^:\n]{0,60}:\s*PASS\b|PASS(?:\*\*|[.!:—–-]|\s|$))", RegexOptions.CultureInvariant)]
     private static partial Regex ExplicitPassVerdictLineRegex();
 
     [GeneratedRegex(@"(?:Previous\s+verdict|prior\s+verdict|build|tests?|checks?|gate|CI|lint)\s*[:\-]?\s*PASS|^\s*PASS\s+\d+\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

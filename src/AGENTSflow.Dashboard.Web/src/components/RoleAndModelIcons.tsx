@@ -38,16 +38,36 @@ export function resolveToolTone(tool: string | null | undefined): AccentTone {
   const normalized = (tool ?? '').trim().toLowerCase();
 
   if (/chatgpt|\bgpt|codex|openai/.test(normalized)) {
-    return IDENTITY_TONES.p2;
+    return IDENTITY_TONES.systems;
   }
   if (/claude|anthropic|opus|sonnet|haiku|fable/.test(normalized)) {
-    return IDENTITY_TONES.p1;
+    return IDENTITY_TONES.architect;
   }
   if (/antigravity|gemini|google/.test(normalized)) {
-    return IDENTITY_TONES.p3;
+    return IDENTITY_TONES.creative;
   }
 
   return 'neutral';
+}
+
+export function normalizeRoleProfile(profile: string | null | undefined): string {
+  const trimmed = (profile ?? '').trim();
+  switch (trimmed.toUpperCase()) {
+    case 'P1':
+    case 'ARCHITECT':
+      return 'Architect';
+    case 'P2':
+    case 'SYSTEMS':
+      return 'Systems';
+    case 'P3':
+    case 'CREATIVE':
+      return 'Creative';
+    case 'P4':
+    case 'BUILDER':
+      return 'Builder';
+    default:
+      return trimmed;
+  }
 }
 
 // `sol` must be a whole token (gpt-6.2-sol, "Sol"), never part of words like console/resolver.
@@ -76,7 +96,7 @@ export function resolveModelVisual(model: string | null | undefined): ResolvedVi
   if (normalized.includes('claude')) {
     return {
       icon: <BrainCircuit20Regular style={{ width: 16, height: 16 }} aria-hidden="true" />,
-      tone: IDENTITY_TONES.p1
+      tone: IDENTITY_TONES.architect
     };
   }
   if (
@@ -85,10 +105,10 @@ export function resolveModelVisual(model: string | null | undefined): ResolvedVi
     normalized.includes('codex') ||
     SOL_TOKEN.test(normalized)
   ) {
-    return { icon: <Braces16Regular aria-hidden="true" />, tone: IDENTITY_TONES.p2 };
+    return { icon: <Braces16Regular aria-hidden="true" />, tone: IDENTITY_TONES.systems };
   }
   if (normalized.includes('orchestrator') || normalized.includes('neon')) {
-    return { icon: <Beaker16Regular aria-hidden="true" />, tone: IDENTITY_TONES.p3 };
+    return { icon: <Beaker16Regular aria-hidden="true" />, tone: IDENTITY_TONES.creative };
   }
   if (
     normalized.includes('argon') ||
@@ -96,7 +116,7 @@ export function resolveModelVisual(model: string | null | undefined): ResolvedVi
     normalized.includes('gemini') ||
     normalized.includes('antigravity')
   ) {
-    return { icon: <Sparkle16Regular aria-hidden="true" />, tone: IDENTITY_TONES.p3 };
+    return { icon: <Sparkle16Regular aria-hidden="true" />, tone: IDENTITY_TONES.creative };
   }
 
   return { icon: <Bot16Regular aria-hidden="true" />, tone: 'neutral' };
@@ -104,7 +124,7 @@ export function resolveModelVisual(model: string | null | undefined): ResolvedVi
 
 /**
  * Role tones: only the standing Triad council seats carry an identity tone
- * (Triad = purple, COO = orange, TD & CPM = teal, P3 Strategy = blue).
+ * (Triad = purple, COO = orange, TD & CPM = teal, Creative Strategy = blue).
  * Multi-model Smart 4+4 roles and task-dynamic roles stay neutral — never red/gold/green —
  * and may be tinted by the participant's known identity via RoleBadge `identityTone`.
  */
@@ -136,7 +156,7 @@ export function resolveRoleVisual(role: string | null | undefined): ResolvedVisu
     return { icon: <Book16Regular aria-hidden="true" />, tone: 'neutral' };
   }
   if (/\bcoo\b/.test(normalized) || normalized.includes('chief operating')) {
-    return { icon: <Briefcase16Regular aria-hidden="true" />, tone: IDENTITY_TONES.p1 };
+    return { icon: <Briefcase16Regular aria-hidden="true" />, tone: IDENTITY_TONES.architect };
   }
   if (
     normalized.includes('technical director') ||
@@ -144,10 +164,10 @@ export function resolveRoleVisual(role: string | null | undefined): ResolvedVisu
     normalized.includes('td/cpm') ||
     normalized.includes('project manager')
   ) {
-    return { icon: <Wrench16Regular aria-hidden="true" />, tone: IDENTITY_TONES.p2 };
+    return { icon: <Wrench16Regular aria-hidden="true" />, tone: IDENTITY_TONES.systems };
   }
   if (normalized.includes('ai strategy')) {
-    return { icon: <Beaker16Regular aria-hidden="true" />, tone: IDENTITY_TONES.p3 };
+    return { icon: <Beaker16Regular aria-hidden="true" />, tone: IDENTITY_TONES.creative };
   }
   if (
     normalized.includes('ui/ux') ||
@@ -196,15 +216,15 @@ export function resolveRoleVisual(role: string | null | undefined): ResolvedVisu
 }
 
 export function resolveProfileTone(profile: string | null | undefined): AccentTone {
-  switch ((profile ?? '').trim().toUpperCase()) {
-    case 'P1':
-      return IDENTITY_TONES.p1;
-    case 'P2':
-      return IDENTITY_TONES.p2;
-    case 'P3':
-      return IDENTITY_TONES.p3;
-    case 'P4':
-      return IDENTITY_TONES.p4;
+  switch (normalizeRoleProfile(profile).toUpperCase()) {
+    case 'ARCHITECT':
+      return IDENTITY_TONES.architect;
+    case 'SYSTEMS':
+      return IDENTITY_TONES.systems;
+    case 'CREATIVE':
+      return IDENTITY_TONES.creative;
+    case 'BUILDER':
+      return IDENTITY_TONES.builder;
     default:
       return 'neutral';
   }
@@ -331,13 +351,13 @@ interface ModelBadgeProps {
 
 function resolveIdentityFallbackIcon(tone: AccentTone): ReactNode {
   switch (tone) {
-    case IDENTITY_TONES.p1:
+    case IDENTITY_TONES.architect:
       return <BrainCircuit20Regular style={{ width: 16, height: 16 }} aria-hidden="true" />;
-    case IDENTITY_TONES.p2:
+    case IDENTITY_TONES.systems:
       return <Braces16Regular aria-hidden="true" />;
-    case IDENTITY_TONES.p3:
+    case IDENTITY_TONES.creative:
       return <Sparkle16Regular aria-hidden="true" />;
-    case IDENTITY_TONES.p4:
+    case IDENTITY_TONES.builder:
       return <Flash16Regular aria-hidden="true" />;
     default:
       return <Bot16Regular aria-hidden="true" />;
@@ -414,7 +434,8 @@ interface ProfileBadgeProps {
 }
 
 export function ProfileBadge({ profile, isDark }: ProfileBadgeProps) {
-  const tone = resolveProfileTone(profile);
+  const canonical = normalizeRoleProfile(profile);
+  const tone = resolveProfileTone(canonical);
   const styles = getToneStyles(tone, isDark);
 
   return (
@@ -434,10 +455,10 @@ export function ProfileBadge({ profile, isDark }: ProfileBadgeProps) {
         lineHeight: '18px'
       }}
     >
-      {profile.trim().toUpperCase() === 'P4' && (
+      {canonical.toUpperCase() === 'BUILDER' && (
         <Flash12Regular aria-hidden="true" style={{ marginRight: 2 }} />
       )}
-      {profile}
+      {canonical}
     </span>
   );
 }

@@ -71,39 +71,13 @@
     }
   ],
   "capabilityProfiles": {
-    "P1": {
-      "description": "Depth, Architecture, Safety & COO Steering",
+    "Architect": {
+      "description": "Architecture, security, concurrency, invariants & COO steering (family-decoupled Frontier tier)",
       "allowedModels": [
         "Opus 5.5",
-        "claude-opus-5-5"
-      ],
-      "prohibitedModels": [
-        "Claude Fable 5.2",
-        "claude-fable-5-2"
-      ]
-    },
-    "P2": {
-      "description": "Repo, Build, Fact Precision & Cross-Family Verification",
-      "allowedModels": [
+        "claude-opus-5-5",
         "GPT-6.2 Sol",
         "gpt-6.2-sol",
-        "GPT-6.3 Astra",
-        "gpt-6.3-astra",
-        "GPT-OSS 120B",
-        "gpt-oss-120b"
-      ],
-      "prohibitedModels": [
-        "Claude Fable 5.2",
-        "claude-fable-5-2",
-        "GPT-6 Astra",
-        "gpt-6-astra",
-        "GPT-6.1 Sol",
-        "gpt-6-1-sol"
-      ]
-    },
-    "P3": {
-      "description": "System Context, Product & UI/UX Architecture",
-      "allowedModels": [
         "Gemini 4 Carbon",
         "gemini-4-carbon-medium",
         "Gemini 4 Neon",
@@ -114,12 +88,62 @@
       "prohibitedModels": [
         "Claude Fable 5.2",
         "claude-fable-5-2",
-        "Gemini 4 Argon",
-        "gemini-4-argon"
+        "Gemini 4 Hydrogen",
+        "gemini-4-hydrogen-xhigh"
       ]
     },
-    "P4": {
-      "description": "Cadence, Triage, Fast Delivery & Read-Only Explore",
+    "Systems": {
+      "description": "Build-graph, protocols, specs, migrations, technical integration & cross-family verification (family-decoupled Frontier tier)",
+      "allowedModels": [
+        "GPT-6.2 Sol",
+        "gpt-6.2-sol",
+        "Opus 5.5",
+        "claude-opus-5-5",
+        "Gemini 4 Carbon",
+        "gemini-4-carbon-medium",
+        "Gemini 4 Neon",
+        "gemini-4-neon",
+        "gemini-pro-orchestrator-neon",
+        "Orchestrator (Neon)",
+        "GPT-OSS 120B",
+        "gpt-oss-120b"
+      ],
+      "prohibitedModels": [
+        "Claude Fable 5.2",
+        "claude-fable-5-2",
+        "GPT-6 Astra",
+        "gpt-6-astra",
+        "GPT-6.1 Sol",
+        "gpt-6-1-sol",
+        "Gemini 4 Hydrogen",
+        "gemini-4-hydrogen-xhigh"
+      ]
+    },
+    "Creative": {
+      "description": "UI/UX, Accessibility gate, 3D/visuals, critical user/player perspective & holistic audit (family-decoupled Frontier tier)",
+      "allowedModels": [
+        "Gemini 4 Carbon",
+        "gemini-4-carbon-medium",
+        "Gemini 4 Neon",
+        "gemini-4-neon",
+        "gemini-pro-orchestrator-neon",
+        "Orchestrator (Neon)",
+        "Opus 5.5",
+        "claude-opus-5-5",
+        "GPT-6.2 Sol",
+        "gpt-6.2-sol"
+      ],
+      "prohibitedModels": [
+        "Claude Fable 5.2",
+        "claude-fable-5-2",
+        "Gemini 4 Argon",
+        "gemini-4-argon",
+        "Gemini 4 Hydrogen",
+        "gemini-4-hydrogen-xhigh"
+      ]
+    },
+    "Builder": {
+      "description": "Fast, efficient slice implementation, tests & routine across all three families (never Class M/H final sign-off)",
       "allowedModels": [
         "Sonnet 5.5",
         "claude-sonnet-5-5",
@@ -141,7 +165,7 @@
       "id": "claude-opus",
       "displayName": "AGENTSflow Claude Opus",
       "family": "claude",
-      "profile": "P1",
+      "profile": "Architect",
       "role": "COO & Primary Intake Owner",
       "wakeAdapter": {
         "kind": "claude-ephemeral",
@@ -152,7 +176,7 @@
       "id": "codex",
       "displayName": "AGENTSflow ChatGPT Codex",
       "family": "openai",
-      "profile": "P2",
+      "profile": "Systems",
       "role": "Technical Director & CPM",
       "wakeAdapter": {
         "kind": "codex-queue",
@@ -164,7 +188,7 @@
       "id": "antigravity-gemini",
       "displayName": "AGENTSflow Antigravity Gemini",
       "family": "gemini",
-      "profile": "P3",
+      "profile": "Creative",
       "role": "Head of AI Strategy & UI/UX",
       "wakeAdapter": {
         "kind": "antigravity-http",
@@ -175,8 +199,8 @@
       "id": "antigravity-opus",
       "displayName": "AGENTSflow Antigravity Opus",
       "family": "claude",
-      "profile": "P1",
-      "role": "Acting COO & Fresh Independent P1 Reviewer",
+      "profile": "Architect",
+      "role": "Acting COO & Fresh Independent Architect Reviewer",
       "wakeAdapter": {
         "kind": "antigravity-http",
         "endpointOrEnv": "${AGENTSFLOW_ANTIGRAVITY_ENDPOINT}"

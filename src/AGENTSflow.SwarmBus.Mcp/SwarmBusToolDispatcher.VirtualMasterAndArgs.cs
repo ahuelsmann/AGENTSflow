@@ -80,6 +80,11 @@ internal static partial class SwarmBusToolDispatcher
             case "claim-turn":
             case "claim_turn":
             {
+                IReadOnlyList<string>? writerFamilies = TryGetProperty(args, out var wfElem, "writer_families", "writerFamilies") &&
+                                                        wfElem.ValueKind == JsonValueKind.Array
+                    ? GetStringList(args, "writer_families", "writerFamilies")
+                    : null;
+
                 var res = await store.ClaimProjectTurnAsync(
                     new ProjectTurnClaimRequest(
                         WorkspaceId: workspaceId ?? string.Empty,
@@ -102,7 +107,14 @@ internal static partial class SwarmBusToolDispatcher
                         OpusStatus: GetString(args, "opus_status", "opusStatus"),
                         GeminiStatus: GetString(args, "gemini_status", "geminiStatus"),
                         LastAuditSha: GetString(args, "last_audit_sha", "lastAuditSha"),
-                        LastAuditAtUtc: GetOptionalUtc(args, "last_audit_at_utc", "lastAuditAtUtc")),
+                        LastAuditAtUtc: GetOptionalUtc(args, "last_audit_at_utc", "lastAuditAtUtc"),
+                        WriterFamilies: writerFamilies,
+                        ReviewerFamily: GetString(args, "reviewer_family", "reviewerFamily"),
+                        ReviewerModel: GetString(args, "reviewer_model", "reviewerModel"),
+                        RiskClass: GetString(args, "risk_class", "riskClass"),
+                        SolModel: GetString(args, "sol_model", "solModel"),
+                        OpusModel: GetString(args, "opus_model", "opusModel"),
+                        GeminiModel: GetString(args, "gemini_model", "geminiModel")),
                     ct).ConfigureAwait(false);
                 return (res, !res.Ok);
             }
@@ -112,6 +124,10 @@ internal static partial class SwarmBusToolDispatcher
                 IReadOnlyList<string>? decisions = TryGetProperty(args, out var decisionsElem, "decisions") &&
                                                    decisionsElem.ValueKind == JsonValueKind.Array
                     ? GetStringList(args, "decisions")
+                    : null;
+                IReadOnlyList<string>? writerFamilies = TryGetProperty(args, out var wfElem, "writer_families", "writerFamilies") &&
+                                                        wfElem.ValueKind == JsonValueKind.Array
+                    ? GetStringList(args, "writer_families", "writerFamilies")
                     : null;
 
                 var res = await store.UpdateProjectStateAsync(
@@ -129,7 +145,14 @@ internal static partial class SwarmBusToolDispatcher
                         OpusStatus: GetString(args, "opus_status", "opusStatus"),
                         GeminiStatus: GetString(args, "gemini_status", "geminiStatus"),
                         LastAuditSha: GetString(args, "last_audit_sha", "lastAuditSha"),
-                        LastAuditAtUtc: GetOptionalUtc(args, "last_audit_at_utc", "lastAuditAtUtc")),
+                        LastAuditAtUtc: GetOptionalUtc(args, "last_audit_at_utc", "lastAuditAtUtc"),
+                        WriterFamilies: writerFamilies,
+                        ReviewerFamily: GetString(args, "reviewer_family", "reviewerFamily"),
+                        ReviewerModel: GetString(args, "reviewer_model", "reviewerModel"),
+                        RiskClass: GetString(args, "risk_class", "riskClass"),
+                        SolModel: GetString(args, "sol_model", "solModel"),
+                        OpusModel: GetString(args, "opus_model", "opusModel"),
+                        GeminiModel: GetString(args, "gemini_model", "geminiModel")),
                     ct).ConfigureAwait(false);
                 return (res, !res.Ok);
             }

@@ -98,7 +98,14 @@ public sealed record ProjectTurnClaimRequest(
     string? OpusStatus = null,
     string? GeminiStatus = null,
     string? LastAuditSha = null,
-    DateTimeOffset? LastAuditAtUtc = null);
+    DateTimeOffset? LastAuditAtUtc = null,
+    IReadOnlyList<string>? WriterFamilies = null,
+    string? ReviewerFamily = null,
+    string? ReviewerModel = null,
+    string? RiskClass = null,
+    string? SolModel = null,
+    string? OpusModel = null,
+    string? GeminiModel = null);
 
 /// <summary>
 /// Request payload to update shared workspace project state and/or release the lead baton.
@@ -117,7 +124,14 @@ public sealed record ProjectStateUpdateRequest(
     string? OpusStatus = null,
     string? GeminiStatus = null,
     string? LastAuditSha = null,
-    DateTimeOffset? LastAuditAtUtc = null);
+    DateTimeOffset? LastAuditAtUtc = null,
+    IReadOnlyList<string>? WriterFamilies = null,
+    string? ReviewerFamily = null,
+    string? ReviewerModel = null,
+    string? RiskClass = null,
+    string? SolModel = null,
+    string? OpusModel = null,
+    string? GeminiModel = null);
 
 /// <summary>
 /// Consolidated workspace sync result returned by <c>GetProjectSync</c>, <c>ClaimProjectTurn</c>, and <c>UpdateProjectState</c>.

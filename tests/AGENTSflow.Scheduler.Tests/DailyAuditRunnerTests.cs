@@ -182,7 +182,17 @@ public sealed class DailyAuditRunnerTests
         await store.UpdateProjectStateAsync(new ProjectStateUpdateRequest(
             Agent: "system-auditor",
             WorkspaceId: "agentsflow",
+            LifecyclePhase: "auditing"));
+        await store.UpdateProjectStateAsync(new ProjectStateUpdateRequest(
+            Agent: "system-auditor",
+            WorkspaceId: "agentsflow",
             LifecyclePhase: "done",
+            SolStatus: "pass",
+            OpusStatus: "pass",
+            GeminiStatus: "pass",
+            SolModel: "gpt-6.2-sol",
+            OpusModel: "claude-opus-5-5",
+            GeminiModel: "gemini-4-carbon-medium",
             LastAuditSha: auditedSha,
             LastAuditAtUtc: clock.GetUtcNow()));
 

@@ -79,19 +79,19 @@ describe('AGENTSflow — Live Subagent-to-Issue Card Correlation (#78)', () => {
 
     const subagentList = screen.getByRole('list', { name: 'Live active subagents' });
     expect(within(subagentList).getAllByText('Gemini 4 Hydrogen · Active')).toHaveLength(2);
-    expect(within(subagentList).getAllByText('P4')).toHaveLength(2);
+    expect(within(subagentList).getAllByText('Builder')).toHaveLength(2);
     expect(within(subagentList).getByText('bd63d54a')).toBeInTheDocument();
     expect(within(subagentList).getByText('a19f0011')).toBeInTheDocument();
     const roundTable = screen.getByRole('img', { name: 'Round table of 3 Agents for Issue #78' });
     expect(roundTable).toBeInTheDocument();
     expect(
       within(roundTable as unknown as HTMLElement).getByRole('button', {
-        name: /P4 Lead Writer · Gemini 4 Hydrogen · Assigned$/i
+        name: /Builder Lead Writer · Gemini 4 Hydrogen · Assigned$/i
       })
     ).toHaveAttribute('data-seat-status', 'assigned');
     expect(
       within(roundTable as unknown as HTMLElement).getByRole('button', {
-        name: /P4 Telemetry Engineer · Gemini 4 Hydrogen · Active · Live working/i
+        name: /Builder Telemetry Engineer · Gemini 4 Hydrogen · Active · Live working/i
       })
     ).toHaveAttribute('data-seat-status', 'active');
     expect(screen.getByText('2 Active')).toBeInTheDocument();
@@ -165,7 +165,7 @@ describe('AGENTSflow — Live Subagent-to-Issue Card Correlation (#78)', () => {
     expect(screen.queryByText(/^\d+ Active$/)).not.toBeInTheDocument();
     expect(
       within(closedTable as unknown as HTMLElement).getByRole('button', {
-        name: /P3 Writer · Gemini 4 Carbon · Assigned$/i
+        name: /Creative Writer · Gemini 4 Carbon · Assigned$/i
       })
     ).toHaveAttribute('data-seat-status', 'assigned');
   });
@@ -218,7 +218,7 @@ describe('AGENTSflow — Live Subagent-to-Issue Card Correlation (#78)', () => {
 
     const table = screen.getByRole('img', { name: 'Round table of 1 Agent for Issue #100' });
     const promotedSeat = within(table as unknown as HTMLElement).getByRole('button', {
-      name: /P2 Writer · GPT-6\.2 Sol · Active · Live working/i
+      name: /Systems Writer · GPT-6\.2 Sol · Active · Live working/i
     });
     expect(promotedSeat).toHaveAttribute('data-live-working', 'true');
     expect(promotedSeat).toHaveAttribute('data-seat-status', 'active');

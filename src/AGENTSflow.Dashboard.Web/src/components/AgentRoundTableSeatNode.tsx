@@ -13,6 +13,22 @@ import {
   type PositionedSeat,
   type RoleIconKey
 } from './agentRoundTableLayout';
+import { normalizeRoleProfile } from './RoleAndModelIcons';
+
+function shortSeatNodeTag(canonicalProfile: string): string {
+  switch (canonicalProfile.toUpperCase()) {
+    case 'ARCHITECT':
+      return 'Arch';
+    case 'SYSTEMS':
+      return 'Sys';
+    case 'CREATIVE':
+      return 'Crea';
+    case 'BUILDER':
+      return 'Bld';
+    default:
+      return canonicalProfile.slice(0, 4);
+  }
+}
 
 function renderRoleGlyphSvg(iconKey: RoleIconKey) {
   switch (iconKey) {
@@ -111,6 +127,7 @@ export function RoundTableSeatNode({
   const statusStroke = seat.statusDashed ? tokens.colorNeutralStroke1 : statusColors.solid;
 
   const statusText = shortStatusLabel(seat.participant.status);
+  const canonicalProfile = normalizeRoleProfile(seat.participant.profile);
   const isAssignedIdle = !isLiveWorking && seat.statusDashed && statusText.toLowerCase() === 'assigned';
   const pillW = Math.max(48, statusText.length * 6.5 + 16);
   const pillX = seat.cardX + CARD_W - 8 - pillW;
@@ -131,7 +148,7 @@ export function RoundTableSeatNode({
       tabIndex={0}
       role="button"
       aria-pressed={isSelected}
-      aria-label={`${seat.participant.profile} ${seat.participant.role} · ${seat.participant.model} · ${seat.participant.status}${isLiveWorking ? ' · Live working' : ''}`}
+      aria-label={`${canonicalProfile} ${seat.participant.role} · ${seat.participant.model} · ${seat.participant.status}${isLiveWorking ? ' · Live working' : ''}`}
       onMouseEnter={() => onHover(seat.key)}
       onMouseLeave={onLeave}
       onFocus={() => onHover(seat.key)}
@@ -144,7 +161,7 @@ export function RoundTableSeatNode({
         }
       }}
     >
-      <title>{`${seat.participant.profile} · ${seat.participant.role} · ${seat.participant.tool} · ${shortModelLabel(seat.participant.model)} · ${seat.participant.status} · Evidence: ${seat.participant.evidenceSource}${isLiveWorking ? ' · Live: working' : ''}`}</title>
+      <title>{`${canonicalProfile} · ${seat.participant.role} · ${seat.participant.tool} · ${shortModelLabel(seat.participant.model)} · ${seat.participant.status} · Evidence: ${seat.participant.evidenceSource}${isLiveWorking ? ' · Live: working' : ''}`}</title>
 
       <line
         x1={seat.connectorX1.toFixed(1)}
@@ -199,11 +216,11 @@ export function RoundTableSeatNode({
         y={(seat.y + 14).toFixed(1)}
         textAnchor="middle"
         fill={profileColors.fg}
-        fontSize={10.5}
+        fontSize={10}
         fontWeight={700}
         fontFamily="var(--fontFamilyMonospace, monospace)"
       >
-        {seat.participant.profile}
+        {shortSeatNodeTag(canonicalProfile)}
       </text>
 
       {seat.workflowStep !== null && (

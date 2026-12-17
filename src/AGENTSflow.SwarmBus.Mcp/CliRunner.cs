@@ -126,6 +126,11 @@ internal static partial class CliRunner
                 CopyOptionalString(flags, args, "head-sha", "head_sha", "head", "sha");
                 CopyOptionalString(flags, args, "role", "role");
                 CopyOptionalString(flags, args, "ttl-minutes", "ttl_minutes");
+                CopyOptionalString(flags, args, "verdict", "verdict");
+                CopyStringArray(flags, args, "writer-families", "writer_families", "writer_families");
+                CopyOptionalString(flags, args, "reviewer-family", "reviewer_family", "reviewer_family");
+                CopyOptionalString(flags, args, "reviewer-model", "reviewer_model", "reviewer_model");
+                CopyOptionalString(flags, args, "risk-class", "risk_class", "risk_class");
                 CopyOptionalString(flags, args, "workspace-id", "workspace_id");
                 return ("bus_review_claim", args);
 
@@ -221,6 +226,13 @@ internal static partial class CliRunner
                 CopyOptionalString(flags, args, "sol-status", "sol_status");
                 CopyOptionalString(flags, args, "opus-status", "opus_status");
                 CopyOptionalString(flags, args, "gemini-status", "gemini_status");
+                CopyOptionalString(flags, args, "sol-model", "sol_model", "sol_model");
+                CopyOptionalString(flags, args, "opus-model", "opus_model", "opus_model");
+                CopyOptionalString(flags, args, "gemini-model", "gemini_model", "gemini_model");
+                CopyStringArray(flags, args, "writer-families", "writer_families", "writer_families");
+                CopyOptionalString(flags, args, "reviewer-family", "reviewer_family", "reviewer_family");
+                CopyOptionalString(flags, args, "reviewer-model", "reviewer_model", "reviewer_model");
+                CopyOptionalString(flags, args, "risk-class", "risk_class", "risk_class");
                 CopyOptionalString(flags, args, "last-audit-sha", "last_audit_sha");
                 CopyOptionalString(flags, args, "last-audit-at-utc", "last_audit_at_utc");
                 return ("bus_project_sync", args);
@@ -357,23 +369,37 @@ internal static partial class CliRunner
         }
     }
 
-    private static void CopyPathsArray(Dictionary<string, List<string>> flags, JsonObject target)
-    {
-        if (!flags.TryGetValue("paths", out var rawList) || rawList.Count == 0)
-        {
-            return;
-        }
+    private static void CopyPathsArray(Dictionary<string, List<string>> flags, JsonObject target) =>
+        CopyStringArray(flags, target, "paths", "paths");
 
+    private static void CopyStringArray(
+        Dictionary<string, List<string>> flags,
+        JsonObject target,
+        string primaryKey,
+        string targetProp,
+        params string[] aliases)
+    {
+        var keys = new string[aliases.Length + 1];
+        keys[0] = primaryKey;
+        Array.Copy(aliases, 0, keys, 1, aliases.Length);
         var arr = new JsonArray();
-        foreach (var raw in rawList)
+        foreach (var k in keys)
         {
-            foreach (var part in raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            if (!flags.TryGetValue(k, out var rawList)) continue;
+            foreach (var raw in rawList)
             {
-                arr.Add(part);
+                foreach (var part in raw.Trim('[', ']').Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    var cleaned = part.Trim('"', '\'');
+                    if (!string.IsNullOrWhiteSpace(cleaned)) arr.Add(cleaned);
+                }
             }
         }
 
-        target["paths"] = arr;
+        if (arr.Count > 0)
+        {
+            target[targetProp] = arr;
+        }
     }
 
     private static void CopyDecisionsArray(Dictionary<string, List<string>> flags, JsonObject target)

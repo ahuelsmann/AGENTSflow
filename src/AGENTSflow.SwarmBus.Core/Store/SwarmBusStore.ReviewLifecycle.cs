@@ -8,14 +8,15 @@ public sealed partial class SwarmBusStore
     private ReviewClaimResult CompleteReviewSlot(ReviewClaimRequest request, string workspaceId)
     {
         var (agent, prNumber, headSha, role) = ValidateHolderMutationRequest(request);
-        return ExecuteInImmediateTransaction(connection => CompleteReviewSlotInTx(connection, workspaceId, agent, prNumber, headSha, role));
+        return ExecuteInImmediateTransaction(connection =>
+            CompleteReviewSlotInTx(connection, workspaceId, agent, prNumber, headSha, role, request));
     }
 
     private Task<ReviewClaimResult> CompleteReviewSlotAsync(ReviewClaimRequest request, string workspaceId, CancellationToken cancellationToken)
     {
         var (agent, prNumber, headSha, role) = ValidateHolderMutationRequest(request);
         return ExecuteInImmediateTransactionAsync(
-            connection => CompleteReviewSlotInTx(connection, workspaceId, agent, prNumber, headSha, role),
+            connection => CompleteReviewSlotInTx(connection, workspaceId, agent, prNumber, headSha, role, request),
             cancellationToken);
     }
 
@@ -46,10 +47,11 @@ public sealed partial class SwarmBusStore
         string agent,
         int prNumber,
         string headSha,
-        string role)
+        string role,
+        ReviewClaimRequest request)
     {
         var now = _timeProvider.GetUtcNow();
-        var existing = RequireOwnedReviewClaim(connection, workspaceId, prNumber, headSha, role, agent);
+        var existing = RequireOwnedReviewClaim(connection, workspaceId, prNumber, headSha, role, agent, now);
 
         if (string.Equals(existing.Status, StatusCompleted, StringComparison.Ordinal))
         {
@@ -59,26 +61,41 @@ public sealed partial class SwarmBusStore
                 WorkspaceId: workspaceId,
                 PrNumber: prNumber,
                 HeadSha: headSha,
-                Role: role,
+                Role: existing.Role,
                 Status: StatusCompleted,
-                Claim: existing);
+                Claim: existing,
+                SignOffVerified: existing.SignOffVerified);
         }
 
         EnsureActiveClaimLease(existing, now, prNumber, headSha, role);
 
+        var (verdict, reviewerModel, riskClass, signOffVerified) = ValidateAndResolveCompletionSignOff(request);
+
+        DeleteNonCompletedSiblingReviewClaimsInTx(connection, existing, role, headSha);
+
         using var updateCmd = connection.CreateCommand();
         updateCmd.CommandText = """
             UPDATE review_claims
-            SET status = 'completed',
+            SET role = @role,
+                status = 'completed',
                 expires_at_utc = NULL,
-                completed_at_utc = @completedAt
+                completed_at_utc = @completedAt,
+                verdict = @verdict,
+                reviewer_model = @reviewerModel,
+                risk_class = @riskClass,
+                signoff_verified = @signoffVerified
             WHERE id = @id
             """;
+        updateCmd.Parameters.AddWithValue(ParamRole, role);
         updateCmd.Parameters.AddWithValue(ParamCompletedAt, FormatUtc(now));
+        updateCmd.Parameters.AddWithValue("@verdict", (object?)verdict ?? DBNull.Value);
+        updateCmd.Parameters.AddWithValue("@reviewerModel", (object?)reviewerModel ?? DBNull.Value);
+        updateCmd.Parameters.AddWithValue("@riskClass", (object?)riskClass ?? DBNull.Value);
+        updateCmd.Parameters.AddWithValue("@signoffVerified", signOffVerified ? 1 : 0);
         updateCmd.Parameters.AddWithValue(ParamId, existing.Id);
         updateCmd.ExecuteNonQuery();
 
-        var updated = ReadReviewClaim(connection, workspaceId, prNumber, headSha, role);
+        var updated = ReadReviewClaim(connection, workspaceId, prNumber, headSha, role, now);
         return new ReviewClaimResult(
             Ok: true,
             Action: ActionComplete,
@@ -87,7 +104,69 @@ public sealed partial class SwarmBusStore
             HeadSha: headSha,
             Role: role,
             Status: StatusCompleted,
-            Claim: updated);
+            Claim: updated,
+            SignOffVerified: signOffVerified);
+    }
+
+    private static (string? Verdict, string? ReviewerModel, string? RiskClass, bool SignOffVerified) ValidateAndResolveCompletionSignOff(
+        ReviewClaimRequest request)
+    {
+        var hasSignOffMetadata =
+            !string.IsNullOrWhiteSpace(request.Verdict) ||
+            request.WriterFamilies is not null ||
+            !string.IsNullOrWhiteSpace(request.ReviewerFamily) ||
+            !string.IsNullOrWhiteSpace(request.ReviewerModel) ||
+            !string.IsNullOrWhiteSpace(request.RiskClass);
+
+        if (!hasSignOffMetadata)
+        {
+            // Lease-only completion: distinguishes finished lease from an authoritative PASS sign-off.
+            return (null, null, null, false);
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Verdict))
+        {
+            throw new ArgumentException(
+                "bus_review_claim complete with sign-off metadata requires an explicit \"verdict\" (pass, approved, findings, or blocked).",
+                nameof(request));
+        }
+
+        var normalizedVerdict = request.Verdict.Trim().ToLowerInvariant();
+        if (normalizedVerdict is "findings" or "blocked")
+        {
+            if (!string.IsNullOrWhiteSpace(request.ReviewerModel) &&
+                request.ReviewerModel.Contains("fable", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("Prohibited model 'Claude Fable 5.2' is banned everywhere.");
+            }
+
+            return (
+                normalizedVerdict,
+                string.IsNullOrWhiteSpace(request.ReviewerModel) ? null : request.ReviewerModel.Trim(),
+                string.IsNullOrWhiteSpace(request.RiskClass) ? null : request.RiskClass.Trim().ToUpperInvariant(),
+                false);
+        }
+
+        if (normalizedVerdict is not ("pass" or "approved" or "sign-off" or "signoff"))
+        {
+            throw new ArgumentException(
+                $"Unsupported review verdict '{request.Verdict}'. Use: pass, approved, findings, or blocked.",
+                nameof(request));
+        }
+
+        var effectiveRisk = string.IsNullOrWhiteSpace(request.RiskClass) ? "M" : request.RiskClass.Trim().ToUpperInvariant();
+        var check = SwarmRoleCatalog.ValidateFinalReview(
+            request.WriterFamilies,
+            request.ReviewerFamily,
+            request.ReviewerModel,
+            effectiveRisk);
+
+        if (!check.Allowed)
+        {
+            throw new InvalidOperationException(check.Reason ?? "Review sign-off rejected by cross-family governance invariants.");
+        }
+
+        return (normalizedVerdict, request.ReviewerModel?.Trim(), effectiveRisk, true);
     }
 
     private ReviewClaimResult ReleaseReviewSlotInTx(
@@ -99,7 +178,7 @@ public sealed partial class SwarmBusStore
         string role)
     {
         var now = _timeProvider.GetUtcNow();
-        var existing = RequireOwnedReviewClaim(connection, workspaceId, prNumber, headSha, role, agent);
+        var existing = RequireOwnedReviewClaim(connection, workspaceId, prNumber, headSha, role, agent, now);
 
         if (string.Equals(existing.Status, StatusCompleted, StringComparison.Ordinal))
         {
@@ -129,7 +208,7 @@ public sealed partial class SwarmBusStore
         updateCmd.Parameters.AddWithValue(ParamId, existing.Id);
         updateCmd.ExecuteNonQuery();
 
-        var updated = ReadReviewClaim(connection, workspaceId, prNumber, headSha, role);
+        var updated = ReadReviewClaim(connection, workspaceId, prNumber, headSha, role, now);
         return new ReviewClaimResult(
             Ok: true,
             Action: ActionRelease,
@@ -148,9 +227,10 @@ public sealed partial class SwarmBusStore
         int prNumber,
         string headSha,
         string role,
-        string agent)
+        string agent,
+        DateTimeOffset now)
     {
-        var existing = ReadReviewClaim(connection, workspaceId, prNumber, headSha, role)
+        var existing = ReadReviewClaim(connection, workspaceId, prNumber, headSha, role, now)
             ?? throw new InvalidOperationException($"No review claim found for PR #{prNumber} ({headSha}, {role}).");
 
         if (!existing.Agent.Equals(agent, StringComparison.OrdinalIgnoreCase))
@@ -212,14 +292,19 @@ public sealed partial class SwarmBusStore
         string? headSha,
         string? role)
     {
+        var legacyRole = string.Equals(role, SwarmRoleCatalog.CanonicalCreativeVerificationClaimRole, StringComparison.Ordinal)
+            ? SwarmRoleCatalog.LegacyCreativeVerificationClaimRole
+            : role;
+
         using var cmd = connection.CreateCommand();
         cmd.CommandText = """
-            SELECT id, workspace_id, pr_number, head_sha, role, agent, claimed_at_utc, status, expires_at_utc, completed_at_utc
+            SELECT id, workspace_id, pr_number, head_sha, role, agent, claimed_at_utc, status, expires_at_utc, completed_at_utc,
+                   verdict, reviewer_model, risk_class, signoff_verified
             FROM review_claims
             WHERE (@allWorkspaces = 1 OR workspace_id IN (@workspaceId, @workspaceIdAlias1, @workspaceIdAlias2))
               AND (@prNumber IS NULL OR pr_number = @prNumber)
               AND (@headSha IS NULL OR lower(head_sha) = @headSha)
-              AND (@role IS NULL OR role = @role)
+              AND (@role IS NULL OR role IN (@role, @legacyRole))
             ORDER BY id DESC
             """;
         cmd.Parameters.AddWithValue(ParamAllWorkspaces, allWorkspaces ? 1 : 0);
@@ -227,6 +312,7 @@ public sealed partial class SwarmBusStore
         cmd.Parameters.AddWithValue(ParamPrNumber, (object?)prNumber ?? DBNull.Value);
         cmd.Parameters.AddWithValue(ParamHeadSha, (object?)headSha ?? DBNull.Value);
         cmd.Parameters.AddWithValue(ParamRole, (object?)role ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@legacyRole", (object?)legacyRole ?? DBNull.Value);
 
         var results = new List<ReviewClaim>();
         using var reader = cmd.ExecuteReader();

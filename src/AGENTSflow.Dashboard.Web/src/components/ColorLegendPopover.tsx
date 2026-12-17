@@ -115,10 +115,10 @@ interface StatusLegendEntry {
 }
 
 const IDENTITY_ENTRIES: readonly IdentityLegendEntry[] = [
-  { key: 'p2', tag: 'P2', label: 'ChatGPT / Codex (Build & Verify)' },
-  { key: 'p1', tag: 'P1', label: 'Claude / Opus (Steering & Final Review)' },
-  { key: 'p3', tag: 'P3', label: 'Antigravity / Gemini (Strategy & UI/UX)' },
-  { key: 'p4', tag: 'P4', label: 'Fast Delivery (Sonnet 5.5 & Hydrogen)', hasFlash: true },
+  { key: 'systems', tag: 'Systems', label: 'OpenAI / Codex affinity (Build, Specs & Verify)' },
+  { key: 'architect', tag: 'Architect', label: 'Anthropic / Claude affinity (Architecture, Security & Review)' },
+  { key: 'creative', tag: 'Creative', label: 'Google / Gemini affinity (UI/UX, A11y & Audit)' },
+  { key: 'builder', tag: 'Builder', label: 'Fast Slice Implementation (Hydrogen, Sonnet, Astra)', hasFlash: true },
   { key: 'triad', tag: 'Triad', label: 'Decision & Steering Triad' }
 ];
 
@@ -137,7 +137,7 @@ export function ColorLegendPopover({ isDark }: ColorLegendPopoverProps) {
   const styles = useStyles();
   const [open, setOpen] = useState(false);
 
-  const identitySample = getIdentityStyles('p2', isDark);
+  const identitySample = getIdentityStyles('systems', isDark);
   const statusSample = getStatusStyles('ok', isDark);
 
   return (

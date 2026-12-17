@@ -78,21 +78,23 @@ export function GovernanceProfilesAndRolesSection({
 
   return (
     <>
-      {/* Capability Profiles (P1-P4) & Model Mapping */}
+      {/* Canonical Roles (Architect, Systems, Creative, Builder) & Model Affinity */}
       <Card
         className={styles.card}
         appearance="filled"
-        aria-label="Capability Profiles and Model Mapping"
+        aria-label="Role Profiles and Model Affinity"
       >
         <div className={styles.cardHeader}>
-          <h2 className={styles.title}>Capability Profiles (P1–P4) &amp; Model Mapping</h2>
+          <h2 className={styles.title}>
+            Role Profiles (Architect · Systems · Creative · Builder) &amp; Model Affinity
+          </h2>
         </div>
 
         <div className={styles.tableScroll}>
-          <Table size="small" aria-label="Capability profiles table">
+          <Table size="small" aria-label="Role profiles table">
             <TableHeader>
               <TableRow>
-                <TableHeaderCell style={{ width: '10%' }}>Profile</TableHeaderCell>
+                <TableHeaderCell style={{ width: '10%' }}>Role</TableHeaderCell>
                 <TableHeaderCell style={{ width: '22%' }}>Name</TableHeaderCell>
                 <TableHeaderCell style={{ width: '30%' }}>Active Models &amp; Clients</TableHeaderCell>
                 <TableHeaderCell style={{ width: '38%' }}>Strengths &amp; Typical Assignments</TableHeaderCell>

@@ -58,7 +58,7 @@ export function ArchitectureTopologyCard({
         </h2>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <ContextChip appearance="tint">
-            Council: GPT-6.2 Sol (P2) → Opus 5.5 (P1) → Opus 5.5 Fallback (P1) → Gemini 4 Carbon (P3)
+            Council: GPT-6.2 Sol (Systems) → Opus 5.5 (Architect) → Opus 5.5 Fallback (Architect) → Gemini 4 Carbon (Creative)
           </ContextChip>
           <StatusBadge
             tone={summary.activeSubAgentsTotal > 0 ? 'warn' : 'neutral'}
@@ -332,11 +332,11 @@ export function ArchitectureTopologyCard({
               Pipeline Seats: {participantSeatCount}
             </text>
             <text x="42" y="246" fill={tokens.colorNeutralForeground2} fontSize="11.5">
-              Writer / Companion · Fresh P1 Final (Opus 5.5 Failover) · X-Family (Codex / GPT-OSS) · UI/UX ·
+              Architect / Systems / Creative (3 Families) · Independent X-Family Final ·
             </text>
-            <circle cx="600" cy="242" r="4" fill={p4Colors.solid} />
-            <text x="609" y="246" fill={p4Colors.fg} fontSize="11.5" fontWeight="600">
-              P4 Fast Delivery (Sonnet 5.5 / Hydrogen)
+            <circle cx="510" cy="242" r="4" fill={p4Colors.solid} />
+            <text x="519" y="246" fill={p4Colors.fg} fontSize="11.5" fontWeight="600">
+              Builder Fast Slices (Hydrogen / Sonnet 5.5 / Astra)
             </text>
           </g>
 

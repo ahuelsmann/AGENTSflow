@@ -123,7 +123,7 @@ public static partial class SwarmWorkspaceConfigLoader
                 $"defaultWorkspaceId '{defaultWorkspaceId}' does not match any configured workspace.");
         }
 
-        var capabilityProfiles = ParseCapabilityProfiles(dto.CapabilityProfiles);
+        var capabilityProfiles = ParseCapabilityProfiles(dto.CapabilityProfiles, json);
         var standingAgents = ParseStandingAgents(dto.StandingAgents, capabilityProfiles, envLookup);
         var bus = ParseBus(dto.Bus, normalizedBaseDir, envLookup);
         var dashboard = ParseDashboard(dto.Dashboard, normalizedBaseDir, envLookup);

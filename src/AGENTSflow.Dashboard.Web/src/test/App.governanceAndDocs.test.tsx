@@ -132,13 +132,13 @@ describe('AGENTSflow — Governance, Hygiene, Architecture & Configuration Docs'
       ).toBeInTheDocument();
 
       await user.click(screen.getByRole('button', { name: 'Select GPT-6.2 Sol' }));
-      expect(screen.getByText(/GPT-6.2 Sol · P2/)).toBeInTheDocument();
+      expect(screen.getByText(/GPT-6.2 Sol · Systems/)).toBeInTheDocument();
 
       await user.click(screen.getByRole('button', { name: 'Select Claude Opus 5.5 (Fallback)' }));
-      expect(screen.getByText(/Claude Opus 5\.5 \(Fallback\) · P1/)).toBeInTheDocument();
+      expect(screen.getByText(/Claude Opus 5\.5 \(Fallback\) · Architect/)).toBeInTheDocument();
 
       await user.click(screen.getByRole('button', { name: 'Select Gemini 4 Carbon' }));
-      expect(screen.getByText(/Gemini 4 Carbon · P3/)).toBeInTheDocument();
+      expect(screen.getByText(/Gemini 4 Carbon · Creative/)).toBeInTheDocument();
 
       await user.click(screen.getByRole('button', { name: 'Select lifecycle stage 2. Ready' }));
       expect(screen.getByText('Stage 2 · Ready (Human Maintainer Trigger)')).toBeInTheDocument();

@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.Data.Sqlite;
 using AGENTSflow.Dashboard.Api.Configuration;
 using AGENTSflow.Dashboard.Api.Contracts;
+using AGENTSflow.SwarmBus.Core.Contracts;
 
 namespace AGENTSflow.Dashboard.Api.Providers;
 
@@ -22,8 +23,8 @@ public sealed partial class AntigravityMonitorProvider
     private const string LegacyAiSwarmXNamespacePrefix = "AiSwarmX ";
     private const string MobaNamespacePrefix = "MOBAi ";
     private const string MobaAltPrefix = "MOBA ";
-    private const string ArgonRole = "System Context, UI/UX & Orchestration";
-    private const string ArgonProfile = "P3";
+    private const string ArgonRole = "Creative · UI/UX, Accessibility & Audit";
+    private const string ArgonProfile = SwarmRoleCatalog.Creative;
     private const string DefaultArgonModel = "Gemini 4 Carbon";
     private const string LegacyDesktopModel = "Orchestrator (Neon)";
 
@@ -33,8 +34,8 @@ public sealed partial class AntigravityMonitorProvider
     private const string LegacyAiSwarmXOpusDisplayName = "AiSwarmX Antigravity Opus";
     private const string LegacyMobaiOpusDisplayName = "MOBAi Antigravity Opus";
     private const string LegacyOpusHeadName = "Opus Head";
-    private const string OpusRole = "Fallback COO · Quota Reserve";
-    private const string OpusProfile = "P1";
+    private const string OpusRole = "Architect · Fallback COO & Reserve";
+    private const string OpusProfile = SwarmRoleCatalog.Architect;
     private const string DefaultOpusModel = "Claude Opus 5.5";
 
     private const string Tool = "Antigravity";

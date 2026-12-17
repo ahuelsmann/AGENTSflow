@@ -50,11 +50,12 @@ export const mobaDarkTheme: Theme = {
 };
 
 /**
- * AGENTSflow Dashboard v3.7.0 — orthogonal 2-Axis Color System.
+ * AGENTSflow Dashboard — orthogonal 2-Axis Color System (AGENTSflow #96).
  *
- * AXIS 1 · AI IDENTITY (WHO)   -> orange (P1 Claude/Opus) · teal (P2 ChatGPT/Codex) ·
- *                                 blue (P3 Antigravity/Gemini) · pink (P4 fast delivery, +Flash glyph) ·
- *                                 purple (Decision & Steering Triad only)
+ * AXIS 1 · AI IDENTITY / ROLE AFFINITY (WHO) ->
+ *   orange (Architect / Anthropic affinity) · teal (Systems / OpenAI affinity) ·
+ *   blue (Creative / Google affinity) · pink (Builder fast delivery, +Flash glyph) ·
+ *   purple (Decision & Steering Triad only)
  * AXIS 2 · SEMANTIC STATUS (STATE) -> green (active/pass/healthy/ready) · gold (= amber: quota pause/warning/pending/drift) ·
  *                                 red (danger/blocked/error/Class H) · neutral (chrome/info/idle/unknown)
  *
@@ -86,7 +87,7 @@ export interface ToneStylePair {
   solid: string;
 }
 
-export type IdentityKey = 'p1' | 'p2' | 'p3' | 'p4' | 'triad';
+export type IdentityKey = 'architect' | 'systems' | 'creative' | 'builder' | 'triad';
 export type StatusKey = 'ok' | 'warn' | 'danger' | 'neutral';
 
 export const TINT_ALPHA = 0.12;
@@ -151,12 +152,12 @@ export const LIGHT_TONES: Record<AccentTone, ToneStylePair> = {
   pink: makeTone('#A3238F')
 };
 
-/** Axis 1 — AI identity (WHO). P4 = pink + Flash glyph; Triad = purple, reserved for the Decision & Steering Triad. */
+/** Axis 1 — AI identity & role affinity (WHO). Builder = pink + Flash glyph; Triad = purple, reserved for the Decision & Steering Triad. */
 export const IDENTITY_TONES: Record<IdentityKey, AccentTone> = {
-  p1: 'orange',
-  p2: 'teal',
-  p3: 'blue',
-  p4: 'pink',
+  architect: 'orange',
+  systems: 'teal',
+  creative: 'blue',
+  builder: 'pink',
   triad: 'purple'
 };
 

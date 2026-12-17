@@ -13,10 +13,16 @@ public sealed record ReviewClaim(
     string Status,
     DateTimeOffset? ExpiresAtUtc = null,
     DateTimeOffset? CompletedAtUtc = null,
-    string WorkspaceId = SwarmBusConstants.DefaultWorkspaceId);
+    string WorkspaceId = SwarmBusConstants.DefaultWorkspaceId,
+    string? Verdict = null,
+    string? ReviewerModel = null,
+    string? RiskClass = null,
+    bool SignOffVerified = false);
 
 /// <summary>
 /// Request payload for review claim lifecycle actions (<c>claim</c>, <c>complete</c>, <c>release</c>, <c>list</c>).
+/// Supplying <paramref name="Verdict"/> (e.g. <c>pass</c>) with <paramref name="WriterFamilies"/> and
+/// <paramref name="ReviewerModel"/> on <c>complete</c> enforces Hard Invariants #1 and #2 before recording a verified sign-off.
 /// </summary>
 public sealed record ReviewClaimRequest(
     string Action = "claim",
@@ -25,7 +31,12 @@ public sealed record ReviewClaimRequest(
     string? HeadSha = null,
     string? Role = null,
     int? TtlMinutes = null,
-    string? WorkspaceId = null);
+    string? WorkspaceId = null,
+    IReadOnlyList<string>? WriterFamilies = null,
+    string? ReviewerFamily = null,
+    string? ReviewerModel = null,
+    string? RiskClass = null,
+    string? Verdict = null);
 
 /// <summary>
 /// Result of a <c>ReviewClaim</c> operation.
@@ -47,4 +58,5 @@ public sealed record ReviewClaimResult(
     string? Role = null,
     string? Status = null,
     ReviewClaim? Claim = null,
-    IReadOnlyList<ReviewClaim>? Claims = null);
+    IReadOnlyList<ReviewClaim>? Claims = null,
+    bool? SignOffVerified = null);
