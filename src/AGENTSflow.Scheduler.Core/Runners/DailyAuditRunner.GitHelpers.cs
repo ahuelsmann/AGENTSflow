@@ -107,8 +107,9 @@ public sealed partial class DailyAuditRunner
         IReadOnlyList<string> gitSubArgs,
         CancellationToken cancellationToken)
     {
-        var args = new List<string>(6 + gitSubArgs.Count)
+        var args = new List<string>(7 + gitSubArgs.Count)
         {
+            "--no-optional-locks",
             "-c",
             "core.fsmonitor=false",
             "-c",

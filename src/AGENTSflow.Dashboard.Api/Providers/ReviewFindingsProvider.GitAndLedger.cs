@@ -64,7 +64,13 @@ public sealed partial class ReviewFindingsProvider
         var result = await _commandRunner.RunAsync(
             "git",
             [
-                "-C", ws.RepoPath,
+                "--no-optional-locks",
+                "-c",
+                "core.fsmonitor=false",
+                "-c",
+                "core.hooksPath=",
+                "-C",
+                ws.RepoPath,
                 "log",
                 $"-n{GitCommitScanLimit}",
                 "--format=%H%x1F%cI%x1F%s%x1F%b%x1E"

@@ -336,7 +336,8 @@ public sealed record WorktreeInfo(
     int? LinkedPrNumber,
     bool IsDirty = false,
     string? WorkspaceId = null,
-    string? ProjectDisplayName = null);
+    string? ProjectDisplayName = null,
+    bool IsStatusUnknown = false);
 
 public sealed record BranchHygieneInfo(
     string Repository,

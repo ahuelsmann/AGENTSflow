@@ -24,4 +24,13 @@ public interface ICommandRunner
         string? workingDirectory,
         TimeSpan timeout,
         CancellationToken cancellationToken);
+
+    Task<CommandResult> RunAsync(
+        string fileName,
+        IReadOnlyList<string> arguments,
+        string? workingDirectory,
+        TimeSpan timeout,
+        IReadOnlyDictionary<string, string?>? environmentOverrides,
+        CancellationToken cancellationToken) =>
+        RunAsync(fileName, arguments, workingDirectory, timeout, cancellationToken);
 }

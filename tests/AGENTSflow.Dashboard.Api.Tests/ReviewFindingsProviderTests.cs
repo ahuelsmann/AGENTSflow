@@ -192,10 +192,12 @@ public sealed class ReviewFindingsProviderTests
         ]);
 
         // Mock git log closing #39 + trailer on #40, plus Revert "Closes #55" & bare "(#55)" which must NOT close #55
+        var seenGitLogArgs = new List<IReadOnlyList<string>>();
         var runner = new PipelineAndWorktreeProviderTests.FakeCommandRunner((fileName, args) =>
         {
             if (fileName == "git" && args.Contains("log"))
             {
+                seenGitLogArgs.Add(args);
                 var recordSep = '\u001E';
                 var unitSep = '\u001F';
                 var gitOutput =
@@ -246,6 +248,8 @@ public sealed class ReviewFindingsProviderTests
 
         var issue39 = Assert.Single(snapshot.Issues, i => i.IssueNumber == 39);
         Assert.Equal(2, issue39.FixedCount);
+        Assert.NotEmpty(seenGitLogArgs);
+        Assert.All(seenGitLogArgs, args => Assert.Equal("--no-optional-locks", args[0]));
     }
 
     [Fact]

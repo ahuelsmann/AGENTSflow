@@ -68,8 +68,14 @@ public sealed class PipelineAndWorktreeProviderTests
             """;
 
         var failGitHub = false;
+        var seenGitArgs = new List<IReadOnlyList<string>>();
         var runner = new FakeCommandRunner((fileName, args) =>
         {
+            if (fileName == "git")
+            {
+                seenGitArgs.Add(args);
+            }
+
             if (fileName == "gh" && args.Contains("pr") && args.Contains("open"))
             {
                 return failGitHub
@@ -207,8 +213,14 @@ public sealed class PipelineAndWorktreeProviderTests
             ]
             """;
 
+        var seenGitArgs = new List<IReadOnlyList<string>>();
         var runner = new FakeCommandRunner((fileName, args) =>
         {
+            if (fileName == "git")
+            {
+                seenGitArgs.Add(args);
+            }
+
             if (fileName == "gh" && args.Contains("pr") && args.Contains("open"))
             {
                 return new CommandResult(0, openPrJson, string.Empty);
@@ -305,8 +317,14 @@ public sealed class PipelineAndWorktreeProviderTests
             ]
             """;
 
+        var seenGitArgs = new List<IReadOnlyList<string>>();
         var runner = new FakeCommandRunner((fileName, args) =>
         {
+            if (fileName == "git")
+            {
+                seenGitArgs.Add(args);
+            }
+
             if (fileName == "gh" && args.Contains("pr") && args.Contains("open"))
             {
                 return new CommandResult(0, openPrJson, string.Empty);
@@ -486,8 +504,14 @@ public sealed class PipelineAndWorktreeProviderTests
             }
             """;
 
+        var seenGitArgs = new List<IReadOnlyList<string>>();
         var runner = new FakeCommandRunner((fileName, args) =>
         {
+            if (fileName == "git")
+            {
+                seenGitArgs.Add(args);
+            }
+
             if (fileName == "gh" && args.Contains("pr") && args.Contains("open"))
             {
                 return new CommandResult(0, openPrJson, string.Empty);
@@ -613,8 +637,14 @@ public sealed class PipelineAndWorktreeProviderTests
             }
             """;
 
+        var seenGitArgs = new List<IReadOnlyList<string>>();
         var runner = new FakeCommandRunner((fileName, args) =>
         {
+            if (fileName == "git")
+            {
+                seenGitArgs.Add(args);
+            }
+
             if (fileName == "gh" && args.Contains("pr") && args.Contains("open"))
             {
                 return new CommandResult(0, "[]", string.Empty);
@@ -724,6 +754,7 @@ public sealed class PipelineAndWorktreeProviderTests
             ui/old-dev-branch|[gone]
             """;
 
+        var seenGitArgs = new List<IReadOnlyList<string>>();
         var runner = new FakeCommandRunner((fileName, args) =>
         {
             if (fileName != "git" || !args.Contains("for-each-ref"))
@@ -731,7 +762,8 @@ public sealed class PipelineAndWorktreeProviderTests
                 return new CommandResult(1, string.Empty, "unexpected");
             }
 
-            var repoArg = args.Count > 1 ? args[1] : string.Empty;
+            seenGitArgs.Add(args);
+            var repoArg = ResolveGitRepoArg(args);
             var isRemote = args.Any(a => a.Contains("refs/remotes/origin", StringComparison.Ordinal));
             if (string.Equals(repoArg, fx.MobaFlowPath, StringComparison.OrdinalIgnoreCase))
             {
@@ -790,6 +822,8 @@ public sealed class PipelineAndWorktreeProviderTests
 
         // Stale branches appear first in sorted list
         Assert.Equal("stale", branches[0].Status);
+        Assert.NotEmpty(seenGitArgs);
+        Assert.All(seenGitArgs, AssertReadOnlyGitFlags);
     }
 
     [Fact]
@@ -800,6 +834,16 @@ public sealed class PipelineAndWorktreeProviderTests
         var dirtyWtPath = Path.Combine(fx.MobaFlowPath, "artifacts", "worktrees", "issue-398-dirty");
         Directory.CreateDirectory(cleanWtPath);
         Directory.CreateDirectory(dirtyWtPath);
+        var cleanWtGitDir = Path.Combine(fx.MobaFlowPath, ".git", "worktrees", "clean-old");
+        var dirtyWtGitDir = Path.Combine(fx.MobaFlowPath, ".git", "worktrees", "issue-398-dirty");
+        Directory.CreateDirectory(cleanWtGitDir);
+        Directory.CreateDirectory(dirtyWtGitDir);
+        File.WriteAllText(Path.Combine(cleanWtPath, ".git"), "gitdir: ../../../.git/worktrees/clean-old\n");
+        File.WriteAllText(Path.Combine(dirtyWtPath, ".git"), "gitdir: ../../../.git/worktrees/issue-398-dirty\n");
+        File.WriteAllText(Path.Combine(cleanWtGitDir, "gitdir"), Path.Combine(cleanWtPath, ".git") + "\n");
+        File.WriteAllText(Path.Combine(dirtyWtGitDir, "gitdir"), Path.Combine(dirtyWtPath, ".git") + "\n");
+        File.WriteAllText(Path.Combine(cleanWtGitDir, "commondir"), "../..\n");
+        File.WriteAllText(Path.Combine(dirtyWtGitDir, "commondir"), "../..\n");
 
         var porcelain = $"""
             worktree {fx.MobaFlowPath.Replace('\\', '/')}
@@ -815,8 +859,14 @@ public sealed class PipelineAndWorktreeProviderTests
             branch refs/heads/codex/clean-old
             """;
 
+        var seenGitArgs = new List<IReadOnlyList<string>>();
         var runner = new FakeCommandRunner((fileName, args) =>
         {
+            if (fileName == "git")
+            {
+                seenGitArgs.Add(args);
+            }
+
             if (fileName == "gh" && args.Contains("pr") && args.Contains("open"))
             {
                 return new CommandResult(0, "[]", string.Empty);
@@ -849,7 +899,7 @@ public sealed class PipelineAndWorktreeProviderTests
 
             if (fileName == "git" && args.Contains("status") && args.Contains("--porcelain"))
             {
-                var targetDir = args.Count > 1 ? args[1] : string.Empty;
+                var targetDir = ResolveGitRepoArg(args);
                 var normalizedTarget = targetDir.Replace('\\', '/');
                 if (string.Equals(normalizedTarget, dirtyWtPath.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase))
                 {
@@ -898,6 +948,192 @@ public sealed class PipelineAndWorktreeProviderTests
         var snapshot = await snapshotService.GetSnapshotAsync(forceRefresh: true, CancellationToken.None);
         Assert.Equal(1, snapshot.Hygiene.StaleWorktreeCount);
         Assert.Equal(1, snapshot.WarningCount);
+        Assert.NotEmpty(seenGitArgs);
+        Assert.All(seenGitArgs, AssertReadOnlyGitFlags);
+    }
+
+    [Fact]
+    public async Task WorktreeProvider_StatusTimeoutOrFailure_MarksIsStatusUnknownAndExcludesFromStaleCount()
+    {
+        using var fx = new TempDashboardFixture();
+        var timedOutWtPath = Path.Combine(fx.MobaFlowPath, "artifacts", "worktrees", "timed-out");
+        var cleanWtPath = Path.Combine(fx.MobaFlowPath, "artifacts", "worktrees", "clean-old");
+        var noGitWtPath = Path.Combine(fx.MobaFlowPath, "artifacts", "worktrees", "no-git-pointer");
+        Directory.CreateDirectory(timedOutWtPath);
+        Directory.CreateDirectory(cleanWtPath);
+        Directory.CreateDirectory(noGitWtPath);
+        var timedOutWtGitDir = Path.Combine(fx.MobaFlowPath, ".git", "worktrees", "timed-out");
+        var cleanWtGitDir = Path.Combine(fx.MobaFlowPath, ".git", "worktrees", "clean-old");
+        Directory.CreateDirectory(timedOutWtGitDir);
+        Directory.CreateDirectory(cleanWtGitDir);
+        File.WriteAllText(Path.Combine(timedOutWtPath, ".git"), "gitdir: ../../../.git/worktrees/timed-out\n");
+        File.WriteAllText(Path.Combine(cleanWtPath, ".git"), "gitdir: ../../../.git/worktrees/clean-old\n");
+        File.WriteAllText(Path.Combine(timedOutWtGitDir, "gitdir"), Path.Combine(timedOutWtPath, ".git") + "\n");
+        File.WriteAllText(Path.Combine(cleanWtGitDir, "gitdir"), Path.Combine(cleanWtPath, ".git") + "\n");
+        File.WriteAllText(Path.Combine(timedOutWtGitDir, "commondir"), "../..\n");
+        File.WriteAllText(Path.Combine(cleanWtGitDir, "commondir"), "../..\n");
+
+        var missingWtPath = Path.Combine(fx.MobaFlowPath, "artifacts", "worktrees", "missing-wt");
+        var porcelain = $"""
+            worktree {fx.MobaFlowPath.Replace('\\', '/')}
+            HEAD 72a78bd01ae219358776e665444550a1353ea2b2
+            branch refs/heads/main
+
+            worktree {timedOutWtPath.Replace('\\', '/')}
+            HEAD b45e901211111111111111111111111111111111
+            branch refs/heads/codex/timed-out
+
+            worktree {noGitWtPath.Replace('\\', '/')}
+            HEAD d45e901211111111111111111111111111111111
+            branch refs/heads/codex/no-git-pointer
+
+            worktree {missingWtPath.Replace('\\', '/')}
+            HEAD c45e901211111111111111111111111111111111
+            branch refs/heads/codex/missing-wt
+
+            worktree {cleanWtPath.Replace('\\', '/')}
+            HEAD a12e606311111111111111111111111111111111
+            branch refs/heads/codex/clean-old
+            """;
+
+        var seenGitArgs = new List<IReadOnlyList<string>>();
+        var runner = new FakeCommandRunner((fileName, args) =>
+        {
+            if (fileName == "git")
+            {
+                seenGitArgs.Add(args);
+            }
+
+            if (fileName == "git" && args.Contains("worktree"))
+            {
+                return new CommandResult(0, porcelain, string.Empty);
+            }
+
+            if (fileName == "git" && args.Contains("status") && args.Contains("--porcelain"))
+            {
+                var targetDir = ResolveGitRepoArg(args);
+                if (string.Equals(targetDir.Replace('\\', '/'), timedOutWtPath.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase))
+                {
+                    return new CommandResult(-1, string.Empty, "Command timed out.", TimedOut: true);
+                }
+
+                return new CommandResult(0, string.Empty, string.Empty);
+            }
+
+            if (fileName == "git" && args.Contains("for-each-ref"))
+            {
+                return new CommandResult(0, string.Empty, string.Empty);
+            }
+
+            return new CommandResult(0, "[]", string.Empty);
+        });
+
+        var options = new DashboardOptions
+        {
+            AgentsFlowRepoPath = fx.AgentsFlowPath,
+            MobaFlowRepoPath = fx.MobaFlowPath,
+            ClaudeHomePath = fx.ClaudeHomePath,
+            CodexHomePath = fx.CodexHomePath,
+            AntigravityHomePath = fx.AntigravityHomePath,
+            GeminiConfigPath = fx.GeminiConfigPath,
+            SwarmBusDbPath = Path.Combine(fx.RootPath, "swarm-bus.db")
+        };
+        var provider = new WorktreeProvider(runner);
+        var (worktrees, _) = await provider.GetWorktreesAsync(options.ResolvePaths(), [], CancellationToken.None);
+
+        Assert.Equal(5, worktrees.Count);
+        Assert.Equal("codex/clean-old", worktrees[0].Branch);
+        Assert.False(worktrees[0].IsDirty);
+        Assert.False(worktrees[0].IsStatusUnknown);
+
+        Assert.Equal("codex/missing-wt", worktrees[1].Branch);
+        Assert.False(worktrees[1].IsDirty);
+        Assert.True(worktrees[1].IsStatusUnknown);
+
+        Assert.Equal("codex/no-git-pointer", worktrees[2].Branch);
+        Assert.False(worktrees[2].IsDirty);
+        Assert.True(worktrees[2].IsStatusUnknown);
+
+        Assert.Equal("codex/timed-out", worktrees[3].Branch);
+        Assert.False(worktrees[3].IsDirty);
+        Assert.True(worktrees[3].IsStatusUnknown);
+
+        var snapshotService = new AGENTSflow.Dashboard.Api.Services.DashboardSnapshotService(
+            new StaticOptionsMonitor<DashboardOptions>(options),
+            new ClaudeMonitorProvider(),
+            new CodexMonitorProvider(),
+            new AntigravityMonitorProvider(),
+            new GovernanceProvider(),
+            new ConfigDocsProvider(),
+            new PipelineProvider(runner),
+            provider,
+            new SwarmBusProvider(),
+            new MultiWorkspaceProvider(runner));
+
+        var snapshot = await snapshotService.GetSnapshotAsync(forceRefresh: true, CancellationToken.None);
+        Assert.Equal(1, snapshot.Hygiene.StaleWorktreeCount);
+        Assert.NotEmpty(seenGitArgs);
+        Assert.All(seenGitArgs, AssertReadOnlyGitFlags);
+    }
+
+    [Fact]
+    public async Task WorktreeProvider_SuspiciousMetadataEntry_MarksIsStatusUnknownAndSkipsGitStatus()
+    {
+        using var fx = new TempDashboardFixture();
+        var wtPath = Path.Combine(fx.MobaFlowPath, "artifacts", "worktrees", "suspicious-index");
+        Directory.CreateDirectory(wtPath);
+        var wtGitDir = Path.Combine(fx.MobaFlowPath, ".git", "worktrees", "suspicious-index");
+        Directory.CreateDirectory(wtGitDir);
+        File.WriteAllText(Path.Combine(wtPath, ".git"), "gitdir: ../../../.git/worktrees/suspicious-index\n");
+        File.WriteAllText(Path.Combine(wtGitDir, "gitdir"), Path.Combine(wtPath, ".git") + "\n");
+        File.WriteAllText(Path.Combine(wtGitDir, "commondir"), "../..\n");
+        // Replacing index file with a directory (or reparse point) must fail closed before running git status.
+        Directory.CreateDirectory(Path.Combine(wtGitDir, "index"));
+
+        var porcelain = $"""
+            worktree {fx.MobaFlowPath.Replace('\\', '/')}
+            HEAD 72a78bd01ae219358776e665444550a1353ea2b2
+            branch refs/heads/main
+
+            worktree {wtPath.Replace('\\', '/')}
+            HEAD b45e901211111111111111111111111111111111
+            branch refs/heads/codex/suspicious-index
+            """;
+
+        var statusCalls = 0;
+        var runner = new FakeCommandRunner((fileName, args) =>
+        {
+            if (fileName == "git" && args.Contains("worktree"))
+            {
+                return new CommandResult(0, porcelain, string.Empty);
+            }
+
+            if (fileName == "git" && args.Contains("status"))
+            {
+                statusCalls++;
+                return new CommandResult(0, string.Empty, string.Empty);
+            }
+
+            return new CommandResult(0, string.Empty, string.Empty);
+        });
+
+        var options = new DashboardOptions
+        {
+            AgentsFlowRepoPath = fx.AgentsFlowPath,
+            MobaFlowRepoPath = fx.MobaFlowPath,
+            ClaudeHomePath = fx.ClaudeHomePath,
+            CodexHomePath = fx.CodexHomePath,
+            AntigravityHomePath = fx.AntigravityHomePath,
+            GeminiConfigPath = fx.GeminiConfigPath,
+            SwarmBusDbPath = Path.Combine(fx.RootPath, "swarm-bus.db")
+        };
+        var provider = new WorktreeProvider(runner);
+        var (worktrees, _) = await provider.GetWorktreesAsync(options.ResolvePaths(), [], CancellationToken.None);
+
+        var wt = Assert.Single(worktrees, w => !w.IsMain);
+        Assert.True(wt.IsStatusUnknown);
+        Assert.False(wt.IsDirty);
+        Assert.Equal(0, statusCalls);
     }
 
     [Theory]
@@ -1195,8 +1431,14 @@ public sealed class PipelineAndWorktreeProviderTests
     [Fact]
     public async Task PipelineProvider_LoadsWorkflowRunsAcrossMonitoredRepositoriesAndSortsActiveFirst()
     {
+        var seenGitArgs = new List<IReadOnlyList<string>>();
         var runner = new FakeCommandRunner((fileName, args) =>
         {
+            if (fileName == "git")
+            {
+                seenGitArgs.Add(args);
+            }
+
             if (fileName == "gh" && args.Contains("pr") && args.Contains("open"))
             {
                 return new CommandResult(0, "[]", string.Empty);
@@ -1575,7 +1817,7 @@ public sealed class PipelineAndWorktreeProviderTests
 
             if (fileName == "git" && args.Contains("for-each-ref"))
             {
-                var repoArg = args.Count > 1 ? args[1] : string.Empty;
+                var repoArg = ResolveGitRepoArg(args);
                 var isRemote = args.Any(a => a.Contains("refs/remotes/origin", StringComparison.Ordinal));
                 if (string.Equals(repoArg, myProjectPath, StringComparison.OrdinalIgnoreCase))
                 {
@@ -1642,6 +1884,30 @@ public sealed class PipelineAndWorktreeProviderTests
         };
         Assert.True(ClaudeMonitorProvider.IsMonitoredProjectFolder(customProjectFolder, customPaths, out var isAgentsFlow));
         Assert.False(isAgentsFlow);
+    }
+
+    private static string ResolveGitRepoArg(IReadOnlyList<string> args)
+    {
+        for (var i = 0; i < args.Count - 1; i++)
+        {
+            if (string.Equals(args[i], "-C", StringComparison.Ordinal))
+            {
+                return args[i + 1];
+            }
+        }
+
+        return string.Empty;
+    }
+
+    private static void AssertReadOnlyGitFlags(IReadOnlyList<string> args)
+    {
+        Assert.True(args.Count >= 7);
+        Assert.Equal("--no-optional-locks", args[0]);
+        Assert.Equal("-c", args[1]);
+        Assert.Equal("core.fsmonitor=false", args[2]);
+        Assert.Equal("-c", args[3]);
+        Assert.Equal("core.hooksPath=", args[4]);
+        Assert.Equal("-C", args[5]);
     }
 
     private sealed class MutableOptionsMonitor<T>(T value) : Microsoft.Extensions.Options.IOptionsMonitor<T>

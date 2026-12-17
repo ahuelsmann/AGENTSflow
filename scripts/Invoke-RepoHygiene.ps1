@@ -86,7 +86,7 @@ function Resolve-GitHubSlugFromRemote {
         return ""
     }
     try {
-        $remoteUrl = (& git -C $RepoPath remote get-url origin 2>$null | Select-Object -First 1)
+        $remoteUrl = (& git --no-optional-locks -C $RepoPath remote get-url origin 2>$null | Select-Object -First 1)
         if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($remoteUrl)) {
             $trimmed = "$remoteUrl".Trim()
             if ($trimmed -match 'github\.com[:/](?<slug>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$') {
@@ -187,6 +187,19 @@ function Invoke-GitSafe {
     }
 }
 
+function Invoke-GitReadOnly {
+    param(
+        [string]$RepoPath,
+        [string[]]$GitArgs
+    )
+    $output = & git --no-optional-locks -C $RepoPath @GitArgs 2>&1
+    $exitCode = $LASTEXITCODE
+    return [pscustomobject]@{
+        ExitCode = $exitCode
+        Lines    = @($output | ForEach-Object { "$_".TrimEnd() } | Where-Object { $_ -ne $null })
+    }
+}
+
 function Parse-WorktreePorcelain {
     param([string[]]$Lines)
     $items = [System.Collections.Generic.List[object]]::new()
@@ -269,7 +282,7 @@ function Resolve-RemoteMainRef {
     param([string]$RepoPath)
     # Pin the integration target once per run so every proof compares against the same immutable commit.
     foreach ($candidate in @("origin/main", "github/main")) {
-        $res = Invoke-GitSafe -RepoPath $RepoPath -GitArgs @("rev-parse", "--verify", "--quiet", "refs/remotes/$candidate^{commit}")
+        $res = Invoke-GitReadOnly -RepoPath $RepoPath -GitArgs @("rev-parse", "--verify", "--quiet", "refs/remotes/$candidate^{commit}")
         $sha = "$($res.Lines | Select-Object -First 1)".Trim()
         if ($res.ExitCode -eq 0 -and (Test-FullCommitSha $sha)) {
             return [pscustomobject]@{ Name = $candidate; Sha = $sha }
@@ -299,7 +312,7 @@ function Test-CommitIntegratedIntoMain {
         return [pscustomobject]@{ Integrated = $false; Reason = "invalid-commit-sha" }
     }
 
-    $ancestry = Invoke-GitSafe -RepoPath $RepoPath -GitArgs @("merge-base", "--is-ancestor", $CommitSha, $RemoteMain.Sha)
+    $ancestry = Invoke-GitReadOnly -RepoPath $RepoPath -GitArgs @("merge-base", "--is-ancestor", $CommitSha, $RemoteMain.Sha)
     if ($ancestry.ExitCode -eq 0) {
         return [pscustomobject]@{ Integrated = $true; Reason = "ancestor-of-$($RemoteMain.Name)" }
     }
@@ -316,13 +329,13 @@ function Test-IsAncestor {
     if (-not (Test-FullCommitSha $CommitSha) -or -not (Test-FullCommitSha $TargetSha)) {
         return $false
     }
-    $res = Invoke-GitSafe -RepoPath $RepoPath -GitArgs @("merge-base", "--is-ancestor", $CommitSha, $TargetSha)
+    $res = Invoke-GitReadOnly -RepoPath $RepoPath -GitArgs @("merge-base", "--is-ancestor", $CommitSha, $TargetSha)
     return ($res.ExitCode -eq 0)
 }
 
 function Get-CurrentRefSha {
     param([string]$RepoPath, [string]$Ref)
-    $res = Invoke-GitSafe -RepoPath $RepoPath -GitArgs @("rev-parse", "--verify", "--quiet", "$Ref^{commit}")
+    $res = Invoke-GitReadOnly -RepoPath $RepoPath -GitArgs @("rev-parse", "--verify", "--quiet", "$Ref^{commit}")
     $sha = "$($res.Lines | Select-Object -First 1)".Trim()
     if ($res.ExitCode -eq 0 -and (Test-FullCommitSha $sha)) {
         return $sha
@@ -333,14 +346,14 @@ function Get-CurrentRefSha {
 function Get-CheckedOutBranches {
     param([string]$RepoPath)
     $checkedOut = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-    $wtList = Parse-WorktreePorcelain -Lines (Invoke-GitSafe -RepoPath $RepoPath -GitArgs @("worktree", "list", "--porcelain")).Lines
+    $wtList = Parse-WorktreePorcelain -Lines (Invoke-GitReadOnly -RepoPath $RepoPath -GitArgs @("worktree", "list", "--porcelain")).Lines
     foreach ($w in $wtList) {
         if ($w.Branch -and $w.Branch -ne "(detached)") {
             [void]$checkedOut.Add($w.Branch)
         }
     }
 
-    $headBranchRes = Invoke-GitSafe -RepoPath $RepoPath -GitArgs @("rev-parse", "--abbrev-ref", "HEAD")
+    $headBranchRes = Invoke-GitReadOnly -RepoPath $RepoPath -GitArgs @("rev-parse", "--abbrev-ref", "HEAD")
     $headBranch = ($headBranchRes.Lines | Select-Object -First 1)
     if ($headBranch -and $headBranch -ne "HEAD") {
         [void]$checkedOut.Add($headBranch)
@@ -353,7 +366,7 @@ function Get-WorktreeLastActivityUtc {
     param([string]$WorktreePath)
     $candidates = [System.Collections.Generic.List[string]]::new()
     $candidates.Add($WorktreePath)
-    $gitDirRes = Invoke-GitSafe -RepoPath $WorktreePath -GitArgs @("rev-parse", "--absolute-git-dir")
+    $gitDirRes = Invoke-GitReadOnly -RepoPath $WorktreePath -GitArgs @("rev-parse", "--absolute-git-dir")
     $gitDir = "$($gitDirRes.Lines | Select-Object -First 1)".Trim()
     if ($gitDirRes.ExitCode -eq 0 -and -not [string]::IsNullOrWhiteSpace($gitDir)) {
         foreach ($rel in @("index", "HEAD", "logs", "logs/HEAD")) {
@@ -373,7 +386,7 @@ function Get-WorktreeLastActivityUtc {
 function Test-BranchHasOwnCommits {
     <# Conservative on reflog evidence: only a reflog consisting solely of 'branch: Created from' entries proves no own commits; a missing or empty reflog counts as 'has own commits', so such a worktree is protected only by the grace period (the dirty guard and SHA proof still apply). #>
     param([string]$RepoPath, [string]$Branch)
-    $res = Invoke-GitSafe -RepoPath $RepoPath -GitArgs @("reflog", "show", "--format=%gs", "refs/heads/$Branch", "--")
+    $res = Invoke-GitReadOnly -RepoPath $RepoPath -GitArgs @("reflog", "show", "--format=%gs", "refs/heads/$Branch", "--")
     if ($res.ExitCode -ne 0) { return $true }
     $entries = @($res.Lines | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
     if ($entries.Count -eq 0) { return $true }
@@ -434,7 +447,7 @@ $preservedActive = [System.Collections.Generic.List[object]]::new()
 if (-not [string]::IsNullOrWhiteSpace($MobaFlowPath) -and (Test-Path -LiteralPath $MobaFlowPath)) {
     $normFlowRoot = ($MobaFlowPath -replace '\\', '/').TrimEnd('/')
     $flowRemoteMain = Resolve-RemoteMainRef -RepoPath $MobaFlowPath
-    $wtPorcelain = Invoke-GitSafe -RepoPath $MobaFlowPath -GitArgs @("worktree", "list", "--porcelain")
+    $wtPorcelain = Invoke-GitReadOnly -RepoPath $MobaFlowPath -GitArgs @("worktree", "list", "--porcelain")
     $worktrees = Parse-WorktreePorcelain -Lines $wtPorcelain.Lines
 
     foreach ($wt in $worktrees) {
@@ -485,7 +498,7 @@ if (-not [string]::IsNullOrWhiteSpace($MobaFlowPath) -and (Test-Path -LiteralPat
         }
 
         # Hard Dirty Guard
-        $statusRes = Invoke-GitSafe -RepoPath $wt.Path -GitArgs @("status", "--porcelain")
+        $statusRes = Invoke-GitReadOnly -RepoPath $wt.Path -GitArgs @("status", "--porcelain")
         $nonEmptyStatus = @($statusRes.Lines | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
         if ($statusRes.ExitCode -ne 0 -or $nonEmptyStatus.Count -gt 0) {
             $preservedDirty.Add([pscustomobject]@{
@@ -517,7 +530,7 @@ if (-not [string]::IsNullOrWhiteSpace($MobaFlowPath) -and (Test-Path -LiteralPat
             # deletes that ref (branch deletion below is separately guarded by 'git branch -d').
             $headNow = Get-CurrentRefSha -RepoPath $wt.Path -Ref "HEAD"
             $branchRefNow = Get-CurrentRefSha -RepoPath $MobaFlowPath -Ref "refs/heads/$($wt.Branch)"
-            $statusNow = Invoke-GitSafe -RepoPath $wt.Path -GitArgs @("status", "--porcelain")
+            $statusNow = Invoke-GitReadOnly -RepoPath $wt.Path -GitArgs @("status", "--porcelain")
             $dirtyNow = @($statusNow.Lines | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
             if ($headNow -cne $verifiedSha -or
                 $branchRefNow -cne $verifiedSha -or
@@ -575,7 +588,7 @@ function Prune-LocalBranches {
     $checkedOut = Get-CheckedOutBranches -RepoPath $RepoPath
 
     # Full ref names avoid the ambiguity of %(refname:short) (e.g. "heads/<name>" when a same-named tag exists).
-    $refsRes = Invoke-GitSafe -RepoPath $RepoPath -GitArgs @("for-each-ref", "--format=%(refname)|%(objectname)", "refs/heads")
+    $refsRes = Invoke-GitReadOnly -RepoPath $RepoPath -GitArgs @("for-each-ref", "--format=%(refname)|%(objectname)", "refs/heads")
     if ($refsRes.ExitCode -ne 0) {
         return [pscustomobject]@{ Deleted = $deleted; Kept = $kept }
     }

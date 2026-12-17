@@ -170,6 +170,16 @@ describe('AGENTSflow — Governance, Hygiene, Architecture & Configuration Docs'
         isDirty: true
       },
       {
+        folderName: 'artifacts/worktrees/timed-out-check',
+        branch: 'codex/timed-out-check',
+        headShort: 'c99f1234',
+        isMain: false,
+        status: 'stale',
+        linkedPrNumber: null,
+        isDirty: false,
+        isStatusUnknown: true
+      },
+      {
         folderName: 'MOBAflow (main)',
         branch: 'main',
         headShort: '72a78bd0',
@@ -188,6 +198,7 @@ describe('AGENTSflow — Governance, Hygiene, Architecture & Configuration Docs'
     expect(within(worktreesCard).getByText('1 Stale')).toBeInTheDocument();
     expect(within(worktreesCard).getByText('Stale / Merged')).toBeInTheDocument();
     expect(within(worktreesCard).getByText('Dirty · Preserved')).toBeInTheDocument();
+    expect(within(worktreesCard).getByText('Status unknown')).toBeInTheDocument();
     expect(within(worktreesCard).getByText('codex/issue-398-fluent-design-accents')).toBeInTheDocument();
 
     const copyBtn = within(worktreesCard).getByRole('button', { name: 'Copy Safe Prune Cmd' });

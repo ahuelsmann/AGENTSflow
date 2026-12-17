@@ -124,7 +124,7 @@ public sealed partial class DashboardSnapshotService
                 effectiveHygiene = cachedHygiene with
                 {
                     Worktrees = view.Worktrees,
-                    StaleWorktreeCount = view.Worktrees.Count(static w => w.Status == "stale" && !w.IsDirty),
+                    StaleWorktreeCount = view.Worktrees.Count(static w => w.Status == "stale" && !w.IsDirty && !w.IsStatusUnknown),
                     Source = view.Source,
                     Branches = view.Branches,
                     StaleLocalBranchCount = view.StaleLocalBranchCount,

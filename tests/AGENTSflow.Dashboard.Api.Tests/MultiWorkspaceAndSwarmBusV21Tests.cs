@@ -616,12 +616,13 @@ public sealed class MultiWorkspaceAndSwarmBusV21Tests
         Assert.NotEmpty(seenGitArgs);
         Assert.All(seenGitArgs, args =>
         {
-            Assert.True(args.Count >= 6);
-            Assert.Equal("-c", args[0]);
-            Assert.Equal("core.fsmonitor=false", args[1]);
-            Assert.Equal("-c", args[2]);
-            Assert.Equal("core.hooksPath=", args[3]);
-            Assert.Equal("-C", args[4]);
+            Assert.True(args.Count >= 7);
+            Assert.Equal("--no-optional-locks", args[0]);
+            Assert.Equal("-c", args[1]);
+            Assert.Equal("core.fsmonitor=false", args[2]);
+            Assert.Equal("-c", args[3]);
+            Assert.Equal("core.hooksPath=", args[4]);
+            Assert.Equal("-C", args[5]);
         });
     }
 

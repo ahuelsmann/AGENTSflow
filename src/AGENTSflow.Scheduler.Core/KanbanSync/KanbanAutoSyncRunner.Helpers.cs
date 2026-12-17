@@ -27,7 +27,21 @@ public sealed partial class KanbanAutoSyncRunner
 
         var result = await _processRunner.RunAsync(
             "git",
-            ["-C", repoPath, "log", "-n", "25", "--first-parent", "--format=%cI%x09%an%x09%s", "main"],
+            [
+                "--no-optional-locks",
+                "-c",
+                "core.fsmonitor=false",
+                "-c",
+                "core.hooksPath=",
+                "-C",
+                repoPath,
+                "log",
+                "-n",
+                "25",
+                "--first-parent",
+                "--format=%cI%x09%an%x09%s",
+                "main"
+            ],
             workingDirectory: null,
             TimeSpan.FromSeconds(5),
             cancellationToken).ConfigureAwait(false);

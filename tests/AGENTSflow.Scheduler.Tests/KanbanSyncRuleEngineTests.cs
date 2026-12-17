@@ -1,4 +1,7 @@
+using AGENTSflow.Scheduler.Core.Abstractions;
+using AGENTSflow.Scheduler.Core.Contracts;
 using AGENTSflow.Scheduler.Core.KanbanSync;
+using AGENTSflow.SwarmBus.Core.Store;
 using Xunit;
 
 namespace AGENTSflow.Scheduler.Tests;
@@ -296,5 +299,58 @@ public sealed class KanbanSyncRuleEngineTests
         Assert.False(change.HasMutation);
         Assert.Equal("Ready", change.TargetStatus);
         Assert.True(change.ProtectedMaintainerOverride);
+    }
+
+    [Fact]
+    public async Task KanbanAutoSyncRunner_ReadRecentMainCommits_PassesNoOptionalLocks()
+    {
+        using var fx = new TempSchedulerFixture();
+        var store = new SwarmBusStore(fx.DbPath);
+        store.EnsureInitialized();
+
+        var seenGitArgs = new List<IReadOnlyList<string>>();
+        var processRunner = new FakeProcessRunner((fileName, args) =>
+        {
+            if (fileName == "git")
+            {
+                seenGitArgs.Add(args);
+            }
+
+            return new ProcessRunResult(0, string.Empty, string.Empty);
+        });
+
+        var runner = new KanbanAutoSyncRunner(new MinimalKanbanClient(), processRunner);
+        var ws = SampleWorkspace with { RepoPath = fx.RootPath };
+        await runner.RunAsync([ws], fx.DbPath, dryRun: true);
+
+        Assert.NotEmpty(seenGitArgs);
+        Assert.All(seenGitArgs, static args =>
+        {
+            Assert.True(args.Count >= 7);
+            Assert.Equal("--no-optional-locks", args[0]);
+            Assert.Equal("-c", args[1]);
+            Assert.Equal("core.fsmonitor=false", args[2]);
+            Assert.Equal("-c", args[3]);
+            Assert.Equal("core.hooksPath=", args[4]);
+            Assert.Equal("-C", args[5]);
+        });
+    }
+
+    private sealed class MinimalKanbanClient : IGitHubKanbanClient
+    {
+        public Task<KanbanBoardSnapshot?> GetBoardSnapshotAsync(string projectOwner, int projectNumber, CancellationToken cancellationToken = default) =>
+            Task.FromResult<KanbanBoardSnapshot?>(new KanbanBoardSnapshot(CreateSchema(), []));
+
+        public Task<KanbanGitHubIssueInfo?> GetIssueAsync(string gitHubRepository, int issueNumber, int projectNumber, string? projectId = null, CancellationToken cancellationToken = default) =>
+            Task.FromResult<KanbanGitHubIssueInfo?>(null);
+
+        public Task<string?> AddIssueToBoardAsync(string projectId, string issueNodeId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<string?>(null);
+
+        public Task UpdateItemFieldsAsync(string projectId, string itemId, KanbanBoardFieldSchema schema, KanbanPlannedChange change, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
+        public Task<IReadOnlyDictionary<int, int>> GetPrToIssueMapAsync(string gitHubRepository, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyDictionary<int, int>>(new Dictionary<int, int>());
     }
 }

@@ -123,7 +123,7 @@ public sealed partial class DashboardSnapshotService
                     .SelectMany(p => p.Worktrees)
                     .OrderBy(w => w.Status switch
                     {
-                        "stale" when !w.IsDirty => 0,
+                        "stale" when !w.IsDirty && !w.IsStatusUnknown => 0,
                         "stale" => 1,
                         "active" => 2,
                         _ => 3

@@ -9,6 +9,9 @@ on:
 permissions:
   contents: read
 
+env:
+  GIT_OPTIONAL_LOCKS: '0'
+
 concurrency:
   # Pull requests cancel superseded runs on the same branch. Main pushes and manual dispatches each get a
   # run-specific group so an intermediate main push is never dropped before validation.

@@ -663,6 +663,7 @@ public sealed partial class OpenSourceReadinessArchitectureTests
                 StandardOutputEncoding = Encoding.UTF8,
                 StandardErrorEncoding = Encoding.UTF8,
             };
+            psi.ArgumentList.Add("--no-optional-locks");
             psi.ArgumentList.Add("-c");
             psi.ArgumentList.Add("core.quotePath=false");
             psi.ArgumentList.Add("ls-files");
@@ -780,6 +781,7 @@ public sealed partial class OpenSourceReadinessArchitectureTests
             UseShellExecute = false,
             CreateNoWindow = true,
         };
+        psi.ArgumentList.Add("--no-optional-locks");
         psi.ArgumentList.Add("check-ignore");
         psi.ArgumentList.Add("-q");
         psi.ArgumentList.Add("--");

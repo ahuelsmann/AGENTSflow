@@ -49,6 +49,10 @@ if (!string.Equals(builder.Environment.EnvironmentName, "Testing", StringCompari
         : startupOptions.BindUrl;
     var safeBindUrl = LanAccessPolicy.EnsureAllowedBindUrl(candidateBindUrl, allowLan);
     LanAccessPolicy.ValidateConfiguredKestrelEndpoints(builder.Configuration, allowLan);
+    builder.WebHost.UseSockets(sockets =>
+    {
+        sockets.CreateBoundListenSocket = DashboardSingleInstanceGuard.CreateExclusiveBoundListenSocket;
+    });
     builder.WebHost.ConfigureKestrel((context, kestrel) =>
     {
         kestrel.Configure(context.Configuration.GetSection("Kestrel"), reloadOnChange: false);
@@ -379,8 +383,44 @@ var startupWorkspaceIds = string.Join(
     app.Services.GetRequiredService<DashboardSnapshotService>().GetConfiguredWorkspaceIds());
 var startupSummary =
     $"[AGENTSflow.Dashboard] Ready at {effectiveOptions.BindUrl} | SwarmBus DB: {resolvedPaths.SwarmBusDbPath} | Workspaces: {startupWorkspaceIds}";
-app.Logger.LogInformation("{StartupSummary}", startupSummary);
 
+if (!app.Environment.IsEnvironment("Testing") && !isTestServer)
+{
+    var singleInstanceEndpoints = DashboardSingleInstanceGuard.ResolveEndpoints(builder.Configuration, effectiveOptions.BindUrl);
+    var singleInstanceProbeUris = DashboardSingleInstanceGuard.ResolveProbeUris(builder.Configuration, effectiveOptions.BindUrl);
+    var singleInstancePortList = string.Join(", ", singleInstanceEndpoints.Select(static ep => ep.Port).Distinct().OrderBy(static p => p));
+    if (!DashboardSingleInstanceGuard.TryAcquire(
+            singleInstanceEndpoints,
+            TimeSpan.FromSeconds(2),
+            out var singleInstanceGuard,
+            configuredProbeUris: singleInstanceProbeUris))
+    {
+        app.Logger.LogWarning(
+            "Single-instance guard: another AGENTSflow.Dashboard.Api instance is already running for port(s) {Ports}; exiting.",
+            singleInstancePortList);
+        return;
+    }
+
+    using (singleInstanceGuard)
+    {
+        app.Logger.LogInformation("{StartupSummary}", startupSummary);
+        try
+        {
+            app.Run();
+        }
+        catch (Exception ex) when (DashboardSingleInstanceGuard.IsPortBindingConflict(ex, singleInstanceEndpoints) &&
+                                   DashboardSingleInstanceGuard.IsAgentsFlowDashboardRunning(ex, singleInstanceEndpoints, singleInstanceProbeUris))
+        {
+            app.Logger.LogWarning(
+                "Single-instance guard: TCP port(s) {Ports} already bound by another AGENTSflow.Dashboard.Api instance; exiting.",
+                singleInstancePortList);
+        }
+    }
+
+    return;
+}
+
+app.Logger.LogInformation("{StartupSummary}", startupSummary);
 app.Run();
 
 public partial class Program;

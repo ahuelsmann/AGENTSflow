@@ -22,6 +22,7 @@ export interface WorktreeInfo {
   status: 'main' | 'active' | 'stale' | string;
   linkedPrNumber?: number | null;
   isDirty?: boolean;
+  isStatusUnknown?: boolean;
   workspaceId?: string | null;
   projectDisplayName?: string | null;
 }

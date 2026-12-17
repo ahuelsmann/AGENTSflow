@@ -71,23 +71,30 @@ public sealed class DailyAuditRunnerTests
         using var fx = new TempSchedulerFixture();
         var repoPath = "/workspaces/app-a";
         var staleWt = "/workspaces/app-a-wt/stale";
+        var activeWt = "/workspaces/app-a-wt/active";
         var fs = new FakeWorkspaceFileSystem()
             .AddDirectory(repoPath)
+            .AddDirectory(activeWt)
             .AddDirectory(Path.Combine(repoPath, "docs"))
             .AddFile(Path.Combine(repoPath, "README.md"), "# App A")
             .AddFile(Path.Combine(repoPath, "CHANGELOG.md"), "## [4.7.0] - 2026-12-08")
             .AddFile(Path.Combine(repoPath, "Directory.Build.props"), "<Project><PropertyGroup><Version>4.6.0</Version></PropertyGroup></Project>");
 
+        var seenGitArgs = new List<IReadOnlyList<string>>();
+        var statusCallCount = 0;
         var processRunner = new FakeProcessRunner((_, args) =>
         {
+            seenGitArgs.Add(args);
             if (args.Contains("status"))
             {
+                statusCallCount++;
                 return new ProcessRunResult(0, " M src/Program.cs\n?? notes.txt\n", string.Empty);
             }
 
             if (args.Contains("worktree"))
             {
                 var wtOut = $"worktree {repoPath}\nHEAD 11111111\nbranch refs/heads/main\n\n" +
+                            $"worktree {activeWt}\nHEAD 33333333\nbranch refs/heads/feat-active\n\n" +
                             $"worktree {staleWt}\nHEAD 22222222\nbranch refs/heads/feat-old\nprunable gitdir missing\n\n";
                 return new ProcessRunResult(0, wtOut, string.Empty);
             }
@@ -105,12 +112,25 @@ public sealed class DailyAuditRunnerTests
         var ws = Assert.Single(report.Workspaces);
         Assert.True(ws.IsDirty);
         Assert.Equal(2, ws.DirtyFileCount);
-        Assert.Equal(1, ws.ExtraWorktreeCount);
+        Assert.Equal(2, ws.ExtraWorktreeCount);
         Assert.Equal(1, ws.PrunableWorktreeCount);
+        Assert.Equal(1, ws.DirtyWorktreeCount);
+        Assert.Equal(2, statusCallCount);
         Assert.Contains(ws.Findings, static f => f.Code == "version_mismatch");
         Assert.Contains(ws.Findings, static f => f.Code == "git_dirty_state");
         Assert.Contains(ws.Findings, static f => f.Code == "git_prunable_worktrees");
         Assert.NotEmpty(report.RecommendedActions);
+        Assert.NotEmpty(seenGitArgs);
+        Assert.All(seenGitArgs, static args =>
+        {
+            Assert.True(args.Count >= 7);
+            Assert.Equal("--no-optional-locks", args[0]);
+            Assert.Equal("-c", args[1]);
+            Assert.Equal("core.fsmonitor=false", args[2]);
+            Assert.Equal("-c", args[3]);
+            Assert.Equal("core.hooksPath=", args[4]);
+            Assert.Equal("-C", args[5]);
+        });
     }
 
     [Fact]

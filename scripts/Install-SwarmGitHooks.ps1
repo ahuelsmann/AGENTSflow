@@ -89,7 +89,7 @@ if (-not (Test-Path -LiteralPath $resolvedRepo -PathType Container)) {
 }
 Assert-NoReparseAncestor -TargetPath $resolvedRepo
 
-$hooksRaw = & git -C $resolvedRepo rev-parse --git-path hooks 2>$null
+$hooksRaw = & git --no-optional-locks -C $resolvedRepo rev-parse --git-path hooks 2>$null
 if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($hooksRaw)) {
     throw "Target path is not inside a git repository: '$resolvedRepo'."
 }
@@ -110,7 +110,7 @@ elseif (-not [string]::IsNullOrWhiteSpace($env:AGENTSFLOW_SWARM_WORKSPACE)) {
     $env:AGENTSFLOW_SWARM_WORKSPACE.Trim().ToLowerInvariant()
 }
 else {
-    $topRaw = (& git -C $resolvedRepo rev-parse --show-toplevel 2>$null)
+    $topRaw = (& git --no-optional-locks -C $resolvedRepo rev-parse --show-toplevel 2>$null)
     $leaf = if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($topRaw)) {
         Split-Path -Leaf $topRaw.Trim()
     }
@@ -188,7 +188,7 @@ if [ "`$IS_BRANCH_CHECKOUT" != "1" ]; then
   exit 0
 fi
 
-BRANCH=`$(git symbolic-ref --short HEAD 2>/dev/null || true)
+BRANCH=`$(git --no-optional-locks symbolic-ref --short HEAD 2>/dev/null || true)
 if [ -z "`$BRANCH" ]; then
   exit 0
 fi
@@ -210,9 +210,9 @@ $postCommitScript = @"
 #!/bin/sh
 $HookMarker
 # Non-blocking SwarmBus telemetry on commit. Never fails git.
-BRANCH=`$(git symbolic-ref --short HEAD 2>/dev/null || true)
-SHORT_SHA=`$(git rev-parse --short HEAD 2>/dev/null || true)
-SUBJECT=`$(git log -1 --format=%s 2>/dev/null | cut -c1-120 || true)
+BRANCH=`$(git --no-optional-locks symbolic-ref --short HEAD 2>/dev/null || true)
+SHORT_SHA=`$(git --no-optional-locks rev-parse --short HEAD 2>/dev/null || true)
+SUBJECT=`$(git --no-optional-locks log -1 --format=%s 2>/dev/null | cut -c1-120 || true)
 if [ -z "`$SHORT_SHA" ]; then
   exit 0
 fi

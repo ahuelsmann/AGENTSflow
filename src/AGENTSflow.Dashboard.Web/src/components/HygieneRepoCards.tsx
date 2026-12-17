@@ -84,18 +84,26 @@ export function HygieneRepoCards({ hygiene, scope, availableWorkspaces, styles }
     window.setTimeout(() => setCopiedPruneCmd(false), 2000);
   };
 
-  const staleWorktrees = hygiene.worktrees.filter((w) => w.status === 'stale' && !w.isDirty);
+  const staleWorktrees = hygiene.worktrees.filter((w) => w.status === 'stale' && !w.isDirty && !w.isStatusUnknown);
   const dirtyPreservedWorktrees = hygiene.worktrees.filter(
     (w) => w.status === 'stale' && Boolean(w.isDirty)
   );
+  const unknownStatusStaleWorktrees = hygiene.worktrees.filter(
+    (w) => w.status === 'stale' && !w.isDirty && Boolean(w.isStatusUnknown)
+  );
   const otherWorktrees = hygiene.worktrees.filter((w) => w.status !== 'stale');
-  const cleanWorktreeCount = otherWorktrees.filter((w) => !w.isDirty).length;
+  const cleanWorktreeCount = otherWorktrees.filter((w) => !w.isDirty && !w.isStatusUnknown).length;
   const canCollapseStale = staleWorktrees.length > MAX_COLLAPSED_STALE_WORKTREES;
   const visibleStaleWorktrees =
     canCollapseStale && !showAllStale
       ? staleWorktrees.slice(0, MAX_COLLAPSED_STALE_WORKTREES)
       : staleWorktrees;
-  const visibleWorktrees = [...visibleStaleWorktrees, ...dirtyPreservedWorktrees, ...otherWorktrees];
+  const visibleWorktrees = [
+    ...visibleStaleWorktrees,
+    ...dirtyPreservedWorktrees,
+    ...unknownStatusStaleWorktrees,
+    ...otherWorktrees,
+  ];
 
   const allBranches = hygiene.branches ?? [];
   const staleBranches = allBranches.filter((b) => b.status === 'stale');
@@ -185,7 +193,12 @@ export function HygieneRepoCards({ hygiene, scope, availableWorkspaces, styles }
                   Dirty · Preserved
                 </Badge>
               )}
-              {wt.status === 'stale' && !wt.isDirty && (
+              {wt.status === 'stale' && !wt.isDirty && wt.isStatusUnknown && (
+                <Badge appearance="outline" color="subtle" shape="rounded">
+                  Status unknown
+                </Badge>
+              )}
+              {wt.status === 'stale' && !wt.isDirty && !wt.isStatusUnknown && (
                 <Badge appearance="tint" color="warning" shape="rounded" icon={<Warning16Regular />}>
                   Stale / Merged
                 </Badge>
@@ -194,6 +207,7 @@ export function HygieneRepoCards({ hygiene, scope, availableWorkspaces, styles }
                 <Badge appearance="outline" color="subtle" shape="rounded">
                   <span className="tabular">
                     Active{wt.linkedPrNumber ? ` (#${wt.linkedPrNumber})` : ''}
+                    {wt.isStatusUnknown ? ' · Status unknown' : ''}
                   </span>
                 </Badge>
               )}
