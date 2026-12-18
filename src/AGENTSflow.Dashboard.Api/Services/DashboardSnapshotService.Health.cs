@@ -206,6 +206,8 @@ public sealed partial class DashboardSnapshotService
                 Volatile.Write(ref _cachedDefaultPipeline, existingPipeline with { ExpiresAtUtc = DateTimeOffset.MinValue });
             }
             _localCacheExpiresAt = DateTimeOffset.MinValue;
+            _reviewFindingsCacheExpiresAt = DateTimeOffset.MinValue;
+            _localCacheEpoch++;
             ClearWorkspaceCaches();
             _pathsProvider.Invalidate();
             var existing = Volatile.Read(ref _cachedHealthEntry);

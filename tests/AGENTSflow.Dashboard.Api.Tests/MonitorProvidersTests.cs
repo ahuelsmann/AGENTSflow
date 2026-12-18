@@ -185,7 +185,7 @@ public sealed class MonitorProvidersTests
         Assert.Equal(2, claude.ActiveSubAgentCount);
 
         // 3. Antigravity: standing monitor + 1 running subagent + 1 running CLI agent + 1 idle conversation
-        TempDashboardFixture.CreateSqliteDb(Path.Combine(fx.AntigravityHomePath, "conversation_summaries.db"), """
+        TempDashboardFixture.CreateSqliteDb(Path.Combine(fx.AntigravityHomePath, "conversation_summaries.db"), $"""
             CREATE TABLE conversation_summaries (
                 conversation_id TEXT PRIMARY KEY,
                 title TEXT,
@@ -193,9 +193,9 @@ public sealed class MonitorProvidersTests
                 last_modified_time TEXT,
                 source TEXT
             );
-            INSERT INTO conversation_summaries VALUES ('c1', 'Antigravity Monitor', 'CASCADE_RUN_STATUS_RUNNING', '2026-11-21T20:00:00Z', '');
-            INSERT INTO conversation_summaries VALUES ('c2', '', 'CASCADE_RUN_STATUS_RUNNING', '2026-11-21T20:01:00Z', '');
-            INSERT INTO conversation_summaries VALUES ('c3', 'Sub Worker', 'CASCADE_RUN_STATUS_RUNNING', '2026-11-21T20:01:00Z', 'CORTEX_TRAJECTORY_SOURCE_CLI');
+            INSERT INTO conversation_summaries VALUES ('c1', 'Antigravity Monitor', 'CASCADE_RUN_STATUS_RUNNING', '{DateTimeOffset.UtcNow.AddMinutes(-1):O}', '');
+            INSERT INTO conversation_summaries VALUES ('c2', '', 'CASCADE_RUN_STATUS_RUNNING', '{DateTimeOffset.UtcNow.AddMinutes(-1):O}', '');
+            INSERT INTO conversation_summaries VALUES ('c3', 'Sub Worker', 'CASCADE_RUN_STATUS_RUNNING', '{DateTimeOffset.UtcNow.AddMinutes(-1):O}', 'CORTEX_TRAJECTORY_SOURCE_CLI');
             INSERT INTO conversation_summaries VALUES ('c4', 'Old CLI', 'CASCADE_RUN_STATUS_IDLE', '2026-11-20T10:00:00Z', 'CORTEX_TRAJECTORY_SOURCE_CLI');
             """);
         var antigravity = await new AntigravityMonitorProvider().GetMonitorAsync(paths, CancellationToken.None);
@@ -436,7 +436,7 @@ public sealed class MonitorProvidersTests
             fx.AgentsFlowPath, fx.MobaFlowPath, fx.ClaudeHomePath, fx.CodexHomePath,
             fx.AntigravityHomePath, fx.GeminiConfigPath, string.Empty);
 
-        TempDashboardFixture.CreateSqliteDb(Path.Combine(fx.AntigravityHomePath, "conversation_summaries.db"), """
+        TempDashboardFixture.CreateSqliteDb(Path.Combine(fx.AntigravityHomePath, "conversation_summaries.db"), $"""
             CREATE TABLE conversation_summaries (
                 conversation_id TEXT PRIMARY KEY,
                 title TEXT,
@@ -444,10 +444,10 @@ public sealed class MonitorProvidersTests
                 last_modified_time TEXT,
                 source TEXT
             );
-            INSERT INTO conversation_summaries VALUES ('gem-root', 'MOBAi Antigravity Gemini', 'CASCADE_RUN_STATUS_RUNNING', '2026-11-24T16:00:00Z', '');
+            INSERT INTO conversation_summaries VALUES ('gem-root', 'MOBAi Antigravity Gemini', 'CASCADE_RUN_STATUS_RUNNING', '{DateTimeOffset.UtcNow.AddMinutes(-1):O}', '');
             INSERT INTO conversation_summaries VALUES ('opus-root', 'MOBAi Antigravity Opus', 'CASCADE_RUN_STATUS_IDLE', '2026-11-24T15:59:00Z', '');
-            INSERT INTO conversation_summaries VALUES ('sub-opus', 'Sub Opus Worker', 'CASCADE_RUN_STATUS_RUNNING', '2026-11-24T16:01:00Z', 'CORTEX_TRAJECTORY_SOURCE_CLI');
-            INSERT INTO conversation_summaries VALUES ('sub-oss', 'Sub Oss Verifier', 'CASCADE_RUN_STATUS_RUNNING', '2026-11-24T16:01:05Z', 'CORTEX_TRAJECTORY_SOURCE_CLI');
+            INSERT INTO conversation_summaries VALUES ('sub-opus', 'Sub Opus Worker', 'CASCADE_RUN_STATUS_RUNNING', '{DateTimeOffset.UtcNow.AddMinutes(-1):O}', 'CORTEX_TRAJECTORY_SOURCE_CLI');
+            INSERT INTO conversation_summaries VALUES ('sub-oss', 'Sub Oss Verifier', 'CASCADE_RUN_STATUS_RUNNING', '{DateTimeOffset.UtcNow.AddMinutes(-1):O}', 'CORTEX_TRAJECTORY_SOURCE_CLI');
             """);
 
         var gemLogs = Path.Combine(fx.AntigravityHomePath, "brain", "gem-root", ".system_generated", "logs");

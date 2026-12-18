@@ -1,5 +1,6 @@
 import { Badge, Text, makeStyles, tokens } from '@fluentui/react-components';
 import { LockClosed16Regular } from '@fluentui/react-icons';
+import { formatAbsoluteEn, formatRelativeTimeEn } from '../api/dashboardClient';
 import type {
   SwarmBusIdeaInfo,
   SwarmBusLockInfo,
@@ -84,6 +85,14 @@ export function SwarmBusLocksSection({
               </Badge>
               {session.model ? <span className="mono">{session.model}</span> : null}
               {session.activity ? <span>{session.activity}</span> : null}
+              <time
+                dateTime={session.updatedAtUtc}
+                title={`Last session update: ${formatAbsoluteEn(session.updatedAtUtc)}`}
+                className="tabular"
+                style={{ color: tokens.colorNeutralForeground3 }}
+              >
+                {formatRelativeTimeEn(session.updatedAtUtc, nowMs)}
+              </time>
             </span>
           ))}
         </div>

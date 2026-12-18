@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using Microsoft.Data.Sqlite;
 using AGENTSflow.Dashboard.Api.Configuration;
 using AGENTSflow.Dashboard.Api.Contracts;
@@ -11,7 +12,11 @@ public sealed partial class AntigravityMonitorProvider
         "Security",
         "CA2100:Review SQL queries for security vulnerabilities",
         Justification = "Selects strictly from hardcoded column and fallback literals based on PRAGMA table_info column presence.")]
-    private static ConversationSummarySnapshot LoadConversations(string dbPath, ResolvedDashboardPaths paths, DateTimeOffset now)
+    private static ConversationSummarySnapshot LoadConversations(
+        string dbPath,
+        ResolvedDashboardPaths paths,
+        DateTimeOffset now,
+        TimeSpan busyIdleThreshold)
     {
         var antigravityHomePath = paths.AntigravityHomePath;
         if (!IsContainedSqliteDbWithSidecars(dbPath, antigravityHomePath))
@@ -81,6 +86,7 @@ public sealed partial class AntigravityMonitorProvider
             ClassifyConversationRow(
                 row,
                 now,
+                busyIdleThreshold,
                 hasParentConversationId,
                 activeConversationIds,
                 subAgentStatusById,
@@ -129,6 +135,7 @@ public sealed partial class AntigravityMonitorProvider
     private static void ClassifyConversationRow(
         RawConversationRow row,
         DateTimeOffset now,
+        TimeSpan busyIdleThreshold,
         bool hasParentConversationId,
         List<string> activeConversationIds,
         Dictionary<string, string> subAgentStatusById,
@@ -199,7 +206,7 @@ public sealed partial class AntigravityMonitorProvider
             }
         }
 
-        var isActive = IsConversationActive(row.Status, row.NotFullyIdle, row.Killed, row.LastModifiedRaw, now);
+        var isActive = IsConversationActive(row.Status, row.NotFullyIdle, row.Killed, row.LastModifiedRaw, now, busyIdleThreshold);
         var isRecentChild = !isActive &&
                             hasParent &&
                             !row.Killed &&
@@ -215,6 +222,51 @@ public sealed partial class AntigravityMonitorProvider
     private static string ReadOptionalString(SqliteDataReader reader, int ordinal)
     {
         return ordinal < 0 || reader.IsDBNull(ordinal) ? string.Empty : reader.GetString(ordinal);
+    }
+
+    private static HashSet<string> ReadConversationSummaryColumns(SqliteConnection connection)
+    {
+        var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using var pragmaCommand = connection.CreateCommand();
+        pragmaCommand.CommandText = "PRAGMA table_info(conversation_summaries)";
+        using var reader = pragmaCommand.ExecuteReader();
+        while (reader.Read())
+        {
+            var columnName = ReadOptionalString(reader, 1);
+            if (!string.IsNullOrWhiteSpace(columnName))
+            {
+                columns.Add(columnName);
+            }
+        }
+
+        return columns;
+    }
+
+    private static bool ReadOptionalBool(SqliteDataReader reader, int ordinal)
+    {
+        if (ordinal < 0 || reader.IsDBNull(ordinal)) return false;
+        return reader.GetValue(ordinal) switch
+        {
+            bool b => b,
+            long l => l != 0,
+            int i => i != 0,
+            short s => s != 0,
+            byte bt => bt != 0,
+            double d => double.IsFinite(d) && d != 0,
+            float f => float.IsFinite(f) && f != 0,
+            decimal m => m != 0m,
+            string str => ParseBoolString(str),
+            _ => false,
+        };
+    }
+
+    private static bool ParseBoolString(string value)
+    {
+        var trimmed = value.Trim();
+        return string.Equals(trimmed, "true", StringComparison.OrdinalIgnoreCase) ||
+               (double.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out var numeric) &&
+                double.IsFinite(numeric) &&
+                numeric != 0);
     }
 
     private static (AntigravityConversationRecord? ArgonSelected, AntigravityConversationRecord? OpusSelected) SelectRootHeads(

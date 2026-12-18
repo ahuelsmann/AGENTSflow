@@ -123,6 +123,17 @@ public sealed class SliceABugFixesTests
                     : new CommandResult(1, string.Empty, "skip");
             }
 
+
+            if (args.Contains("refs/heads/main"))
+            {
+                return new CommandResult(0, "main", string.Empty);
+            }
+
+            if (args.Contains("--merged"))
+            {
+                return new CommandResult(0, "feat/test", string.Empty);
+            }
+
             if (fileName == "git" && args.Contains("refs/heads"))
             {
                 var cIndex = args.ToList().IndexOf("-C");

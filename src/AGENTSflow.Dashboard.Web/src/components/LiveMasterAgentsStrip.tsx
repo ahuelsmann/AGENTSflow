@@ -165,13 +165,36 @@ export function LiveMasterAgentsStrip({
         const profileTone = resolveProfileTone(monitor.profile);
         const identityTone = profileTone !== 'neutral' ? profileTone : resolveToolTone(monitor.tool);
         const identityStyles = getToneStyles(identityTone, isDark);
-        const subCount = monitor.activeSubAgentCount ?? 0;
-        const activeModelCounts = Object.entries(monitor.activeSubAgentsByModel ?? {})
-          .filter(([, count]) => count > 0)
-          .map(([rawModel, count]) => ({
-            ...normalizeSubAgentModel(rawModel, monitor.model ?? 'Gemini 4 Neon'),
-            count
-          }));
+        const detailedSubs = monitor.activeSubAgents ?? [];
+        const activeSubs = detailedSubs.filter(
+          (s) => s.status.trim().toLowerCase() !== 'recent'
+        );
+        const recentSubCount = detailedSubs.length > 0 ? detailedSubs.length - activeSubs.length : 0;
+        const subCount =
+          detailedSubs.length > 0 ? activeSubs.length : (monitor.activeSubAgentCount ?? 0);
+
+        const activeModelCounts = (() => {
+          if (detailedSubs.length > 0) {
+            const grouped = new Map<string, { model: string; profile: string; count: number }>();
+            for (const sub of activeSubs) {
+              const norm = normalizeSubAgentModel(sub.model, monitor.model ?? 'Gemini 4 Neon');
+              const existing = grouped.get(norm.model);
+              if (existing) {
+                existing.count += 1;
+              } else {
+                grouped.set(norm.model, { model: norm.model, profile: norm.profile, count: 1 });
+              }
+            }
+            return Array.from(grouped.values());
+          }
+
+          return Object.entries(monitor.activeSubAgentsByModel ?? {})
+            .filter(([, count]) => count > 0)
+            .map(([rawModel, count]) => ({
+              ...normalizeSubAgentModel(rawModel, monitor.model ?? 'Gemini 4 Neon'),
+              count
+            }));
+        })();
 
         return (
           <div
@@ -204,6 +227,11 @@ export function LiveMasterAgentsStrip({
                 >
                   {subCount} {subCount === 1 ? 'sub-agent' : 'sub-agents'}
                 </Badge>
+                {recentSubCount > 0 && (
+                  <Badge appearance="outline" color="subtle" shape="rounded" size="small" className="tabular">
+                    {recentSubCount} recent
+                  </Badge>
+                )}
                 {activeModelCounts.map((entry) => {
                   const mv = resolveModelVisual(entry.model);
                   const chipStyles = getToneStyles(

@@ -110,7 +110,7 @@ public sealed partial class AntigravityMonitorProvider
 
         try
         {
-            var summaryData = LoadConversations(dbPath, paths, now);
+            var summaryData = LoadConversations(dbPath, paths, now, effectiveThreshold);
             var (argonSelected, opusSelected) = SelectRootHeads(summaryData.MobaDesktopConversations, now);
             var rootIds = BuildRootIdSet(summaryData.ForeignRootIds, summaryData.MobaDesktopConversations);
             var inScopeRootIds = BuildInScopeRootIdSet(summaryData.MobaDesktopConversations, summaryData.HumanMonitorIds, summaryData.ExtraInScopeRoots);

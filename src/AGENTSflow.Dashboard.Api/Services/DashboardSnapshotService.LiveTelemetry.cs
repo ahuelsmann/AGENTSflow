@@ -137,12 +137,13 @@ public sealed partial class DashboardSnapshotService
         }
 
         var busyIdleThreshold = options.ResolveBusyIdleThreshold();
-        var claudeTask = _claudeProvider.GetMonitorAsync(paths, busyIdleThreshold, cancellationToken);
         var codexTask = _codexProvider.GetMonitorAsync(paths, cancellationToken);
         var antigravityTask = _antigravityProvider.GetMonitorsAsync(paths, busyIdleThreshold, cancellationToken);
         var busTask = _swarmBusProvider.GetSwarmBusAsync(paths, cancellationToken);
+        var swarmBus = await busTask.ConfigureAwait(false);
+        var claudeTask = _claudeProvider.GetMonitorAsync(paths, busyIdleThreshold, swarmBus.Sessions, cancellationToken);
 
-        await Task.WhenAll(claudeTask, codexTask, antigravityTask, busTask).ConfigureAwait(false);
+        await Task.WhenAll(claudeTask, codexTask, antigravityTask).ConfigureAwait(false);
 
         var refreshedAt = _timeProvider.GetUtcNow();
         var monitorList = new List<MonitorInfo>(2 + antigravityTask.Result.Count)
@@ -155,7 +156,6 @@ public sealed partial class DashboardSnapshotService
         var monitorSource = AggregateSourceHealth(monitorList.Select(static m => m.Source), refreshedAt);
         var monitorSummary = ComputeActiveAgentsSummary(monitorList);
         var monitors = new MonitorsResponse(refreshedAt, monitorList, monitorSource, monitorSummary);
-        var swarmBus = busTask.Result;
         var sessions = BuildSessionHygieneList(monitorList);
         effectiveHygiene = effectiveHygiene with
         {

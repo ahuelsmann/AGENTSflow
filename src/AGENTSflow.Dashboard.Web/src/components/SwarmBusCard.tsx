@@ -142,8 +142,11 @@ export function SwarmBusCard({
             <Badge
               appearance="tint"
               color={unreadTotal > 0 ? 'warning' : 'success'}
+              title="Unread Swarm Bus messages across all agents in the selected scope"
+              aria-label={`${unreadTotal} Unread across all agents`}
             >
-              {unreadTotal} Unread
+              <span>{unreadTotal} Unread</span>
+              <span style={{ marginLeft: 4, opacity: 0.85 }}>(All Agents)</span>
             </Badge>
             <Badge
               appearance="tint"

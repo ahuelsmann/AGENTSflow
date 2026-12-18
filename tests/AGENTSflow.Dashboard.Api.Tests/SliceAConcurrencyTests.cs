@@ -1019,6 +1019,17 @@ public sealed class SliceAConcurrencyTests
                     : new CommandResult(1, string.Empty, "skip");
             }
 
+
+            if (args.Contains("refs/heads/main"))
+            {
+                return new CommandResult(0, "main", string.Empty);
+            }
+
+            if (args.Contains("--merged"))
+            {
+                return new CommandResult(0, "feat/d1", string.Empty);
+            }
+
             if (fileName == "git" && args.Contains("refs/heads"))
             {
                 var cIndex = args.ToList().IndexOf("-C");
@@ -1260,6 +1271,17 @@ public sealed class SliceAConcurrencyTests
             if (args.Contains("gh") || args.Contains("pr"))
             {
                 // handled below
+            }
+
+
+            if (args.Contains("refs/heads/main"))
+            {
+                return Task.FromResult(new CommandResult(0, "main", string.Empty));
+            }
+
+            if (args.Contains("--merged"))
+            {
+                return Task.FromResult(new CommandResult(0, "feat/old", string.Empty));
             }
 
             if (args.Contains("refs/heads"))

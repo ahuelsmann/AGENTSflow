@@ -53,6 +53,11 @@ const useStyles = makeStyles({
     fontSize: tokens.fontSizeBase200,
     fontWeight: tokens.fontWeightSemibold
   },
+  tabPanel: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '12px'
+  },
   mobileReturnBanner: {
     display: 'flex',
     alignItems: 'center',
@@ -270,6 +275,18 @@ export function App() {
         />
 
         <main className={styles.mainContent}>
+          <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+            {refreshing
+              ? 'Refreshing dashboard telemetry…'
+              : apiError
+                ? `Dashboard connection issue: ${apiError}`
+                : liveConnectionState === 'live'
+                  ? 'Live push connected.'
+                  : liveConnectionState === 'reconnecting'
+                    ? 'Live push reconnecting.'
+                    : 'Polling fallback active.'}
+          </div>
+
           {apiError && (
             <MessageBar intent="error" role="alert">
               <MessageBarBody>{apiError}</MessageBarBody>
@@ -278,99 +295,106 @@ export function App() {
 
           {loading && !snapshot && activeTab !== 'agentsflow-docs' && <LoadingSkeleton styles={styles} />}
 
-          {snapshot && activeTab === 'live' && (
-            <>
-              <LiveAgentActivitySection
-                monitorsResponse={snapshot.monitors}
-                activeIssues={snapshot.pipeline.activeIssues}
-                worktrees={snapshot.hygiene.worktrees}
-                multiWorkspace={snapshot.multiWorkspace}
+          <div
+            role="tabpanel"
+            id={`tabpanel-${activeTab}`}
+            aria-labelledby={`tab-${activeTab}`}
+            className={styles.tabPanel}
+          >
+            {snapshot && activeTab === 'live' && (
+              <>
+                <LiveAgentActivitySection
+                  monitorsResponse={snapshot.monitors}
+                  activeIssues={snapshot.pipeline.activeIssues}
+                  worktrees={snapshot.hygiene.worktrees}
+                  multiWorkspace={snapshot.multiWorkspace}
+                  selectedWorkspace={selectedWorkspace}
+                  snapshotWorkspaceId={snapshot.selectedWorkspaceId}
+                  nowMs={nowMs}
+                  isDark={isDark}
+                />
+                <LiveActiveIssuesCard
+                  pipeline={snapshot.pipeline}
+                  monitors={snapshot.monitors.monitors}
+                  kanbanSync={snapshot.kanbanSync}
+                  nowMs={nowMs}
+                  isDark={isDark}
+                  scope={scope}
+                  availableWorkspaces={snapshot.availableWorkspaces}
+                />
+                <RecentShippedTimelineCard
+                  multiWorkspace={snapshot.multiWorkspace}
+                  reviewedIssues={snapshot.pipeline.reviewedIssues}
+                  nowMs={nowMs}
+                  isDark={isDark}
+                  selectedWorkspace={selectedWorkspace}
+                />
+                <div className={styles.liveFooter}>
+                  <Link
+                    href="#live-top"
+                    className={styles.backToTopLink}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      window.scrollTo?.({ top: 0, behavior: preferredScrollBehavior() });
+                    }}
+                  >
+                    <ArrowUp16Regular aria-hidden="true" />
+                    <span>Back to top</span>
+                  </Link>
+                </div>
+              </>
+            )}
+
+            {snapshot && activeTab === 'communication' && (
+              <SwarmBusCard
+                swarmBus={snapshot.swarmBus}
+                nowMs={nowMs}
+                liveConnectionState={liveConnectionState}
                 selectedWorkspace={selectedWorkspace}
-                snapshotWorkspaceId={snapshot.selectedWorkspaceId}
-                nowMs={nowMs}
-                isDark={isDark}
+                selectedWorkspaceLabel={scope?.label}
               />
-              <LiveActiveIssuesCard
-                pipeline={snapshot.pipeline}
-                monitors={snapshot.monitors.monitors}
-                kanbanSync={snapshot.kanbanSync}
-                nowMs={nowMs}
-                isDark={isDark}
+            )}
+
+            {snapshot && activeTab === 'hygiene' && (
+              <HygieneAndSyncPanel
+                governance={snapshot.governance}
+                hygiene={snapshot.hygiene}
                 scope={scope}
                 availableWorkspaces={snapshot.availableWorkspaces}
+                onOpenMatrixSync={handleOpenMatrixSync}
               />
-              <RecentShippedTimelineCard
-                multiWorkspace={snapshot.multiWorkspace}
-                reviewedIssues={snapshot.pipeline.reviewedIssues}
-                nowMs={nowMs}
+            )}
+
+            {snapshot && activeTab === 'architecture' && (
+              <ArchitectureDiagramsView
+                snapshot={snapshot}
                 isDark={isDark}
-                selectedWorkspace={selectedWorkspace}
+                onOpenLive={() => setActiveTab('live')}
+                onOpenMatrix={() => handleOpenMatrixSync(false)}
               />
-              <div className={styles.liveFooter}>
-                <Link
-                  href="#live-top"
-                  className={styles.backToTopLink}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    window.scrollTo?.({ top: 0, behavior: preferredScrollBehavior() });
-                  }}
-                >
-                  <ArrowUp16Regular aria-hidden="true" />
-                  <span>Back to top</span>
-                </Link>
-              </div>
-            </>
-          )}
+            )}
 
-          {snapshot && activeTab === 'communication' && (
-            <SwarmBusCard
-              swarmBus={snapshot.swarmBus}
-              nowMs={nowMs}
-              liveConnectionState={liveConnectionState}
-              selectedWorkspace={selectedWorkspace}
-              selectedWorkspaceLabel={scope?.label}
-            />
-          )}
+            {snapshot && activeTab === 'matrix' && (
+              <GovernanceMatrixView
+                governance={snapshot.governance}
+                onlyDrift={onlyDrift}
+                onOnlyDriftChange={setOnlyDrift}
+                isDark={isDark}
+                onOpenDoc={handleOpenDoc}
+              />
+            )}
 
-          {snapshot && activeTab === 'hygiene' && (
-            <HygieneAndSyncPanel
-              governance={snapshot.governance}
-              hygiene={snapshot.hygiene}
-              scope={scope}
-              availableWorkspaces={snapshot.availableWorkspaces}
-              onOpenMatrixSync={handleOpenMatrixSync}
-            />
-          )}
-
-          {snapshot && activeTab === 'architecture' && (
-            <ArchitectureDiagramsView
-              snapshot={snapshot}
-              isDark={isDark}
-              onOpenLive={() => setActiveTab('live')}
-              onOpenMatrix={() => handleOpenMatrixSync(false)}
-            />
-          )}
-
-          {snapshot && activeTab === 'matrix' && (
-            <GovernanceMatrixView
-              governance={snapshot.governance}
-              onlyDrift={onlyDrift}
-              onOnlyDriftChange={setOnlyDrift}
-              isDark={isDark}
-              onOpenDoc={handleOpenDoc}
-            />
-          )}
-
-          {activeTab === 'agentsflow-docs' && (
-            <ConfigDocsView
-              key="agentsflow"
-              scope="agentsflow"
-              isDark={isDark}
-              refreshSignal={docsRefreshToken}
-              requestedPath={requestedDoc?.scope === 'agentsflow' ? requestedDoc.path : null}
-              onConsumeRequestedPath={() => setRequestedDoc(null)}
-            />
-          )}
+            {activeTab === 'agentsflow-docs' && (
+              <ConfigDocsView
+                key="agentsflow"
+                scope="agentsflow"
+                isDark={isDark}
+                refreshSignal={docsRefreshToken}
+                requestedPath={requestedDoc?.scope === 'agentsflow' ? requestedDoc.path : null}
+                onConsumeRequestedPath={() => setRequestedDoc(null)}
+              />
+            )}
+          </div>
         </main>
       </div>
     </FluentProvider>

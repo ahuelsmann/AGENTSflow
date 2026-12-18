@@ -14,6 +14,7 @@ public sealed partial class DashboardSnapshotService
         long Generation);
 
     private readonly SemaphoreSlim _localLock = new(1, 1);
+    private readonly SemaphoreSlim _localRefreshLock = new(1, 1);
     private readonly SemaphoreSlim _pipelineLock = new(1, 1);
     private readonly Lock _backgroundRefreshGate = new();
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Task> _inflightBackgroundPipelineRefreshes =
@@ -30,6 +31,7 @@ public sealed partial class DashboardSnapshotService
     private string? _cachedChangelogVersion;
     private string? _cachedLocalKey;
     private long _swarmBusCacheEpoch;
+    private long _localCacheEpoch;
     private DateTimeOffset _localCacheExpiresAt = DateTimeOffset.MinValue;
 
     private CachedDefaultPipeline? _cachedDefaultPipeline;
@@ -141,20 +143,40 @@ public sealed partial class DashboardSnapshotService
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        if (!forceRefresh &&
-            _cachedReviewFindings is not null &&
-            string.Equals(_cachedReviewFindingsKey, localCacheKey, StringComparison.OrdinalIgnoreCase) &&
-            now < _reviewFindingsCacheExpiresAt)
+        if (!forceRefresh)
         {
-            return _cachedReviewFindings;
+            await _localLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                if (_cachedReviewFindings is not null &&
+                    string.Equals(_cachedReviewFindingsKey, localCacheKey, StringComparison.OrdinalIgnoreCase) &&
+                    now < _reviewFindingsCacheExpiresAt)
+                {
+                    return _cachedReviewFindings;
+                }
+            }
+            finally
+            {
+                _localLock.Release();
+            }
         }
 
         var fresh = await _reviewFindingsProvider
             .GetFindingsAsync(options, paths, swarmBus, cancellationToken)
             .ConfigureAwait(false);
-        _cachedReviewFindings = fresh;
-        _cachedReviewFindingsKey = localCacheKey;
-        _reviewFindingsCacheExpiresAt = now.AddSeconds(Math.Max(30, options.GitHubCacheTtlSeconds));
+
+        await _localLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            _cachedReviewFindings = fresh;
+            _cachedReviewFindingsKey = localCacheKey;
+            _reviewFindingsCacheExpiresAt = _timeProvider.GetUtcNow().AddSeconds(Math.Max(30, options.GitHubCacheTtlSeconds));
+        }
+        finally
+        {
+            _localLock.Release();
+        }
+
         return fresh;
     }
 
@@ -264,6 +286,31 @@ public sealed partial class DashboardSnapshotService
 
     private static string BuildLocalCacheKey(ResolvedDashboardPaths paths, DashboardOptions options) =>
         $"{paths.AgentsFlowRepoPath}|{paths.MobaFlowRepoPath}|{paths.SwarmBusDbPath}|{options.BusyIdleAfterMinutes}|{options.SwarmConfigPath}|{options.WorkspaceId}";
+
+    private void InvalidateDefaultDependentWorkspaceCachesLocked()
+    {
+        lock (_workspaceCachePublishGate)
+        {
+            _workspaceForceRefreshEpoch++;
+            foreach (var pair in _workspacePipelineCache.ToArray())
+            {
+                if (pair.Value.DefaultGeneration > 0 ||
+                    pair.Key.StartsWith($"{AllWorkspaces}|", StringComparison.OrdinalIgnoreCase))
+                {
+                    _workspacePipelineCache.TryRemove(pair.Key, out _);
+                }
+            }
+
+            foreach (var pair in _workspaceHygieneCache.ToArray())
+            {
+                if (pair.Value.DefaultGeneration > 0 ||
+                    pair.Key.StartsWith($"{AllWorkspaces}|", StringComparison.OrdinalIgnoreCase))
+                {
+                    _workspaceHygieneCache.TryRemove(pair.Key, out _);
+                }
+            }
+        }
+    }
 }
 
 /// <summary>

@@ -277,7 +277,22 @@ export function resolveCardSubAgentChips(monitor: MonitorInfo): SubAgentChipDesc
   }
 
   let hasMappedEntries = false;
-  if (monitor.activeSubAgentsByModel) {
+  if (monitor.activeSubAgents && monitor.activeSubAgents.length > 0) {
+    hasMappedEntries = true;
+    for (const sub of monitor.activeSubAgents) {
+      if (sub.status.trim().toLowerCase() === 'recent') {
+        continue;
+      }
+      const norm = normalizeSubAgentModel(sub.model, basePool[0].key);
+      if (monitor.id === 'antigravity-opus-head' && !/claude|opus|sonnet|haiku/i.test(norm.model)) {
+        continue;
+      }
+      counts.set(norm.model, (counts.get(norm.model) ?? 0) + 1);
+      if (!profiles.has(norm.model)) {
+        profiles.set(norm.model, norm.profile);
+      }
+    }
+  } else if (monitor.activeSubAgentsByModel) {
     for (const [rawKey, rawCount] of Object.entries(monitor.activeSubAgentsByModel)) {
       if (!rawCount || rawCount <= 0) {
         continue;

@@ -16,31 +16,6 @@ public sealed partial class DashboardSnapshotService
     private SemaphoreSlim GetWorkspacePipelineLock(string key) =>
         _workspacePipelineLocks.GetOrAdd(key, static _ => new SemaphoreSlim(1, 1));
 
-    private void InvalidateDefaultDependentWorkspaceCachesLocked()
-    {
-        lock (_workspaceCachePublishGate)
-        {
-            _workspaceForceRefreshEpoch++;
-            foreach (var pair in _workspacePipelineCache.ToArray())
-            {
-                if (pair.Value.DefaultGeneration > 0 ||
-                    pair.Key.StartsWith($"{AllWorkspaces}|", StringComparison.OrdinalIgnoreCase))
-                {
-                    _workspacePipelineCache.TryRemove(pair.Key, out _);
-                }
-            }
-
-            foreach (var pair in _workspaceHygieneCache.ToArray())
-            {
-                if (pair.Value.DefaultGeneration > 0 ||
-                    pair.Key.StartsWith($"{AllWorkspaces}|", StringComparison.OrdinalIgnoreCase))
-                {
-                    _workspaceHygieneCache.TryRemove(pair.Key, out _);
-                }
-            }
-        }
-    }
-
     private bool IsPipelineEntryCurrent(TimedEntry<PipelineResponse> entry, DateTimeOffset now) =>
         now < entry.ExpiresAtUtc &&
         (entry.DefaultGeneration == 0 || entry.DefaultGeneration == Volatile.Read(ref _defaultPipelineGeneration));

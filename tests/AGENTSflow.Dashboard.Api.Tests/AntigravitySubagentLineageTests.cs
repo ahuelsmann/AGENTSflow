@@ -9,7 +9,7 @@ namespace AGENTSflow.Dashboard.Api.Tests;
 public sealed class AntigravitySubagentLineageTests
 {
     [Fact]
-    public async Task NotFullyIdleUnkilledSubagents_AreCountedAndMarkIdleParentBusy()
+    public async Task OnlyFreshNotFullyIdleUnkilledSubagents_AreCountedAndMarkIdleParentBusy()
     {
         using var fx = new TempDashboardFixture();
         var now = new DateTimeOffset(2026, 12, 6, 14, 0, 0, TimeSpan.Zero);
@@ -33,8 +33,8 @@ public sealed class AntigravitySubagentLineageTests
             .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
 
         Assert.Equal("busy", heads[0].State);
-        Assert.Equal(2, heads[0].ActiveSubAgentCount);
-        Assert.Equal(2, heads[0].ActiveSubAgentsByModel!["Gemini 4 Hydrogen"]);
+        Assert.Equal(1, heads[0].ActiveSubAgentCount);
+        Assert.Equal(1, heads[0].ActiveSubAgentsByModel!["Gemini 4 Hydrogen"]);
         Assert.Equal("idle", heads[1].State);
         Assert.Equal(0, heads[1].ActiveSubAgentCount);
     }
@@ -68,7 +68,7 @@ public sealed class AntigravitySubagentLineageTests
         var heads = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
             .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
 
-        Assert.Equal("standby", heads[0].State);
+        Assert.Equal("idle", heads[0].State);
         Assert.Equal(0, heads[0].ActiveSubAgentCount);
         Assert.Empty(heads[0].ActiveSubAgentsByModel!);
     }
@@ -529,7 +529,7 @@ public sealed class AntigravitySubagentLineageTests
     }
 
     [Fact]
-    public void LineageAndFreshnessHelpers_EnforceCycleSafetyEightHopsAndTwelveHourCutoff()
+    public void LineageAndFreshnessHelpers_EnforceCycleSafetyEightHopsAndActivityCutoff()
     {
         var parentById = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -551,10 +551,10 @@ public sealed class AntigravitySubagentLineageTests
         Assert.False(AntigravityMonitorProvider.TryResolveRootAncestorId("hop-8", chain, out _, knownIds));
 
         var now = new DateTimeOffset(2026, 12, 6, 14, 0, 0, TimeSpan.Zero);
-        Assert.True(AntigravityMonitorProvider.IsConversationActive("CASCADE_RUN_STATUS_IDLE", true, false, now.AddHours(-12).ToString("O"), now));
-        Assert.False(AntigravityMonitorProvider.IsConversationActive("CASCADE_RUN_STATUS_IDLE", true, false, now.AddHours(-12).AddSeconds(-1).ToString("O"), now));
-        Assert.True(AntigravityMonitorProvider.IsConversationActive("CASCADE_RUN_STATUS_IDLE", true, false, "", now));
-        Assert.True(AntigravityMonitorProvider.IsConversationActive("CASCADE_RUN_STATUS_IDLE", true, false, "not-a-timestamp", now));
+        Assert.True(AntigravityMonitorProvider.IsConversationActive("CASCADE_RUN_STATUS_IDLE", true, false, now.AddMinutes(-5).ToString("O"), now, TimeSpan.FromMinutes(5)));
+        Assert.False(AntigravityMonitorProvider.IsConversationActive("CASCADE_RUN_STATUS_IDLE", true, false, now.AddMinutes(-5).AddSeconds(-1).ToString("O"), now, TimeSpan.FromMinutes(5)));
+        Assert.False(AntigravityMonitorProvider.IsConversationActive("CASCADE_RUN_STATUS_IDLE", true, false, "", now));
+        Assert.False(AntigravityMonitorProvider.IsConversationActive("CASCADE_RUN_STATUS_IDLE", true, false, "not-a-timestamp", now));
         Assert.False(AntigravityMonitorProvider.IsConversationActive("CASCADE_RUN_STATUS_RUNNING", true, true, now.ToString("O"), now));
     }
 

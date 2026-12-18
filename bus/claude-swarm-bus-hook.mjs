@@ -277,7 +277,8 @@ function queryUnreadAscending(db, minExclusiveId, hasWorkspaceColumn, workspaceA
     FROM messages
     WHERE status = 'unread'
       AND id > ?
-      AND lower(recipient) IN ('claude-opus', 'claude', 'all')${filter.clause}
+      AND lower(recipient) IN ('claude-opus', 'claude', 'all')
+      AND NOT (lower(recipient) = 'all' AND (lower(sender) = 'claude' OR lower(sender) LIKE 'claude-opus%'))${filter.clause}
     ORDER BY id ASC
     LIMIT ?
   `).all(minExclusiveId, ...filter.params, PAGE_LIMIT + 1);
@@ -290,7 +291,8 @@ function queryUnreadRecent(db, hasWorkspaceColumn, workspaceAliases) {
     SELECT id, sender, recipient, topic, body, pr_number, issue_number, priority${wsSelect}
     FROM messages
     WHERE status = 'unread'
-      AND lower(recipient) IN ('claude-opus', 'claude', 'all')${filter.clause}
+      AND lower(recipient) IN ('claude-opus', 'claude', 'all')
+      AND NOT (lower(recipient) = 'all' AND (lower(sender) = 'claude' OR lower(sender) LIKE 'claude-opus%'))${filter.clause}
     ORDER BY id DESC
     LIMIT ?
   `).all(...filter.params, PAGE_LIMIT + 1);
@@ -302,7 +304,8 @@ function queryForeignLocks(db, nowIso, hasWorkspaceColumn, workspaceAliases) {
     SELECT agent, path_pattern, pr_number, expires_at_utc
     FROM locks
     WHERE expires_at_utc > ?
-      AND lower(agent) NOT IN ('claude-opus', 'claude')${filter.clause}
+      AND lower(agent) != 'claude'
+      AND lower(agent) NOT LIKE 'claude-opus%'${filter.clause}
     ORDER BY id ASC
     LIMIT 12
   `).all(nowIso, ...filter.params);
@@ -424,7 +427,9 @@ function main() {
 
 try {
   main();
-} catch {
-  // Never block or fail a Claude Code turn on hook error.
+} catch (err) {
+  // Never block or fail a Claude Code turn on hook error, but surface one concise diagnostic line.
+  const reason = truncateText(err?.message ?? err ?? 'unknown error', 160) || 'unknown error';
+  process.stderr.write(`[Swarm Bus] inbox unavailable: ${reason}\n`);
   process.exit(0);
 }

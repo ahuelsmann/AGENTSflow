@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using AGENTSflow.Dashboard.Api.Configuration;
 using AGENTSflow.Dashboard.Api.Contracts;
@@ -27,6 +28,7 @@ public sealed partial class DashboardSnapshotService
     private readonly Providers.ReviewFindingsProvider _reviewFindingsProvider;
     private readonly TimeProvider _timeProvider;
     private readonly IOptionsMonitor<RoutineSchedulerOptions>? _schedulerOptionsMonitor;
+    private readonly ILogger<DashboardSnapshotService>? _logger;
 
     public DashboardSnapshotService(
         IOptionsMonitor<DashboardOptions> optionsMonitor,
@@ -42,7 +44,8 @@ public sealed partial class DashboardSnapshotService
         IResolvedPathsProvider? pathsProvider = null,
         TimeProvider? timeProvider = null,
         Providers.ReviewFindingsProvider? reviewFindingsProvider = null,
-        IOptionsMonitor<RoutineSchedulerOptions>? schedulerOptionsMonitor = null)
+        IOptionsMonitor<RoutineSchedulerOptions>? schedulerOptionsMonitor = null,
+        ILogger<DashboardSnapshotService>? logger = null)
     {
         _optionsMonitor = optionsMonitor;
         _pathsProvider = pathsProvider ?? new OptionsMonitorResolvedPathsProvider(optionsMonitor);
@@ -58,6 +61,7 @@ public sealed partial class DashboardSnapshotService
         _timeProvider = timeProvider ?? TimeProvider.System;
         _reviewFindingsProvider = reviewFindingsProvider ?? new Providers.ReviewFindingsProvider(new Providers.ProcessCommandRunner(), _timeProvider);
         _schedulerOptionsMonitor = schedulerOptionsMonitor;
+        _logger = logger;
     }
 
     public async Task<MonitorsResponse> GetMonitorsAsync(bool forceRefresh, CancellationToken cancellationToken) =>
@@ -104,162 +108,69 @@ public sealed partial class DashboardSnapshotService
         var options = capturedOptions ?? liveOptions;
         var paths = capturedPaths ?? livePaths;
         var workspaceKey = GetCurrentHealthWorkspaceKey(options, paths);
-        var now = _timeProvider.GetUtcNow();
-
-        var (pipeline, pipelineExpiresAt, defaultPipelineGen) = await GetPipelineCachedAsync(
-                options,
-                forceRefresh,
-                cancellationToken,
-                allowStaleWhileRevalidate: !forceRefresh).ConfigureAwait(false);
         var pipelineCacheKey = BuildPipelineCacheKey(options);
-        now = _timeProvider.GetUtcNow();
-
-        MonitorsResponse monitors;
-        GovernanceResponse governance;
-        HygieneResponse hygiene;
-        SwarmBusResponse swarmBus;
-        MultiWorkspaceSummary multiWorkspace;
-        Providers.ReviewFindingsSnapshot reviewFindings;
-        string? changelogVersion;
-        DateTimeOffset localExpiresAt;
-
-        DashboardSnapshot snapshot;
         var localCacheKey = BuildLocalCacheKey(paths, options);
-        await _localLock.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
+
+        var pipelineTask = GetPipelineCachedAsync(
+            options,
+            forceRefresh,
+            cancellationToken,
+            allowStaleWhileRevalidate: !forceRefresh);
+
+        var localTask = GetOrRefreshLocalSnapshotAsync(
+            options,
+            paths,
+            localCacheKey,
+            forceRefresh,
+            pipelineTask,
+            cancellationToken);
+        // Both tasks belong to the snapshot request, including when either is cancelled.
+        await Task.WhenAll(pipelineTask, localTask).ConfigureAwait(false);
+        var (bundle, pipeline, pipelineExpiresAt, defaultPipelineGen, now) = await localTask.ConfigureAwait(false);
+
+        var defaultWorkspaceId = ResolveDefaultWorkspaceId(options, paths);
+        var correlatedPipeline = SubagentCorrelationService.CorrelatePipeline(
+            pipeline,
+            bundle.Monitors,
+            bundle.Hygiene,
+            bundle.SwarmBus,
+            bundle.MultiWorkspace,
+            defaultWorkspaceId,
+            now);
+        correlatedPipeline = Providers.ReviewFindingsProvider.AttachToPipeline(
+            correlatedPipeline,
+            bundle.ReviewFindings,
+            string.IsNullOrWhiteSpace(defaultWorkspaceId) ? null : [defaultWorkspaceId]);
+
+        var (overallStatus, warningCount) = ComputeOverallStatus(bundle.Monitors, bundle.Governance, correlatedPipeline, bundle.Hygiene);
+
+        var snapshot = new DashboardSnapshot(
+            GeneratedAtUtc: now,
+            ReadOnly: true,
+            BindAddress: options.BindUrl,
+            OverallStatus: overallStatus,
+            WarningCount: warningCount,
+            Monitors: bundle.Monitors,
+            Governance: bundle.Governance,
+            Pipeline: correlatedPipeline,
+            Hygiene: bundle.Hygiene,
+            ChangelogVersion: bundle.ChangelogVersion,
+            SwarmBus: bundle.SwarmBus,
+            MultiWorkspace: bundle.MultiWorkspace,
+            KanbanSync: ReadKanbanSyncStatus(paths));
+
+        var (currentOptions, currentPaths) = CaptureOptionsAndPaths();
+        var currentStamp = ResolvedPathsOptionsStamp.Capture(currentOptions);
+        var currentWorkspaceKey = GetCurrentHealthWorkspaceKey(currentOptions, currentPaths);
+        if (string.Equals(currentWorkspaceKey, workspaceKey, StringComparison.OrdinalIgnoreCase))
         {
-            if (!forceRefresh &&
-                string.Equals(_cachedLocalKey, localCacheKey, StringComparison.OrdinalIgnoreCase) &&
-                _cachedMonitors is not null &&
-                _cachedGovernance is not null &&
-                _cachedHygiene is not null &&
-                _cachedSwarmBus is not null &&
-                _cachedMultiWorkspace is not null &&
-                _cachedReviewFindings is not null &&
-                now < _localCacheExpiresAt)
-            {
-                monitors = _cachedMonitors;
-                governance = _cachedGovernance;
-                hygiene = _cachedHygiene;
-                swarmBus = _cachedSwarmBus;
-                multiWorkspace = _cachedMultiWorkspace;
-                reviewFindings = _cachedReviewFindings;
-                changelogVersion = _cachedChangelogVersion;
-                localExpiresAt = _localCacheExpiresAt;
-            }
-            else
-            {
-                var busyIdleThreshold = options.ResolveBusyIdleThreshold();
-                var claudeTask = _claudeProvider.GetMonitorAsync(paths, busyIdleThreshold, cancellationToken);
-                var codexTask = _codexProvider.GetMonitorAsync(paths, cancellationToken);
-                var antigravityTask = _antigravityProvider.GetMonitorsAsync(paths, busyIdleThreshold, cancellationToken);
-                var governanceTask = _governanceProvider.GetGovernanceAsync(paths, cancellationToken);
-                var worktreeTask = _worktreeProvider.GetWorktreesAsync(paths, pipeline.PullRequests, cancellationToken);
-                var branchTask = _worktreeProvider.GetBranchHygieneAsync(paths, pipeline.PullRequests, cancellationToken);
-                var busTask = _swarmBusProvider.GetSwarmBusAsync(paths, cancellationToken);
-
-                await Task.WhenAll(claudeTask, codexTask, antigravityTask, governanceTask, worktreeTask, branchTask, busTask).ConfigureAwait(false);
-
-                var monitorList = new List<MonitorInfo>(2 + antigravityTask.Result.Count)
-                {
-                    codexTask.Result,
-                    claudeTask.Result
-                };
-                monitorList.AddRange(antigravityTask.Result);
-
-                var monitorSource = AggregateSourceHealth(monitorList.Select(m => m.Source), now);
-                var monitorSummary = ComputeActiveAgentsSummary(monitorList);
-                monitors = new MonitorsResponse(now, monitorList, monitorSource, monitorSummary);
-
-                governance = governanceTask.Result;
-
-                var (worktrees, worktreeSource) = worktreeTask.Result;
-                var (branches, staleLocalBranches, staleRemoteBranches) = branchTask.Result;
-                var sessions = BuildSessionHygieneList(monitorList);
-                var staleCount = worktrees.Count(w => w.Status == "stale" && !w.IsDirty && !w.IsStatusUnknown);
-                hygiene = new HygieneResponse(
-                    now,
-                    sessions,
-                    worktrees,
-                    staleCount,
-                    worktreeSource,
-                    Branches: branches,
-                    StaleLocalBranchCount: staleLocalBranches,
-                    StaleRemoteBranchCount: staleRemoteBranches,
-                    RepoHygieneGeneratedAtUtc: now);
-                swarmBus = busTask.Result;
-                var multiWorkspaceTask = _multiWorkspaceProvider
-                    .GetMultiWorkspaceAsync(options, paths, swarmBus, cancellationToken);
-                var reviewFindingsTask = GetOrRefreshReviewFindingsAsync(
-                    options, paths, swarmBus, localCacheKey, forceRefresh, now, cancellationToken);
-                await Task.WhenAll(multiWorkspaceTask, reviewFindingsTask).ConfigureAwait(false);
-                multiWorkspace = multiWorkspaceTask.Result;
-                reviewFindings = reviewFindingsTask.Result;
-                changelogVersion = ReadLatestChangelogVersion(paths.AgentsFlowRepoPath);
-
-                _cachedMonitors = monitors;
-                _cachedGovernance = governance;
-                _cachedHygiene = hygiene;
-                _cachedSwarmBus = swarmBus;
-                _cachedMultiWorkspace = multiWorkspace;
-                _cachedReviewFindings = reviewFindings;
-                _cachedChangelogVersion = changelogVersion;
-                _cachedLocalKey = localCacheKey;
-                _swarmBusCacheEpoch++;
-
-                var ttl = Math.Max(1, options.LocalCacheTtlSeconds);
-                localExpiresAt = now.AddSeconds(ttl);
-                _localCacheExpiresAt = localExpiresAt;
-            }
-
-            var defaultWorkspaceId = ResolveDefaultWorkspaceId(options, paths);
-            var correlatedPipeline = SubagentCorrelationService.CorrelatePipeline(
-                pipeline,
-                monitors,
-                hygiene,
-                swarmBus,
-                multiWorkspace,
-                defaultWorkspaceId,
-                now);
-            correlatedPipeline = Providers.ReviewFindingsProvider.AttachToPipeline(
-                correlatedPipeline,
-                reviewFindings,
-                string.IsNullOrWhiteSpace(defaultWorkspaceId) ? null : [defaultWorkspaceId]);
-
-            var (overallStatus, warningCount) = ComputeOverallStatus(monitors, governance, correlatedPipeline, hygiene);
-
-            snapshot = new DashboardSnapshot(
-                GeneratedAtUtc: now,
-                ReadOnly: true,
-                BindAddress: options.BindUrl,
-                OverallStatus: overallStatus,
-                WarningCount: warningCount,
-                Monitors: monitors,
-                Governance: governance,
-                Pipeline: correlatedPipeline,
-                Hygiene: hygiene,
-                ChangelogVersion: changelogVersion,
-                SwarmBus: swarmBus,
-                MultiWorkspace: multiWorkspace,
-                KanbanSync: ReadKanbanSyncStatus(paths));
-
-            var (currentOptions, currentPaths) = CaptureOptionsAndPaths();
-            var currentStamp = ResolvedPathsOptionsStamp.Capture(currentOptions);
-            var currentWorkspaceKey = GetCurrentHealthWorkspaceKey(currentOptions, currentPaths);
-            if (string.Equals(currentWorkspaceKey, workspaceKey, StringComparison.OrdinalIgnoreCase))
-            {
-                var healthExpiresAt = pipelineExpiresAt < localExpiresAt ? pipelineExpiresAt : localExpiresAt;
-                Volatile.Write(
-                    ref _cachedHealthEntry,
-                    new CachedHealthEntry(currentStamp, workspaceKey, BuildHealthResponseFromSnapshot(snapshot), healthExpiresAt));
-            }
-        }
-        finally
-        {
-            _localLock.Release();
+            var healthExpiresAt = pipelineExpiresAt < bundle.LocalExpiresAtUtc ? pipelineExpiresAt : bundle.LocalExpiresAtUtc;
+            Volatile.Write(
+                ref _cachedHealthEntry,
+                new CachedHealthEntry(currentStamp, workspaceKey, BuildHealthResponseFromSnapshot(snapshot), healthExpiresAt));
         }
 
-        return (snapshot, pipelineExpiresAt, defaultPipelineGen, pipelineCacheKey, reviewFindings);
+        return (snapshot, pipelineExpiresAt, defaultPipelineGen, pipelineCacheKey, bundle.ReviewFindings);
     }
 
     private static ActiveAgentsSummary ComputeActiveAgentsSummary(IReadOnlyList<MonitorInfo> monitors)

@@ -29,12 +29,16 @@ public sealed partial class WorktreeProvider
             return ([], new SourceHealth("unavailable", now, $"{primaryLabel} repository path not found."));
         }
 
-        var result = await RunReadOnlyGitAsync(
+        var listTask = RunReadOnlyGitAsync(
             paths.MobaFlowRepoPath,
             ["worktree", "list", "--porcelain"],
             TimeSpan.FromSeconds(8),
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken);
+        var mergeStateTask = ReadLocalBranchMergeStateAsync(paths.MobaFlowRepoPath, cancellationToken);
 
+        await Task.WhenAll(listTask, mergeStateTask).ConfigureAwait(false);
+
+        var result = listTask.Result;
         if (!result.Succeeded)
         {
             return ([], new SourceHealth("unavailable", now, "Unable to execute git worktree list."));
@@ -45,7 +49,7 @@ public sealed partial class WorktreeProvider
             .GroupBy(p => p.Branch, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First().Number, StringComparer.OrdinalIgnoreCase);
 
-        var parsed = ParsePorcelain(result.StdOut, paths.MobaFlowRepoPath, primaryLabel, openPrByBranch);
+        var parsed = ParsePorcelain(result.StdOut, paths.MobaFlowRepoPath, primaryLabel, openPrByBranch, mergeStateTask.Result);
         var checkedWorktrees = await PopulateDirtyFlagsAsync(parsed, paths.MobaFlowRepoPath, cancellationToken).ConfigureAwait(false);
         var sorted = checkedWorktrees
             .OrderBy(w => w.Status switch
@@ -116,7 +120,7 @@ public sealed partial class WorktreeProvider
                 }
 
                 var isDirty = !string.IsNullOrWhiteSpace(statusResult.StdOut);
-                return entry.Info with { IsDirty = isDirty, IsStatusUnknown = false };
+                return entry.Info with { IsDirty = isDirty, IsStatusUnknown = entry.Info.IsStatusUnknown };
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
             {
@@ -166,7 +170,8 @@ public sealed partial class WorktreeProvider
         string stdOut,
         string mobaFlowRepoPath,
         string primaryLabel,
-        IReadOnlyDictionary<string, int> openPrByBranch)
+        IReadOnlyDictionary<string, int> openPrByBranch,
+        BranchMergeState? mergeState = null)
     {
         var list = new List<ParsedWorktree>();
         var normalizedRoot = NormalizeSlashes(mobaFlowRepoPath).TrimEnd('/');
@@ -191,6 +196,7 @@ public sealed partial class WorktreeProvider
 
             int? linkedPr = null;
             string status;
+            var isStatusUnknown = false;
             if (isMain)
             {
                 status = "main";
@@ -205,9 +211,27 @@ public sealed partial class WorktreeProvider
                 // Standing Claude Monitor checkout worktree.
                 status = "active";
             }
-            else
+            else if (string.IsNullOrWhiteSpace(currentBranch) ||
+                     string.Equals(currentBranch, "(detached)", StringComparison.OrdinalIgnoreCase))
+            {
+                // Detached HEAD worktrees may hold unmerged commits without a branch ref; never mark stale/merged.
+                status = "active";
+            }
+            else if (mergeState is { } verifiedState &&
+                     (verifiedState.GoneUpstreamBranches.Contains(currentBranch) ||
+                      (verifiedState.MergeCheckSucceeded && verifiedState.MergedBranches.Contains(currentBranch))))
             {
                 status = "stale";
+            }
+            else if (mergeState is null || !mergeState.MergeCheckSucceeded)
+            {
+                // Fail closed when git integration verification fails so live unmerged work is never flagged stale.
+                status = "active";
+                isStatusUnknown = true;
+            }
+            else
+            {
+                status = "active";
             }
 
             var info = new WorktreeInfo(
@@ -216,7 +240,8 @@ public sealed partial class WorktreeProvider
                 HeadShort: currentHead.Length > 8 ? currentHead[..8] : currentHead,
                 IsMain: isMain,
                 Status: status,
-                LinkedPrNumber: linkedPr);
+                LinkedPrNumber: linkedPr,
+                IsStatusUnknown: isStatusUnknown);
 
             list.Add(new ParsedWorktree(info, fullPath));
 
