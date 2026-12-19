@@ -279,8 +279,12 @@ public sealed class ConcurrencyAndFaultToleranceTests
         await Assert.ThrowsAnyAsync<Exception>(() =>
             JsonMailboxStatePersistence.LoadAsync(factory.StorageDirectory, CancellationToken.None));
 
+        await File.WriteAllTextAsync(mailboxFile, """{"schemaVersion":1,"messages":[],"idempotencyIndex":{}}""");
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            JsonMailboxStatePersistence.LoadAsync(factory.StorageDirectory, CancellationToken.None));
+
         // B2: Corrupt/truncated JSON and null elements in messages return JSON-RPC -32603 cleanly without unhandled 500
-        await File.WriteAllTextAsync(mailboxFile, "{ \"schemaVersion\": 1, \"messages\": [");
+        await File.WriteAllTextAsync(mailboxFile, "{ \"schemaVersion\": 2, \"messages\": [");
         using var corruptResp = await GatewayWebApplicationFactory.PostMcpAsync(
             atlasClient,
             new
@@ -295,7 +299,7 @@ public sealed class ConcurrencyAndFaultToleranceTests
         Assert.DoesNotContain(factory.StorageDirectory, corruptJson["error"]!["message"]!.GetValue<string>(), StringComparison.OrdinalIgnoreCase);
 
         // F4 / L4: Null element in messages array with non-empty idempotencyIndex must exercise null guard -> -32603
-        await File.WriteAllTextAsync(mailboxFile, "{ \"schemaVersion\": 1, \"messages\": [null], \"idempotencyIndex\": { \"dummy\": \"adv_1\" } }");
+        await File.WriteAllTextAsync(mailboxFile, "{ \"schemaVersion\": 2, \"messages\": [null], \"idempotencyIndex\": { \"dummy\": \"adv_1\" } }");
         using var nullElemResp = await GatewayWebApplicationFactory.PostMcpAsync(
             atlasClient,
             new

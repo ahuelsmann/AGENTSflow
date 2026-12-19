@@ -6,7 +6,7 @@ namespace ChatGptMcpGateway.Infrastructure;
 
 internal static class JsonMailboxStatePersistence
 {
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
     private const string MailboxFileName = "mailbox-state.json";
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)

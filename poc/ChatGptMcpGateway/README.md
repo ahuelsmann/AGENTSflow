@@ -19,7 +19,7 @@ Standalone `.NET 10` / ASP.NET Core Streamable HTTP / JSON-RPC MCP gateway Proof
   - Loopback-only default bind (`http://127.0.0.1:5194`), enforced at startup (`GatewayOptions.ValidateLoopbackBindUrl`).
   - `SecretRedactor` applies **best-effort defense-in-depth** redaction to secret-like patterns (tokens, API keys, JWTs, Basic auth, PEM blocks, `Bearer ...`, `client_secret=`, `DB_PASSWORD=`, `AccountKey=`, `password=...`) before persistence and response; callers must still never transmit live credentials.
   - Request byte cap (`MaxRequestBodyBytes`), field length caps, lone-surrogate rejection, and per-caller fixed-window send rate limiting.
-  - Persistent simulated storage (`mailbox-state.json` and `simulated-swarmbus-commits.json` with explicit `schemaVersion: 1`, plus `idempotency-hmac.key` under `Gateway:StorageDirectory`, defaulting to OS temp dir) using atomic temp-file writes and `StorageFileLock`.
+  - Persistent simulated storage (`mailbox-state.json` (schema 2) and `simulated-swarmbus-commits.json` (schema 1), plus `idempotency-hmac.key` under `Gateway:StorageDirectory`, defaulting to OS temp dir) using atomic temp-file writes and `StorageFileLock`. Legacy mailbox schema 1 is rejected. Use a fresh storage directory for synthetic testing.
 
 ## Running & Testing Locally (VS Code & CLI)
 
