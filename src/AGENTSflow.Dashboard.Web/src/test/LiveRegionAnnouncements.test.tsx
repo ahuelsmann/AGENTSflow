@@ -15,6 +15,7 @@ function liveRegion(container: HTMLElement): HTMLElement {
 
 describe('AGENTSflow — screen-reader connection announcements (#98 Medium 1)', () => {
   afterEach(() => {
+    vi.useRealTimers();
     resetAppTestEnvironment();
   });
 
@@ -64,5 +65,50 @@ describe('AGENTSflow — screen-reader connection announcements (#98 Medium 1)',
     const region = liveRegion(container);
     expect(region).toHaveTextContent(/^Polling fallback active\.$/);
     expect(region.textContent).not.toMatch(/connection issue/i);
+  });
+
+  it('keeps the connected text stable while a real 15-second poll is still pending', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(swarmHubClient, 'subscribeSwarmHub').mockImplementation((h) => {
+      h.onStateChange?.('live');
+      return () => {};
+    });
+    const snapshot = createSnapshotFixture();
+    let resolvePoll: ((value: unknown) => void) | null = null;
+    const fetchMock = vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/api/snapshot') && fetchMock.mock.calls.filter(([u]) => String(u).includes('/api/snapshot')).length > 1) {
+        return new Promise((resolve) => {
+          resolvePoll = resolve;
+        });
+      }
+      if (url.includes('/api/snapshot')) {
+        return { ok: true, json: async () => snapshot };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { container } = render(<App />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    const region = liveRegion(container);
+    expect(region).toHaveTextContent(/^Live push connected\.$/);
+    const snapshotCallsBefore = fetchMock.mock.calls.filter(([u]) => String(u).includes('/api/snapshot')).length;
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15_000);
+    });
+
+    // The poll request is in flight and deferred; the polite region must not change.
+    expect(fetchMock.mock.calls.filter(([u]) => String(u).includes('/api/snapshot')).length).toBe(snapshotCallsBefore + 1);
+    expect(resolvePoll).not.toBeNull();
+    expect(region).toHaveTextContent(/^Live push connected\.$/);
+
+    await act(async () => {
+      resolvePoll?.({ ok: true, json: async () => snapshot });
+    });
+    expect(region).toHaveTextContent(/^Live push connected\.$/);
   });
 });
