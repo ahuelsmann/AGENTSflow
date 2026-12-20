@@ -253,6 +253,7 @@ export function App() {
           warningBreakdown={warningBreakdown}
           onJumpToWarning={handleJumpToWarning}
           changelogVersion={snapshot?.changelogVersion}
+          buildFreshness={snapshot?.buildFreshness}
           onOpenChangelog={() => handleOpenDoc('agentsflow', 'CHANGELOG.md')}
           generatedAtUtc={snapshot?.generatedAtUtc}
           nowMs={nowMs}

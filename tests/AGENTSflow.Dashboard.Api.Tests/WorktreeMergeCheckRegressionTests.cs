@@ -6,8 +6,9 @@ using FakeCommandRunner = AGENTSflow.Dashboard.Api.Tests.PipelineAndWorktreeProv
 namespace AGENTSflow.Dashboard.Api.Tests;
 
 /// <summary>
-/// Regression tests for issue #98 finding C1: worktrees are only flagged stale when git verifies the branch as merged
-/// (or its upstream is gone); unverifiable merge state fails closed to "active" with IsStatusUnknown.
+/// Regression tests for issue #98 finding C1: worktrees and branches are only flagged stale when git verifies positive
+/// integration ancestry (<c>--merged</c>); deleted upstream (<c>[gone]</c>) without merge proof or unverifiable merge
+/// state fails closed to "active".
 /// </summary>
 public sealed class WorktreeMergeCheckRegressionTests
 {
@@ -75,10 +76,83 @@ public sealed class WorktreeMergeCheckRegressionTests
         Assert.True(unverified.IsStatusUnknown);
         Assert.False(unverified.IsDirty);
 
-        // A gone upstream without ahead commits is evidence that does not depend on the merge check.
+        // Even with [gone] upstream, a failed merge check must fail closed to "active" + IsStatusUnknown.
         var gone = Assert.Single(worktrees, w => w.Branch == "feat/gone-upstream");
-        Assert.Equal("stale", gone.Status);
-        Assert.False(gone.IsStatusUnknown);
+        Assert.Equal("active", gone.Status);
+        Assert.True(gone.IsStatusUnknown);
+        Assert.False(gone.IsDirty);
+    }
+
+    [Fact]
+    public async Task WorktreeProvider_CleanWorktreeWithDeletedUpstreamAndUnintegratedCommit_StaysActiveAndCaseSensitive()
+    {
+        using var fx = new TempDashboardFixture();
+        var docs476Path = CreateVerifiableWorktree(fx, "docs-476");
+        var fix584Path = CreateVerifiableWorktree(fx, "fix-584");
+        var caseDistinctPath = CreateVerifiableWorktree(fx, "case-distinct");
+        var mergedGonePath = CreateVerifiableWorktree(fx, "merged-gone");
+        var porcelain = BuildPorcelain(
+            fx,
+            (docs476Path, "b45e901211111111111111111111111111111111", "refs/heads/docs/476-s5-sample-and-docs"),
+            (fix584Path, "c45e901211111111111111111111111111111111", "refs/heads/fix/issue-584-z21-bc-parser-lean"),
+            (caseDistinctPath, "d45e901211111111111111111111111111111111", "refs/heads/feat/Merged-Case"),
+            (mergedGonePath, "e45e901211111111111111111111111111111111", "refs/heads/feat/merged-case"));
+
+        var branchRefs = string.Join('\n', [
+            "main|",
+            "docs/476-s5-sample-and-docs|[gone]",
+            "fix/issue-584-z21-bc-parser-lean|",
+            "feat/Merged-Case|[gone]",
+            "feat/merged-case|[gone]"
+        ]);
+
+        var runner = CreateRunner(
+            porcelain,
+            branchRefs: branchRefs,
+            mergeCheck: MergeCheck.Succeeds,
+            mergedBranches: "feat/merged-case",
+            targetRepoPath: fx.MobaFlowPath);
+
+        var provider = new WorktreeProvider(runner);
+        var paths = CreatePaths(fx);
+
+        var (worktrees, health) = await provider.GetWorktreesAsync(paths, [], CancellationToken.None);
+        Assert.Equal("ok", health.Status);
+
+        var docs476 = Assert.Single(worktrees, w => w.Branch == "docs/476-s5-sample-and-docs");
+        Assert.Equal("active", docs476.Status);
+        Assert.False(docs476.IsDirty);
+        Assert.False(docs476.IsStatusUnknown);
+
+        var fix584 = Assert.Single(worktrees, w => w.Branch == "fix/issue-584-z21-bc-parser-lean");
+        Assert.Equal("active", fix584.Status);
+        Assert.False(fix584.IsDirty);
+        Assert.False(fix584.IsStatusUnknown);
+
+        // Case-sensitive Git ref comparison must not conflate feat/Merged-Case with merged feat/merged-case.
+        var caseDistinct = Assert.Single(worktrees, w => w.Branch == "feat/Merged-Case");
+        Assert.Equal("active", caseDistinct.Status);
+        Assert.False(caseDistinct.IsStatusUnknown);
+
+        // Only the branch positively verified in git branch --merged is marked stale.
+        var mergedGone = Assert.Single(worktrees, w => w.Branch == "feat/merged-case");
+        Assert.Equal("stale", mergedGone.Status);
+        Assert.False(mergedGone.IsStatusUnknown);
+
+        var (branches, staleLocalCount, _) = await provider.GetBranchHygieneAsync(paths, [], CancellationToken.None);
+        Assert.Equal(1, staleLocalCount);
+        var docs476Branch = Assert.Single(branches, b => b.Name == "docs/476-s5-sample-and-docs" && b.Scope == "local");
+        Assert.Equal("active", docs476Branch.Status);
+        Assert.True(docs476Branch.UpstreamGone);
+
+        var fix584Branch = Assert.Single(branches, b => b.Name == "fix/issue-584-z21-bc-parser-lean" && b.Scope == "local");
+        Assert.Equal("active", fix584Branch.Status);
+
+        var caseDistinctBranch = Assert.Single(branches, b => b.Name == "feat/Merged-Case" && b.Scope == "local");
+        Assert.Equal("active", caseDistinctBranch.Status);
+
+        var mergedGoneBranch = Assert.Single(branches, b => b.Name == "feat/merged-case" && b.Scope == "local");
+        Assert.Equal("stale", mergedGoneBranch.Status);
     }
 
     [Theory]
@@ -115,6 +189,62 @@ public sealed class WorktreeMergeCheckRegressionTests
         Assert.False(detached.IsStatusUnknown);
     }
 
+    [Fact]
+    public async Task WorktreeProvider_ResolveIntegrationBaseRef_RequestsFullRefnamesAndResolvesRefsHeadsMain()
+    {
+        using var fx = new TempDashboardFixture();
+        var featPath = CreateVerifiableWorktree(fx, "local-main-only");
+        var porcelain = BuildPorcelain(
+            fx,
+            (featPath, "e45e901211111111111111111111111111111111", "refs/heads/feat/local-main-only"));
+
+        var seenCommands = new List<IReadOnlyList<string>>();
+        var runner = new FakeCommandRunner((fileName, args) =>
+        {
+            if (fileName != "git")
+            {
+                return new CommandResult(1, string.Empty, "unexpected");
+            }
+
+            seenCommands.Add(args);
+            if (args.Contains("worktree"))
+            {
+                return new CommandResult(0, porcelain, string.Empty);
+            }
+
+            if (args.Contains("refs/heads/main") && args.Contains("--format=%(refname)"))
+            {
+                return new CommandResult(0, "refs/heads/main\n", string.Empty);
+            }
+
+            if (args.Contains("--merged"))
+            {
+                var baseRef = args[args.ToList().IndexOf("--merged") + 1];
+                Assert.Equal("refs/heads/main", baseRef);
+                return new CommandResult(0, args.Contains("-r") ? string.Empty : "feat/local-main-only\n", string.Empty);
+            }
+
+            if (args.Contains("for-each-ref") && args.Contains("refs/heads"))
+            {
+                return new CommandResult(0, "main|\nfeat/local-main-only|\n", string.Empty);
+            }
+
+            return new CommandResult(0, string.Empty, string.Empty);
+        });
+
+        var (worktrees, _) = await new WorktreeProvider(runner)
+            .GetWorktreesAsync(CreatePaths(fx), [], CancellationToken.None);
+
+        var wt = Assert.Single(worktrees, w => w.Branch == "feat/local-main-only");
+        Assert.Equal("stale", wt.Status);
+        Assert.Contains(seenCommands, c =>
+            c.Contains("for-each-ref") &&
+            c.Contains("--format=%(refname)") &&
+            c.Contains("refs/remotes/origin/main") &&
+            c.Contains("refs/remotes/github/main") &&
+            c.Contains("refs/heads/main"));
+    }
+
     public enum MergeCheck
     {
         Succeeds,
@@ -126,7 +256,8 @@ public sealed class WorktreeMergeCheckRegressionTests
         string porcelain,
         string branchRefs,
         MergeCheck mergeCheck,
-        string mergedBranches)
+        string mergedBranches,
+        string? targetRepoPath = null)
     {
         return new FakeCommandRunner((fileName, args) =>
         {
@@ -135,22 +266,37 @@ public sealed class WorktreeMergeCheckRegressionTests
                 return new CommandResult(1, string.Empty, "unexpected");
             }
 
+            if (targetRepoPath is not null)
+            {
+                var cIndex = args.ToList().IndexOf("-C");
+                var repoArg = cIndex >= 0 && cIndex + 1 < args.Count ? args[cIndex + 1] : null;
+                if (repoArg is not null && !string.Equals(repoArg, targetRepoPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (args.Contains("for-each-ref") && args.Contains("refs/heads"))
+                    {
+                        return new CommandResult(0, "main|\n", string.Empty);
+                    }
+
+                    return new CommandResult(0, string.Empty, string.Empty);
+                }
+            }
+
             if (args.Contains("worktree"))
             {
                 return new CommandResult(0, porcelain, string.Empty);
             }
 
-            if (args.Contains("refs/heads/main"))
+            if (args.Contains("for-each-ref") && args.Contains("refs/heads/main"))
             {
                 return mergeCheck == MergeCheck.BaseRefMissing
                     ? new CommandResult(0, string.Empty, string.Empty)
-                    : new CommandResult(0, "origin/main", string.Empty);
+                    : new CommandResult(0, "refs/remotes/origin/main", string.Empty);
             }
 
             if (args.Contains("--merged"))
             {
                 return mergeCheck == MergeCheck.MergedCommandFails
-                    ? new CommandResult(128, mergedBranches, "fatal: malformed object name origin/main")
+                    ? new CommandResult(128, mergedBranches, "fatal: malformed object name refs/remotes/origin/main")
                     : new CommandResult(0, args.Contains("-r") ? string.Empty : mergedBranches, string.Empty);
             }
 

@@ -4,7 +4,7 @@ namespace AGENTSflow.Dashboard.Api.Providers;
 
 public sealed partial class WorktreeProvider
 {
-    private static (string GitDir, string CommonGitDir)? ResolveVerifiedWorktreeMetadata(string worktreePath, string repoRootPath)
+    internal static (string GitDir, string CommonGitDir)? ResolveVerifiedWorktreeMetadata(string worktreePath, string repoRootPath)
     {
         if (!PathWhitelistGuard.IsAllowedContainedDirectoryPath(worktreePath, worktreePath))
         {
@@ -87,7 +87,7 @@ public sealed partial class WorktreeProvider
             : null;
     }
 
-    private static string? ResolveContainedDotGitPointer(string dotGitPath, string fileRoot, string baseDir)
+    internal static string? ResolveContainedDotGitPointer(string dotGitPath, string fileRoot, string baseDir)
     {
         var content = ReadSingleLineMetadataFile(dotGitPath, fileRoot);
         if (content is null || !content.StartsWith("gitdir: ", StringComparison.Ordinal))
@@ -99,7 +99,7 @@ public sealed partial class WorktreeProvider
         return ResolveTargetPathSafely(rawTarget, baseDir);
     }
 
-    private static string? ResolveContainedPathReference(string filePath, string allowedRoot)
+    internal static string? ResolveContainedPathReference(string filePath, string allowedRoot)
     {
         var rawTarget = ReadSingleLineMetadataFile(filePath, allowedRoot)?.TrimEnd(' ', '\t');
         return ResolveTargetPathSafely(rawTarget, allowedRoot);
@@ -253,7 +253,7 @@ public sealed partial class WorktreeProvider
         }
     }
 
-    private static bool PathsEqualIgnoringTrailingSeparator(string left, string right, StringComparison comparison) =>
+    internal static bool PathsEqualIgnoringTrailingSeparator(string left, string right, StringComparison comparison) =>
         string.Equals(
             left.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
             right.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),

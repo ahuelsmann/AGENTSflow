@@ -26,6 +26,7 @@ import type {
   WorkspaceScope
 } from '../types/dashboard';
 import { deriveActiveAgentsSummary, deriveSubAgentsByModel } from './ActiveAgentsStrip';
+import { BuildFreshnessBadge } from './shared/BuildFreshnessBadge';
 import {
   MobileActiveAgentsCard,
   MobileActiveIssuesCard,
@@ -135,6 +136,7 @@ export function MobileCompanionView({
                   v{snapshot.changelogVersion}
                 </Badge>
               )}
+              <BuildFreshnessBadge buildFreshness={snapshot?.buildFreshness} size="small" />
               <ContextChip size="small" appearance="tint" icon={<Eye16Regular aria-hidden="true" />}>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                   <span

@@ -4,8 +4,7 @@ public sealed partial class WorktreeProvider
 {
     internal sealed record BranchMergeState(
         bool MergeCheckSucceeded,
-        IReadOnlySet<string> MergedBranches,
-        IReadOnlySet<string> GoneUpstreamBranches);
+        IReadOnlySet<string> MergedBranches);
 
     private async Task<BranchMergeState> ReadLocalBranchMergeStateAsync(
         string repoPath,
@@ -13,19 +12,18 @@ public sealed partial class WorktreeProvider
     {
         if (string.IsNullOrWhiteSpace(repoPath) || !Directory.Exists(repoPath))
         {
-            return new BranchMergeState(false, new HashSet<string>(StringComparer.OrdinalIgnoreCase), new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+            return new BranchMergeState(false, new HashSet<string>(StringComparer.Ordinal));
         }
 
         var refsTask = RunReadOnlyGitAsync(
             repoPath,
-            ["for-each-ref", "--format=%(refname:short)|%(upstream:track)", "refs/heads"],
+            ["for-each-ref", "--format=%(refname:short)", "refs/heads"],
             TimeSpan.FromSeconds(8),
             cancellationToken);
         var baseRefTask = ResolveIntegrationBaseRefAsync(repoPath, cancellationToken);
 
         await Task.WhenAll(refsTask, baseRefTask).ConfigureAwait(false);
 
-        var goneBranches = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var nonMainBranches = new List<string>();
         var refsResult = refsTask.Result;
         if (refsResult.Succeeded)
@@ -33,31 +31,25 @@ public sealed partial class WorktreeProvider
             var normalized = refsResult.StdOut.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
             foreach (var rawLine in normalized.Split('\n', StringSplitOptions.RemoveEmptyEntries))
             {
-                var parts = rawLine.Split('|', 2);
-                var name = parts[0].Trim();
-                if (string.IsNullOrWhiteSpace(name) || string.Equals(name, "main", StringComparison.OrdinalIgnoreCase))
+                var name = rawLine.Trim();
+                if (string.IsNullOrWhiteSpace(name) || string.Equals(name, "main", StringComparison.Ordinal))
                 {
                     continue;
                 }
 
                 nonMainBranches.Add(name);
-                var track = parts.Length > 1 ? parts[1].Trim() : string.Empty;
-                if (IsGoneWithoutAhead(track))
-                {
-                    goneBranches.Add(name);
-                }
             }
         }
 
         if (nonMainBranches.Count == 0 && refsResult.Succeeded)
         {
-            return new BranchMergeState(true, new HashSet<string>(StringComparer.OrdinalIgnoreCase), goneBranches);
+            return new BranchMergeState(true, new HashSet<string>(StringComparer.Ordinal));
         }
 
         var baseRef = baseRefTask.Result;
         if (string.IsNullOrWhiteSpace(baseRef))
         {
-            return new BranchMergeState(false, new HashSet<string>(StringComparer.OrdinalIgnoreCase), goneBranches);
+            return new BranchMergeState(false, new HashSet<string>(StringComparer.Ordinal));
         }
 
         var (mergedOk, mergedBranches) = await ReadMergedBranchNamesAsync(
@@ -66,7 +58,7 @@ public sealed partial class WorktreeProvider
             remoteBranches: false,
             cancellationToken).ConfigureAwait(false);
 
-        return new BranchMergeState(mergedOk, mergedBranches, goneBranches);
+        return new BranchMergeState(mergedOk, mergedBranches);
     }
 
     private async Task<string?> ResolveIntegrationBaseRefAsync(
@@ -77,7 +69,7 @@ public sealed partial class WorktreeProvider
             repoPath,
             [
                 "for-each-ref",
-                "--format=%(refname:short)",
+                "--format=%(refname)",
                 "refs/remotes/origin/main",
                 "refs/remotes/github/main",
                 "refs/heads/main"
@@ -90,7 +82,7 @@ public sealed partial class WorktreeProvider
             return null;
         }
 
-        var available = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var available = new HashSet<string>(StringComparer.Ordinal);
         var normalized = result.StdOut.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
         foreach (var rawLine in normalized.Split('\n', StringSplitOptions.RemoveEmptyEntries))
         {
@@ -101,9 +93,9 @@ public sealed partial class WorktreeProvider
             }
         }
 
-        if (available.Contains("origin/main")) return "origin/main";
-        if (available.Contains("github/main")) return "github/main";
-        return available.Contains("main") ? "main" : null;
+        if (available.Contains("refs/remotes/origin/main")) return "refs/remotes/origin/main";
+        if (available.Contains("refs/remotes/github/main")) return "refs/remotes/github/main";
+        return available.Contains("refs/heads/main") ? "refs/heads/main" : null;
     }
 
     private async Task<(bool Succeeded, HashSet<string> Branches)> ReadMergedBranchNamesAsync(
@@ -122,7 +114,7 @@ public sealed partial class WorktreeProvider
             TimeSpan.FromSeconds(6),
             cancellationToken).ConfigureAwait(false);
 
-        var branches = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var branches = new HashSet<string>(StringComparer.Ordinal);
         if (!result.Succeeded)
         {
             return (false, branches);
@@ -139,16 +131,5 @@ public sealed partial class WorktreeProvider
         }
 
         return (true, branches);
-    }
-
-    internal static bool IsGoneWithoutAhead(string? upstreamTrack)
-    {
-        if (string.IsNullOrWhiteSpace(upstreamTrack))
-        {
-            return false;
-        }
-
-        return upstreamTrack.Contains("[gone", StringComparison.OrdinalIgnoreCase) &&
-               !upstreamTrack.Contains("ahead", StringComparison.OrdinalIgnoreCase);
     }
 }

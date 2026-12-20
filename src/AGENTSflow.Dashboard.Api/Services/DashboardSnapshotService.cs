@@ -10,7 +10,7 @@ namespace AGENTSflow.Dashboard.Api.Services;
 /// <summary>
 /// Aggregates all read-only dashboard providers with short TTL caching and card-isolated health metadata.
 /// </summary>
-public sealed partial class DashboardSnapshotService
+public sealed partial class DashboardSnapshotService : IDisposable
 {
     private const int ChangelogHeaderScanLineLimit = 200;
 
@@ -27,8 +27,14 @@ public sealed partial class DashboardSnapshotService
     private readonly Providers.MultiWorkspaceProvider _multiWorkspaceProvider;
     private readonly Providers.ReviewFindingsProvider _reviewFindingsProvider;
     private readonly TimeProvider _timeProvider;
+    private readonly Providers.ICommandRunner _commandRunner;
+    private readonly Func<string?> _buildCommitResolver;
+    private readonly string? _verifiedMainTipsPath;
+    private readonly bool _allowDefaultAppDataVerifiedTips;
     private readonly IOptionsMonitor<RoutineSchedulerOptions>? _schedulerOptionsMonitor;
     private readonly ILogger<DashboardSnapshotService>? _logger;
+    private readonly IDisposable? _optionsChangeSubscription;
+    private long _optionsChangeEpoch;
 
     public DashboardSnapshotService(
         IOptionsMonitor<DashboardOptions> optionsMonitor,
@@ -45,7 +51,10 @@ public sealed partial class DashboardSnapshotService
         TimeProvider? timeProvider = null,
         Providers.ReviewFindingsProvider? reviewFindingsProvider = null,
         IOptionsMonitor<RoutineSchedulerOptions>? schedulerOptionsMonitor = null,
-        ILogger<DashboardSnapshotService>? logger = null)
+        ILogger<DashboardSnapshotService>? logger = null,
+        Providers.ICommandRunner? commandRunner = null,
+        Func<string?>? buildCommitResolver = null,
+        string? verifiedMainTipsPath = null)
     {
         _optionsMonitor = optionsMonitor;
         _pathsProvider = pathsProvider ?? new OptionsMonitorResolvedPathsProvider(optionsMonitor);
@@ -57,11 +66,42 @@ public sealed partial class DashboardSnapshotService
         _pipelineProvider = pipelineProvider;
         _worktreeProvider = worktreeProvider;
         _swarmBusProvider = swarmBusProvider;
-        _multiWorkspaceProvider = multiWorkspaceProvider ?? new Providers.MultiWorkspaceProvider(new Providers.ProcessCommandRunner());
+        var resolvedRunner = commandRunner ?? new Providers.ProcessCommandRunner();
+        _commandRunner = resolvedRunner;
+        _buildCommitResolver = buildCommitResolver ?? ResolveAssemblyBuildCommitSha;
+        _verifiedMainTipsPath = !string.IsNullOrWhiteSpace(verifiedMainTipsPath)
+            ? Path.GetFullPath(verifiedMainTipsPath)
+            : ResolveDefaultVerifiedMainTipsPath();
+        _allowDefaultAppDataVerifiedTips = string.IsNullOrWhiteSpace(verifiedMainTipsPath);
+        _multiWorkspaceProvider = multiWorkspaceProvider ?? new Providers.MultiWorkspaceProvider(resolvedRunner);
         _timeProvider = timeProvider ?? TimeProvider.System;
-        _reviewFindingsProvider = reviewFindingsProvider ?? new Providers.ReviewFindingsProvider(new Providers.ProcessCommandRunner(), _timeProvider);
+        _reviewFindingsProvider = reviewFindingsProvider ?? new Providers.ReviewFindingsProvider(resolvedRunner, _timeProvider);
         _schedulerOptionsMonitor = schedulerOptionsMonitor;
         _logger = logger;
+        _optionsChangeSubscription = _optionsMonitor.OnChange((_, _) => Interlocked.Increment(ref _optionsChangeEpoch));
+    }
+
+    public void Dispose()
+    {
+        var (cts, task) = DetachBuildFreshnessOnDispose();
+        try
+        {
+            cts?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+
+        if (task is { IsCompleted: true })
+        {
+            _inflightBuildFreshnessCts?.Dispose();
+        }
+
+        _inflightBuildFreshnessCts = null;
+        _optionsChangeSubscription?.Dispose();
+        _localLock.Dispose();
+        _localRefreshLock.Dispose();
+        _pipelineLock.Dispose();
     }
 
     public async Task<MonitorsResponse> GetMonitorsAsync(bool forceRefresh, CancellationToken cancellationToken) =>
@@ -157,7 +197,8 @@ public sealed partial class DashboardSnapshotService
             ChangelogVersion: bundle.ChangelogVersion,
             SwarmBus: bundle.SwarmBus,
             MultiWorkspace: bundle.MultiWorkspace,
-            KanbanSync: ReadKanbanSyncStatus(paths));
+            KanbanSync: ReadKanbanSyncStatus(paths),
+            BuildFreshness: bundle.BuildFreshness);
 
         var (currentOptions, currentPaths) = CaptureOptionsAndPaths();
         var currentStamp = ResolvedPathsOptionsStamp.Capture(currentOptions);
@@ -165,9 +206,15 @@ public sealed partial class DashboardSnapshotService
         if (string.Equals(currentWorkspaceKey, workspaceKey, StringComparison.OrdinalIgnoreCase))
         {
             var healthExpiresAt = pipelineExpiresAt < bundle.LocalExpiresAtUtc ? pipelineExpiresAt : bundle.LocalExpiresAtUtc;
-            Volatile.Write(
-                ref _cachedHealthEntry,
-                new CachedHealthEntry(currentStamp, workspaceKey, BuildHealthResponseFromSnapshot(snapshot), healthExpiresAt));
+            await PublishHealthEntryIfEpochCurrentAsync(
+                currentStamp,
+                workspaceKey,
+                snapshot,
+                healthExpiresAt,
+                bundle.SwarmBusEpoch,
+                bundle.MonitorsEpoch,
+                bundle.LocalEpoch,
+                cancellationToken).ConfigureAwait(false);
         }
 
         return (snapshot, pipelineExpiresAt, defaultPipelineGen, pipelineCacheKey, bundle.ReviewFindings);

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { groupAndFilterConfigDocs } from '../components/ConfigDocsCatalogSidebar';
+import { shortRoleLabel } from '../components/agentRoundTableActivity';
 import { ActiveAgentsStrip, normalizeSubAgentModel } from '../components/ActiveAgentsStrip';
 import { sanitizeKanbanWriterText } from '../components/kanbanTextHelpers';
 import { formatRemainingUtc } from '../components/SwarmBusLocksSection';
@@ -60,6 +61,9 @@ describe('Extracted web modularization helpers (#71 Slice 10)', () => {
     expect(podKey(pod)).toBe('agentsflow');
     expect(slotsEqual(['mobaflow', null], ['mobaflow', null])).toBe(true);
     expect(slotsEqual(['mobaflow', null], ['moneyflow', null])).toBe(false);
+
+    expect(shortRoleLabel('Codex · fix-companion-ui · #1111')).toBe('Codex · fix-companion-ui · #1111');
+    expect(shortRoleLabel('Codex · cross-family-wt · #2222')).toBe('Codex · cross-family-wt · #2222');
 
     const oversized = Array.from({ length: 40 }, (_, i) => (i === 0 ? 'mobadev' : null));
     writeProjectGridCookie(oversized);

@@ -46,8 +46,8 @@ public sealed partial class WorktreeProvider
 
         var openPrByBranch = openPullRequests
             .Where(p => !string.IsNullOrWhiteSpace(p.Branch))
-            .GroupBy(p => p.Branch, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.First().Number, StringComparer.OrdinalIgnoreCase);
+            .GroupBy(p => p.Branch, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.First().Number, StringComparer.Ordinal);
 
         var parsed = ParsePorcelain(result.StdOut, paths.MobaFlowRepoPath, primaryLabel, openPrByBranch, mergeStateTask.Result);
         var checkedWorktrees = await PopulateDirtyFlagsAsync(parsed, paths.MobaFlowRepoPath, cancellationToken).ConfigureAwait(false);
@@ -190,7 +190,7 @@ public sealed partial class WorktreeProvider
             var fullPath = currentPath.Trim();
             var normalizedPath = NormalizeSlashes(fullPath).TrimEnd('/');
             var isMain = string.Equals(normalizedPath, normalizedRoot, StringComparison.OrdinalIgnoreCase) ||
-                         string.Equals(currentBranch, "main", StringComparison.OrdinalIgnoreCase);
+                         string.Equals(currentBranch, "main", StringComparison.Ordinal);
 
             var folderName = ToSafeRelativeFolderName(normalizedPath, normalizedRoot, isMain, primaryLabel);
 
@@ -206,7 +206,7 @@ public sealed partial class WorktreeProvider
                 linkedPr = prNumber;
                 status = "active";
             }
-            else if (string.Equals(currentBranch, "claude/review-from-start", StringComparison.OrdinalIgnoreCase))
+            else if (string.Equals(currentBranch, "claude/review-from-start", StringComparison.Ordinal))
             {
                 // Standing Claude Monitor checkout worktree.
                 status = "active";
@@ -217,9 +217,8 @@ public sealed partial class WorktreeProvider
                 // Detached HEAD worktrees may hold unmerged commits without a branch ref; never mark stale/merged.
                 status = "active";
             }
-            else if (mergeState is { } verifiedState &&
-                     (verifiedState.GoneUpstreamBranches.Contains(currentBranch) ||
-                      (verifiedState.MergeCheckSucceeded && verifiedState.MergedBranches.Contains(currentBranch))))
+            else if (mergeState is { MergeCheckSucceeded: true } verifiedState &&
+                     verifiedState.MergedBranches.Contains(currentBranch))
             {
                 status = "stale";
             }
@@ -336,7 +335,7 @@ public sealed partial class WorktreeProvider
         }
     }
 
-    private static bool AreOptionalWorktreeMetadataEntriesReparseFree(string resolvedGitDir, string expectedCommonGitDir)
+    internal static bool AreOptionalWorktreeMetadataEntriesReparseFree(string resolvedGitDir, string expectedCommonGitDir)
     {
         const long maxIndexBytes = 64 * 1024 * 1024;
         return IsSafeOptionalMetadataFile(Path.Combine(resolvedGitDir, "index"), resolvedGitDir, maxIndexBytes) &&

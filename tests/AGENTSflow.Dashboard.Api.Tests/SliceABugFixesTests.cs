@@ -124,9 +124,9 @@ public sealed class SliceABugFixesTests
             }
 
 
-            if (args.Contains("refs/heads/main"))
+            if (args.Contains("for-each-ref") && args.Contains("refs/heads/main"))
             {
-                return new CommandResult(0, "main", string.Empty);
+                return new CommandResult(0, "refs/heads/main", string.Empty);
             }
 
             if (args.Contains("--merged"))

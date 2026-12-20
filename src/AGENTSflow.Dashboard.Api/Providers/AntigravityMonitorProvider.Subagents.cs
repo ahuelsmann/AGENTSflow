@@ -7,7 +7,7 @@ namespace AGENTSflow.Dashboard.Api.Providers;
 public sealed partial class AntigravityMonitorProvider
 {
     private const int SubagentHeadReadBytes = 128 * 1024;
-    private const int MaxSubagentRoleLength = 56;
+    internal const int MaxSubagentRoleLength = 56;
 
     private static (
         IReadOnlyDictionary<string, int> ArgonByModel,
@@ -118,14 +118,19 @@ public sealed partial class AntigravityMonitorProvider
         return "Subagent";
     }
 
-    internal static string SanitizeRoleLabel(string raw)
+    internal static string NormalizeRoleFormatting(string raw)
     {
         var cleaned = raw.Replace("**", string.Empty, StringComparison.Ordinal)
             .Replace("`", string.Empty, StringComparison.Ordinal)
             .Replace('\r', ' ')
             .Replace('\n', ' ')
             .Trim();
-        cleaned = MultiWhitespaceRegex().Replace(cleaned, " ");
+        return MultiWhitespaceRegex().Replace(cleaned, " ");
+    }
+
+    internal static string SanitizeRoleLabel(string raw)
+    {
+        var cleaned = NormalizeRoleFormatting(raw);
         if (string.IsNullOrWhiteSpace(cleaned))
         {
             return "Subagent";

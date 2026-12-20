@@ -42,22 +42,25 @@ const useStyles = makeStyles({
   },
   avatarStack: {
     display: 'inline-flex',
-    alignItems: 'center'
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: '4px'
   },
   avatarDot: {
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
-    width: '20px',
+    minWidth: '22px',
+    width: 'auto',
     height: '20px',
+    padding: '0 6px',
     borderRadius: tokens.borderRadiusCircular,
     fontSize: '10px',
     fontWeight: tokens.fontWeightBold,
-    marginLeft: '-6px',
-    border: '2px solid',
-    ':first-child': {
-      marginLeft: 0
-    }
+    lineHeight: 1,
+    whiteSpace: 'nowrap',
+    flexShrink: 0,
+    border: '2px solid'
   },
   svgContainer: {
     borderRadius: tokens.borderRadiusMedium,

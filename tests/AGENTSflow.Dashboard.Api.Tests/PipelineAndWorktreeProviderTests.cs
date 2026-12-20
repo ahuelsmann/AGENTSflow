@@ -706,9 +706,9 @@ public sealed class PipelineAndWorktreeProviderTests
 
         var runner = new FakeCommandRunner((fileName, args) =>
         {
-            if (fileName == "git" && args.Contains("refs/heads/main"))
+            if (fileName == "git" && args.Contains("for-each-ref") && args.Contains("refs/heads/main"))
             {
-                return new CommandResult(0, "main", string.Empty);
+                return new CommandResult(0, "refs/heads/main", string.Empty);
             }
 
             if (fileName == "git" && args.Contains("--merged"))
@@ -775,9 +775,9 @@ public sealed class PipelineAndWorktreeProviderTests
         var seenGitArgs = new List<IReadOnlyList<string>>();
         var runner = new FakeCommandRunner((fileName, args) =>
         {
-            if (fileName == "git" && args.Contains("refs/heads/main"))
+            if (fileName == "git" && args.Contains("for-each-ref") && args.Contains("refs/heads/main"))
             {
-                return new CommandResult(0, "main", string.Empty);
+                return new CommandResult(0, "refs/heads/main", string.Empty);
             }
 
             if (fileName == "git" && args.Contains("--merged"))
@@ -892,9 +892,9 @@ public sealed class PipelineAndWorktreeProviderTests
         var seenGitArgs = new List<IReadOnlyList<string>>();
         var runner = new FakeCommandRunner((fileName, args) =>
         {
-            if (fileName == "git" && args.Contains("refs/heads/main"))
+            if (fileName == "git" && args.Contains("for-each-ref") && args.Contains("refs/heads/main"))
             {
-                return new CommandResult(0, "main", string.Empty);
+                return new CommandResult(0, "refs/heads/main", string.Empty);
             }
 
             if (fileName == "git" && args.Contains("--merged"))
@@ -1041,9 +1041,9 @@ public sealed class PipelineAndWorktreeProviderTests
         var seenGitArgs = new List<IReadOnlyList<string>>();
         var runner = new FakeCommandRunner((fileName, args) =>
         {
-            if (fileName == "git" && args.Contains("refs/heads/main"))
+            if (fileName == "git" && args.Contains("for-each-ref") && args.Contains("refs/heads/main"))
             {
-                return new CommandResult(0, "main", string.Empty);
+                return new CommandResult(0, "refs/heads/main", string.Empty);
             }
 
             if (fileName == "git" && args.Contains("--merged"))
@@ -1442,9 +1442,9 @@ public sealed class PipelineAndWorktreeProviderTests
             var gitCalls = 0;
             var runner = new FakeCommandRunner((_, args) =>
             {
-                if (args.Contains("refs/heads/main"))
+                if (args.Contains("for-each-ref") && args.Contains("refs/heads/main"))
                 {
-                    return new CommandResult(0, "origin/main", string.Empty);
+                    return new CommandResult(0, "refs/remotes/origin/main", string.Empty);
                 }
                 if (args.Contains("--merged"))
                 {
@@ -1870,9 +1870,9 @@ public sealed class PipelineAndWorktreeProviderTests
 
         var runner = new FakeCommandRunner((fileName, args) =>
         {
-            if (fileName == "git" && args.Contains("refs/heads/main"))
+            if (fileName == "git" && args.Contains("for-each-ref") && args.Contains("refs/heads/main"))
             {
-                return new CommandResult(0, "origin/main", string.Empty);
+                return new CommandResult(0, "refs/remotes/origin/main", string.Empty);
             }
 
             if (fileName == "git" && args.Contains("--merged"))

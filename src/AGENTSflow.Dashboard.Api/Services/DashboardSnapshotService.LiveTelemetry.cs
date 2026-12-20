@@ -16,6 +16,7 @@ public sealed partial class DashboardSnapshotService
         string? preferredWorkspace,
         CancellationToken cancellationToken)
     {
+        var optionsEpochBefore = Volatile.Read(ref _optionsChangeEpoch);
         var (options, paths) = CaptureOptionsAndPaths();
         var localCacheKey = BuildLocalCacheKey(paths, options);
         var workspaceKey = GetCurrentHealthWorkspaceKey(options, paths);
@@ -42,6 +43,8 @@ public sealed partial class DashboardSnapshotService
         Providers.ReviewFindingsSnapshot? cachedReviewFindings;
         string? cachedChangelogVersion;
         long observedEpoch;
+        long observedMonitorsEpoch;
+        long observedLocalEpoch;
 
         await _localLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -57,6 +60,8 @@ public sealed partial class DashboardSnapshotService
             cachedReviewFindings = _cachedReviewFindings;
             cachedChangelogVersion = _cachedChangelogVersion;
             observedEpoch = _swarmBusCacheEpoch;
+            observedMonitorsEpoch = _monitorsCacheEpoch;
+            observedLocalEpoch = _localCacheEpoch;
         }
         finally
         {
@@ -74,6 +79,7 @@ public sealed partial class DashboardSnapshotService
         HygieneResponse effectiveHygiene = cachedHygiene;
         IReadOnlyList<WorkspaceOptionInfo>? availableWorkspaces = null;
 
+        HygieneView? selectedHygieneOverride = null;
         if (selected is null)
         {
             var defaultEntry = Volatile.Read(ref _cachedDefaultPipeline);
@@ -120,17 +126,8 @@ public sealed partial class DashboardSnapshotService
                 : wsPipelineEntry.Value;
             if (wsHygieneEntry is not null)
             {
-                var view = wsHygieneEntry.Value;
-                effectiveHygiene = cachedHygiene with
-                {
-                    Worktrees = view.Worktrees,
-                    StaleWorktreeCount = view.Worktrees.Count(static w => w.Status == "stale" && !w.IsDirty && !w.IsStatusUnknown),
-                    Source = view.Source,
-                    Branches = view.Branches,
-                    StaleLocalBranchCount = view.StaleLocalBranchCount,
-                    StaleRemoteBranchCount = view.StaleRemoteBranchCount,
-                    RepoHygieneGeneratedAtUtc = view.GeneratedAtUtc
-                };
+                selectedHygieneOverride = wsHygieneEntry.Value;
+                effectiveHygiene = ApplyHygieneOverlay(cachedHygiene, selectedHygieneOverride);
             }
 
             availableWorkspaces = BuildWorkspaceOptions(targets);
@@ -139,24 +136,21 @@ public sealed partial class DashboardSnapshotService
         var busyIdleThreshold = options.ResolveBusyIdleThreshold();
         var codexTask = _codexProvider.GetMonitorAsync(paths, cancellationToken);
         var antigravityTask = _antigravityProvider.GetMonitorsAsync(paths, busyIdleThreshold, cancellationToken);
-        var busTask = _swarmBusProvider.GetSwarmBusAsync(paths, cancellationToken);
-        var swarmBus = await busTask.ConfigureAwait(false);
-        var claudeTask = _claudeProvider.GetMonitorAsync(paths, busyIdleThreshold, swarmBus.Sessions, cancellationToken);
 
-        await Task.WhenAll(claudeTask, codexTask, antigravityTask).ConfigureAwait(false);
+        async Task<(SwarmBusResponse SwarmBus, MonitorInfo Claude)> LoadBusAndClaudeAsync()
+        {
+            var bus = await _swarmBusProvider.GetSwarmBusAsync(paths, cancellationToken).ConfigureAwait(false);
+            var claude = await _claudeProvider.GetMonitorAsync(paths, busyIdleThreshold, bus.Sessions, cancellationToken).ConfigureAwait(false);
+            return (bus, claude);
+        }
+
+        var busAndClaudeTask = LoadBusAndClaudeAsync();
+        await Task.WhenAll(busAndClaudeTask, codexTask, antigravityTask).ConfigureAwait(false);
+        var (swarmBus, claudeMonitor) = busAndClaudeTask.Result;
 
         var refreshedAt = _timeProvider.GetUtcNow();
-        var monitorList = new List<MonitorInfo>(2 + antigravityTask.Result.Count)
-        {
-            codexTask.Result,
-            claudeTask.Result
-        };
-        monitorList.AddRange(antigravityTask.Result);
-
-        var monitorSource = AggregateSourceHealth(monitorList.Select(static m => m.Source), refreshedAt);
-        var monitorSummary = ComputeActiveAgentsSummary(monitorList);
-        var monitors = new MonitorsResponse(refreshedAt, monitorList, monitorSource, monitorSummary);
-        var sessions = BuildSessionHygieneList(monitorList);
+        var monitors = BuildMonitorsResponse(codexTask.Result, claudeMonitor, antigravityTask.Result, refreshedAt);
+        var sessions = BuildSessionHygieneList(monitors.Monitors);
         effectiveHygiene = effectiveHygiene with
         {
             GeneratedAtUtc = refreshedAt,
@@ -167,44 +161,165 @@ public sealed partial class DashboardSnapshotService
             ? _multiWorkspaceProvider.RefreshWithSwarmBus(cachedMultiWorkspace, options, paths, swarmBus, refreshedAt)
             : null;
 
-        DateTimeOffset localExpiresAt;
-        await _localLock.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
+        DateTimeOffset localExpiresAt = DateTimeOffset.MinValue;
+        long publishedSwarmBusEpoch = observedEpoch;
+        long publishedMonitorsEpoch = observedMonitorsEpoch;
+        long publishedLocalEpoch = observedLocalEpoch;
+        var baseMultiForOverlay = cachedMultiWorkspace;
+        const int maxBusAlignmentRetries = 3;
+        for (var attempt = 0; attempt <= maxBusAlignmentRetries; attempt++)
         {
+            SwarmBusResponse? busToAlign = null;
+            bool rereadBusFromProvider = false;
+            MultiWorkspaceSummary? latestGitBase = null;
+            var optionsEpochAfter = Volatile.Read(ref _optionsChangeEpoch);
             var (currentOptions, currentPaths) = CaptureOptionsAndPaths();
             var currentKey = BuildLocalCacheKey(currentPaths, currentOptions);
             var currentWorkspaceKey = GetCurrentHealthWorkspaceKey(currentOptions, currentPaths);
-            var sameWorkspace = string.Equals(currentKey, localCacheKey, StringComparison.OrdinalIgnoreCase) &&
-                                string.Equals(currentWorkspaceKey, workspaceKey, StringComparison.OrdinalIgnoreCase) &&
-                                (_cachedLocalKey is null || string.Equals(_cachedLocalKey, localCacheKey, StringComparison.OrdinalIgnoreCase));
-            if (!sameWorkspace)
-            {
-                return null;
-            }
 
-            localExpiresAt = _localCacheExpiresAt;
-            if (observedEpoch == _swarmBusCacheEpoch)
+            await _localLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
             {
-                _cachedMonitors = monitors;
-                _cachedSwarmBus = swarmBus;
-                if (multiWorkspace is not null)
+                var sameConfigGeneration = optionsEpochBefore == optionsEpochAfter &&
+                    Volatile.Read(ref _optionsChangeEpoch) == optionsEpochAfter &&
+                    ReferenceEquals(_optionsMonitor.CurrentValue, options);
+                var sameWorkspace = sameConfigGeneration &&
+                                    string.Equals(currentKey, localCacheKey, StringComparison.OrdinalIgnoreCase) &&
+                                    string.Equals(currentWorkspaceKey, workspaceKey, StringComparison.OrdinalIgnoreCase) &&
+                                    (_cachedLocalKey is null || string.Equals(_cachedLocalKey, localCacheKey, StringComparison.OrdinalIgnoreCase));
+                if (!sameWorkspace)
                 {
-                    _cachedMultiWorkspace = multiWorkspace;
+                    return null;
                 }
 
-                _swarmBusCacheEpoch++;
+                var latestCachedMulti = _cachedMultiWorkspace;
+                var localGitUpdated = _localCacheEpoch != observedLocalEpoch &&
+                                      latestCachedMulti is not null &&
+                                      !ReferenceEquals(latestCachedMulti, baseMultiForOverlay);
+
+                var busMoved = observedEpoch != _swarmBusCacheEpoch;
+                var busOnlyMoved = busMoved &&
+                    (observedMonitorsEpoch == _monitorsCacheEpoch || _cachedMonitorsSwarmBusEpoch != _swarmBusCacheEpoch);
+                var telemetrySuperseded = busMoved && !busOnlyMoved;
+
+                if (telemetrySuperseded && attempt < maxBusAlignmentRetries)
+                {
+                    rereadBusFromProvider = true;
+                    latestGitBase = latestCachedMulti ?? baseMultiForOverlay;
+                    cachedGovernance = _cachedGovernance ?? cachedGovernance;
+                    cachedHygiene = _cachedHygiene ?? cachedHygiene;
+                    cachedReviewFindings = _cachedReviewFindings ?? cachedReviewFindings;
+                    cachedChangelogVersion = _cachedChangelogVersion ?? cachedChangelogVersion;
+                    effectiveHygiene = ApplyHygieneOverlay(cachedHygiene, selectedHygieneOverride);
+                    observedEpoch = _swarmBusCacheEpoch;
+                    observedMonitorsEpoch = _monitorsCacheEpoch;
+                    observedLocalEpoch = _localCacheEpoch;
+                }
+                else if (busOnlyMoved && _cachedSwarmBus is { } newerBus && attempt < maxBusAlignmentRetries)
+                {
+                    if (newerBus.GeneratedAtUtc > swarmBus.GeneratedAtUtc)
+                    {
+                        busToAlign = newerBus;
+                    }
+                    else
+                    {
+                        // Concurrent bus-only refresh read an older/equal DB snapshot first; re-read directly.
+                        rereadBusFromProvider = true;
+                    }
+
+                    latestGitBase = latestCachedMulti ?? baseMultiForOverlay;
+                    cachedGovernance = _cachedGovernance ?? cachedGovernance;
+                    cachedHygiene = _cachedHygiene ?? cachedHygiene;
+                    cachedReviewFindings = _cachedReviewFindings ?? cachedReviewFindings;
+                    cachedChangelogVersion = _cachedChangelogVersion ?? cachedChangelogVersion;
+                    effectiveHygiene = ApplyHygieneOverlay(cachedHygiene, selectedHygieneOverride);
+                    observedEpoch = _swarmBusCacheEpoch;
+                    observedLocalEpoch = _localCacheEpoch;
+                }
+                else if (localGitUpdated && !busMoved && attempt < maxBusAlignmentRetries)
+                {
+                    latestGitBase = latestCachedMulti;
+                    cachedGovernance = _cachedGovernance ?? cachedGovernance;
+                    cachedHygiene = _cachedHygiene ?? cachedHygiene;
+                    cachedReviewFindings = _cachedReviewFindings ?? cachedReviewFindings;
+                    cachedChangelogVersion = _cachedChangelogVersion ?? cachedChangelogVersion;
+                    effectiveHygiene = ApplyHygieneOverlay(cachedHygiene, selectedHygieneOverride);
+                    observedLocalEpoch = _localCacheEpoch;
+                }
+                else if (busMoved || localGitUpdated)
+                {
+                    // Retry budget exhausted under sustained churn: drop this superseded push so stale state
+                    // stamped at a newer time never overwrites fresher dashboard telemetry on clients.
+                    return null;
+                }
+                else
+                {
+                    localExpiresAt = _localCacheExpiresAt;
+                    _cachedSwarmBus = swarmBus;
+                    _swarmBusCacheEpoch++;
+
+                    // Always publish the monitors and workspace summary built from this exact SwarmBus read so
+                    // another request aligning against the older bus cannot leave newer bus data paired with stale monitors.
+                    _cachedMonitors = monitors;
+                    if (multiWorkspace is not null)
+                    {
+                        _cachedMultiWorkspace = multiWorkspace;
+                    }
+
+                    _monitorsCacheEpoch++;
+                    _cachedMonitorsSwarmBusEpoch = _swarmBusCacheEpoch;
+
+                    effectiveHygiene = ApplyHygieneOverlay(cachedHygiene, selectedHygieneOverride) with
+                    {
+                        GeneratedAtUtc = refreshedAt,
+                        Sessions = BuildSessionHygieneList(monitors.Monitors)
+                    };
+                    publishedSwarmBusEpoch = _swarmBusCacheEpoch;
+                    publishedMonitorsEpoch = _monitorsCacheEpoch;
+                    publishedLocalEpoch = observedLocalEpoch;
+                    break;
+                }
             }
-            else
+            finally
             {
-                monitors = _cachedMonitors ?? monitors;
-                swarmBus = _cachedSwarmBus ?? swarmBus;
-                multiWorkspace = _cachedMultiWorkspace ?? multiWorkspace;
-                cachedReviewFindings = _cachedReviewFindings ?? cachedReviewFindings;
+                _localLock.Release();
             }
-        }
-        finally
-        {
-            _localLock.Release();
+
+            if (rereadBusFromProvider)
+            {
+                busToAlign = await _swarmBusProvider.GetSwarmBusAsync(paths, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (busToAlign is not null)
+            {
+                var (alignedMonitors, alignedMulti, alignedSessions) = await RealignTelemetryToSwarmBusAsync(
+                    currentOptions,
+                    currentPaths,
+                    busToAlign,
+                    latestGitBase,
+                    currentOptions.ResolveBusyIdleThreshold(),
+                    cancellationToken).ConfigureAwait(false);
+                swarmBus = busToAlign;
+                monitors = alignedMonitors;
+                multiWorkspace = alignedMulti;
+                baseMultiForOverlay = latestGitBase;
+                refreshedAt = alignedMonitors.GeneratedAtUtc;
+                effectiveHygiene = effectiveHygiene with
+                {
+                    GeneratedAtUtc = refreshedAt,
+                    Sessions = alignedSessions
+                };
+            }
+            else if (latestGitBase is not null)
+            {
+                multiWorkspace = _multiWorkspaceProvider.RefreshWithSwarmBus(
+                    latestGitBase,
+                    options,
+                    paths,
+                    swarmBus,
+                    refreshedAt);
+                baseMultiForOverlay = latestGitBase;
+            }
         }
 
         var defaultWorkspaceId = ResolveDefaultWorkspaceId(options, paths);
@@ -241,18 +356,79 @@ public sealed partial class DashboardSnapshotService
             MultiWorkspace: multiWorkspace,
             SelectedWorkspaceId: selected ?? "mobaflow",
             AvailableWorkspaces: availableWorkspaces,
-            KanbanSync: ReadKanbanSyncStatus(paths));
+            KanbanSync: ReadKanbanSyncStatus(paths),
+            BuildFreshness: GetOrRefreshBuildFreshnessNonBlocking(paths, forceRefresh: false, refreshedAt));
 
         if (selected is null)
         {
             var healthStamp = ResolvedPathsOptionsStamp.Capture(options);
             var defaultExpiresAt = capturedDefaultExpiresAt ?? refreshedAt;
             var healthExpiresAt = defaultExpiresAt < localExpiresAt ? defaultExpiresAt : localExpiresAt;
-            Volatile.Write(
-                ref _cachedHealthEntry,
-                new CachedHealthEntry(healthStamp, workspaceKey, BuildHealthResponseFromSnapshot(snapshot), healthExpiresAt));
+            await PublishHealthEntryIfEpochCurrentAsync(
+                healthStamp,
+                workspaceKey,
+                snapshot,
+                healthExpiresAt,
+                publishedSwarmBusEpoch,
+                publishedMonitorsEpoch,
+                publishedLocalEpoch,
+                cancellationToken).ConfigureAwait(false);
         }
 
         return snapshot;
     }
+
+    private static MonitorsResponse BuildMonitorsResponse(
+        MonitorInfo codexMonitor,
+        MonitorInfo claudeMonitor,
+        IReadOnlyList<MonitorInfo> antigravityMonitors,
+        DateTimeOffset now)
+    {
+        var monitorList = new List<MonitorInfo>(2 + antigravityMonitors.Count)
+        {
+            codexMonitor,
+            claudeMonitor
+        };
+        monitorList.AddRange(antigravityMonitors);
+        var monitorSource = AggregateSourceHealth(monitorList.Select(static m => m.Source), now);
+        var monitorSummary = ComputeActiveAgentsSummary(monitorList);
+        return new MonitorsResponse(now, monitorList, monitorSource, monitorSummary);
+    }
+
+    private async Task<(MonitorsResponse Monitors, MultiWorkspaceSummary? MultiWorkspace, IReadOnlyList<ToolSessionHygiene> Sessions)>
+        RealignTelemetryToSwarmBusAsync(
+            DashboardOptions options,
+            ResolvedDashboardPaths paths,
+            SwarmBusResponse alignedBus,
+            MultiWorkspaceSummary? baseMultiWorkspace,
+            TimeSpan busyIdleThreshold,
+            CancellationToken cancellationToken)
+    {
+        var codexTask = _codexProvider.GetMonitorAsync(paths, cancellationToken);
+        var claudeTask = _claudeProvider.GetMonitorAsync(paths, busyIdleThreshold, alignedBus.Sessions, cancellationToken);
+        var antigravityTask = _antigravityProvider.GetMonitorsAsync(paths, busyIdleThreshold, cancellationToken);
+        await Task.WhenAll(codexTask, claudeTask, antigravityTask).ConfigureAwait(false);
+
+        var now = _timeProvider.GetUtcNow();
+        var alignedMonitors = BuildMonitorsResponse(codexTask.Result, claudeTask.Result, antigravityTask.Result, now);
+        var alignedMulti = baseMultiWorkspace is not null
+            ? _multiWorkspaceProvider.RefreshWithSwarmBus(baseMultiWorkspace, options, paths, alignedBus, now)
+            : null;
+        var alignedSessions = BuildSessionHygieneList(alignedMonitors.Monitors);
+        return (alignedMonitors, alignedMulti, alignedSessions);
+    }
+
+    private static HygieneResponse ApplyHygieneOverlay(HygieneResponse baseHygiene, HygieneView? overrideView) =>
+        overrideView is null
+            ? baseHygiene
+            : baseHygiene with
+            {
+                Worktrees = overrideView.Worktrees,
+                StaleWorktreeCount = overrideView.Worktrees.Count(static w => w.Status == "stale" && !w.IsDirty && !w.IsStatusUnknown),
+                Source = overrideView.Source,
+                Branches = overrideView.Branches,
+                StaleLocalBranchCount = overrideView.StaleLocalBranchCount,
+                StaleRemoteBranchCount = overrideView.StaleRemoteBranchCount,
+                RepoHygieneGeneratedAtUtc = overrideView.GeneratedAtUtc
+            };
 }

@@ -211,6 +211,13 @@ public sealed record KanbanSyncStatusInfo(
     IReadOnlyList<KanbanSyncWarningInfo> Warnings,
     IReadOnlyList<KanbanWorkspaceSyncStatusInfo> Workspaces);
 
+public sealed record BuildFreshnessInfo(
+    string Status,
+    string? BuildCommitShort = null,
+    string? MainCommitShort = null,
+    int? CommitsBehind = null,
+    DateTimeOffset? CheckedAtUtc = null);
+
 public sealed record DashboardSnapshot(
     DateTimeOffset GeneratedAtUtc,
     bool ReadOnly,
@@ -226,4 +233,5 @@ public sealed record DashboardSnapshot(
     MultiWorkspaceSummary? MultiWorkspace = null,
     string SelectedWorkspaceId = "mobaflow",
     IReadOnlyList<WorkspaceOptionInfo>? AvailableWorkspaces = null,
-    KanbanSyncStatusInfo? KanbanSync = null);
+    KanbanSyncStatusInfo? KanbanSync = null,
+    BuildFreshnessInfo? BuildFreshness = null);

@@ -1,11 +1,37 @@
+using System.Diagnostics;
 using AGENTSflow.Dashboard.Api.Configuration;
 using AGENTSflow.Dashboard.Api.Contracts;
+using Microsoft.Extensions.Logging;
 
 namespace AGENTSflow.Dashboard.Api.Services;
 
 public sealed partial class DashboardSnapshotService
 {
     private const int DefaultMaxRefreshAttempts = 8;
+
+    internal sealed record LocalSnapshotBundle(
+        MonitorsResponse Monitors,
+        GovernanceResponse Governance,
+        HygieneResponse Hygiene,
+        SwarmBusResponse SwarmBus,
+        MultiWorkspaceSummary MultiWorkspace,
+        Providers.ReviewFindingsSnapshot ReviewFindings,
+        string? ChangelogVersion,
+        DateTimeOffset LocalExpiresAtUtc,
+        BuildFreshnessInfo? BuildFreshness = null,
+        long SwarmBusEpoch = 0,
+        long MonitorsEpoch = 0,
+        long LocalEpoch = 0);
+
+    internal sealed record SnapshotPhaseTimings(
+        double PipelineMs,
+        double MonitorsMs,
+        double WorktreesMs,
+        double MultiWorkspaceMs,
+        double ReviewFindingsMs,
+        double TotalMs,
+        bool LocalCacheHit,
+        bool PipelineCacheHit);
 
     private sealed record CachedDefaultPipeline(
         PipelineResponse Response,
@@ -31,6 +57,8 @@ public sealed partial class DashboardSnapshotService
     private string? _cachedChangelogVersion;
     private string? _cachedLocalKey;
     private long _swarmBusCacheEpoch;
+    private long _monitorsCacheEpoch;
+    private long _cachedMonitorsSwarmBusEpoch;
     private long _localCacheEpoch;
     private DateTimeOffset _localCacheExpiresAt = DateTimeOffset.MinValue;
 
@@ -70,19 +98,15 @@ public sealed partial class DashboardSnapshotService
 
     public async Task<SwarmBusResponse?> TryRefreshActiveSwarmBusAsync(CancellationToken cancellationToken)
     {
-        DashboardOptions options;
-        ResolvedDashboardPaths paths;
-        string localCacheKey;
-        string observedWorkspaceKey;
+        var optionsEpochBefore = Volatile.Read(ref _optionsChangeEpoch);
+        var (options, paths) = CaptureOptionsAndPaths();
+        var localCacheKey = BuildLocalCacheKey(paths, options);
+        var observedWorkspaceKey = GetCurrentHealthWorkspaceKey(options, paths);
         long observedEpoch;
 
         await _localLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            options = _optionsMonitor.CurrentValue;
-            paths = _pathsProvider.GetResolvedPaths();
-            localCacheKey = BuildLocalCacheKey(paths, options);
-            observedWorkspaceKey = GetCurrentHealthWorkspaceKey(options, paths);
             observedEpoch = _swarmBusCacheEpoch;
         }
         finally
@@ -92,14 +116,19 @@ public sealed partial class DashboardSnapshotService
 
         var fresh = await _swarmBusProvider.GetSwarmBusAsync(paths, cancellationToken).ConfigureAwait(false);
 
+        var optionsEpochAfter = Volatile.Read(ref _optionsChangeEpoch);
+        var (currentOptions, currentPaths) = CaptureOptionsAndPaths();
+        var currentKey = BuildLocalCacheKey(currentPaths, currentOptions);
+        var currentWorkspaceKey = GetCurrentHealthWorkspaceKey(currentOptions, currentPaths);
+
         await _localLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var currentOptions = _optionsMonitor.CurrentValue;
-            var currentPaths = _pathsProvider.GetResolvedPaths();
-            var currentKey = BuildLocalCacheKey(currentPaths, currentOptions);
-            var currentWorkspaceKey = GetCurrentHealthWorkspaceKey(currentOptions, currentPaths);
-            var sameWorkspace = string.Equals(currentKey, localCacheKey, StringComparison.OrdinalIgnoreCase)
+            var sameConfigGeneration = optionsEpochBefore == optionsEpochAfter &&
+                Volatile.Read(ref _optionsChangeEpoch) == optionsEpochAfter &&
+                ReferenceEquals(_optionsMonitor.CurrentValue, options);
+            var sameWorkspace = sameConfigGeneration
+                && string.Equals(currentKey, localCacheKey, StringComparison.OrdinalIgnoreCase)
                 && string.Equals(currentWorkspaceKey, observedWorkspaceKey, StringComparison.OrdinalIgnoreCase)
                 && (_cachedLocalKey is null || string.Equals(_cachedLocalKey, localCacheKey, StringComparison.OrdinalIgnoreCase));
             if (sameWorkspace && observedEpoch == _swarmBusCacheEpoch)
@@ -310,6 +339,95 @@ public sealed partial class DashboardSnapshotService
                 }
             }
         }
+    }
+
+    private static async Task<T> MeasureAsync<T>(Func<Task<T>> action, Action<double> recordElapsedMs)
+    {
+        var sw = Stopwatch.StartNew();
+        try
+        {
+            return await action().ConfigureAwait(false);
+        }
+        finally
+        {
+            recordElapsedMs(sw.Elapsed.TotalMilliseconds);
+        }
+    }
+
+    private void LogSlowSnapshotIfNeeded(SnapshotPhaseTimings timings, string workspaceScope)
+    {
+        if (_logger is null || timings.TotalMs < 2000)
+        {
+            return;
+        }
+
+        _logger.LogInformation(
+            "Slow snapshot ({Scope}): total={TotalMs:F0}ms pipeline={PipelineMs:F0}ms monitors={MonitorsMs:F0}ms worktrees={WorktreesMs:F0}ms multiWs={MultiWsMs:F0}ms reviewFindings={ReviewMs:F0}ms cacheHit(local={LocalHit},pipe={PipeHit})",
+            workspaceScope,
+            timings.TotalMs,
+            timings.PipelineMs,
+            timings.MonitorsMs,
+            timings.WorktreesMs,
+            timings.MultiWorkspaceMs,
+            timings.ReviewFindingsMs,
+            timings.LocalCacheHit,
+            timings.PipelineCacheHit);
+    }
+
+    private void PublishLocalScanCachesLocked(
+        MultiWorkspaceSummary multiWorkspace,
+        GovernanceResponse governance,
+        HygieneResponse hygiene,
+        Providers.ReviewFindingsSnapshot reviewFindings,
+        string? changelogVersion,
+        string localCacheKey,
+        DateTimeOffset localExpiresAt)
+    {
+        _cachedMultiWorkspace = multiWorkspace;
+        _cachedGovernance = governance;
+        _cachedHygiene = hygiene;
+        _cachedReviewFindings = reviewFindings;
+        _cachedChangelogVersion = changelogVersion;
+        _cachedLocalKey = localCacheKey;
+        _localCacheEpoch++;
+        _localCacheExpiresAt = localExpiresAt;
+    }
+
+    private bool TryGetCachedLocalBundleLocked(
+        string localCacheKey,
+        bool forceRefresh,
+        DateTimeOffset now,
+        out LocalSnapshotBundle bundle)
+    {
+        if (!forceRefresh &&
+            string.Equals(_cachedLocalKey, localCacheKey, StringComparison.OrdinalIgnoreCase) &&
+            _cachedMonitors is not null &&
+            _cachedGovernance is not null &&
+            _cachedHygiene is not null &&
+            _cachedSwarmBus is not null &&
+            _cachedMonitorsSwarmBusEpoch == _swarmBusCacheEpoch &&
+            _cachedMultiWorkspace is not null &&
+            _cachedReviewFindings is not null &&
+            now < _localCacheExpiresAt)
+        {
+            bundle = new LocalSnapshotBundle(
+                _cachedMonitors,
+                _cachedGovernance,
+                _cachedHygiene,
+                _cachedSwarmBus,
+                _cachedMultiWorkspace,
+                _cachedReviewFindings,
+                _cachedChangelogVersion,
+                _localCacheExpiresAt,
+                BuildFreshness: null,
+                _swarmBusCacheEpoch,
+                _monitorsCacheEpoch,
+                _localCacheEpoch);
+            return true;
+        }
+
+        bundle = default!;
+        return false;
     }
 }
 

@@ -13,8 +13,8 @@ public sealed partial class WorktreeProvider
     {
         var openPrByBranch = openPullRequests
             .Where(p => !string.IsNullOrWhiteSpace(p.Branch))
-            .GroupBy(p => p.Branch, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.First().Number, StringComparer.OrdinalIgnoreCase);
+            .GroupBy(p => p.Branch, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.First().Number, StringComparer.Ordinal);
 
         var pathComparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         var sameRepo = !string.IsNullOrWhiteSpace(paths.MobaFlowRepoPath) &&
@@ -71,25 +71,23 @@ public sealed partial class WorktreeProvider
         }
 
         var normalized = result.StdOut.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
-        var candidates = new List<(string Name, string Track, bool UpstreamGone, bool GoneWithoutAhead)>();
+        var candidates = new List<(string Name, bool UpstreamGone)>();
         foreach (var rawLine in normalized.Split('\n', StringSplitOptions.RemoveEmptyEntries))
         {
             var parts = rawLine.Split('|', 2);
             var name = parts[0].Trim();
-            if (string.IsNullOrWhiteSpace(name) || string.Equals(name, "main", StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrWhiteSpace(name) || string.Equals(name, "main", StringComparison.Ordinal))
             {
                 continue;
             }
 
             var track = parts.Length > 1 ? parts[1].Trim() : string.Empty;
             var upstreamGone = track.Contains("[gone]", StringComparison.OrdinalIgnoreCase);
-            var goneWithoutAhead = IsGoneWithoutAhead(track);
-            candidates.Add((name, track, upstreamGone, goneWithoutAhead));
+            candidates.Add((name, upstreamGone));
         }
 
         var needsMergeCheck = candidates.Any(c =>
-            !c.GoneWithoutAhead &&
-            !string.Equals(c.Name, "claude/review-from-start", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(c.Name, "claude/review-from-start", StringComparison.Ordinal) &&
             (openPrByBranch is null || !openPrByBranch.ContainsKey(c.Name)));
 
         HashSet<string>? mergedBranches = null;
@@ -110,7 +108,7 @@ public sealed partial class WorktreeProvider
         foreach (var c in candidates)
         {
             var isMerged = mergedBranches is not null && mergedBranches.Contains(c.Name);
-            var (status, linkedPr) = ClassifyBranchStatus(c.Name, openPrByBranch, c.GoneWithoutAhead, isMerged);
+            var (status, linkedPr) = ClassifyBranchStatus(c.Name, openPrByBranch, isMerged);
 
             list.Add(new BranchHygieneInfo(
                 Repository: repositoryLabel,
@@ -174,7 +172,7 @@ public sealed partial class WorktreeProvider
         }
 
         var needsMergeCheck = candidates.Any(c =>
-            !string.Equals(c.BranchName, "claude/review-from-start", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(c.BranchName, "claude/review-from-start", StringComparison.Ordinal) &&
             !openPrByBranch.ContainsKey(c.BranchName));
 
         HashSet<string>? mergedRemoteBranches = null;
@@ -195,7 +193,7 @@ public sealed partial class WorktreeProvider
         foreach (var c in candidates)
         {
             var isMerged = mergedRemoteBranches is not null && mergedRemoteBranches.Contains(c.RawName);
-            var (status, linkedPr) = ClassifyBranchStatus(c.BranchName, openPrByBranch, upstreamGoneWithoutAhead: false, isMerged);
+            var (status, linkedPr) = ClassifyBranchStatus(c.BranchName, openPrByBranch, isMerged);
             list.Add(new BranchHygieneInfo(
                 Repository: repositoryLabel,
                 Name: c.BranchName,
@@ -211,7 +209,6 @@ public sealed partial class WorktreeProvider
     private static (string Status, int? LinkedPr) ClassifyBranchStatus(
         string branchName,
         IReadOnlyDictionary<string, int>? openPrByBranch,
-        bool upstreamGoneWithoutAhead,
         bool isMerged)
     {
         if (openPrByBranch is not null && openPrByBranch.TryGetValue(branchName, out var prNumber))
@@ -219,12 +216,12 @@ public sealed partial class WorktreeProvider
             return ("active", prNumber);
         }
 
-        if (string.Equals(branchName, "claude/review-from-start", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(branchName, "claude/review-from-start", StringComparison.Ordinal))
         {
             return ("active", null);
         }
 
-        return upstreamGoneWithoutAhead || isMerged
+        return isMerged
             ? ("stale", null)
             : ("active", null);
     }

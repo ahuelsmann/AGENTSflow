@@ -1,12 +1,31 @@
 import type { LiveConnectionState } from '../api/swarmHubClient';
 import { normalizeWorkspaceScope } from '../components/shared/projectScope';
 import type {
+  BuildFreshnessInfo,
   DashboardSnapshot,
   SwarmBusResponse,
   WarningBreakdown,
   WorkspaceOptionInfo,
   WorkspaceScope
 } from '../types/dashboard';
+
+function selectPreferredBuildFreshness(
+  prevFreshness: BuildFreshnessInfo | null | undefined,
+  incomingFreshness: BuildFreshnessInfo | null | undefined,
+  keepFresherMeta: boolean
+): BuildFreshnessInfo | null | undefined {
+  if (prevFreshness?.checkedAtUtc && incomingFreshness?.checkedAtUtc) {
+    return isPrevFresher(prevFreshness.checkedAtUtc, incomingFreshness.checkedAtUtc)
+      ? prevFreshness
+      : incomingFreshness;
+  }
+
+  if (keepFresherMeta) {
+    return prevFreshness ?? incomingFreshness;
+  }
+
+  return incomingFreshness ?? null;
+}
 
 export function mergeSwarmBusIfFresher(
   prev: DashboardSnapshot | null,
@@ -190,6 +209,11 @@ export function mergeIfFresher(
       ...incoming,
       generatedAtUtc: keepFresherMeta ? prev.generatedAtUtc : incoming.generatedAtUtc,
       changelogVersion: keepFresherMeta ? prev.changelogVersion : incoming.changelogVersion,
+      buildFreshness: selectPreferredBuildFreshness(
+        prev.buildFreshness,
+        incoming.buildFreshness,
+        keepFresherMeta
+      ),
       multiWorkspace: keepFresherMeta ? prev.multiWorkspace : incoming.multiWorkspace,
       monitors: keepFresherMonitors ? prev.monitors : incoming.monitors,
       governance: keepFresherGovernance ? prev.governance : incoming.governance,

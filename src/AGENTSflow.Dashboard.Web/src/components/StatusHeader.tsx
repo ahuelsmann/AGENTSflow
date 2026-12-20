@@ -21,7 +21,9 @@ import {
   WeatherSunny16Regular
 } from '@fluentui/react-icons';
 import { formatAbsoluteEn, formatRelativeTimeEn } from '../api/dashboardClient';
+import { BuildFreshnessBadge } from './shared/BuildFreshnessBadge';
 import type {
+  BuildFreshnessInfo,
   DashboardTab,
   ThemePreference,
   WarningBreakdown,
@@ -116,6 +118,7 @@ interface StatusHeaderProps {
   warningBreakdown: WarningBreakdown;
   onJumpToWarning: (target: WarningTarget) => void;
   changelogVersion?: string | null;
+  buildFreshness?: BuildFreshnessInfo | null;
   onOpenChangelog?: () => void;
   generatedAtUtc?: string;
   nowMs: number;
@@ -142,6 +145,7 @@ export function StatusHeader({
   warningBreakdown,
   onJumpToWarning,
   changelogVersion,
+  buildFreshness,
   onOpenChangelog,
   generatedAtUtc,
   nowMs,
@@ -224,6 +228,7 @@ export function StatusHeader({
                 </Badge>
               </Button>
             )}
+            <BuildFreshnessBadge buildFreshness={buildFreshness} />
             <GlossaryTooltip term="Read-Only" showIcon>
               <ContextChip
                 appearance="tint"

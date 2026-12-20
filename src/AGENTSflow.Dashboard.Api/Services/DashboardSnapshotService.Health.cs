@@ -296,6 +296,36 @@ public sealed partial class DashboardSnapshotService
         }
     }
 
+    private async Task PublishHealthEntryIfEpochCurrentAsync(
+        ResolvedPathsOptionsStamp stamp,
+        string workspaceKey,
+        DashboardSnapshot snapshot,
+        DateTimeOffset expiresAtUtc,
+        long observedSwarmBusEpoch,
+        long observedMonitorsEpoch,
+        long observedLocalEpoch,
+        CancellationToken cancellationToken)
+    {
+        await _localLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (_swarmBusCacheEpoch != observedSwarmBusEpoch ||
+                _monitorsCacheEpoch != observedMonitorsEpoch ||
+                _localCacheEpoch != observedLocalEpoch)
+            {
+                return;
+            }
+
+            Volatile.Write(
+                ref _cachedHealthEntry,
+                new CachedHealthEntry(stamp, workspaceKey, BuildHealthResponseFromSnapshot(snapshot), expiresAtUtc));
+        }
+        finally
+        {
+            _localLock.Release();
+        }
+    }
+
     private static HealthResponse BuildHealthResponseFromSnapshot(DashboardSnapshot snapshot)
     {
         var sources = new Dictionary<string, SourceHealth>(StringComparer.OrdinalIgnoreCase)

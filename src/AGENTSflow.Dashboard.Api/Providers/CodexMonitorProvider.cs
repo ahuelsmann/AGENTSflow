@@ -65,7 +65,21 @@ public sealed partial class CodexMonitorProvider
         {
             using var connection = SqliteReadOnlyHelper.OpenReadOnly(dbPath);
             using var command = connection.CreateCommand();
-            ConfigureCodexThreadsCommand(command, connection);
+            var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            using (var pragma = connection.CreateCommand())
+            {
+                pragma.CommandText = "PRAGMA table_info(threads)";
+                using var pragmaReader = pragma.ExecuteReader();
+                while (pragmaReader.Read())
+                {
+                    if (!pragmaReader.IsDBNull(1))
+                    {
+                        columns.Add(pragmaReader.GetString(1));
+                    }
+                }
+            }
+
+            ConfigureCodexThreadsCommand(command, columns);
 
             var mobaThreads = new List<CodexThreadRecord>();
             var standingThreads = new List<CodexThreadRecord>();
@@ -78,13 +92,15 @@ public sealed partial class CodexMonitorProvider
                 var updatedAtSeconds = reader.IsDBNull(3) ? 0L : reader.GetInt64(3);
                 var cwd = reader.IsDBNull(4) ? null : reader.GetString(4);
                 var title = reader.IsDBNull(5) ? null : reader.GetString(5);
+                var source = reader.IsDBNull(6) ? null : reader.GetString(6);
+                var threadSource = reader.IsDBNull(7) ? null : reader.GetString(7);
 
                 if (IsForeignProjectNamedThread(name, cwd) || HumanMonitorSessions.IsHumanMonitorName(name))
                 {
                     continue;
                 }
 
-                var record = new CodexThreadRecord(id, name ?? string.Empty, model, updatedAtSeconds, cwd, title);
+                var record = new CodexThreadRecord(id, name ?? string.Empty, model, updatedAtSeconds, cwd, title, source, threadSource);
                 mobaThreads.Add(record);
                 if (IsMobaStandingThread(name))
                 {
@@ -96,11 +112,8 @@ public sealed partial class CodexMonitorProvider
 
             if (standingThreads.Count == 0)
             {
-                var fallbackThreads = mobaThreads
-                    .Where(t => t.UpdatedAtSeconds >= subAgentCutoffSeconds)
-                    .ToList();
-                var fallbackByModel = CountThreadsByModel(fallbackThreads, "gpt-6.2-sol");
-                var fallbackSubAgents = BuildActiveSubAgents(paths.CodexHomePath, fallbackThreads, "gpt-6.2-sol", now);
+                var (fallbackThreads, fallbackSubAgents, fallbackByModel) =
+                    BuildDeduplicatedSubAgents(paths.CodexHomePath, mobaThreads, subAgentCutoffSeconds, "gpt-6.2-sol", now);
                 if (fallbackThreads.Count == 0)
                 {
                     return Task.FromResult(Ready(now, automationStatus, 0, fallbackByModel));
@@ -150,14 +163,12 @@ public sealed partial class CodexMonitorProvider
                     ? "busy"
                     : "standby";
 
-            var activeSubThreads = mobaThreads
-                .Where(t =>
-                    !string.Equals(t.Id, selected.Id, StringComparison.Ordinal) &&
-                    t.UpdatedAtSeconds >= subAgentCutoffSeconds)
+            var nonStandingThreads = mobaThreads
+                .Where(t => !string.Equals(t.Id, selected.Id, StringComparison.Ordinal))
                 .ToList();
+            var (activeSubThreads, activeSubAgents, activeSubAgentsByModel) =
+                BuildDeduplicatedSubAgents(paths.CodexHomePath, nonStandingThreads, subAgentCutoffSeconds, selected.Model ?? "gpt-6.2-sol", now);
             var activeSubAgentCount = activeSubThreads.Count;
-            var activeSubAgentsByModel = CountThreadsByModel(activeSubThreads, selected.Model ?? "gpt-6.2-sol");
-            var activeSubAgents = BuildActiveSubAgents(paths.CodexHomePath, activeSubThreads, selected.Model ?? "gpt-6.2-sol", now);
 
             var notice = standingThreads.Count > 1
                 ? $"{standingThreads.Count} non-archived Codex council threads active (target: 1)."
@@ -417,5 +428,7 @@ public sealed partial class CodexMonitorProvider
         string? Model,
         long UpdatedAtSeconds,
         string? Cwd = null,
-        string? Title = null);
+        string? Title = null,
+        string? Source = null,
+        string? ThreadSource = null);
 }
