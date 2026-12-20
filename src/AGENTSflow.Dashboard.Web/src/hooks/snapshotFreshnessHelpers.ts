@@ -1,3 +1,4 @@
+import type { LiveConnectionState } from '../api/swarmHubClient';
 import { normalizeWorkspaceScope } from '../components/shared/projectScope';
 import type {
   DashboardSnapshot,
@@ -227,4 +228,20 @@ export function mergeIfFresher(
       ? prev.swarmBus
       : incoming.swarmBus;
   return busToUse === incoming.swarmBus ? incoming : { ...incoming, swarmBus: busToUse };
+}
+
+/**
+ * Screen-reader text for the polite live region. It depends only on the push connection state,
+ * so assistive technology hears connection transitions, not every poll. Errors are announced
+ * once by the error MessageBar (role=alert), not here.
+ */
+export function describeLiveConnectionState(state: LiveConnectionState): string {
+  switch (state) {
+    case 'live':
+      return 'Live push connected.';
+    case 'reconnecting':
+      return 'Live push reconnecting.';
+    default:
+      return 'Polling fallback active.';
+  }
 }

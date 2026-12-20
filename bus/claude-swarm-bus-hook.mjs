@@ -278,7 +278,7 @@ function queryUnreadAscending(db, minExclusiveId, hasWorkspaceColumn, workspaceA
     WHERE status = 'unread'
       AND id > ?
       AND lower(recipient) IN ('claude-opus', 'claude', 'all')
-      AND NOT (lower(recipient) = 'all' AND (lower(sender) = 'claude' OR lower(sender) LIKE 'claude-opus%'))${filter.clause}
+      AND NOT (lower(recipient) = 'all' AND lower(sender) IN ('claude', 'claude-opus'))${filter.clause}
     ORDER BY id ASC
     LIMIT ?
   `).all(minExclusiveId, ...filter.params, PAGE_LIMIT + 1);
@@ -292,7 +292,7 @@ function queryUnreadRecent(db, hasWorkspaceColumn, workspaceAliases) {
     FROM messages
     WHERE status = 'unread'
       AND lower(recipient) IN ('claude-opus', 'claude', 'all')
-      AND NOT (lower(recipient) = 'all' AND (lower(sender) = 'claude' OR lower(sender) LIKE 'claude-opus%'))${filter.clause}
+      AND NOT (lower(recipient) = 'all' AND lower(sender) IN ('claude', 'claude-opus'))${filter.clause}
     ORDER BY id DESC
     LIMIT ?
   `).all(...filter.params, PAGE_LIMIT + 1);
@@ -304,8 +304,7 @@ function queryForeignLocks(db, nowIso, hasWorkspaceColumn, workspaceAliases) {
     SELECT agent, path_pattern, pr_number, expires_at_utc
     FROM locks
     WHERE expires_at_utc > ?
-      AND lower(agent) != 'claude'
-      AND lower(agent) NOT LIKE 'claude-opus%'${filter.clause}
+      AND lower(agent) NOT IN ('claude', 'claude-opus')${filter.clause}
     ORDER BY id ASC
     LIMIT 12
   `).all(nowIso, ...filter.params);

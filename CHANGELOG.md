@@ -7,6 +7,15 @@ Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onwar
 
 ## [Unreleased]
 
+### Fixed
+- **Dashboard audit fixes (`Refs #98`):**
+  - Hygiene no longer marks worktrees with live, unmerged work as stale or merged. A failed merge check shows "Status unknown" instead of guessing (C1).
+  - `/api/snapshot` refreshes are deduplicated and guarded by a cache epoch (A3/C2). The Claude card and the Live list agree on one session state, including named sessions in `-wt` worktrees (Finding 1/C3).
+  - Codex sub-agent rows have distinct labels, and recent sub-agents are no longer counted as active (C4). Communication shows the age of session status texts (C5), and the unread badge says whose messages it counts (C6, label only).
+  - Accessibility: tabs and tab panels are linked (C9). The screen-reader live region now announces only connection changes (live, reconnecting, polling), no longer every 15-second poll, and errors are announced once through the error alert.
+  - The Claude Code prompt hook hides only the exact own ids (`claude`, `claude-opus`). Locks and broadcasts of parallel Claude workers such as `claude-opus-476` are visible again, so No-Ghost-Work warnings stay complete.
+- **Deferred to a follow-up:** C10 (build freshness indicator), the Low findings from the final review of `f84764b` (lock held across an await, missing swarm-bus epoch check, unobserved tasks, `[gone]` ahead detection, prompt text as role label), and C8 (narrow layout tab set, awaits a maintainer decision).
+
 ## [4.13.0] - 2026-12-17
 
 ### Added

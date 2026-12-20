@@ -15,6 +15,7 @@ import { StatusHeader, type WarningTarget } from './components/StatusHeader';
 import { normalizeWorkspaceScope } from './components/shared/projectScope';
 import { SwarmBusCard } from './components/SwarmBusCard';
 import { preferredScrollBehavior, useDashboardSnapshot } from './hooks/useDashboardSnapshot';
+import { describeLiveConnectionState } from './hooks/snapshotFreshnessHelpers';
 import { mobaDarkTheme, mobaLightTheme } from './theme/mobaFluentTheme';
 import type { ConfigDocsScope, DashboardTab } from './types/dashboard';
 
@@ -276,15 +277,7 @@ export function App() {
 
         <main className={styles.mainContent}>
           <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-            {refreshing
-              ? 'Refreshing dashboard telemetry…'
-              : apiError
-                ? `Dashboard connection issue: ${apiError}`
-                : liveConnectionState === 'live'
-                  ? 'Live push connected.'
-                  : liveConnectionState === 'reconnecting'
-                    ? 'Live push reconnecting.'
-                    : 'Polling fallback active.'}
+            {describeLiveConnectionState(liveConnectionState)}
           </div>
 
           {apiError && (
