@@ -216,7 +216,8 @@ public sealed record BuildFreshnessInfo(
     string? BuildCommitShort = null,
     string? MainCommitShort = null,
     int? CommitsBehind = null,
-    DateTimeOffset? CheckedAtUtc = null);
+    DateTimeOffset? CheckedAtUtc = null,
+    DateTimeOffset? MainFetchedAtUtc = null);
 
 public sealed record DashboardSnapshot(
     DateTimeOffset GeneratedAtUtc,

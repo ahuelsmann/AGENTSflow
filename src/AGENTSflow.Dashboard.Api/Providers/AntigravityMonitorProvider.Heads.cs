@@ -14,6 +14,7 @@ public sealed partial class AntigravityMonitorProvider
         string? extraNotice)
     {
         var argonSubAgentCount = argonSubAgentsByModel.Values.Sum();
+        var argonRecentSubAgentCount = Math.Max(0, argonSubAgents.Count - argonSubAgentCount);
         var anyActiveArgonSubAgent = argonSubAgents.Any(static s =>
             string.Equals(s.Status, "Active", StringComparison.OrdinalIgnoreCase));
         var subAgentBusy = anyActiveArgonSubAgent &&
@@ -33,7 +34,8 @@ public sealed partial class AntigravityMonitorProvider
                 subAgentRunning: subAgentBusy,
                 argonSubAgentCount,
                 argonSubAgentsByModel,
-                argonSubAgents);
+                argonSubAgents,
+                argonRecentSubAgentCount);
         }
 
         var argonOwnIsActive = IsActiveRootSession(argonSelected, context.Now);
@@ -65,7 +67,8 @@ public sealed partial class AntigravityMonitorProvider
                 subAgentRunning: false,
                 argonSubAgentCount,
                 argonSubAgentsByModel,
-                argonSubAgents);
+                argonSubAgents,
+                argonRecentSubAgentCount);
         }
 
         var rateLimitResetLabel = argonOwnIsActive || subAgentBusy
@@ -92,7 +95,8 @@ public sealed partial class AntigravityMonitorProvider
                 subAgentRunning: false,
                 argonSubAgentCount,
                 argonSubAgentsByModel,
-                argonSubAgents);
+                argonSubAgents,
+                argonRecentSubAgentCount);
         }
 
         var suppressedByActiveFallback = context.HostState.HostFallbackRunning && !isAffirmativeGemini;
@@ -115,7 +119,8 @@ public sealed partial class AntigravityMonitorProvider
             activeSubAgents: argonSubAgents,
             context.Now,
             context.BusyIdleThreshold,
-            extraNotice);
+            extraNotice,
+            recentSubAgentCount: argonRecentSubAgentCount);
     }
 
     private static MonitorInfo BuildOpusHeadMonitor(
@@ -125,6 +130,7 @@ public sealed partial class AntigravityMonitorProvider
         IReadOnlyList<ActiveSubAgentInfo> opusSubAgents)
     {
         var opusSubAgentCount = opusSubAgentsByModel.Values.Sum();
+        var opusRecentSubAgentCount = Math.Max(0, opusSubAgents.Count - opusSubAgentCount);
         var anyActiveOpusSubAgent = opusSubAgents.Any(static s =>
             string.Equals(s.Status, "Active", StringComparison.OrdinalIgnoreCase));
         var hostFallbackRunning = context.HostState.HostFallbackRunning;
@@ -147,7 +153,8 @@ public sealed partial class AntigravityMonitorProvider
                 subAgentRunning: anyActiveOpusSubAgent,
                 opusSubAgentCount,
                 opusSubAgentsByModel,
-                opusSubAgents);
+                opusSubAgents,
+                opusRecentSubAgentCount);
         }
 
         var opusOwnRunning = IsHostConversationRunning(opusSelected);
@@ -198,7 +205,8 @@ public sealed partial class AntigravityMonitorProvider
                 subAgentRunning: false,
                 opusSubAgentCount,
                 opusSubAgentsByModel,
-                opusSubAgents);
+                opusSubAgents,
+                opusRecentSubAgentCount);
         }
 
         var isBusy = opusOwnRunning || anyActiveOpusSubAgent || hostFallbackRunning;
@@ -221,7 +229,8 @@ public sealed partial class AntigravityMonitorProvider
             activeSubAgents: opusSubAgents,
             context.Now,
             context.BusyIdleThreshold,
-            notice: null);
+            notice: null,
+            recentSubAgentCount: opusRecentSubAgentCount);
     }
 
     private static MonitorInfo BuildSessionlessHeadMonitor(
@@ -237,7 +246,8 @@ public sealed partial class AntigravityMonitorProvider
         bool subAgentRunning,
         int subAgentCount,
         IReadOnlyDictionary<string, int> subAgentsByModel,
-        IReadOnlyList<ActiveSubAgentInfo> subAgents)
+        IReadOnlyList<ActiveSubAgentInfo> subAgents,
+        int recentSubAgentCount = 0)
     {
         var isBusy = subAgentRunning || hostRunning;
         var activityForState = subAgentRunning ? context.Now : hostActivityUtc;
@@ -263,7 +273,8 @@ public sealed partial class AntigravityMonitorProvider
                 subAgentCount,
                 subAgentsByModel,
                 subAgents,
-                isBusy: false);
+                isBusy: false,
+                recentSubAgentCount: recentSubAgentCount);
         }
 
         return BuildResolvedMonitorInfo(
@@ -282,7 +293,8 @@ public sealed partial class AntigravityMonitorProvider
             subAgents,
             context.Now,
             context.BusyIdleThreshold,
-            notice: null);
+            notice: null,
+            recentSubAgentCount: recentSubAgentCount);
     }
 
     private static MonitorInfo BuildResolvedMonitorInfo(
@@ -301,7 +313,8 @@ public sealed partial class AntigravityMonitorProvider
         IReadOnlyList<ActiveSubAgentInfo> activeSubAgents,
         DateTimeOffset now,
         TimeSpan busyIdleThreshold,
-        string? notice)
+        string? notice,
+        int recentSubAgentCount = 0)
     {
         var (state, effectiveRateLimitResetLabel) = MonitorStateRules.ResolveState(
             isRunning,
@@ -325,7 +338,8 @@ public sealed partial class AntigravityMonitorProvider
             Source: new SourceHealth("ok", now, notice),
             ActiveSubAgentCount: activeSubAgentCount,
             ActiveSubAgentsByModel: activeSubAgentsByModel,
-            ActiveSubAgents: activeSubAgents);
+            ActiveSubAgents: activeSubAgents,
+            RecentSubAgentCount: recentSubAgentCount);
     }
 
     private sealed record HeadBuildContext(

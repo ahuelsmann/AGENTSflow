@@ -1,12 +1,18 @@
 import { FluentProvider } from '@fluentui/react-components';
 import { render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { normalizeSubAgentModel } from '../components/ActiveAgentsStrip';
+import {
+  deriveActiveAgentsSummary,
+  deriveSubAgentsByModel,
+  normalizeSubAgentModel
+} from '../components/ActiveAgentsStrip';
 import { LiveMasterAgentsStrip } from '../components/LiveMasterAgentsStrip';
+import { MobileActiveAgentsCard } from '../components/MobileCompanionSections';
+import { useMobileCompanionStyles } from '../components/mobileCompanionStyles';
 import { resolveLiveSubAgentEntries } from '../components/liveAgentActivityHelpers';
 import { resolveCardSubAgentChips } from '../components/monitorGridLayout';
 import { mobaLightTheme } from '../theme/mobaFluentTheme';
-import type { ActiveSubAgentInfo, MonitorInfo } from '../types/dashboard';
+import type { ActiveSubAgentInfo, MonitorInfo, MonitorsResponse } from '../types/dashboard';
 import { resetAppTestEnvironment } from './fixtures/appTestFixtures';
 
 const nowIso = '2026-12-18T10:00:00.000Z';
@@ -134,5 +140,67 @@ describe('AGENTSflow — Codex recent sub-agents and duplicate ids (#98 C4)', ()
     expect(new Set(shortIds).size).toBe(2);
     expect(shortIds).toContain('same0001…abcd');
     expect(shortIds.some((id) => id === first.conversationId || id === second.conversationId)).toBe(true);
+  });
+
+  it('narrow mobile view counts only active sub-agents and displays recent separately (M1)', () => {
+    const mixedCodex: MonitorInfo = {
+      id: 'codex-monitor',
+      displayName: 'GPT-6.2 Sol',
+      role: 'Systems',
+      profile: 'Systems',
+      tool: 'ChatGPT Codex',
+      state: 'standby',
+      model: 'gpt-6.2-sol',
+      lastActivityUtc: nowIso,
+      rateLimitResetLabel: null,
+      activeSessionCount: 1,
+      automationStatus: null,
+      source: { status: 'ok', updatedAtUtc: nowIso, fromCache: false },
+      activeSubAgentCount: 1,
+      recentSubAgentCount: 2,
+      activeSubAgentsByModel: { 'GPT-6.3-astra': 1 },
+      activeSubAgents: [
+        codexSub('mob11111-0000-0000-0000-000000000001', 'Active'),
+        codexSub('mob22222-0000-0000-0000-000000000002', 'Recent'),
+        codexSub('mob33333-0000-0000-0000-000000000003', 'Recent')
+      ]
+    };
+    const monitorsResponse: MonitorsResponse = {
+      generatedAtUtc: nowIso,
+      monitors: [mixedCodex],
+      source: { status: 'ok', updatedAtUtc: nowIso, fromCache: false }
+    };
+    const summary = deriveActiveAgentsSummary(monitorsResponse);
+    const byModel = deriveSubAgentsByModel(monitorsResponse).filter((m) => m.count > 0);
+
+    function Harness() {
+      const styles = useMobileCompanionStyles();
+      return (
+        <MobileActiveAgentsCard
+          monitors={[mixedCodex]}
+          monitorsSummary={summary}
+          subAgentsByModel={byModel}
+          isDark={false}
+          styles={styles}
+        />
+      );
+    }
+
+    render(
+      <FluentProvider theme={mobaLightTheme}>
+        <Harness />
+      </FluentProvider>
+    );
+
+    const section = screen.getByRole('region', { name: 'Active Agents' });
+    expect(within(section).getByText('1/1 online · 1 active · 2 recent')).toBeInTheDocument();
+    expect(within(section).queryByText(/3 active/)).not.toBeInTheDocument();
+    const row = within(within(section).getByRole('list', { name: 'Core Council monitors' })).getByRole('listitem');
+    expect(within(row).getByText('+1')).toBeInTheDocument();
+    expect(within(row).getByText('2 recent')).toBeInTheDocument();
+    expect(within(row).queryByText('+3')).not.toBeInTheDocument();
+    const byModelGroup = within(section).getByRole('group', { name: 'Active sub-agents by model' });
+    expect(byModelGroup).toHaveTextContent(/GPT-6\.3-astra:\s*1/);
+    expect(byModelGroup).not.toHaveTextContent(/GPT-6\.3-astra:\s*3/);
   });
 });

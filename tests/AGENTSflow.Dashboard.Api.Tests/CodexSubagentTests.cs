@@ -31,10 +31,19 @@ public sealed class CodexSubagentTests
 
         var monitor = await provider.GetMonitorAsync(paths, CancellationToken.None);
 
-        Assert.Equal(3, monitor.ActiveSubAgentCount);
+        Assert.Equal(2, monitor.ActiveSubAgentCount);
+        Assert.Equal(1, monitor.RecentSubAgentCount);
+        Assert.Equal(2, monitor.ActiveSubAgentsByModel!["GPT-6.3-astra"]);
+        Assert.False(monitor.ActiveSubAgentsByModel.ContainsKey("GPT-6.2-sol"));
         Assert.NotNull(monitor.ActiveSubAgents);
         Assert.Equal(3, monitor.ActiveSubAgents!.Count);
         Assert.DoesNotContain(monitor.ActiveSubAgents, s => s.ConversationId == "foreign-nexti-12");
+
+        var summary = AGENTSflow.Dashboard.Api.Services.DashboardSnapshotService.ComputeActiveAgentsSummary([monitor]);
+        Assert.Equal(2, summary.ActiveSubAgentsTotal);
+        Assert.Equal(1, summary.RecentSubAgentsTotal);
+        Assert.Equal(2, Assert.Single(summary.SubAgentsByModel!, m => m.Model == "GPT-6.3-astra").Count);
+        Assert.Equal(0, summary.SubAgentsByModel!.First(m => m.Model == "GPT-6.2-sol").Count);
 
         var activeSub = Assert.Single(monitor.ActiveSubAgents, s => s.ConversationId == "sub-civitas-63");
         Assert.Equal("GPT-6.3-astra", activeSub.Model);

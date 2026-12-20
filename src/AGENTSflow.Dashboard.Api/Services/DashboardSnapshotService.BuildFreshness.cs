@@ -300,7 +300,7 @@ public sealed partial class DashboardSnapshotService
             buildSha = resolvedFullSha;
             buildShort = ToShortSha(buildSha);
 
-            var (descOk, mainRef, mainSha) = await ResolveDescendantMainRefAsync(
+            var (descOk, mainRef, mainSha, mainFetchedAtUtc) = await ResolveDescendantMainRefAsync(
                 isolatedGitDir,
                 isolatedObjectsDir,
                 resolvedRefs,
@@ -308,7 +308,7 @@ public sealed partial class DashboardSnapshotService
             var mainShort = ToShortSha(mainSha);
             if (!descOk || string.IsNullOrEmpty(mainRef) || string.IsNullOrEmpty(mainSha))
             {
-                return new BuildFreshnessInfo("unknown", buildShort, mainShort, CheckedAtUtc: _timeProvider.GetUtcNow());
+                return new BuildFreshnessInfo("unknown", buildShort, mainShort, CheckedAtUtc: _timeProvider.GetUtcNow(), MainFetchedAtUtc: mainFetchedAtUtc);
             }
 
             var status = "unknown";
@@ -361,12 +361,12 @@ public sealed partial class DashboardSnapshotService
                  !string.Equals(postGitDir, verifiedGitDir, pathComparison) ||
                  !string.Equals(postCommonGitDir, verifiedCommonGitDir, pathComparison)))
             {
-                return new BuildFreshnessInfo("unknown", buildShort, mainShort, CheckedAtUtc: _timeProvider.GetUtcNow());
+                return new BuildFreshnessInfo("unknown", buildShort, mainShort, CheckedAtUtc: _timeProvider.GetUtcNow(), MainFetchedAtUtc: mainFetchedAtUtc);
             }
 
             return status == "unknown"
-                ? new BuildFreshnessInfo("unknown", buildShort, mainShort, CheckedAtUtc: _timeProvider.GetUtcNow())
-                : new BuildFreshnessInfo(status, buildShort, mainShort, CommitsBehind: commitsBehind, CheckedAtUtc: _timeProvider.GetUtcNow());
+                ? new BuildFreshnessInfo("unknown", buildShort, mainShort, CheckedAtUtc: _timeProvider.GetUtcNow(), MainFetchedAtUtc: mainFetchedAtUtc)
+                : new BuildFreshnessInfo(status, buildShort, mainShort, CommitsBehind: commitsBehind, CheckedAtUtc: _timeProvider.GetUtcNow(), MainFetchedAtUtc: mainFetchedAtUtc);
         }
         finally
         {

@@ -22,37 +22,24 @@ public sealed partial class CodexMonitorProvider
             $"SELECT id, name, model, updated_at, {cwdExpr}, {titleExpr}, {sourceExpr}, {threadSourceExpr} FROM threads WHERE archived = 0 ORDER BY updated_at DESC";
     }
 
-    private static (IReadOnlyList<CodexThreadRecord> DeduplicatedThreads, IReadOnlyList<ActiveSubAgentInfo> SubAgents, IReadOnlyDictionary<string, int> ByModel)
-        BuildDeduplicatedSubAgents(
-            string codexHomePath,
-            IReadOnlyList<CodexThreadRecord> threads,
-            long subAgentCutoffSeconds,
-            string fallbackModel,
-            DateTimeOffset now)
+    private static (IReadOnlyList<CodexThreadRecord> DeduplicatedThreads, IReadOnlyList<ActiveSubAgentInfo> SubAgents,
+        IReadOnlyDictionary<string, int> ActiveByModel, int ActiveCount, int RecentCount)
+        BuildDeduplicatedSubAgents(string codexHomePath, IReadOnlyList<CodexThreadRecord> threads,
+            long subAgentCutoffSeconds, string fallbackModel, DateTimeOffset now)
     {
-        if (threads.Count == 0)
-        {
-            return ([], [], new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase));
-        }
+        if (threads.Count == 0) return ([], [], new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase), 0, 0);
 
         var rolloutContexts = new Dictionary<string, (string? Cwd, string? PromptSnippet, string? ParentThreadId)>(threads.Count, StringComparer.Ordinal);
         var referencedParents = new HashSet<string>(StringComparer.Ordinal);
         foreach (var thread in threads)
         {
-            if (thread.UpdatedAtSeconds < subAgentCutoffSeconds)
-            {
-                continue;
-            }
-
+            if (thread.UpdatedAtSeconds < subAgentCutoffSeconds) continue;
             if (string.IsNullOrWhiteSpace(thread.Name) || string.IsNullOrWhiteSpace(thread.Cwd))
             {
                 var isReview = IsCodexReviewSubagentSource(thread.Source);
                 var ctx = InspectSubagentRolloutContext(codexHomePath, thread.Id, needParentThreadId: isReview);
                 rolloutContexts[thread.Id] = ctx;
-                if (isReview && !string.IsNullOrWhiteSpace(ctx.ParentThreadId))
-                {
-                    referencedParents.Add(ctx.ParentThreadId);
-                }
+                if (isReview && !string.IsNullOrWhiteSpace(ctx.ParentThreadId)) referencedParents.Add(ctx.ParentThreadId);
             }
         }
 
@@ -72,7 +59,6 @@ public sealed partial class CodexMonitorProvider
         // BEFORE applying the activity cutoff so still-active review children retain expired wrapper issue context.
         var (allDeduplicated, inheritedWrappersByChildId) = DeduplicateCodexReviewPairs(threads, rolloutContexts);
         var deduplicated = allDeduplicated.Where(t => t.UpdatedAtSeconds >= subAgentCutoffSeconds).ToList();
-        var byModel = CountThreadsByModel(deduplicated, fallbackModel);
         var nowUnix = now.ToUnixTimeSeconds();
         var list = new List<ActiveSubAgentInfo>(deduplicated.Count);
         foreach (var thread in deduplicated)
@@ -132,7 +118,17 @@ public sealed partial class CodexMonitorProvider
                 EvidenceSource: "Codex"));
         }
 
-        return (deduplicated, DisambiguateCollidingUnnamedRoles(deduplicated, rolloutContexts, list), byModel);
+        var disambiguated = DisambiguateCollidingUnnamedRoles(deduplicated, rolloutContexts, list);
+        var activeByModel = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var activeCount = 0;
+        var recentCount = 0;
+        foreach (var sub in disambiguated)
+        {
+            if (string.Equals(sub.Status, "Active", StringComparison.OrdinalIgnoreCase)) { activeCount++; activeByModel[sub.Model] = activeByModel.GetValueOrDefault(sub.Model) + 1; }
+            else recentCount++;
+        }
+
+        return (deduplicated, disambiguated, activeByModel, activeCount, recentCount);
     }
 
     private static List<ActiveSubAgentInfo> DisambiguateCollidingUnnamedRoles(

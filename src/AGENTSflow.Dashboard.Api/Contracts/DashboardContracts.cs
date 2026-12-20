@@ -32,7 +32,8 @@ public sealed record MonitorInfo(
     SourceHealth Source,
     int ActiveSubAgentCount = 0,
     IReadOnlyDictionary<string, int>? ActiveSubAgentsByModel = null,
-    IReadOnlyList<ActiveSubAgentInfo>? ActiveSubAgents = null);
+    IReadOnlyList<ActiveSubAgentInfo>? ActiveSubAgents = null,
+    int RecentSubAgentCount = 0);
 
 public sealed record SubAgentModelCount(
     string Model,
@@ -45,7 +46,8 @@ public sealed record ActiveAgentsSummary(
     int StandingMonitorsBusy,
     int ActiveSubAgentsTotal,
     int TotalActiveAgents,
-    IReadOnlyList<SubAgentModelCount>? SubAgentsByModel = null);
+    IReadOnlyList<SubAgentModelCount>? SubAgentsByModel = null,
+    int RecentSubAgentsTotal = 0);
 
 public sealed record MonitorsResponse(
     DateTimeOffset GeneratedAtUtc,

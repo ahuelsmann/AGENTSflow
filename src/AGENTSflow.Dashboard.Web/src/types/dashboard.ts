@@ -33,6 +33,7 @@ export interface MonitorInfo {
   automationStatus?: string | null;
   source: SourceHealth;
   activeSubAgentCount?: number;
+  recentSubAgentCount?: number;
   activeSubAgentsByModel?: Record<string, number> | null;
   activeSubAgents?: ActiveSubAgentInfo[] | null;
 }
@@ -49,6 +50,7 @@ export interface ActiveAgentsSummary {
   standingMonitorsBusy: number;
   activeSubAgentsTotal: number;
   totalActiveAgents: number;
+  recentSubAgentsTotal?: number;
   subAgentsByModel?: SubAgentModelCount[] | null;
 }
 
@@ -379,6 +381,7 @@ export interface BuildFreshnessInfo {
   mainCommitShort?: string | null;
   commitsBehind?: number | null;
   checkedAtUtc?: string | null;
+  mainFetchedAtUtc?: string | null;
 }
 
 export interface DashboardSnapshot {

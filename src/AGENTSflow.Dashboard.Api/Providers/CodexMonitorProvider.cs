@@ -112,7 +112,7 @@ public sealed partial class CodexMonitorProvider
 
             if (standingThreads.Count == 0)
             {
-                var (fallbackThreads, fallbackSubAgents, fallbackByModel) =
+                var (fallbackThreads, fallbackSubAgents, fallbackByModel, fallbackActiveCount, fallbackRecentCount) =
                     BuildDeduplicatedSubAgents(paths.CodexHomePath, mobaThreads, subAgentCutoffSeconds, "gpt-6.2-sol", now);
                 if (fallbackThreads.Count == 0)
                 {
@@ -134,16 +134,17 @@ public sealed partial class CodexMonitorProvider
                     Role: Role,
                     Profile: Profile,
                     Tool: Tool,
-                    State: "busy",
+                    State: fallbackActiveCount > 0 || (now - latestFallbackUtc) <= BusyThreshold ? "busy" : "standby",
                     Model: latestFallbackModel,
                     LastActivityUtc: latestFallbackUtc,
                     RateLimitResetLabel: null,
                     ActiveSessionCount: fallbackThreads.Count,
                     AutomationStatus: automationStatus,
                     Source: new SourceHealth("ok", now, null),
-                    ActiveSubAgentCount: fallbackThreads.Count,
+                    ActiveSubAgentCount: fallbackActiveCount,
                     ActiveSubAgentsByModel: fallbackByModel,
-                    ActiveSubAgents: fallbackSubAgents));
+                    ActiveSubAgents: fallbackSubAgents,
+                    RecentSubAgentCount: fallbackRecentCount));
             }
 
             var selected = standingThreads
@@ -166,9 +167,8 @@ public sealed partial class CodexMonitorProvider
             var nonStandingThreads = mobaThreads
                 .Where(t => !string.Equals(t.Id, selected.Id, StringComparison.Ordinal))
                 .ToList();
-            var (activeSubThreads, activeSubAgents, activeSubAgentsByModel) =
+            var (_, activeSubAgents, activeSubAgentsByModel, activeSubAgentCount, recentSubAgentCount) =
                 BuildDeduplicatedSubAgents(paths.CodexHomePath, nonStandingThreads, subAgentCutoffSeconds, selected.Model ?? "gpt-6.2-sol", now);
-            var activeSubAgentCount = activeSubThreads.Count;
 
             var notice = standingThreads.Count > 1
                 ? $"{standingThreads.Count} non-archived Codex council threads active (target: 1)."
@@ -194,7 +194,8 @@ public sealed partial class CodexMonitorProvider
                 Source: new SourceHealth("ok", now, notice),
                 ActiveSubAgentCount: activeSubAgentCount,
                 ActiveSubAgentsByModel: activeSubAgentsByModel,
-                ActiveSubAgents: activeSubAgents));
+                ActiveSubAgents: activeSubAgents,
+                RecentSubAgentCount: recentSubAgentCount));
         }
         catch (SqliteException ex) when (SqliteReadOnlyHelper.IsBusyOrLocked(ex))
         {
@@ -313,20 +314,6 @@ public sealed partial class CodexMonitorProvider
         }
 
         return 0;
-    }
-
-    private static IReadOnlyDictionary<string, int> CountThreadsByModel(
-        IReadOnlyList<CodexThreadRecord> threads,
-        string fallbackModel)
-    {
-        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        foreach (var thread in threads)
-        {
-            var (canonicalModel, _) = SubAgentModelCatalog.Normalize(thread.Model, fallbackModel);
-            counts[canonicalModel] = counts.GetValueOrDefault(canonicalModel) + 1;
-        }
-
-        return counts;
     }
 
     private static MonitorInfo Ready(

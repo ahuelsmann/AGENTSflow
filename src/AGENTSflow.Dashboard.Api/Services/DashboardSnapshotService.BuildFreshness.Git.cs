@@ -232,7 +232,26 @@ public sealed partial class DashboardSnapshotService
         return true;
     }
 
-    private async Task<(bool LookupSucceeded, string? RefName, string? Sha)> ResolveDescendantMainRefAsync(
+    private static DateTimeOffset? ResolveWinnerFetchedAtUtc(
+        IEnumerable<(string RefName, string Sha, DateTimeOffset ObservedUtc, bool IsCanonicalFetchHead, int FetchHeadOrder, bool HasTrustworthyTimestamp)> candidates,
+        string winnerSha)
+    {
+        DateTimeOffset? newest = null;
+        foreach (var c in candidates)
+        {
+            if (string.Equals(c.Sha, winnerSha, StringComparison.OrdinalIgnoreCase) &&
+                c.HasTrustworthyTimestamp &&
+                c.ObservedUtc > DateTimeOffset.MinValue &&
+                (newest is null || c.ObservedUtc > newest.Value))
+            {
+                newest = c.ObservedUtc;
+            }
+        }
+
+        return newest;
+    }
+
+    private async Task<(bool LookupSucceeded, string? RefName, string? Sha, DateTimeOffset? FetchedAtUtc)> ResolveDescendantMainRefAsync(
         string isolatedGitDir,
         string verifiedObjectsDir,
         IReadOnlyList<ResolvedCandidateRef> rawCandidates,
@@ -248,7 +267,7 @@ public sealed partial class DashboardSnapshotService
                 cancellationToken).ConfigureAwait(false);
             if (!objType.Succeeded)
             {
-                return (false, null, null);
+                return (false, null, null, null);
             }
 
             var kind = objType.StdOut.Trim();
@@ -268,24 +287,24 @@ public sealed partial class DashboardSnapshotService
                 var commitSha = commitRes.Succeeded ? NormalizeCommitSha(commitRes.StdOut) : null;
                 if (commitSha is not { Length: 40 })
                 {
-                    return (false, null, null);
+                    return (false, null, null, null);
                 }
 
                 peeled.Add((item.FullRefName, commitSha, item.ObservedUtc, item.IsCanonicalFetchHead, item.FetchHeadOrder, item.HasTrustworthyTimestamp));
                 continue;
             }
 
-            return (false, null, null);
+            return (false, null, null, null);
         }
 
         if (peeled.Count == 0)
         {
-            return (true, null, null);
+            return (true, null, null, null);
         }
 
         if (peeled.Select(static p => p.Sha).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1)
         {
-            return (true, peeled[0].RefName, peeled[0].Sha);
+            return (true, peeled[0].RefName, peeled[0].Sha, ResolveWinnerFetchedAtUtc(peeled, peeled[0].Sha));
         }
 
         // If any disagreeing candidate lacks a trustworthy per-ref fetch timestamp (e.g. packed ref tied only to a
@@ -299,11 +318,11 @@ public sealed partial class DashboardSnapshotService
                 var newestOrder = peeled.Where(p => p.FetchHeadOrder == maxOrder).ToList();
                 if (newestOrder.Select(static p => p.Sha).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1)
                 {
-                    return (true, newestOrder[0].RefName, newestOrder[0].Sha);
+                    return (true, newestOrder[0].RefName, newestOrder[0].Sha, ResolveWinnerFetchedAtUtc(newestOrder, newestOrder[0].Sha));
                 }
             }
 
-            return (true, null, null);
+            return (true, null, null, null);
         }
 
         // Compare strict recency across ALL verified candidates first; use FETCH_HEAD order only to break ties
@@ -327,7 +346,7 @@ public sealed partial class DashboardSnapshotService
 
         if (latestWindow.Select(static p => p.Sha).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1)
         {
-            return (true, latestWindow[0].RefName, latestWindow[0].Sha);
+            return (true, latestWindow[0].RefName, latestWindow[0].Sha, ResolveWinnerFetchedAtUtc(latestWindow, latestWindow[0].Sha));
         }
 
         for (var i = 0; i < latestWindow.Count; i++)
@@ -355,11 +374,11 @@ public sealed partial class DashboardSnapshotService
 
             if (descendsFromAll)
             {
-                return (true, candidate.RefName, candidate.Sha);
+                return (true, candidate.RefName, candidate.Sha, ResolveWinnerFetchedAtUtc(latestWindow, candidate.Sha));
             }
         }
 
-        return (true, null, null);
+        return (true, null, null, null);
     }
 
     private static string CreateIsolatedOdbGitDir()
@@ -371,26 +390,15 @@ public sealed partial class DashboardSnapshotService
     }
 
     private Task<CommandResult> RunBuildFreshnessOdbGitAsync(
-        string isolatedGitDir,
-        string verifiedObjectsDir,
-        IReadOnlyList<string> gitSubArgs,
-        CancellationToken cancellationToken)
+        string isolatedGitDir, string verifiedObjectsDir, IReadOnlyList<string> gitSubArgs, CancellationToken cancellationToken)
     {
         var args = new List<string>(10 + gitSubArgs.Count)
         {
-            "--no-optional-locks",
-            "--no-replace-objects",
-            "-c",
-            "core.fsmonitor=false",
-            "-c",
-            "core.hooksPath=",
-            "-c",
-            "core.commitGraph=false",
-            "--git-dir",
-            isolatedGitDir
+            "--no-optional-locks", "--no-replace-objects",
+            "-c", "core.fsmonitor=false", "-c", "core.hooksPath=", "-c", "core.commitGraph=false",
+            "--git-dir", isolatedGitDir
         };
         args.AddRange(gitSubArgs);
-
         var env = new Dictionary<string, string?>(StringComparer.Ordinal)
         {
             ["GIT_OBJECT_DIRECTORY"] = verifiedObjectsDir,
@@ -402,7 +410,6 @@ public sealed partial class DashboardSnapshotService
             ["GIT_CONFIG_GLOBAL"] = OperatingSystem.IsWindows() ? "NUL" : "/dev/null",
             ["GIT_CONFIG_COUNT"] = "0"
         };
-
         return _commandRunner.RunAsync("git", args, workingDirectory: null, timeout: TimeSpan.FromSeconds(3), env, cancellationToken);
     }
 

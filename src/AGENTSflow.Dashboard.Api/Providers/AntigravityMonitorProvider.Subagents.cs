@@ -44,17 +44,20 @@ public sealed partial class AntigravityMonitorProvider
                 ? SubAgentModelCatalog.Normalize(rawModel, DefaultArgonModel)
                 : (rawModel, SwarmRoleCatalog.Creative);
 
-            var targetCounts = assignToOpus ? opusCounts : argonCounts;
-            targetCounts[canonicalModel] = targetCounts.GetValueOrDefault(canonicalModel) + 1;
+            var subStatus = statusById is not null && statusById.TryGetValue(subId, out var resolvedStatus)
+                ? resolvedStatus
+                : "Active";
+            if (string.Equals(subStatus, "Active", StringComparison.OrdinalIgnoreCase))
+            {
+                var targetCounts = assignToOpus ? opusCounts : argonCounts;
+                targetCounts[canonicalModel] = targetCounts.GetValueOrDefault(canonicalModel) + 1;
+            }
 
             var title = titleById.TryGetValue(subId, out var rawTitle) ? rawTitle : string.Empty;
             var headText = ReadTranscriptHeadText(antigravityHomePath, subId);
             var tailText = headText is null || !ParseSubagentIssueContext(title, headText).IssueNumber.HasValue
                 ? ReadTranscriptTailText(antigravityHomePath, subId)
                 : null;
-            var subStatus = statusById is not null && statusById.TryGetValue(subId, out var resolvedStatus)
-                ? resolvedStatus
-                : "Active";
             var detail = BuildActiveSubAgentInfo(subId, canonicalModel, profile, title, headText, tailText, subStatus);
             (assignToOpus ? opusDetails : argonDetails).Add(detail);
         }

@@ -136,7 +136,7 @@ export function MobileCompanionView({
                   v{snapshot.changelogVersion}
                 </Badge>
               )}
-              <BuildFreshnessBadge buildFreshness={snapshot?.buildFreshness} size="small" />
+              <BuildFreshnessBadge buildFreshness={snapshot?.buildFreshness} nowMs={nowMs} size="small" />
               <ContextChip size="small" appearance="tint" icon={<Eye16Regular aria-hidden="true" />}>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                   <span

@@ -193,6 +193,7 @@ export function deriveActiveAgentsSummary(monitorsResponse: MonitorsResponse): A
   ).length;
   const standingMonitorsBusy = monitors.filter((m) => m.state === 'busy').length;
   const activeSubAgentsTotal = monitors.reduce((acc, m) => acc + (m.activeSubAgentCount ?? 0), 0);
+  const recentSubAgentsTotal = monitors.reduce((acc, m) => acc + (m.recentSubAgentCount ?? 0), 0);
 
   return {
     standingMonitorsTotal,
@@ -200,6 +201,7 @@ export function deriveActiveAgentsSummary(monitorsResponse: MonitorsResponse): A
     standingMonitorsBusy,
     activeSubAgentsTotal,
     totalActiveAgents: standingMonitorsBusy + activeSubAgentsTotal,
+    recentSubAgentsTotal,
     subAgentsByModel: deriveSubAgentsByModel(monitorsResponse)
   };
 }

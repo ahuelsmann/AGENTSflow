@@ -239,15 +239,37 @@ describe('AGENTSflow #97 (v4.13.0) — Round Table Restoration, Header & Scope F
       status: 'behind',
       buildCommitShort: 'a163460',
       mainCommitShort: '251e24c',
-      commitsBehind: 3
+      commitsBehind: 3,
+      mainFetchedAtUtc: behindSnap.generatedAtUtc
     };
     stubDashboardFetch(behindSnap);
     const { unmount } = render(<App />);
-    expect(await screen.findByText('a163460 · 3 behind main')).toBeInTheDocument();
+    const behindBadge = await screen.findByText('a163460 · 3 behind main');
+    expect(behindBadge).toBeInTheDocument();
+    expect(behindBadge.closest('span[title]')).toHaveAttribute(
+      'title',
+      expect.stringMatching(/fetched .* — update checkout, rebuild, and restart dashboard/)
+    );
     expect(
       screen.getByText('Newer version on AGENTSflow/main (3 commits) — update checkout, rebuild, and restart dashboard')
     ).toBeInTheDocument();
     unmount();
+    resetAppTestEnvironment();
+
+    const behindWithoutCountSnap = createSnapshotFixture();
+    behindWithoutCountSnap.buildFreshness = {
+      status: 'behind',
+      buildCommitShort: 'a163460',
+      mainCommitShort: '251e24c'
+    };
+    stubDashboardFetch(behindWithoutCountSnap);
+    const { unmount: unmountBehindNoCount } = render(<App />);
+    expect(await screen.findByText('a163460 · behind main')).toBeInTheDocument();
+    expect(screen.queryByText(/1 behind main/)).not.toBeInTheDocument();
+    expect(
+      screen.getByText('Newer version on AGENTSflow/main — update checkout, rebuild, and restart dashboard')
+    ).toBeInTheDocument();
+    unmountBehindNoCount();
     resetAppTestEnvironment();
 
     const okSnap = createSnapshotFixture();
@@ -334,6 +356,14 @@ describe('AGENTSflow #97 (v4.13.0) — Round Table Restoration, Header & Scope F
     };
     const cleared = mergeIfFresher(newerChecked, newerSnapWithoutFreshness, true, 'all');
     expect(cleared.buildFreshness).toBeNull();
+
+    const missingFreshnessSnap = createSnapshotFixture();
+    missingFreshnessSnap.buildFreshness = null;
+    stubDashboardFetch(missingFreshnessSnap);
+    const { unmount: unmountMissing } = render(<App />);
+    expect(await screen.findByText('build unknown')).toBeInTheDocument();
+    unmountMissing();
+    resetAppTestEnvironment();
 
     // Mobile header renders the same build freshness indicator beside the version chip.
     vi.stubGlobal('matchMedia', (query: string) => ({

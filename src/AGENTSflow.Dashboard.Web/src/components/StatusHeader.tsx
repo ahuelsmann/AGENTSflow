@@ -228,7 +228,7 @@ export function StatusHeader({
                 </Badge>
               </Button>
             )}
-            <BuildFreshnessBadge buildFreshness={buildFreshness} />
+            <BuildFreshnessBadge buildFreshness={buildFreshness} nowMs={nowMs} />
             <GlossaryTooltip term="Read-Only" showIcon>
               <ContextChip
                 appearance="tint"

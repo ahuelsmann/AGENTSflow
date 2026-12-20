@@ -599,8 +599,10 @@ public sealed class AntigravitySubagentLineageTests
         Assert.Equal("Gemini 4 Neon", heads[0].DisplayName);
         Assert.Equal("busy", heads[0].State);
         Assert.Equal(1, heads[0].ActiveSessionCount);
-        Assert.Equal(2, heads[0].ActiveSubAgentCount);
+        Assert.Equal(1, heads[0].ActiveSubAgentCount);
+        Assert.Equal(1, heads[0].RecentSubAgentCount);
         Assert.NotNull(heads[0].ActiveSubAgents);
+        Assert.Equal(2, heads[0].ActiveSubAgents!.Count);
 
         var runningSub = Assert.Single(heads[0].ActiveSubAgents!, s => s.ConversationId == "sub-running");
         Assert.Equal("Active", runningSub.Status);

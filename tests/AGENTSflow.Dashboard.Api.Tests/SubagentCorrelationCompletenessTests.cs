@@ -318,7 +318,9 @@ public sealed class SubagentCorrelationCompletenessTests
         WriteSummaryRows("CASCADE_RUN_STATUS_IDLE", 0, activityTime);
         clock.Advance(TimeSpan.FromMinutes(6)); // t0 + 8m
         var recentHeads = await provider.GetMonitorsAsync(paths, TimeSpan.FromMinutes(10), CancellationToken.None);
-        Assert.Equal(2, recentHeads[0].ActiveSubAgentCount);
+        Assert.Equal(1, recentHeads[0].ActiveSubAgentCount);
+        Assert.Equal(1, recentHeads[0].RecentSubAgentCount);
+        Assert.Equal(2, recentHeads[0].ActiveSubAgents!.Count);
         Assert.Equal("Recent", Assert.Single(recentHeads[0].ActiveSubAgents!, s => s.ShortId == "327063b2").Status);
         Assert.Equal("Active", Assert.Single(recentHeads[0].ActiveSubAgents!, s => s.ShortId == "aca87798").Status);
 
@@ -591,8 +593,10 @@ public sealed class SubagentCorrelationCompletenessTests
             .GetMonitorAsync(paths, CancellationToken.None);
 
         // Three parent_thread_id-verified pairs collapse 2->1 each; unverified exec/review stay separate;
-        // non-root review preserves unrelated root exec + two UUIDv7 colliding workers = 12 (never 15).
-        Assert.Equal(12, codex.ActiveSubAgentCount);
+        // non-root review preserves unrelated root exec + two UUIDv7 colliding workers = 12 (never 15),
+        // while Active-only aggregates count only pair2 (1 Active) and keep the 11 Recent threads separate (M1).
+        Assert.Equal(1, codex.ActiveSubAgentCount);
+        Assert.Equal(11, codex.RecentSubAgentCount);
         var subs = Assert.IsAssignableFrom<IReadOnlyList<ActiveSubAgentInfo>>(codex.ActiveSubAgents);
         Assert.Equal(12, subs.Count);
         Assert.Equal(12, subs.Select(s => s.Role).Distinct(StringComparer.OrdinalIgnoreCase).Count());
@@ -612,7 +616,7 @@ public sealed class SubagentCorrelationCompletenessTests
         Assert.Null(conflictChild.WorkspaceId);
         Assert.Single(subs, s => s.Role.Contains("Plato", StringComparison.Ordinal));
         Assert.Single(subs, s => s.Role.Contains("Arendt", StringComparison.Ordinal));
-        Assert.Equal(12, Assert.Single(codex.ActiveSubAgentsByModel!).Value);
+        Assert.Equal(1, Assert.Single(codex.ActiveSubAgentsByModel!).Value);
     }
 
     private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider

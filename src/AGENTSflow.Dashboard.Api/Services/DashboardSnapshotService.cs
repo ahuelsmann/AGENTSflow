@@ -220,12 +220,13 @@ public sealed partial class DashboardSnapshotService : IDisposable
         return (snapshot, pipelineExpiresAt, defaultPipelineGen, pipelineCacheKey, bundle.ReviewFindings);
     }
 
-    private static ActiveAgentsSummary ComputeActiveAgentsSummary(IReadOnlyList<MonitorInfo> monitors)
+    internal static ActiveAgentsSummary ComputeActiveAgentsSummary(IReadOnlyList<MonitorInfo> monitors)
     {
         var standingTotal = monitors.Count;
         var standingOnline = monitors.Count(m => m.State is "standby" or "idle" or "busy" or "rate_limited");
         var standingBusy = monitors.Count(m => m.State == "busy");
         var activeSubAgents = monitors.Sum(m => m.ActiveSubAgentCount);
+        var recentSubAgents = monitors.Sum(m => m.RecentSubAgentCount);
         var subAgentsByModel = SubAgentModelCatalog.BuildSummaryList(monitors);
         return new ActiveAgentsSummary(
             StandingMonitorsTotal: standingTotal,
@@ -233,7 +234,8 @@ public sealed partial class DashboardSnapshotService : IDisposable
             StandingMonitorsBusy: standingBusy,
             ActiveSubAgentsTotal: activeSubAgents,
             TotalActiveAgents: standingBusy + activeSubAgents,
-            SubAgentsByModel: subAgentsByModel);
+            SubAgentsByModel: subAgentsByModel,
+            RecentSubAgentsTotal: recentSubAgents);
     }
 
     private static List<ToolSessionHygiene> BuildSessionHygieneList(IReadOnlyList<MonitorInfo> monitors)
