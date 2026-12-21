@@ -348,7 +348,7 @@ public sealed partial class SwarmWorkspaceConfigTests
     [InlineData("\"swarmName\": \"MOBAflow Agent Swarm\"", "\"SwarmName\": \"MOBAflow Agent Swarm\"")]
     [InlineData("\"swarmName\": \"MOBAflow Agent Swarm\"", "\"swarmName\": \"MOBAflow Agent Swarm\", \"unexpectedProp\": true")]
     [InlineData("\"Builder\": {", "\"Builder_removed\": {")]
-    [InlineData("\"Opus 5.5\"", "\"Claude Fable 5.2\"")]
+    [InlineData("\"Opus 5.6\"", "\"Claude Fable 5.2\"")]
     [InlineData("\"claude-fable-5-2\"", "\"claude-other-model\"")]
     [InlineData("\"repoPath\": \"${SWARM_REPOS_ROOT}/AGENTSflow\"", "\"repoPath\": \"../escape/AGENTSflow\"")]
     [InlineData("\"dbPath\": \"${LOCALAPPDATA}/AGENTSflow/swarm-bus-v2.db\"", "\"dbPath\": \"sub/../../swarm-bus.db\"")]
@@ -382,10 +382,10 @@ public sealed partial class SwarmWorkspaceConfigTests
 
         var overlapJson = presetJson.Replace(
             "\"prohibitedModels\": [\n        \"Claude Fable 5.2\",",
-            "\"prohibitedModels\": [\n        \"Opus 5.5\",\n        \"Claude Fable 5.2\",")
+            "\"prohibitedModels\": [\n        \"Opus 5.6\",\n        \"Claude Fable 5.2\",")
             .Replace(
             "\"prohibitedModels\": [\r\n        \"Claude Fable 5.2\",",
-            "\"prohibitedModels\": [\r\n        \"Opus 5.5\",\r\n        \"Claude Fable 5.2\",");
+            "\"prohibitedModels\": [\r\n        \"Opus 5.6\",\r\n        \"Claude Fable 5.2\",");
 
         Assert.NotEqual(presetJson, overlapJson);
         Assert.Throws<SwarmConfigValidationException>(() =>
