@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 using AGENTSflow.Dashboard.Api.Contracts;
 using AGENTSflow.SwarmBus.Core.Contracts;
@@ -144,18 +146,52 @@ public sealed partial class AntigravityMonitorProvider
             : cleaned;
     }
 
-    private static string UnescapeJsonFragment(string? text)
+    internal static string UnescapeJsonFragment(string? text)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
             return string.Empty;
         }
 
-        return text
-            .Replace("\\\"", "\"", StringComparison.Ordinal)
-            .Replace("\\n", "\n", StringComparison.Ordinal)
-            .Replace("\\r", "\r", StringComparison.Ordinal)
-            .Replace("\\\\", "\\", StringComparison.Ordinal);
+        if (!text.Contains('\\', StringComparison.Ordinal))
+        {
+            return text;
+        }
+
+        var sb = new StringBuilder(text.Length);
+        for (var i = 0; i < text.Length; i++)
+        {
+            var ch = text[i];
+            if (ch != '\\' || i + 1 >= text.Length)
+            {
+                sb.Append(ch);
+                continue;
+            }
+
+            var next = text[++i];
+            switch (next)
+            {
+                case '\\': sb.Append('\\'); break;
+                case '"': sb.Append('"'); break;
+                case '/': sb.Append('/'); break;
+                case 'n': sb.Append('\n'); break;
+                case 'r': sb.Append('\r'); break;
+                case 't': sb.Append('\t'); break;
+                case 'b': sb.Append('\b'); break;
+                case 'f': sb.Append('\f'); break;
+                case 'u' when i + 4 < text.Length &&
+                              ushort.TryParse(text.AsSpan(i + 1, 4), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var cp):
+                    sb.Append((char)cp);
+                    i += 4;
+                    break;
+                default:
+                    sb.Append('\\');
+                    sb.Append(next);
+                    break;
+            }
+        }
+
+        return sb.ToString();
     }
 
     private static string? ReadTranscriptHeadText(string antigravityHomePath, string? conversationId)

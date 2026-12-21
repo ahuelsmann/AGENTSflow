@@ -672,6 +672,63 @@ public sealed class AntigravitySubagentLineageTests
         Assert.Equal(12, nucleoraSub.IssueNumber);
     }
 
+    [Fact]
+    public async Task TranscriptWorkspaceMatching_PreservesBackslashSegmentsBeginningWithEscapeLetters_RunnerAdminAndNew()
+    {
+        const string escapedWindowsJson =
+            """{"model":"gemini-4-neon","cwd":"C:\\Users\\runneradmin\\repos\\new\\test\\b\\f\\AGENTSflow"}""";
+        var unescaped = AntigravityMonitorProvider.UnescapeJsonFragment(escapedWindowsJson);
+        Assert.Contains(@"C:\Users\runneradmin\repos\new\test\b\f\AGENTSflow", unescaped, StringComparison.Ordinal);
+        Assert.DoesNotContain("\r", unescaped, StringComparison.Ordinal);
+        Assert.DoesNotContain("\n", unescaped, StringComparison.Ordinal);
+        Assert.DoesNotContain("\t", unescaped, StringComparison.Ordinal);
+
+        using var fx = new TempDashboardFixture();
+        var runnerLikeRepoPath = Path.Combine(fx.RootPath, "Users", "runneradmin", "new", "test", "AGENTSflow");
+        Directory.CreateDirectory(runnerLikeRepoPath);
+        var now = new DateTimeOffset(2026, 12, 21, 8, 30, 0, TimeSpan.Zero);
+        var activeIso = now.AddSeconds(-20).ToString("O");
+
+        CreateSummariesDb(fx.AntigravityHomePath, $"""
+            INSERT INTO conversation_summaries VALUES ('runner-root', 'Runner Admin Session', 'CASCADE_RUN_STATUS_IDLE', '{activeIso}', '', 1, 0, '');
+            INSERT INTO conversation_summaries VALUES ('runner-child', 'Nucleora #18', 'CASCADE_RUN_STATUS_RUNNING', '{activeIso}', '', 1, 0, 'runner-root');
+            INSERT INTO conversation_summaries VALUES ('sibling-root', 'Runner Admin Sibling', 'CASCADE_RUN_STATUS_IDLE', '{activeIso}', '', 1, 0, '');
+            INSERT INTO conversation_summaries VALUES ('sibling-child', 'Nucleora #19', 'CASCADE_RUN_STATUS_RUNNING', '{activeIso}', '', 1, 0, 'sibling-root');
+            """);
+
+        var runnerLogsDir = Path.Combine(fx.AntigravityHomePath, "brain", "runner-root", ".system_generated", "logs");
+        Directory.CreateDirectory(runnerLogsDir);
+        var jsonCwd = @"C:\Users\runneradmin\new\test\AGENTSflow".Replace("\\", "\\\\");
+        var actualEscapedPath = runnerLikeRepoPath.Replace("\\", "\\\\");
+        await File.WriteAllTextAsync(
+            Path.Combine(runnerLogsDir, "transcript.jsonl"),
+            $"{{\"model\":\"gemini-4-neon\",\"cwd\":\"{actualEscapedPath}\",\"note\":\"{jsonCwd}\"}}\n");
+        var siblingLogsDir = Path.Combine(fx.AntigravityHomePath, "brain", "sibling-root", ".system_generated", "logs");
+        Directory.CreateDirectory(siblingLogsDir);
+        await File.WriteAllTextAsync(
+            Path.Combine(siblingLogsDir, "transcript.jsonl"),
+            $"{{\"model\":\"gemini-4-neon\",\"cwd\":\"{actualEscapedPath}-unrelated\"}}\n");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "runner-child", "gemini-4-hydrogen-xhigh");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "sibling-child", "gemini-4-hydrogen-xhigh");
+
+        var paths = new ResolvedDashboardPaths(
+            runnerLikeRepoPath,
+            fx.MobaFlowPath,
+            fx.ClaudeHomePath,
+            fx.CodexHomePath,
+            fx.AntigravityHomePath,
+            fx.GeminiConfigPath,
+            string.Empty);
+
+        var heads = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
+            .GetMonitorsAsync(paths, CancellationToken.None);
+        Assert.Equal(1, heads[0].ActiveSubAgentCount);
+        var matched = Assert.Single(heads[0].ActiveSubAgents!);
+        Assert.Equal("runner-child", matched.ConversationId);
+        Assert.Equal("nucleora", matched.WorkspaceId);
+        Assert.Equal(18, matched.IssueNumber);
+    }
+
     private static void CreateSummariesDb(string antigravityHomePath, string insertSql)
     {
         TempDashboardFixture.CreateSqliteDb(Path.Combine(antigravityHomePath, "conversation_summaries.db"), $"""
