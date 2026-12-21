@@ -87,8 +87,8 @@
     "Architect": {
       "description": "Architecture, security, concurrency, invariants & COO steering (family-decoupled Frontier tier)",
       "allowedModels": [
-        "Opus 5.5",
-        "claude-opus-5-5",
+        "Opus 5.6",
+        "claude-opus-5-6",
         "GPT-6.2 Sol",
         "gpt-6.2-sol",
         "Gemini 4 Neon",
@@ -110,8 +110,8 @@
       "allowedModels": [
         "GPT-6.2 Sol",
         "gpt-6.2-sol",
-        "Opus 5.5",
-        "claude-opus-5-5",
+        "Opus 5.6",
+        "claude-opus-5-6",
         "Gemini 4 Neon",
         "gemini-4-neon",
         "gemini-pro-orchestrator-neon",
@@ -141,8 +141,8 @@
         "Orchestrator (Neon)",
         "Gemini 4 Carbon",
         "gemini-4-carbon-medium",
-        "Opus 5.5",
-        "claude-opus-5-5",
+        "Opus 5.6",
+        "claude-opus-5-6",
         "GPT-6.2 Sol",
         "gpt-6.2-sol"
       ],
@@ -158,8 +158,8 @@
     "Builder": {
       "description": "Fast, efficient slice implementation, tests & routine across all three families (never Class M/H final sign-off)",
       "allowedModels": [
-        "Sonnet 5.5",
-        "claude-sonnet-5-5",
+        "Sonnet 5.6",
+        "claude-sonnet-5-6",
         "Gemini 4 Hydrogen",
         "gemini-4-hydrogen-xhigh",
         "GPT-6.3 Astra",

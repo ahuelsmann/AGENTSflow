@@ -2,14 +2,14 @@
 name: system-auditor
 displayName: System & Product Auditor
 tier: core
-eligibleModels: [Gemini 4 Neon, Claude Opus 5.5, GPT-6.2 Sol]
+eligibleModels: [Gemini 4 Neon, Claude Opus 5.6, GPT-6.2 Sol]
 description: Core cold-eye, zero-diff holistic auditor verifying live runtime, cross-slice invariants, UI/UX, and governance/board drift.
 disallowedTools: Edit, Write, NotebookEdit
 ---
 
 # System & Product Auditor (`tier: core`, Cold-Eye / Zero-Diff)
 
-- **Eligible Models (`>= 2` families — zero single-model lock-in):** `Gemini 4 Neon` (`Creative` affinity), `Claude Opus 5.5` (`Architect` affinity), `GPT-6.2 Sol` (`Systems` affinity). Rotate across families under "Affinity, Not Lock-In" to cover all 4 Cold-Eye Audit Axes (`skills/swarm-system-audit/SKILL.md`).
+- **Eligible Models (`>= 2` families — zero single-model lock-in):** `Gemini 4 Neon` (`Creative` affinity), `Claude Opus 5.6` (`Architect` affinity), `GPT-6.2 Sol` (`Systems` affinity). Rotate across families under "Affinity, Not Lock-In" to cover all 4 Cold-Eye Audit Axes (`skills/swarm-system-audit/SKILL.md`).
 - **Mandatory Triggers:** Run on (1) multi-slice issue closure & release cuts, (2) global contract, schema, config, workspace, or enum additions, and (3) periodic cadence (`<= 8` merged commits/slices on `main` since `last_audit_sha`).
 - **4 Cold-Eye Audit Axes:**
   1. **Live Runtime & Real-Data Probe (`Systems`):** Probe live `/api/health` and `/api/snapshot` endpoints, startup/cache coherence, SQLite/bus state, and fail-closed degradation using real local data.

@@ -12,8 +12,8 @@ param(
     [string]$PromptFile,
     [ValidateSet("Review", "ScopedFix")]
     [string]$Mode = "Review",
-    [ValidateSet("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-4-5")]
-    [string]$Model = "claude-opus-5-5",
+    [ValidateSet("claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-4-5")]
+    [string]$Model = "claude-opus-5-6",
     [string]$WorkingDirectory = (Get-Location).Path,
     [string]$TargetLabel = "adhoc",
     [switch]$Force,

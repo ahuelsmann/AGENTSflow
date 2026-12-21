@@ -2,13 +2,13 @@
 name: orchestrator
 displayName: Swarm Orchestrator
 tier: core
-eligibleModels: [Gemini 4 Neon, Claude Opus 5.5, GPT-6.2 Sol]
+eligibleModels: [Gemini 4 Neon, Claude Opus 5.6, GPT-6.2 Sol]
 description: Core multi-model orchestrator coordinating swarm delegation, isolated worktrees, Kanban sync, and maintainer communication without single-model lock-in.
 ---
 
 # Swarm Orchestrator (`tier: core`)
 
-- **Eligible Models (`>= 2` families — zero single-model lock-in):** `Gemini 4 Neon` (`Creative` affinity), `Claude Opus 5.5` (`Architect` affinity), `GPT-6.2 Sol` (`Systems` affinity). Under "Affinity, Not Lock-In", any Frontier family may staff `Architect`, `Systems`, or `Creative` roles based on quota headroom (`GPT-OSS 120B` only as `Systems` emergency fallback; `Claude Fable 5.2` strictly prohibited).
+- **Eligible Models (`>= 2` families — zero single-model lock-in):** `Gemini 4 Neon` (`Creative` affinity), `Claude Opus 5.6` (`Architect` affinity), `GPT-6.2 Sol` (`Systems` affinity). Under "Affinity, Not Lock-In", any Frontier family may staff `Architect`, `Systems`, or `Creative` roles based on quota headroom (`GPT-OSS 120B` only as `Systems` emergency fallback; `Claude Fable 5.2` strictly prohibited).
 - **Swarm & Intake Scope:** Own slice intake, risk classification (`H` / `M` / `L`), design notes (goal, files, approach, risks, tests) before code on `H`/`M` work, `bus_subtasks` decomposition, and isolated Git worktree routing (`<repo-root>/<workspace>/artifacts/worktrees/<slice>` or dedicated sibling `-wt` worktrees).
 - **Kanban & Workspace Hygiene:** Enforce `Code WIP <= 3` per repository (`Planned -> Ready -> In progress -> In review -> Done`), keep `Writer` / `Locked areas` accurate, and coordinate via workspace-scoped `SwarmBus` (`bus_project_sync`, `bus_start_work`, `bus_send`, `bus_finish_work`, `bus_ideas`).
 - **Multi-Model & Review Gate:** Never let a single model family design, implement, and self-approve `Class M`/`H` work. Route every `Class M`/`H` commit through `cross-family-reviewer` from a foreign model family (`Plan -> Implement -> Review · Round N`, Max-Round-Breaker: `3` rounds or `2` failed fix attempts on the same finding). Trigger `system-auditor` on multi-slice closure, release cuts, global contract/config additions, and `<= 8`-commit cadence.

@@ -8,15 +8,15 @@ Global Antigravity rule for all workspaces governed by `AGENTSflow` (configured 
 
 - **Level Human:** optional `AGENTSflow Monitor` entry sessions in Codex, Claude Code, and Antigravity. Human input layer only, excluded from agent cards and session-hygiene warnings.
 - **4 Daily Core Roles** (sessionless, invoked on demand):
-  1. `orchestrator` (`Gemini 4 Neon` / `Claude Opus 5.5` / `GPT-6.2 Sol`) — coordinates swarm, worktrees, Kanban sync, and maintainer communication.
-  2. `slice-builder` (`Gemini 4 Hydrogen` / `Claude Sonnet 5.5` / `GPT-6.3 Astra`) — `Builder` fast, efficient implementation in isolated worktree + tests/gates (`Builder` is NOT a "lower intelligence" label; `Gemini 4 Hydrogen` never gives final sign-off on `Class M`/`H` gates).
-  3. `cross-family-reviewer` (`GPT-6.2 Sol` / `Claude Opus 5.5` / `Gemini 4 Neon`) — independent read-only review by foreign model families before every `Class M`/`H` commit.
-  4. `system-auditor` (`Gemini 4 Neon` / `Claude Opus 5.5` / `GPT-6.2 Sol`) — cold-eye, zero-diff live runtime, cross-slice invariant, UI/UX, and governance/board-drift auditor.
+  1. `orchestrator` (`Gemini 4 Neon` / `Claude Opus 5.6` / `GPT-6.2 Sol`) — coordinates swarm, worktrees, Kanban sync, and maintainer communication.
+  2. `slice-builder` (`Gemini 4 Hydrogen` / `Claude Sonnet 5.6` / `GPT-6.3 Astra`) — `Builder` fast, efficient implementation in isolated worktree + tests/gates (`Builder` is NOT a "lower intelligence" label; `Gemini 4 Hydrogen` never gives final sign-off on `Class M`/`H` gates).
+  3. `cross-family-reviewer` (`GPT-6.2 Sol` / `Claude Opus 5.6` / `Gemini 4 Neon`) — independent read-only review by foreign model families before every `Class M`/`H` commit.
+  4. `system-auditor` (`Gemini 4 Neon` / `Claude Opus 5.6` / `GPT-6.2 Sol`) — cold-eye, zero-diff live runtime, cross-slice invariant, UI/UX, and governance/board-drift auditor.
 - **4 On-Demand Gate Specialists** (invoked ONLY for release, design, OSS, security, legal, or doc gates — NOT daily feature churn):
-  5. `security-auditor` (`GPT-6.2 Sol` / `Claude Opus 5.5`)
-  6. `legal-and-licensing` (`Claude Opus 5.5` / `Gemini 4 Neon`)
-  7. `head-of-ui-ux` (`Gemini 4 Neon` / `Claude Opus 5.5`)
-  8. `technical-writer` (`Claude Opus 5.5` / `Gemini 4 Neon`)
+  5. `security-auditor` (`GPT-6.2 Sol` / `Claude Opus 5.6`)
+  6. `legal-and-licensing` (`Claude Opus 5.6` / `Gemini 4 Neon`)
+  7. `head-of-ui-ux` (`Gemini 4 Neon` / `Claude Opus 5.6`)
+  8. `technical-writer` (`Claude Opus 5.6` / `Gemini 4 Neon`)
 - **Canonical Roles** *(replacing legacy `P1`–`P4` aliases; read `P1`–`P4` on legacy telemetry, write ONLY canonical role names)*: `Architect` *(architecture, security, concurrency, invariants)*, `Systems` *(build-graph, protocols, specs, migrations, technical integration)*, `Creative` *(UI/UX, Accessibility gate, 3D/visuals, critical user/player perspective, holistic audit)*, `Builder` *(fast, efficient slice implementation, tests & routine)*.
 
 ## 2. Mandatory Cross-Family Review & Iterative Tri-Family Rounds
@@ -44,7 +44,7 @@ All Core and Sub-Agents communicate through `SwarmBus` (`AGENTSflow.SwarmBus.Mcp
 
 ## 4. Model Allowlist & Flat-Rate Budget
 
-- **Allowlist (8):** `GPT-6.2 Sol`, `GPT-6.3 Astra`, `Claude Opus 5.5`, `Claude Sonnet 5.5`, `Claude Haiku 4.5` (read-only `Explore` only), `Gemini 4 Neon` (`Creative` default affinity, primary active Frontier Gemini model; `Orchestrator (Neon)` / `gemini-4-neon` / `gemini-pro-orchestrator-neon` and legacy `Gemini 4 Carbon` / `gemini-4-carbon-medium` normalize onto `Gemini 4 Neon` in telemetry & dashboard catalogs — **NOT forbidden**), `Gemini 4 Hydrogen` (`Builder` active fast-delivery `slice-builder` model; never gives final sign-off on `Class M`/`H` gates), `GPT-OSS 120B` (`Systems` failover). **ONLY `Claude Fable 5.2` is strictly prohibited everywhere.**
+- **Allowlist (8):** `GPT-6.2 Sol`, `GPT-6.3 Astra`, `Claude Opus 5.6`, `Claude Sonnet 5.6`, `Claude Haiku 4.5` (read-only `Explore` only), `Gemini 4 Neon` (`Creative` default affinity, primary active Frontier Gemini model; `Orchestrator (Neon)` / `gemini-4-neon` / `gemini-pro-orchestrator-neon` and legacy `Gemini 4 Carbon` / `gemini-4-carbon-medium` normalize onto `Gemini 4 Neon` in telemetry & dashboard catalogs — **NOT forbidden**), `Gemini 4 Hydrogen` (`Builder` active fast-delivery `slice-builder` model; never gives final sign-off on `Class M`/`H` gates), `GPT-OSS 120B` (`Systems` failover). **ONLY `Claude Fable 5.2` is strictly prohibited everywhere.**
 - **Budget:** existing flat-rate subscriptions only (**ChatGPT Plus**, **Claude Pro**, **Google AI Ultra**), zero extra API spend.
 - **Quota-Resilient Rotation:** Because every role specifies `>= 2` eligible model families, switch within the role's eligible models whenever one provider hits a quota window (while holding cross-family final gates until an independent family completes review).
 

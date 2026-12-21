@@ -25,7 +25,7 @@ design prompts. Consult the three Frontier Families in parallel through sessionl
 
 | Family | Frontier model | Default Affinity Role |
 | --- | --- | --- |
-| Anthropic | Claude Opus 5.5 | Architect |
+| Anthropic | Claude Opus 5.6 | Architect |
 | OpenAI | GPT-6.2 Sol | Systems |
 | Google | Gemini 4 Carbon | Creative |
 
