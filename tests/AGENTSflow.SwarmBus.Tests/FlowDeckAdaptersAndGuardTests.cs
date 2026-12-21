@@ -129,8 +129,8 @@ public sealed class FlowDeckAdaptersAndGuardTests
                  {
                      "gpt-6.2-sol",
                      "GPT-6.3 Astra",
-                     "claude-opus-5-5",
-                     "Claude Sonnet 5.5",
+                     "claude-opus-5-6",
+                     "Claude Sonnet 5.6",
                      "claude-haiku-4-5",
                      "Gemini 4 Neon",
                      "gemini-4-hydrogen-xhigh",
@@ -167,6 +167,21 @@ public sealed class FlowDeckAdaptersAndGuardTests
             Assert.Equal("gpt-6.3-astra", astraSpec.CanonicalId);
             Assert.Equal("GPT-6.3 Astra", astraSpec.DisplayName);
             Assert.Equal("openai", astraSpec.Family);
+        }
+
+        // Superseded Claude 5.5 identifiers normalize onto the 5.6 models
+        foreach (var (legacyClaude, expectedId) in new[]
+                 {
+                     ("Opus 5.5", "claude-opus-5-6"),
+                     ("Claude Opus 5.5", "claude-opus-5-6"),
+                     ("Antigravity Opus 5.5", "claude-opus-5-6"),
+                     ("claude-opus-5-5", "claude-opus-5-6"),
+                     ("Sonnet 5.5", "claude-sonnet-5-6"),
+                     ("Claude Sonnet 5.5", "claude-sonnet-5-6"),
+                     ("claude-sonnet-5-5", "claude-sonnet-5-6"),
+                 })
+        {
+            Assert.Equal(expectedId, FlowDeckModelAllowlist.EnsureAllowed(legacyClaude).CanonicalId);
         }
 
         // Prohibited (ONLY Claude Fable 5.2) & legacy GPT superseded models must throw ArgumentException
@@ -273,7 +288,7 @@ public sealed class FlowDeckAdaptersAndGuardTests
                     PromptMarkdown: "Check concurrency invariants",
                     WorkingDirectory: worktreePath,
                     RepositoryRootPath: repoRoot,
-                    Model: "Opus 5.5",
+                    Model: "Opus 5.6",
                     RequireIsolatedWorktree: true),
                 (ev, _) =>
                 {
@@ -297,7 +312,7 @@ public sealed class FlowDeckAdaptersAndGuardTests
             {
                 Assert.Empty(initDoc.RootElement.GetProperty("leakedKeys").EnumerateArray());
                 var passedArgs = initDoc.RootElement.GetProperty("args").EnumerateArray().Select(static x => x.GetString()!).ToArray();
-                Assert.Equal(ClaudeStreamJsonTurnAdapter.BuildCliArguments("claude-opus-5-5"), passedArgs);
+                Assert.Equal(ClaudeStreamJsonTurnAdapter.BuildCliArguments("claude-opus-5-6"), passedArgs);
             }
 
             // 2. Verify CodexExecTurnAdapter with large stdin prompt (exceeding Windows 32 KiB argv limit!)
