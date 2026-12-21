@@ -88,8 +88,8 @@ public static class FlowDeckModelAllowlist
     [
         new("gpt-6.2-sol", "GPT-6.2 Sol", "openai", Tier: "Frontier"),
         new("gpt-6.3-astra", "GPT-6.3 Astra", "openai", Tier: "Builder"),
-        new("claude-opus-5-5", "Opus 5.5", "claude", Tier: "Frontier"),
-        new("claude-sonnet-5-5", "Sonnet 5.5", "claude", Tier: "Builder"),
+        new("claude-opus-5-6", "Opus 5.6", "claude", Tier: "Frontier"),
+        new("claude-sonnet-5-6", "Sonnet 5.6", "claude", Tier: "Builder"),
         new("claude-haiku-4-5", "Claude Haiku 4.5", "claude", ExploreReadOnlyOnly: true, Tier: "Builder"),
         new("gemini-4-neon", "Gemini 4 Neon", "gemini", Tier: "Frontier"),
         new("gemini-4-hydrogen-xhigh", "Gemini 4 Hydrogen", "gemini", Tier: "Builder"),
@@ -132,7 +132,7 @@ public static class FlowDeckModelAllowlist
                 agent.Contains("claude", StringComparison.Ordinal) ||
                 agent.Contains("opus", StringComparison.Ordinal))
             {
-                return Lookup["claude-opus-5-5"];
+                return Lookup["claude-opus-5-6"];
             }
 
             return Lookup["gemini-4-neon"];
@@ -169,7 +169,7 @@ public static class FlowDeckModelAllowlist
     public static FlowDeckApprovedModelSpec EnsureAllowedForClaudeCli(string? rawModel)
     {
         var spec = string.IsNullOrWhiteSpace(rawModel)
-            ? Lookup["claude-opus-5-5"]
+            ? Lookup["claude-opus-5-6"]
             : EnsureAllowed(rawModel);
 
         if (!string.Equals(spec.Family, "claude", StringComparison.Ordinal))
@@ -219,7 +219,7 @@ public static class FlowDeckModelAllowlist
             return true;
         }
 
-        // Strip trailing parenthetical host/pool qualifier (e.g., "Claude Opus 5.5 (Fallback)", "GPT-OSS 120B (Antigravity)").
+        // Strip trailing parenthetical host/pool qualifier (e.g., "Claude Opus 5.6 (Fallback)", "GPT-OSS 120B (Antigravity)").
         // Never allow cross-family spoofing qualifiers such as "GPT-6.2 Sol (Claude)".
         var parenIdx = candidate.LastIndexOf('(');
         if (parenIdx > 0 && candidate.EndsWith(')'))
@@ -265,9 +265,9 @@ public static class FlowDeckModelAllowlist
             map[spec.DisplayName] = spec;
         }
 
-        map["Claude Opus 5.5"] = map["claude-opus-5-5"];
-        map["Antigravity Opus 5.5"] = map["claude-opus-5-5"];
-        map["Claude Sonnet 5.5"] = map["claude-sonnet-5-5"];
+        map["Claude Opus 5.6"] = map["claude-opus-5-6"];
+        map["Antigravity Opus 5.6"] = map["claude-opus-5-6"];
+        map["Claude Sonnet 5.6"] = map["claude-sonnet-5-6"];
         map["Haiku 4.5"] = map["claude-haiku-4-5"];
         map["GPT-6.2-sol"] = map["gpt-6.2-sol"];
         map["Sol 6.2"] = map["gpt-6.2-sol"];
@@ -280,6 +280,14 @@ public static class FlowDeckModelAllowlist
         map["gemini-4-argon"] = map["gemini-4-neon"];
         map["gemini-pro-orchestrator-neon"] = map["gemini-4-neon"];
         map["Orchestrator (Neon)"] = map["gemini-4-neon"];
+        // Superseded Claude 5.5 identifiers normalize onto the 5.6 models for historical telemetry and existing configs.
+        map["Opus 5.5"] = map["claude-opus-5-6"];
+        map["Claude Opus 5.5"] = map["claude-opus-5-6"];
+        map["claude-opus-5-5"] = map["claude-opus-5-6"];
+        map["Antigravity Opus 5.5"] = map["claude-opus-5-6"];
+        map["Sonnet 5.5"] = map["claude-sonnet-5-6"];
+        map["Claude Sonnet 5.5"] = map["claude-sonnet-5-6"];
+        map["claude-sonnet-5-5"] = map["claude-sonnet-5-6"];
         // Legacy GPT-6.2 Astra identifiers normalize onto canonical GPT-6.3 Astra (Builder tier) for historical telemetry safety.
         map["GPT-6.2 Astra"] = map["gpt-6.3-astra"];
         map["gpt-6.2-astra"] = map["gpt-6.3-astra"];
