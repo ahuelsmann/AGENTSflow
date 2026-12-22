@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Globalization;
+using AGENTSflow.Dashboard.Api.Security;
 
 namespace AGENTSflow.Dashboard.Api.Providers;
 
@@ -6,6 +8,10 @@ public sealed partial class WorktreeProvider
 {
     // Same grace period as -WorktreeGraceHours in scripts/Invoke-RepoHygiene.ps1.
     private static readonly TimeSpan NewBranchGracePeriod = TimeSpan.FromHours(6);
+
+    // A branch without own commits has a single reflog line, so larger files need not be read.
+    private const int MaxNewBranchReflogBytes = 4096;
+    private static readonly TimeSpan NewBranchLookupBudget = TimeSpan.FromSeconds(1);
 
     /// <param name="NewBranches">Subset of <paramref name="MergedBranches"/> that has no commits of its own yet.</param>
     internal sealed record BranchMergeState(
@@ -53,7 +59,7 @@ public sealed partial class WorktreeProvider
             return NoMergeState(mergeCheckSucceeded: true);
         }
 
-        var baseRef = baseRefTask.Result;
+        var (baseRef, baseTip) = baseRefTask.Result;
         if (string.IsNullOrWhiteSpace(baseRef))
         {
             return NoMergeState(mergeCheckSucceeded: false);
@@ -72,7 +78,7 @@ public sealed partial class WorktreeProvider
 
         var newBranches = await FindNewBranchesAsync(
             repoPath,
-            baseRef,
+            baseTip,
             nonMainBranches.Where(mergedBranches.Contains),
             cancellationToken).ConfigureAwait(false);
         return new BranchMergeState(true, mergedBranches, newBranches);
@@ -85,84 +91,82 @@ public sealed partial class WorktreeProvider
 
     /// <summary>
     /// <c>git branch --merged</c> also lists branches that were just created and have no commits of their own.
-    /// A branch counts as new when its newest reflog entry is its creation and it either still sits on the
-    /// integration tip or was created within the grace period. Missing evidence never makes a branch new.
+    /// A branch counts as new when its only reflog entry is its creation and it either still sits on the integration
+    /// tip or was created within the grace period. Missing evidence never makes a branch new.
+    /// The reflog files are read directly: no git process per branch, and one time budget for all branches together.
     /// </summary>
-    private async Task<HashSet<string>> FindNewBranchesAsync(
+    private static async Task<HashSet<string>> FindNewBranchesAsync(
         string repoPath,
-        string baseRef,
+        string baseTip,
         IEnumerable<string> mergedLocalBranches,
         CancellationToken cancellationToken)
     {
         var newBranches = new HashSet<string>(StringComparer.Ordinal);
-        var candidates = mergedLocalBranches.ToList();
-        if (candidates.Count == 0)
+        if (ResolveExpectedCommonGitDir(repoPath) is not { } commonGitDir)
         {
             return newBranches;
         }
 
-        var baseResult = await RunReadOnlyGitAsync(
-            repoPath,
-            ["rev-parse", "--verify", "--quiet", $"{baseRef}^{{commit}}"],
-            TimeSpan.FromSeconds(4),
-            cancellationToken).ConfigureAwait(false);
-        var baseTip = baseResult.Succeeded ? baseResult.StdOut.Trim() : string.Empty;
         var createdAfter = DateTimeOffset.UtcNow.Subtract(NewBranchGracePeriod).ToUnixTimeSeconds();
-
-        using var gate = new SemaphoreSlim(6, 6);
-        var checks = candidates.Select(async branch =>
+        var elapsed = Stopwatch.StartNew();
+        foreach (var branch in mergedLocalBranches)
         {
-            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (elapsed.Elapsed > NewBranchLookupBudget)
+            {
+                break;
+            }
+
+            var reflogPath = Path.Combine(commonGitDir, "logs", "refs", "heads", branch.Replace('/', Path.DirectorySeparatorChar));
+            if (!PathWhitelistGuard.IsAllowedContainedFilePath(reflogPath, commonGitDir, MaxNewBranchReflogBytes))
+            {
+                continue;
+            }
+
             try
             {
-                var reflog = await RunReadOnlyGitAsync(
-                    repoPath,
-                    ["reflog", "show", "-n", "1", "--date=unix", "--format=%H%x09%gd%x09%gs", $"refs/heads/{branch}", "--"],
-                    TimeSpan.FromSeconds(4),
-                    cancellationToken).ConfigureAwait(false);
-                return reflog.Succeeded && IsNewBranchReflogEntry(reflog.StdOut, baseTip, createdAfter);
+                var reflog = await File.ReadAllTextAsync(reflogPath, cancellationToken).ConfigureAwait(false);
+                if (IsNewBranchReflog(reflog, baseTip, createdAfter))
+                {
+                    newBranches.Add(branch);
+                }
             }
-            finally
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                gate.Release();
-            }
-        }).ToList();
-
-        var results = await Task.WhenAll(checks).ConfigureAwait(false);
-        for (var i = 0; i < candidates.Count; i++)
-        {
-            if (results[i])
-            {
-                newBranches.Add(candidates[i]);
+                // No readable evidence: the branch keeps its verified "merged" state.
             }
         }
 
         return newBranches;
     }
 
-    /// <summary>Parses one <c>%H TAB %gd TAB %gs</c> line, e.g. <c>sha, feat/x@{1797952583}, branch: Created from main</c>.</summary>
-    internal static bool IsNewBranchReflogEntry(string reflogLine, string baseTip, long createdAfterUnixSeconds)
+    /// <summary>
+    /// Checks a whole reflog file. Git starts a new file with <c>old new name &lt;mail&gt; unixtime zone TAB message</c>
+    /// when it creates a branch, so any second line means that the branch has moved since.
+    /// </summary>
+    internal static bool IsNewBranchReflog(string reflog, string baseTip, long createdAfterUnixSeconds)
     {
-        var parts = reflogLine.Trim().Split('\t', 3);
-        if (parts.Length != 3 || !parts[2].StartsWith("branch: Created from ", StringComparison.Ordinal))
+        var line = reflog.TrimEnd('\r', '\n');
+        var tab = line.IndexOf('\t', StringComparison.Ordinal);
+        if (tab < 0 ||
+            line.Contains('\n', StringComparison.Ordinal) ||
+            !line.AsSpan(tab + 1).StartsWith("branch: Created from ", StringComparison.Ordinal))
         {
             return false;
         }
 
-        if (baseTip.Length > 0 && string.Equals(parts[0], baseTip, StringComparison.OrdinalIgnoreCase))
+        var parts = line[..tab].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length < 4)
         {
-            return true;
+            return false;
         }
 
-        var selector = parts[1];
-        var open = selector.LastIndexOf("@{", StringComparison.Ordinal);
-        return open >= 0 &&
-               selector.EndsWith('}') &&
-               long.TryParse(selector.AsSpan(open + 2, selector.Length - open - 3), NumberStyles.None, CultureInfo.InvariantCulture, out var createdAt) &&
-               createdAt >= createdAfterUnixSeconds;
+        return (baseTip.Length > 0 && string.Equals(parts[1], baseTip, StringComparison.OrdinalIgnoreCase)) ||
+               (long.TryParse(parts[^2], NumberStyles.None, CultureInfo.InvariantCulture, out var createdAt) &&
+                createdAt >= createdAfterUnixSeconds);
     }
 
-    private async Task<string?> ResolveIntegrationBaseRefAsync(
+    private async Task<(string? RefName, string Tip)> ResolveIntegrationBaseRefAsync(
         string repoPath,
         CancellationToken cancellationToken)
     {
@@ -170,7 +174,7 @@ public sealed partial class WorktreeProvider
             repoPath,
             [
                 "for-each-ref",
-                "--format=%(refname)",
+                "--format=%(refname) %(objectname)",
                 "refs/remotes/origin/main",
                 "refs/remotes/github/main",
                 "refs/heads/main"
@@ -180,23 +184,29 @@ public sealed partial class WorktreeProvider
 
         if (!result.Succeeded || string.IsNullOrWhiteSpace(result.StdOut))
         {
-            return null;
+            return (null, string.Empty);
         }
 
-        var available = new HashSet<string>(StringComparer.Ordinal);
+        var available = new Dictionary<string, string>(StringComparer.Ordinal);
         var normalized = result.StdOut.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
         foreach (var rawLine in normalized.Split('\n', StringSplitOptions.RemoveEmptyEntries))
         {
-            var refName = rawLine.Trim();
-            if (!string.IsNullOrWhiteSpace(refName))
+            var parts = rawLine.Trim().Split(' ', 2);
+            if (parts[0].Length > 0)
             {
-                available.Add(refName);
+                available[parts[0]] = parts.Length > 1 ? parts[1].Trim() : string.Empty;
             }
         }
 
-        if (available.Contains("refs/remotes/origin/main")) return "refs/remotes/origin/main";
-        if (available.Contains("refs/remotes/github/main")) return "refs/remotes/github/main";
-        return available.Contains("refs/heads/main") ? "refs/heads/main" : null;
+        foreach (var refName in new[] { "refs/remotes/origin/main", "refs/remotes/github/main", "refs/heads/main" })
+        {
+            if (available.TryGetValue(refName, out var tip))
+            {
+                return (refName, tip);
+            }
+        }
+
+        return (null, string.Empty);
     }
 
     private async Task<(bool Succeeded, HashSet<string> Branches)> ReadMergedBranchNamesAsync(
