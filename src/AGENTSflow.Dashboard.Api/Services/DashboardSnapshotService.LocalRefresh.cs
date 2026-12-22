@@ -48,6 +48,11 @@ public sealed partial class DashboardSnapshotService
             return fastHit;
         }
 
+        // GitHub can take seconds: wait for it before taking the lock, so other requests are only held up by local scans.
+        var pipelineWasCompleted = pipelineTask.IsCompletedSuccessfully;
+        double pipelineMs = 0;
+        await MeasureAsync(() => pipelineTask, elapsed => pipelineMs = elapsed).ConfigureAwait(false);
+
         await _localRefreshLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -111,9 +116,7 @@ public sealed partial class DashboardSnapshotService
 
             double multiWsMs = 0;
             double reviewMs = 0;
-            double pipelineMs = 0;
             double worktreesMs = 0;
-            var pipelineWasCompleted = pipelineTask.IsCompletedSuccessfully;
 
             async Task<(SwarmBusResponse SwarmBus, MonitorInfo Claude, MultiWorkspaceSummary MultiWorkspace, Providers.ReviewFindingsSnapshot ReviewFindings)>
                 LoadBusDependentAsync()
@@ -141,8 +144,7 @@ public sealed partial class DashboardSnapshotService
                 int StaleLocal,
                 int StaleRemote)> LoadPipelineAndHygieneAsync()
             {
-                var (resolvedPipe, resolvedPipeExp, resolvedGen) =
-                    await MeasureAsync(() => pipelineTask, elapsed => pipelineMs = elapsed).ConfigureAwait(false);
+                var (resolvedPipe, resolvedPipeExp, resolvedGen) = await pipelineTask.ConfigureAwait(false);
                 var wtSw = Stopwatch.StartNew();
                 var worktreeT = _worktreeProvider.GetWorktreesAsync(paths, resolvedPipe.PullRequests, cancellationToken);
                 var branchT = _worktreeProvider.GetBranchHygieneAsync(paths, resolvedPipe.PullRequests, cancellationToken);

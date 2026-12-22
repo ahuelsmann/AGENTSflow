@@ -99,6 +99,7 @@ public sealed partial class DashboardSnapshotService : IDisposable
 
         _inflightBuildFreshnessCts = null;
         _optionsChangeSubscription?.Dispose();
+        CancelForcedRefreshOnDispose();
         _localLock.Dispose();
         _localRefreshLock.Dispose();
         _pipelineLock.Dispose();
@@ -151,22 +152,9 @@ public sealed partial class DashboardSnapshotService : IDisposable
         var pipelineCacheKey = BuildPipelineCacheKey(options);
         var localCacheKey = BuildLocalCacheKey(paths, options);
 
-        var pipelineTask = GetPipelineCachedAsync(
-            options,
-            forceRefresh,
-            cancellationToken,
-            allowStaleWhileRevalidate: !forceRefresh);
-
-        var localTask = GetOrRefreshLocalSnapshotAsync(
-            options,
-            paths,
-            localCacheKey,
-            forceRefresh,
-            pipelineTask,
-            cancellationToken);
-        // Both tasks belong to the snapshot request, including when either is cancelled.
-        await Task.WhenAll(pipelineTask, localTask).ConfigureAwait(false);
-        var (bundle, pipeline, pipelineExpiresAt, defaultPipelineGen, now) = await localTask.ConfigureAwait(false);
+        var (bundle, pipeline, pipelineExpiresAt, defaultPipelineGen, now) = forceRefresh
+            ? await JoinForcedRefreshAsync(options, paths, localCacheKey, pipelineCacheKey, cancellationToken).ConfigureAwait(false)
+            : await LoadPipelineAndLocalSnapshotAsync(options, paths, localCacheKey, forceRefresh: false, cancellationToken).ConfigureAwait(false);
 
         var defaultWorkspaceId = ResolveDefaultWorkspaceId(options, paths);
         var correlatedPipeline = SubagentCorrelationService.CorrelatePipeline(

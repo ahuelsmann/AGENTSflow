@@ -64,6 +64,59 @@ public sealed class SnapshotLocalRefreshRegressionTests
     }
 
     [Fact]
+    public async Task DashboardSnapshotService_ConcurrentForcedRequests_ShareOneRefreshEvenWhenTheFirstCallerGivesUp()
+    {
+        using var fx = new TempDashboardFixture();
+        var worktrees = new GatedWorktreeRunner(fx.MobaFlowPath);
+        worktrees.CloseGate();
+        using var service = CreateService(fx, worktrees);
+        using var firstCaller = new CancellationTokenSource();
+
+        // Both calls join the shared refresh synchronously, before the first await.
+        var first = service.GetSnapshotAsync(forceRefresh: true, firstCaller.Token);
+        var second = service.GetSnapshotAsync(forceRefresh: true, CancellationToken.None);
+        await worktrees.FirstListStarted.WaitAsync(TestTimeout);
+
+        await firstCaller.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first.WaitAsync(TestTimeout));
+        Assert.False(second.IsCompleted);
+
+        worktrees.OpenGate();
+        var snapshot = await second.WaitAsync(TestTimeout);
+        Assert.Contains(snapshot.Hygiene.Worktrees, w => w.Branch == "feat/generation-1");
+        Assert.Equal(1, worktrees.ListCallCount);
+
+        // A later click starts a new refresh instead of reusing the finished one.
+        var later = await service.GetSnapshotAsync(forceRefresh: true, CancellationToken.None).WaitAsync(TestTimeout);
+        Assert.Contains(later.Hygiene.Worktrees, w => w.Branch == "feat/generation-2");
+    }
+
+    [Fact]
+    public async Task DashboardSnapshotService_ExpiredPoll_IsNotBlockedWhileForcedRefreshWaitsForGitHub()
+    {
+        using var fx = new TempDashboardFixture();
+        var worktrees = new GatedWorktreeRunner(fx.MobaFlowPath);
+        var gitHub = new GatedGitHubRunner();
+        var clock = new OffsetTimeProvider();
+        using var service = CreateService(fx, worktrees, timeProvider: clock, pipelineRunner: gitHub);
+        await service.GetSnapshotAsync(forceRefresh: false, CancellationToken.None).WaitAsync(TestTimeout);
+
+        gitHub.Close();
+        var forced = service.GetSnapshotAsync(forceRefresh: true, CancellationToken.None);
+        await gitHub.BlockedCallStarted.WaitAsync(TestTimeout);
+
+        // The local cache has expired, so this poll needs the refresh lock itself.
+        clock.Offset = TimeSpan.FromSeconds(601);
+        var poll = await service.GetSnapshotAsync(forceRefresh: false, CancellationToken.None).WaitAsync(TestTimeout);
+        Assert.False(forced.IsCompleted);
+        Assert.Contains(poll.Hygiene.Worktrees, w => w.Branch == "feat/generation-2");
+
+        gitHub.Open();
+        await forced.WaitAsync(TestTimeout);
+        await service.WaitForBackgroundPipelineRefreshForTestingAsync().WaitAsync(TestTimeout);
+    }
+
+    [Fact]
     public async Task DashboardSnapshotService_RefreshStartedBeforeInvalidation_DoesNotOverwriteNewerCacheGeneration()
     {
         using var fx = new TempDashboardFixture();
@@ -1587,7 +1640,8 @@ public sealed class SnapshotLocalRefreshRegressionTests
         GatedWorktreeRunner worktreeRunner,
         string? swarmBusDbPath = null,
         TimeProvider? timeProvider = null,
-        IOptionsMonitor<DashboardOptions>? optionsMonitor = null)
+        IOptionsMonitor<DashboardOptions>? optionsMonitor = null,
+        ICommandRunner? pipelineRunner = null)
     {
         var effectiveMonitor = optionsMonitor ?? new StaticOptionsMonitor(new DashboardOptions
         {
@@ -1615,7 +1669,7 @@ public sealed class SnapshotLocalRefreshRegressionTests
             new AntigravityMonitorProvider(effectiveTimeProvider),
             new GovernanceProvider(),
             new ConfigDocsProvider(),
-            new PipelineProvider(offlineRunner),
+            new PipelineProvider(pipelineRunner ?? offlineRunner),
             new WorktreeProvider(worktreeRunner),
             new SwarmBusProvider(),
             new MultiWorkspaceProvider(offlineRunner),
@@ -1627,6 +1681,48 @@ public sealed class SnapshotLocalRefreshRegressionTests
     /// Serves <c>git worktree list</c> for the WorktreeProvider only, numbering each call as a data generation and
     /// optionally parking calls behind a gate so tests can interleave requests deterministically.
     /// </summary>
+    private sealed class OffsetTimeProvider : TimeProvider
+    {
+        public TimeSpan Offset { get; set; }
+
+        public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + Offset;
+    }
+
+    private sealed class GatedGitHubRunner : ICommandRunner
+    {
+        private readonly TaskCompletionSource _blocked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private volatile bool _closed;
+
+        public Task BlockedCallStarted => _blocked.Task;
+
+        public void Close() => _closed = true;
+
+        public void Open()
+        {
+            _closed = false;
+            _gate.TrySetResult();
+        }
+
+        public async Task<CommandResult> RunAsync(
+            string fileName,
+            IReadOnlyList<string> arguments,
+            string? workingDirectory,
+            TimeSpan timeout,
+            CancellationToken cancellationToken)
+        {
+            if (_closed)
+            {
+                _blocked.TrySetResult();
+                await _gate.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            return fileName == "gh" && (arguments.Contains("pr") || arguments.Contains("issue") || arguments.Contains("run"))
+                ? new CommandResult(0, "[]", string.Empty)
+                : new CommandResult(1, string.Empty, "offline");
+        }
+    }
+
     private sealed class GatedWorktreeRunner(string repoPath) : ICommandRunner
     {
         private readonly object _sync = new();
