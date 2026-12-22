@@ -15,6 +15,16 @@ using Xunit;
 
 namespace AGENTSflow.Dashboard.Api.Tests;
 
+/// <summary>
+/// Runs the endpoint tests on their own: several assert response times, which parallel test classes distort.
+/// </summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class ApiEndpointTimingGroup
+{
+    public const string Name = "ApiEndpointTiming";
+}
+
+[Collection(ApiEndpointTimingGroup.Name)]
 public sealed class ApiEndpointsIntegrationTests
 {
     [Fact]
@@ -869,6 +879,12 @@ public sealed class ApiEndpointsIntegrationTests
             });
 
         using var client = factory.CreateClient();
+        // Warm up the request pipeline so the limit below measures the endpoint, not first-request startup.
+        using (var warmUp = await client.GetAsync("/api/health/live"))
+        {
+            Assert.Equal(HttpStatusCode.OK, warmUp.StatusCode);
+        }
+
         stallablePaths.ArmStall();
 
         try
@@ -969,6 +985,12 @@ public sealed class ApiEndpointsIntegrationTests
         using var client = factory.CreateClient();
         var snapshotService = factory.Services.GetRequiredService<DashboardSnapshotService>();
         snapshotService.ColdHealthWaitBudget = TimeSpan.FromMilliseconds(120);
+        // Warm up the request pipeline so the limit below measures the endpoint, not first-request startup.
+        using (var warmUp = await client.GetAsync("/api/health/live"))
+        {
+            Assert.Equal(HttpStatusCode.OK, warmUp.StatusCode);
+        }
+
         stallablePaths.ArmStall();
 
         try
