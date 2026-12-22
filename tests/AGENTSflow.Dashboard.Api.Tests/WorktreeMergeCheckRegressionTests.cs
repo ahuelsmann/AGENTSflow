@@ -13,6 +13,7 @@ namespace AGENTSflow.Dashboard.Api.Tests;
 public sealed class WorktreeMergeCheckRegressionTests
 {
     private const string MainHead = "72a78bd01ae219358776e665444550a1353ea2b2";
+    private const string ZeroOid = "0000000000000000000000000000000000000000";
 
     [Fact]
     public async Task WorktreeProvider_UnmergedBranchWithoutPr_StaysActiveWhileVerifiedMergedBranchIsStale()
@@ -61,12 +62,13 @@ public sealed class WorktreeMergeCheckRegressionTests
             branchRefs: "main|\nfix/fresh|\nfix/done|",
             mergeCheck: MergeCheck.Succeeds,
             mergedBranches: "fix/fresh\nfix/done",
-            targetRepoPath: fx.MobaFlowPath,
-            reflogs: new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                ["refs/heads/fix/fresh"] = $"{MainHead}\tfix/fresh@{{1700000000}}\tbranch: Created from origin/main\n",
-                ["refs/heads/fix/done"] = $"{doneHead}\tfix/done@{{1700000000}}\tcommit: done\n"
-            });
+            targetRepoPath: fx.MobaFlowPath);
+        WriteReflog(fx, "fix/fresh", $"{ZeroOid} {MainHead} Dev <d@example.com> 1700000000 +0000\tbranch: Created from origin/main\n");
+        WriteReflog(
+            fx,
+            "fix/done",
+            $"{ZeroOid} {MainHead} Dev <d@example.com> 1700000000 +0000\tbranch: Created from origin/main\n" +
+            $"{MainHead} {doneHead} Dev <d@example.com> 1700000100 +0000\tcommit: done\n");
         var provider = new WorktreeProvider(runner);
 
         var (worktrees, _) = await provider.GetWorktreesAsync(CreatePaths(fx), [], CancellationToken.None);
@@ -78,18 +80,53 @@ public sealed class WorktreeMergeCheckRegressionTests
         Assert.Equal(1, staleLocalCount);
     }
 
-    [Theory]
-    [InlineData("tip\tfix/x@{100}\tbranch: Created from origin/main", true)] // old, but still on the tip of main
-    [InlineData("other\tfix/x@{1000}\tbranch: Created from origin/main", true)] // main moved on, still in the grace period
-    [InlineData("other\tfix/x@{999}\tbranch: Created from origin/main", false)] // unused for longer than the grace period
-    [InlineData("tip\tfix/x@{2000}\tcommit: work", false)]
-    [InlineData("tip\tfix/x@{2000}\tmerge origin/main: Fast-forward", false)]
-    [InlineData("other\tfix/x@{0}\tbranch: Created from origin/main", false)]
-    [InlineData("other\tfix/x\tbranch: Created from origin/main", false)]
-    [InlineData("", false)]
-    public void IsNewBranchReflogEntry_RequiresCreationAsNewestEntryPlusTipOrGracePeriod(string line, bool expected)
+    [Fact]
+    public async Task WorktreeProvider_ManyMergedBranches_FindsNewOnesWithoutAGitProcessPerBranch()
     {
-        Assert.Equal(expected, WorktreeProvider.IsNewBranchReflogEntry(line, "tip", createdAfterUnixSeconds: 1000));
+        async Task<int> CountGitCallsAsync(int branchCount)
+        {
+            using var fx = new TempDashboardFixture();
+            Directory.CreateDirectory(Path.Combine(fx.MobaFlowPath, ".git"));
+            var names = Enumerable.Range(0, branchCount).Select(static i => $"fix/b{i}").ToList();
+            foreach (var name in names)
+            {
+                WriteReflog(fx, name, $"{ZeroOid} {MainHead} Dev <d@example.com> 1700000000 +0000\tbranch: Created from origin/main\n");
+            }
+
+            var gitCalls = 0;
+            var runner = CreateRunner(
+                BuildPorcelain(fx),
+                branchRefs: "main|\n" + string.Join('\n', names.Select(static n => n + "|")),
+                mergeCheck: MergeCheck.Succeeds,
+                mergedBranches: string.Join('\n', names),
+                targetRepoPath: fx.MobaFlowPath,
+                onCall: () => Interlocked.Increment(ref gitCalls));
+            var provider = new WorktreeProvider(runner);
+
+            await provider.GetWorktreesAsync(CreatePaths(fx), [], CancellationToken.None);
+            var (branches, staleLocalCount, _) = await provider.GetBranchHygieneAsync(CreatePaths(fx), [], CancellationToken.None);
+
+            Assert.Equal(branchCount, branches.Count);
+            Assert.Contains(branches, static b => b.Status == "new");
+            Assert.Equal(branchCount, staleLocalCount + branches.Count(static b => b.Status == "new"));
+            return gitCalls;
+        }
+
+        Assert.Equal(await CountGitCallsAsync(1), await CountGitCallsAsync(300));
+    }
+
+    [Theory]
+    [InlineData("0 tip D <d@e.f> 100 +0000\tbranch: Created from origin/main\n", true)] // old, but still on the tip of main
+    [InlineData("0 other D <d@e.f> 1000 +0000\tbranch: Created from origin/main\n", true)] // main moved on, in the grace period
+    [InlineData("0 other D <d@e.f> 999 +0000\tbranch: Created from origin/main\n", false)] // unused beyond the grace period
+    [InlineData("0 tip D <d@e.f> 2000 +0000\tcommit: work\n", false)]
+    [InlineData("0 a D <d@e.f> 2000 +0000\tbranch: Created from x\na tip D <d@e.f> 2001 +0000\tmerge origin/main: Fast-forward\n", false)]
+    [InlineData("0 other D <d@e.f> x +0000\tbranch: Created from origin/main\n", false)]
+    [InlineData("0 tip\tbranch: Created from origin/main\n", false)]
+    [InlineData("", false)]
+    public void IsNewBranchReflog_RequiresCreationAsOnlyEntryPlusTipOrGracePeriod(string reflog, bool expected)
+    {
+        Assert.Equal(expected, WorktreeProvider.IsNewBranchReflog(reflog, "tip", createdAfterUnixSeconds: 1000));
     }
 
     [Theory]
@@ -258,7 +295,7 @@ public sealed class WorktreeMergeCheckRegressionTests
                 return new CommandResult(0, porcelain, string.Empty);
             }
 
-            if (args.Contains("refs/heads/main") && args.Contains("--format=%(refname)"))
+            if (args.Contains("refs/heads/main") && args.Contains("--format=%(refname) %(objectname)"))
             {
                 return new CommandResult(0, "refs/heads/main\n", string.Empty);
             }
@@ -285,7 +322,7 @@ public sealed class WorktreeMergeCheckRegressionTests
         Assert.Equal("stale", wt.Status);
         Assert.Contains(seenCommands, c =>
             c.Contains("for-each-ref") &&
-            c.Contains("--format=%(refname)") &&
+            c.Contains("--format=%(refname) %(objectname)") &&
             c.Contains("refs/remotes/origin/main") &&
             c.Contains("refs/remotes/github/main") &&
             c.Contains("refs/heads/main"));
@@ -304,10 +341,11 @@ public sealed class WorktreeMergeCheckRegressionTests
         MergeCheck mergeCheck,
         string mergedBranches,
         string? targetRepoPath = null,
-        IReadOnlyDictionary<string, string>? reflogs = null)
+        Action? onCall = null)
     {
         return new FakeCommandRunner((fileName, args) =>
         {
+            onCall?.Invoke();
             if (fileName != "git")
             {
                 return new CommandResult(1, string.Empty, "unexpected");
@@ -333,21 +371,11 @@ public sealed class WorktreeMergeCheckRegressionTests
                 return new CommandResult(0, porcelain, string.Empty);
             }
 
-            if (args.Contains("rev-parse"))
-            {
-                return new CommandResult(0, MainHead + "\n", string.Empty);
-            }
-
-            if (args.Contains("reflog"))
-            {
-                return new CommandResult(0, reflogs?.GetValueOrDefault(args[^2]) ?? string.Empty, string.Empty);
-            }
-
             if (args.Contains("for-each-ref") && args.Contains("refs/heads/main"))
             {
                 return mergeCheck == MergeCheck.BaseRefMissing
                     ? new CommandResult(0, string.Empty, string.Empty)
-                    : new CommandResult(0, "refs/remotes/origin/main", string.Empty);
+                    : new CommandResult(0, $"refs/remotes/origin/main {MainHead}\n", string.Empty);
             }
 
             if (args.Contains("--merged"))
@@ -373,6 +401,13 @@ public sealed class WorktreeMergeCheckRegressionTests
 
             return new CommandResult(0, string.Empty, string.Empty);
         });
+    }
+
+    private static void WriteReflog(TempDashboardFixture fx, string branch, string content)
+    {
+        var path = Path.Combine([fx.MobaFlowPath, ".git", "logs", "refs", "heads", .. branch.Split('/')]);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, content);
     }
 
     private static string CreateVerifiableWorktree(TempDashboardFixture fx, string name)

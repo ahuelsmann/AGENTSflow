@@ -94,7 +94,7 @@ public sealed partial class WorktreeProvider
         HashSet<string>? newBranches = null;
         if (needsMergeCheck)
         {
-            var baseRef = await ResolveIntegrationBaseRefAsync(repoPath, cancellationToken).ConfigureAwait(false);
+            var (baseRef, baseTip) = await ResolveIntegrationBaseRefAsync(repoPath, cancellationToken).ConfigureAwait(false);
             if (!string.IsNullOrWhiteSpace(baseRef))
             {
                 var (mergedOk, resolvedMerged) = await ReadMergedBranchNamesAsync(
@@ -104,7 +104,7 @@ public sealed partial class WorktreeProvider
                     mergedBranches = resolvedMerged;
                     newBranches = await FindNewBranchesAsync(
                         repoPath,
-                        baseRef,
+                        baseTip,
                         candidates.Select(static c => c.Name).Where(resolvedMerged.Contains),
                         cancellationToken).ConfigureAwait(false);
                 }
@@ -188,7 +188,7 @@ public sealed partial class WorktreeProvider
         HashSet<string>? mergedRemoteBranches = null;
         if (needsMergeCheck)
         {
-            var baseRef = await ResolveIntegrationBaseRefAsync(repoPath, cancellationToken).ConfigureAwait(false);
+            var (baseRef, _) = await ResolveIntegrationBaseRefAsync(repoPath, cancellationToken).ConfigureAwait(false);
             if (!string.IsNullOrWhiteSpace(baseRef))
             {
                 var (mergedOk, resolvedMerged) = await ReadMergedBranchNamesAsync(
