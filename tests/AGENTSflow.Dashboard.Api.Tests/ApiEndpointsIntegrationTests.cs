@@ -15,16 +15,7 @@ using Xunit;
 
 namespace AGENTSflow.Dashboard.Api.Tests;
 
-/// <summary>
-/// Runs the endpoint tests on their own: several assert response times, which parallel test classes distort.
-/// </summary>
-[CollectionDefinition(Name, DisableParallelization = true)]
-public sealed class ApiEndpointTimingGroup
-{
-    public const string Name = "ApiEndpointTiming";
-}
-
-[Collection(ApiEndpointTimingGroup.Name)]
+[Collection(TimingSensitiveGroup.Name)]
 public sealed class ApiEndpointsIntegrationTests
 {
     [Fact]

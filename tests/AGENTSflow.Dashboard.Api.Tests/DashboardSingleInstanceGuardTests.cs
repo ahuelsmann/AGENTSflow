@@ -6,6 +6,7 @@ using Xunit;
 
 namespace AGENTSflow.Dashboard.Api.Tests;
 
+[Collection(TimingSensitiveGroup.Name)]
 public sealed class DashboardSingleInstanceGuardTests
 {
     [Fact]
