@@ -265,9 +265,10 @@ jobs:
           -p:TreatWarningsAsErrors=true
           -p:NuGetAuditMode=all
 
+      # One test project at a time: several at once overload the Windows runner and break the tests with time limits.
       - name: Test solution (Release)
         shell: pwsh
-        run: dotnet test AGENTSflow.slnx -c Release --no-build --verbosity normal
+        run: dotnet test AGENTSflow.slnx -c Release --no-build --verbosity normal -m:1
 
   web:
     name: Dashboard Web (ubuntu-latest)
