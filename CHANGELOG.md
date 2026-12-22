@@ -15,6 +15,7 @@ Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onwar
   - Build freshness indicator in the header compares the compiled commit against local `AGENTSflow/main` read-only without `git fetch`, failing closed to `build unknown` when unverifiable (C10).
   - Accessibility: tabs and tab panels are linked (C9). The screen-reader live region now announces only connection changes (live, reconnecting, polling), no longer every 15-second poll, and errors are announced once through the error alert.
   - The Claude Code prompt hook hides only the exact own ids (`claude`, `claude-opus`). Locks and broadcasts of parallel Claude workers such as `claude-opus-476` are visible again, so No-Ghost-Work warnings stay complete.
+- **Dashboard test dependency:** `jsdom` 26 → 29 brings in `parse5` 8.1.1, which fixes the denial-of-service advisory GHSA-wp8c-jm64-5g84. Development and tests only; the shipped dashboard is unaffected (`Refs #98`).
 - **Deferred to a follow-up:** C8 (narrow layout tab set, awaits a maintainer decision) and the linked open dashboard-findings header badge from C10.
 
 ## [4.13.0] - 2026-12-17
