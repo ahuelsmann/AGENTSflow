@@ -71,6 +71,9 @@ export function MobileActiveAgentsCard({
             <span className="tabular">
               {monitorsSummary.standingMonitorsOnline}/{monitorsSummary.standingMonitorsTotal} online
               {monitorsSummary.totalActiveAgents > 0 ? ` · ${monitorsSummary.totalActiveAgents} active` : ''}
+              {(monitorsSummary.recentSubAgentsTotal ?? 0) > 0
+                ? ` · ${monitorsSummary.recentSubAgentsTotal} recent`
+                : ''}
             </span>
           </StatusBadge>
         </div>
@@ -80,7 +83,15 @@ export function MobileActiveAgentsCard({
             const visual = resolveModelVisual(monitor.model ?? monitor.displayName);
             const toneStyles = getToneStyles(visual.tone, isDark);
             const stateBadge = resolveMonitorStatus(monitor);
-            const subCount = monitor.activeSubAgentCount ?? 0;
+            const detailedSubs = monitor.activeSubAgents ?? [];
+            const activeFromDetails = detailedSubs.filter(
+              (s) => s.status.trim().toLowerCase() !== 'recent'
+            ).length;
+            const recentFromDetails = detailedSubs.length - activeFromDetails;
+            const subCount =
+              detailedSubs.length > 0 ? activeFromDetails : (monitor.activeSubAgentCount ?? 0);
+            const recentSubCount =
+              detailedSubs.length > 0 ? recentFromDetails : (monitor.recentSubAgentCount ?? 0);
 
             return (
               <li key={monitor.id} className={styles.row}>
@@ -101,6 +112,11 @@ export function MobileActiveAgentsCard({
                       <Badge appearance="tint" color="subtle" shape="rounded" size="small" className="tabular">
                         <Bot16Regular style={{ width: 12, height: 12, marginRight: 3 }} aria-hidden="true" />
                         +{subCount}
+                      </Badge>
+                    )}
+                    {recentSubCount > 0 && (
+                      <Badge appearance="outline" color="subtle" shape="rounded" size="small" className="tabular">
+                        {recentSubCount} recent
                       </Badge>
                     )}
                     <StatusBadge tone={stateBadge.tone} size="small">

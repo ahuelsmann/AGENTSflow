@@ -77,6 +77,25 @@ public sealed partial class SwarmBusStore
         bool includeAllRecipients,
         CancellationToken cancellationToken)
     {
+        // Keep one connection open for the whole wait. Opening and closing one per read makes SQLite create and delete the
+        // -wal file each time when nobody else has the database open. The watcher then wakes this loop at once, so it spins
+        // and starves the writer it is waiting for.
+        using var connection = await ExecuteWithBusyRetryAsync(
+            _ => Task.FromResult(OpenConnectionCore()),
+            cancellationToken).ConfigureAwait(false);
+
+        Task<(List<SwarmMessageEnvelope> Messages, bool HasMore)> ReadBatchAsync() =>
+            ExecuteWithBusyRetryAsync(
+                _ => Task.FromResult(ReadWaitMessagesBatch(
+                    connection,
+                    allWorkspaces,
+                    normalizedWorkspace,
+                    includeAllRecipients,
+                    normalizedAgent,
+                    clampedLimit,
+                    sinceId)),
+                cancellationToken);
+
         var dbDir = Path.GetDirectoryName(_dbPath);
         var dbFileName = Path.GetFileName(_dbPath);
         using var signal = new SemaphoreSlim(0, 1);
@@ -125,16 +144,7 @@ public sealed partial class SwarmBusStore
             }
 
             // Re-check immediately after arming FileSystemWatcher to close the race window.
-            var (recheck, recheckHasMore) = await ExecuteReadAsync(
-                connection => ReadWaitMessagesBatch(
-                    connection,
-                    allWorkspaces,
-                    normalizedWorkspace,
-                    includeAllRecipients,
-                    normalizedAgent,
-                    clampedLimit,
-                    sinceId),
-                cancellationToken).ConfigureAwait(false);
+            var (recheck, recheckHasMore) = await ReadBatchAsync().ConfigureAwait(false);
             if (recheck.Count > 0)
             {
                 return new SwarmWaitResult(
@@ -159,16 +169,7 @@ public sealed partial class SwarmBusStore
                 var sliceMs = Math.Min(remainingMs, SwarmBusConstants.WaitFallbackPollMs);
                 await signal.WaitAsync(sliceMs, cancellationToken).ConfigureAwait(false);
 
-                var (messages, hasMore) = await ExecuteReadAsync(
-                    connection => ReadWaitMessagesBatch(
-                        connection,
-                        allWorkspaces,
-                        normalizedWorkspace,
-                        includeAllRecipients,
-                        normalizedAgent,
-                        clampedLimit,
-                        sinceId),
-                    cancellationToken).ConfigureAwait(false);
+                var (messages, hasMore) = await ReadBatchAsync().ConfigureAwait(false);
                 if (messages.Count > 0)
                 {
                     return new SwarmWaitResult(

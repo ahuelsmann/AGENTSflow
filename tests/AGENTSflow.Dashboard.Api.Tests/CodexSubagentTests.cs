@@ -31,10 +31,19 @@ public sealed class CodexSubagentTests
 
         var monitor = await provider.GetMonitorAsync(paths, CancellationToken.None);
 
-        Assert.Equal(3, monitor.ActiveSubAgentCount);
+        Assert.Equal(2, monitor.ActiveSubAgentCount);
+        Assert.Equal(1, monitor.RecentSubAgentCount);
+        Assert.Equal(2, monitor.ActiveSubAgentsByModel!["GPT-6.3-astra"]);
+        Assert.False(monitor.ActiveSubAgentsByModel.ContainsKey("GPT-6.2-sol"));
         Assert.NotNull(monitor.ActiveSubAgents);
         Assert.Equal(3, monitor.ActiveSubAgents!.Count);
         Assert.DoesNotContain(monitor.ActiveSubAgents, s => s.ConversationId == "foreign-nexti-12");
+
+        var summary = AGENTSflow.Dashboard.Api.Services.DashboardSnapshotService.ComputeActiveAgentsSummary([monitor]);
+        Assert.Equal(2, summary.ActiveSubAgentsTotal);
+        Assert.Equal(1, summary.RecentSubAgentsTotal);
+        Assert.Equal(2, Assert.Single(summary.SubAgentsByModel!, m => m.Model == "GPT-6.3-astra").Count);
+        Assert.Equal(0, summary.SubAgentsByModel!.First(m => m.Model == "GPT-6.2-sol").Count);
 
         var activeSub = Assert.Single(monitor.ActiveSubAgents, s => s.ConversationId == "sub-civitas-63");
         Assert.Equal("GPT-6.3-astra", activeSub.Model);
@@ -80,5 +89,35 @@ public sealed class CodexSubagentTests
         Assert.Equal("sub-agentsflow-91", worker.ConversationId);
         Assert.Equal("agentsflow", worker.WorkspaceId);
         Assert.Equal(91, worker.IssueNumber);
+    }
+
+    [Theory]
+    [InlineData(300, 300, "standby", 0, 0)]
+    [InlineData(300, 15, "busy", 1, 1)]
+    [InlineData(15, 15, "busy", 1, 2)]
+    public async Task CodexMonitorProvider_WithoutStandingThread_OnlyActiveWorkersMakeTheCardBusy(
+        int firstAgeSeconds,
+        int secondAgeSeconds,
+        string expectedState,
+        int expectedSessions,
+        int expectedActiveSubAgents)
+    {
+        using var fx = new TempDashboardFixture();
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        TempDashboardFixture.CreateSqliteDb(Path.Combine(fx.CodexHomePath, "state_5.sqlite"), $"""
+            CREATE TABLE threads (id TEXT PRIMARY KEY, name TEXT, model TEXT, archived INTEGER, updated_at INTEGER);
+            INSERT INTO threads VALUES ('sub-a', 'AGENTSflow #91 Review', 'gpt-6.3-astra', 0, {now - firstAgeSeconds});
+            INSERT INTO threads VALUES ('sub-b', 'AGENTSflow #98 Review', 'gpt-6.3-astra', 0, {now - secondAgeSeconds});
+            """);
+        var paths = new ResolvedDashboardPaths(
+            fx.AgentsFlowPath, fx.MobaFlowPath, fx.ClaudeHomePath, fx.CodexHomePath,
+            fx.AntigravityHomePath, fx.GeminiConfigPath, string.Empty);
+
+        var monitor = await new CodexMonitorProvider().GetMonitorAsync(paths, CancellationToken.None);
+
+        Assert.Equal(expectedState, monitor.State);
+        Assert.Equal(expectedSessions, monitor.ActiveSessionCount);
+        Assert.Equal(expectedActiveSubAgents, monitor.ActiveSubAgentCount);
+        Assert.Equal(2, monitor.ActiveSubAgents!.Count);
     }
 }

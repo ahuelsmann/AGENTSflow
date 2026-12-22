@@ -29,12 +29,16 @@ public sealed partial class WorktreeProvider
             return ([], new SourceHealth("unavailable", now, $"{primaryLabel} repository path not found."));
         }
 
-        var result = await RunReadOnlyGitAsync(
+        var listTask = RunReadOnlyGitAsync(
             paths.MobaFlowRepoPath,
             ["worktree", "list", "--porcelain"],
             TimeSpan.FromSeconds(8),
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken);
+        var mergeStateTask = ReadLocalBranchMergeStateAsync(paths.MobaFlowRepoPath, cancellationToken);
 
+        await Task.WhenAll(listTask, mergeStateTask).ConfigureAwait(false);
+
+        var result = listTask.Result;
         if (!result.Succeeded)
         {
             return ([], new SourceHealth("unavailable", now, "Unable to execute git worktree list."));
@@ -42,17 +46,17 @@ public sealed partial class WorktreeProvider
 
         var openPrByBranch = openPullRequests
             .Where(p => !string.IsNullOrWhiteSpace(p.Branch))
-            .GroupBy(p => p.Branch, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.First().Number, StringComparer.OrdinalIgnoreCase);
+            .GroupBy(p => p.Branch, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.First().Number, StringComparer.Ordinal);
 
-        var parsed = ParsePorcelain(result.StdOut, paths.MobaFlowRepoPath, primaryLabel, openPrByBranch);
+        var parsed = ParsePorcelain(result.StdOut, paths.MobaFlowRepoPath, primaryLabel, openPrByBranch, mergeStateTask.Result);
         var checkedWorktrees = await PopulateDirtyFlagsAsync(parsed, paths.MobaFlowRepoPath, cancellationToken).ConfigureAwait(false);
         var sorted = checkedWorktrees
             .OrderBy(w => w.Status switch
             {
                 "stale" when !w.IsDirty && !w.IsStatusUnknown => 0,
                 "stale" => 1,
-                "active" => 2,
+                "new" or "active" => 2,
                 _ => 3
             })
             .ThenBy(w => w.FolderName, StringComparer.OrdinalIgnoreCase)
@@ -116,7 +120,7 @@ public sealed partial class WorktreeProvider
                 }
 
                 var isDirty = !string.IsNullOrWhiteSpace(statusResult.StdOut);
-                return entry.Info with { IsDirty = isDirty, IsStatusUnknown = false };
+                return entry.Info with { IsDirty = isDirty, IsStatusUnknown = entry.Info.IsStatusUnknown };
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
             {
@@ -166,7 +170,8 @@ public sealed partial class WorktreeProvider
         string stdOut,
         string mobaFlowRepoPath,
         string primaryLabel,
-        IReadOnlyDictionary<string, int> openPrByBranch)
+        IReadOnlyDictionary<string, int> openPrByBranch,
+        BranchMergeState? mergeState = null)
     {
         var list = new List<ParsedWorktree>();
         var normalizedRoot = NormalizeSlashes(mobaFlowRepoPath).TrimEnd('/');
@@ -185,12 +190,13 @@ public sealed partial class WorktreeProvider
             var fullPath = currentPath.Trim();
             var normalizedPath = NormalizeSlashes(fullPath).TrimEnd('/');
             var isMain = string.Equals(normalizedPath, normalizedRoot, StringComparison.OrdinalIgnoreCase) ||
-                         string.Equals(currentBranch, "main", StringComparison.OrdinalIgnoreCase);
+                         string.Equals(currentBranch, "main", StringComparison.Ordinal);
 
             var folderName = ToSafeRelativeFolderName(normalizedPath, normalizedRoot, isMain, primaryLabel);
 
             int? linkedPr = null;
             string status;
+            var isStatusUnknown = false;
             if (isMain)
             {
                 status = "main";
@@ -200,14 +206,31 @@ public sealed partial class WorktreeProvider
                 linkedPr = prNumber;
                 status = "active";
             }
-            else if (string.Equals(currentBranch, "claude/review-from-start", StringComparison.OrdinalIgnoreCase))
+            else if (string.Equals(currentBranch, "claude/review-from-start", StringComparison.Ordinal))
             {
                 // Standing Claude Monitor checkout worktree.
                 status = "active";
             }
+            else if (string.IsNullOrWhiteSpace(currentBranch) ||
+                     string.Equals(currentBranch, "(detached)", StringComparison.OrdinalIgnoreCase))
+            {
+                // Detached HEAD worktrees may hold unmerged commits without a branch ref; never mark stale/merged.
+                status = "active";
+            }
+            else if (mergeState is { MergeCheckSucceeded: true } verifiedState &&
+                     verifiedState.MergedBranches.Contains(currentBranch))
+            {
+                status = verifiedState.NewBranches.Contains(currentBranch) ? "new" : "stale";
+            }
+            else if (mergeState is null || !mergeState.MergeCheckSucceeded)
+            {
+                // Fail closed when git integration verification fails so live unmerged work is never flagged stale.
+                status = "active";
+                isStatusUnknown = true;
+            }
             else
             {
-                status = "stale";
+                status = "active";
             }
 
             var info = new WorktreeInfo(
@@ -216,7 +239,8 @@ public sealed partial class WorktreeProvider
                 HeadShort: currentHead.Length > 8 ? currentHead[..8] : currentHead,
                 IsMain: isMain,
                 Status: status,
-                LinkedPrNumber: linkedPr);
+                LinkedPrNumber: linkedPr,
+                IsStatusUnknown: isStatusUnknown);
 
             list.Add(new ParsedWorktree(info, fullPath));
 
@@ -311,7 +335,7 @@ public sealed partial class WorktreeProvider
         }
     }
 
-    private static bool AreOptionalWorktreeMetadataEntriesReparseFree(string resolvedGitDir, string expectedCommonGitDir)
+    internal static bool AreOptionalWorktreeMetadataEntriesReparseFree(string resolvedGitDir, string expectedCommonGitDir)
     {
         const long maxIndexBytes = 64 * 1024 * 1024;
         return IsSafeOptionalMetadataFile(Path.Combine(resolvedGitDir, "index"), resolvedGitDir, maxIndexBytes) &&

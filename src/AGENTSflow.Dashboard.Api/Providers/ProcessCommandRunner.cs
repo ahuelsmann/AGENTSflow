@@ -130,8 +130,27 @@ public sealed class ProcessCommandRunner : ICommandRunner
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            TryKill(process);
+            await TryTerminateAndWaitAsync(process).ConfigureAwait(false);
             return new CommandResult(-1, string.Empty, "Command timed out.", TimedOut: true);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            await TryTerminateAndWaitAsync(process).ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    private static async Task TryTerminateAndWaitAsync(Process process)
+    {
+        TryKill(process);
+        try
+        {
+            using var exitCts = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
+            await process.WaitForExitAsync(exitCts.Token).ConfigureAwait(false);
+        }
+        catch
+        {
+            // Bound child-exit wait so an unkillable child cannot stall timeout or cancellation propagation.
         }
     }
 

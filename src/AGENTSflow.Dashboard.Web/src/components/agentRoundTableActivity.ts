@@ -230,8 +230,9 @@ export function isParticipantActivelyWorking(
 export function shortRoleLabel(role: string): string {
   const trimmed = role.trim();
   const lower = trimmed.toLowerCase();
+  const hasGeneratedCodexTag = lower.startsWith('codex · ') || /·\s*#[0-9a-f]{4,}$/i.test(trimmed);
   const hasQualifier = /\([^)]+\)/.test(trimmed);
-  if (!hasQualifier) {
+  if (!hasQualifier && !hasGeneratedCodexTag) {
     if (lower.startsWith('coo') || lower.startsWith('chief operating')) return 'COO (Steering)';
     if (lower.includes('companion')) return 'Companion Review';
     if (lower.includes('cross-family') || lower.includes('verifier')) return 'Cross-Family';
@@ -250,7 +251,8 @@ export function shortToolLabel(tool: string): string {
   return tool;
 }
 
-export function shortModelLabel(model: string): string {
+export function shortModelLabel(model?: string | null): string {
+  if (!model) return '';
   const cleaned = model
     .replace(/^Orchestrator\s*·\s*/i, '')
     .replace(/\s*\(Codex\)\s*/gi, '')

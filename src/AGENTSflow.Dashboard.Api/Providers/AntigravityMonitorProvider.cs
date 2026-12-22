@@ -110,7 +110,7 @@ public sealed partial class AntigravityMonitorProvider
 
         try
         {
-            var summaryData = LoadConversations(dbPath, paths, now);
+            var summaryData = LoadConversations(dbPath, paths, now, effectiveThreshold);
             var (argonSelected, opusSelected) = SelectRootHeads(summaryData.MobaDesktopConversations, now);
             var rootIds = BuildRootIdSet(summaryData.ForeignRootIds, summaryData.MobaDesktopConversations);
             var inScopeRootIds = BuildInScopeRootIdSet(summaryData.MobaDesktopConversations, summaryData.HumanMonitorIds, summaryData.ExtraInScopeRoots);
@@ -224,7 +224,8 @@ public sealed partial class AntigravityMonitorProvider
         int activeSubAgentCount = 0,
         IReadOnlyDictionary<string, int>? activeSubAgentsByModel = null,
         IReadOnlyList<ActiveSubAgentInfo>? activeSubAgents = null,
-        bool? isBusy = null)
+        bool? isBusy = null,
+        int recentSubAgentCount = 0)
     {
         var effectiveBusy = isBusy ?? activeSubAgentCount > 0;
         return new MonitorInfo(
@@ -242,7 +243,8 @@ public sealed partial class AntigravityMonitorProvider
             Source: new SourceHealth("ok", now, effectiveBusy ? null : "Sessionless on-demand ready."),
             ActiveSubAgentCount: activeSubAgentCount,
             ActiveSubAgentsByModel: activeSubAgentsByModel,
-            ActiveSubAgents: activeSubAgents);
+            ActiveSubAgents: activeSubAgents,
+            RecentSubAgentCount: recentSubAgentCount);
     }
 
     private static MonitorInfo Unavailable(

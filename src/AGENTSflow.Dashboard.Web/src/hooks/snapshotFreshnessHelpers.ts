@@ -1,11 +1,31 @@
+import type { LiveConnectionState } from '../api/swarmHubClient';
 import { normalizeWorkspaceScope } from '../components/shared/projectScope';
 import type {
+  BuildFreshnessInfo,
   DashboardSnapshot,
   SwarmBusResponse,
   WarningBreakdown,
   WorkspaceOptionInfo,
   WorkspaceScope
 } from '../types/dashboard';
+
+function selectPreferredBuildFreshness(
+  prevFreshness: BuildFreshnessInfo | null | undefined,
+  incomingFreshness: BuildFreshnessInfo | null | undefined,
+  keepFresherMeta: boolean
+): BuildFreshnessInfo | null | undefined {
+  if (prevFreshness?.checkedAtUtc && incomingFreshness?.checkedAtUtc) {
+    return isPrevFresher(prevFreshness.checkedAtUtc, incomingFreshness.checkedAtUtc)
+      ? prevFreshness
+      : incomingFreshness;
+  }
+
+  if (keepFresherMeta) {
+    return prevFreshness ?? incomingFreshness;
+  }
+
+  return incomingFreshness ?? null;
+}
 
 export function mergeSwarmBusIfFresher(
   prev: DashboardSnapshot | null,
@@ -189,6 +209,11 @@ export function mergeIfFresher(
       ...incoming,
       generatedAtUtc: keepFresherMeta ? prev.generatedAtUtc : incoming.generatedAtUtc,
       changelogVersion: keepFresherMeta ? prev.changelogVersion : incoming.changelogVersion,
+      buildFreshness: selectPreferredBuildFreshness(
+        prev.buildFreshness,
+        incoming.buildFreshness,
+        keepFresherMeta
+      ),
       multiWorkspace: keepFresherMeta ? prev.multiWorkspace : incoming.multiWorkspace,
       monitors: keepFresherMonitors ? prev.monitors : incoming.monitors,
       governance: keepFresherGovernance ? prev.governance : incoming.governance,
@@ -227,4 +252,20 @@ export function mergeIfFresher(
       ? prev.swarmBus
       : incoming.swarmBus;
   return busToUse === incoming.swarmBus ? incoming : { ...incoming, swarmBus: busToUse };
+}
+
+/**
+ * Screen-reader text for the polite live region. It depends only on the push connection state,
+ * so assistive technology hears connection transitions, not every poll. Errors are announced
+ * once by the error MessageBar (role=alert), not here.
+ */
+export function describeLiveConnectionState(state: LiveConnectionState): string {
+  switch (state) {
+    case 'live':
+      return 'Live push connected.';
+    case 'reconnecting':
+      return 'Live push reconnecting.';
+    default:
+      return 'Polling fallback active.';
+  }
 }

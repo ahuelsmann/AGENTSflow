@@ -1,7 +1,9 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
+import { MOBILE_VIEWPORT_MEDIA_QUERY } from '../components/MobileCompanionView';
+import { mergeIfFresher } from '../hooks/snapshotFreshnessHelpers';
 import {
   createSnapshotFixture,
   resetAppTestEnvironment,
@@ -228,5 +230,215 @@ describe('AGENTSflow #97 (v4.13.0) — Round Table Restoration, Header & Scope F
     expect(await screen.findByText('Read-Only · LAN')).toBeInTheDocument();
     const driftBtn = screen.getByRole('button', { name: /Drift: 2 — open Rules tab/i });
     expect(driftBtn).toBeInTheDocument();
+  });
+
+  it('renders build freshness badge in header for behind, up_to_date, and unknown states (C10)', async () => {
+    const behindSnap = createSnapshotFixture();
+    behindSnap.changelogVersion = '4.13.0';
+    behindSnap.buildFreshness = {
+      status: 'behind',
+      buildCommitShort: 'a163460',
+      mainCommitShort: '251e24c',
+      commitsBehind: 3,
+      mainFetchedAtUtc: behindSnap.generatedAtUtc
+    };
+    stubDashboardFetch(behindSnap);
+    const { unmount } = render(<App />);
+    const behindBadge = await screen.findByText('Update available, restart needed');
+    expect(behindBadge).toBeInTheDocument();
+    expect(behindBadge.closest('span[title]')).toHaveAttribute(
+      'title',
+      expect.stringMatching(/\(3 changes\).*restart the dashboard.*build a163460, main 251e24c, checked /)
+    );
+    expect(
+      screen.getByText('Update available (3 changes). Update, rebuild and restart the dashboard.')
+    ).toBeInTheDocument();
+    unmount();
+    resetAppTestEnvironment();
+
+    const behindWithoutCountSnap = createSnapshotFixture();
+    behindWithoutCountSnap.buildFreshness = {
+      status: 'behind',
+      buildCommitShort: 'a163460',
+      mainCommitShort: '251e24c'
+    };
+    stubDashboardFetch(behindWithoutCountSnap);
+    const { unmount: unmountBehindNoCount } = render(<App />);
+    expect(await screen.findByText('Update available, restart needed')).toBeInTheDocument();
+    expect(screen.queryByText(/1 change/)).not.toBeInTheDocument();
+    expect(
+      screen.getByText('Update available. Update, rebuild and restart the dashboard.')
+    ).toBeInTheDocument();
+    unmountBehindNoCount();
+    resetAppTestEnvironment();
+
+    const okSnap = createSnapshotFixture();
+    okSnap.buildFreshness = {
+      status: 'up_to_date',
+      buildCommitShort: '251e24c',
+      mainCommitShort: '251e24c',
+      commitsBehind: 0
+    };
+    stubDashboardFetch(okSnap);
+    const { unmount: unmountOk } = render(<App />);
+    expect(await screen.findByText('Up to date (last check unknown)')).toBeInTheDocument();
+    expect(screen.getByText('Dashboard is up to date, last check unknown')).toBeInTheDocument();
+    unmountOk();
+    resetAppTestEnvironment();
+
+    const unknownSnap = createSnapshotFixture();
+    unknownSnap.buildFreshness = { status: 'unknown' };
+    stubDashboardFetch(unknownSnap);
+    const { unmount: unmountUnknown } = render(<App />);
+    expect(await screen.findByText('Version check not possible')).toBeInTheDocument();
+    expect(screen.getByText('Version check not possible. It is unknown whether an update is available.')).toBeInTheDocument();
+    unmountUnknown();
+    resetAppTestEnvironment();
+
+    // CheckedAtUtc ordering: a live telemetry snapshot carrying an older build check never overwrites a newer build check.
+    const newerChecked = {
+      ...okSnap,
+      generatedAtUtc: '2026-12-20T12:00:00Z',
+      buildFreshness: {
+        status: 'up_to_date',
+        buildCommitShort: '251e24c',
+        mainCommitShort: '251e24c',
+        commitsBehind: 0,
+        checkedAtUtc: '2026-12-20T12:00:05Z'
+      }
+    };
+    const laterSnapOlderFreshness = {
+      ...behindSnap,
+      generatedAtUtc: '2026-12-20T12:00:10Z',
+      buildFreshness: {
+        status: 'behind',
+        buildCommitShort: 'a163460',
+        mainCommitShort: '251e24c',
+        commitsBehind: 3,
+        checkedAtUtc: '2026-12-20T11:59:00Z'
+      }
+    };
+    const merged = mergeIfFresher(newerChecked, laterSnapOlderFreshness, true, 'all');
+    expect(merged.buildFreshness?.status).toBe('up_to_date');
+
+    // Even when an incoming live snapshot has an earlier overall generatedAtUtc (keepFresherMeta = true),
+    // a newer buildFreshness.checkedAtUtc wins over an older build check.
+    const laterSnapStaleCheck = {
+      ...behindSnap,
+      generatedAtUtc: '2026-12-20T12:00:25Z',
+      buildFreshness: {
+        status: 'behind',
+        buildCommitShort: 'a163460',
+        mainCommitShort: '251e24c',
+        commitsBehind: 3,
+        checkedAtUtc: '2026-12-20T11:58:00Z'
+      }
+    };
+    const earlierSnapFreshCheck = {
+      ...okSnap,
+      generatedAtUtc: '2026-12-20T12:00:05Z',
+      buildFreshness: {
+        status: 'up_to_date',
+        buildCommitShort: '251e24c',
+        mainCommitShort: '251e24c',
+        commitsBehind: 0,
+        checkedAtUtc: '2026-12-20T12:00:08Z'
+      }
+    };
+    const liveFreshWins = mergeIfFresher(laterSnapStaleCheck, earlierSnapFreshCheck, true, 'all');
+    expect(liveFreshWins.buildFreshness?.status).toBe('up_to_date');
+
+    // Rollback/older backend snapshot omitting buildFreshness clears stale build badge cleanly.
+    const newerSnapWithoutFreshness = {
+      ...behindSnap,
+      generatedAtUtc: '2026-12-20T12:00:20Z',
+      buildFreshness: null
+    };
+    const cleared = mergeIfFresher(newerChecked, newerSnapWithoutFreshness, true, 'all');
+    expect(cleared.buildFreshness).toBeNull();
+
+    const missingFreshnessSnap = createSnapshotFixture();
+    missingFreshnessSnap.buildFreshness = null;
+    stubDashboardFetch(missingFreshnessSnap);
+    const { unmount: unmountMissing } = render(<App />);
+    expect(await screen.findByText('Version check not possible')).toBeInTheDocument();
+    unmountMissing();
+    resetAppTestEnvironment();
+
+    // Mobile header renders the same build freshness indicator beside the version chip.
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === MOBILE_VIEWPORT_MEDIA_QUERY,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false
+    }));
+    stubDashboardFetch(okSnap);
+    render(<App />);
+    expect(await screen.findByText('Up to date (last check unknown)')).toBeInTheDocument();
+  });
+
+  it('renders HUMAN badge without negative overlap over adjacent participant avatars in AgentRoundTable', async () => {
+    const snap = createSnapshotFixture();
+    snap.pipeline.activeIssues = [
+      {
+        number: 89,
+        itemKind: 'Issue',
+        title: 'Release Gate Review',
+        url: 'https://github.com/ahuelsmann/AGENTSflow/issues/89',
+        gitHubState: 'OPEN',
+        kanbanStatus: 'In progress',
+        lockedAreas: [],
+        updatedAtUtc: snap.generatedAtUtc,
+        linkedPullRequests: [],
+        linkedIssues: [],
+        participants: [
+          {
+            agent: 'Andreas',
+            tool: 'Maintainer',
+            role: 'Maintainer',
+            profile: 'HUMAN',
+            model: 'Maintainer',
+            status: 'Assigned',
+            evidenceSource: 'GitHub Assignee'
+          },
+          {
+            agent: 'Nova',
+            tool: 'Antigravity',
+            role: 'Orchestrator',
+            profile: 'Systems',
+            model: 'Gemini 4 Neon',
+            status: 'Assigned',
+            evidenceSource: 'Kanban Quorum'
+          }
+        ],
+        workspaceId: 'agentsflow',
+        projectDisplayName: 'AGENTSflow'
+      }
+    ];
+
+    stubDashboardFetch(snap);
+    render(<App />);
+
+    const issuesSection = await screen.findByRole('region', { name: 'Active Issues' });
+    const humanBadge = within(issuesSection).getByText('HUMAN');
+    const systemsBadge = within(issuesSection).getByText('Systems');
+
+    const stack = humanBadge.parentElement!;
+    expect(stack).toContainElement(systemsBadge);
+    expect(getComputedStyle(stack).display).toBe('inline-flex');
+    expect(getComputedStyle(stack).gap).toBe('4px');
+    expect(getComputedStyle(humanBadge).width).not.toBe('20px');
+    expect(getComputedStyle(humanBadge).marginLeft).not.toBe('-6px');
+    expect(getComputedStyle(systemsBadge).marginLeft).not.toBe('-6px');
+
+    // SVG Round Table renders compact non-overflowing "Hum" label for HUMAN profile.
+    const roundTableImg = within(issuesSection).getByRole('img', {
+      name: 'Round table of 2 Agents for Issue #89'
+    });
+    expect(within(roundTableImg as unknown as HTMLElement).getByText('Hum')).toBeInTheDocument();
   });
 });

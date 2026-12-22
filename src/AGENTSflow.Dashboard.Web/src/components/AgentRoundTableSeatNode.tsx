@@ -25,6 +25,8 @@ function shortSeatNodeTag(canonicalProfile: string): string {
       return 'Crea';
     case 'BUILDER':
       return 'Bld';
+    case 'HUMAN':
+      return 'Hum';
     default:
       return canonicalProfile.slice(0, 4);
   }

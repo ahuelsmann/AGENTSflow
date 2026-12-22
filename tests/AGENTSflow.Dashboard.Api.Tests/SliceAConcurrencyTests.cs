@@ -703,7 +703,8 @@ public sealed class SliceAConcurrencyTests
             new PipelineProvider(runner),
             new WorktreeProvider(runner),
             new SwarmBusProvider(),
-            new MultiWorkspaceProvider(runner));
+            new MultiWorkspaceProvider(runner),
+            commandRunner: runner);
 
         var snapshot1 = await service.GetSnapshotAsync(forceRefresh: false, "mobaflow", CancellationToken.None);
         Assert.Contains(snapshot1.Pipeline.PullRequests, p => p.Number == 22);
@@ -981,6 +982,7 @@ public sealed class SliceAConcurrencyTests
             new WorktreeProvider(runner),
             new SwarmBusProvider(),
             new MultiWorkspaceProvider(runner),
+            commandRunner: runner,
             pathsProvider: cachedPaths);
 
         var snapshot = await service.GetSnapshotAsync(forceRefresh: false, CancellationToken.None);
@@ -1017,6 +1019,17 @@ public sealed class SliceAConcurrencyTests
                 return (args.Contains("pr") || args.Contains("issue") || args.Contains("run"))
                     ? new CommandResult(0, "[]", string.Empty)
                     : new CommandResult(1, string.Empty, "skip");
+            }
+
+
+            if (args.Contains("for-each-ref") && args.Contains("refs/heads/main"))
+            {
+                return new CommandResult(0, "refs/heads/main", string.Empty);
+            }
+
+            if (args.Contains("--merged"))
+            {
+                return new CommandResult(0, "feat/d1", string.Empty);
             }
 
             if (fileName == "git" && args.Contains("refs/heads"))
@@ -1260,6 +1273,17 @@ public sealed class SliceAConcurrencyTests
             if (args.Contains("gh") || args.Contains("pr"))
             {
                 // handled below
+            }
+
+
+            if (args.Contains("for-each-ref") && args.Contains("refs/heads/main"))
+            {
+                return Task.FromResult(new CommandResult(0, "refs/heads/main", string.Empty));
+            }
+
+            if (args.Contains("--merged"))
+            {
+                return Task.FromResult(new CommandResult(0, "feat/old", string.Empty));
             }
 
             if (args.Contains("refs/heads"))

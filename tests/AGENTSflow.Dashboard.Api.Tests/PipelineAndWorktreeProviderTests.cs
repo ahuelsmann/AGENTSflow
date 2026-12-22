@@ -705,9 +705,27 @@ public sealed class PipelineAndWorktreeProviderTests
             """;
 
         var runner = new FakeCommandRunner((fileName, args) =>
-            fileName == "git" && args.Contains("worktree")
-                ? new CommandResult(0, porcelain, string.Empty)
-                : new CommandResult(1, string.Empty, "unexpected"));
+        {
+            if (fileName == "git" && args.Contains("for-each-ref") && args.Contains("refs/heads/main"))
+            {
+                return new CommandResult(0, "refs/heads/main", string.Empty);
+            }
+
+            if (fileName == "git" && args.Contains("--merged"))
+            {
+                return new CommandResult(0, args.Contains("-r") ? "" : "codex/old-merged", string.Empty);
+            }
+
+            if (fileName == "git" && args.Contains("worktree"))
+            {
+                return new CommandResult(0, porcelain, string.Empty);
+            }
+            if (fileName == "git" && args.Contains("refs/heads"))
+            {
+                return new CommandResult(0, "main|\ncodex/old-merged|\ncodex/strategy-mobaflow-kanban-board|", string.Empty);
+            }
+            return new CommandResult(1, string.Empty, "unexpected");
+        });
 
         var provider = new WorktreeProvider(runner);
         var paths = new ResolvedDashboardPaths(
@@ -757,6 +775,18 @@ public sealed class PipelineAndWorktreeProviderTests
         var seenGitArgs = new List<IReadOnlyList<string>>();
         var runner = new FakeCommandRunner((fileName, args) =>
         {
+            if (fileName == "git" && args.Contains("for-each-ref") && args.Contains("refs/heads/main"))
+            {
+                return new CommandResult(0, "refs/heads/main", string.Empty);
+            }
+
+            if (fileName == "git" && args.Contains("--merged"))
+            {
+                return new CommandResult(0, ResolveGitRepoArg(args) == fx.MobaFlowPath
+                    ? (args.Contains("-r") ? "origin/codex/stale-remote" : "antigravity/merged-old")
+                    : (args.Contains("-r") ? string.Empty : "ui/old-dev-branch"), string.Empty);
+            }
+
             if (fileName != "git" || !args.Contains("for-each-ref"))
             {
                 return new CommandResult(1, string.Empty, "unexpected");
@@ -862,6 +892,16 @@ public sealed class PipelineAndWorktreeProviderTests
         var seenGitArgs = new List<IReadOnlyList<string>>();
         var runner = new FakeCommandRunner((fileName, args) =>
         {
+            if (fileName == "git" && args.Contains("for-each-ref") && args.Contains("refs/heads/main"))
+            {
+                return new CommandResult(0, "refs/heads/main", string.Empty);
+            }
+
+            if (fileName == "git" && args.Contains("--merged"))
+            {
+                return new CommandResult(0, args.Contains("-r") ? "" : "codex/clean-old", string.Empty);
+            }
+
             if (fileName == "git")
             {
                 seenGitArgs.Add(args);
@@ -894,7 +934,9 @@ public sealed class PipelineAndWorktreeProviderTests
 
             if (fileName == "git" && args.Contains("for-each-ref"))
             {
-                return new CommandResult(0, string.Empty, string.Empty);
+                return args.Contains("refs/heads") && ResolveGitRepoArg(args) == fx.MobaFlowPath
+                    ? new CommandResult(0, "main|\ncodex/clean-old|", string.Empty)
+                    : new CommandResult(0, string.Empty, string.Empty);
             }
 
             if (fileName == "git" && args.Contains("status") && args.Contains("--porcelain"))
@@ -947,7 +989,7 @@ public sealed class PipelineAndWorktreeProviderTests
 
         var snapshot = await snapshotService.GetSnapshotAsync(forceRefresh: true, CancellationToken.None);
         Assert.Equal(1, snapshot.Hygiene.StaleWorktreeCount);
-        Assert.Equal(1, snapshot.WarningCount);
+        Assert.Equal(snapshot.Hygiene.StaleWorktreeCount + snapshot.Hygiene.StaleLocalBranchCount, snapshot.WarningCount);
         Assert.NotEmpty(seenGitArgs);
         Assert.All(seenGitArgs, AssertReadOnlyGitFlags);
     }
@@ -999,6 +1041,16 @@ public sealed class PipelineAndWorktreeProviderTests
         var seenGitArgs = new List<IReadOnlyList<string>>();
         var runner = new FakeCommandRunner((fileName, args) =>
         {
+            if (fileName == "git" && args.Contains("for-each-ref") && args.Contains("refs/heads/main"))
+            {
+                return new CommandResult(0, "refs/heads/main", string.Empty);
+            }
+
+            if (fileName == "git" && args.Contains("--merged"))
+            {
+                return new CommandResult(0, args.Contains("-r") ? "" : "codex/clean-old", string.Empty);
+            }
+
             if (fileName == "git")
             {
                 seenGitArgs.Add(args);
@@ -1022,7 +1074,7 @@ public sealed class PipelineAndWorktreeProviderTests
 
             if (fileName == "git" && args.Contains("for-each-ref"))
             {
-                return new CommandResult(0, string.Empty, string.Empty);
+                return new CommandResult(0, "main|\ncodex/clean-old|", string.Empty);
             }
 
             return new CommandResult(0, "[]", string.Empty);
@@ -1390,6 +1442,14 @@ public sealed class PipelineAndWorktreeProviderTests
             var gitCalls = 0;
             var runner = new FakeCommandRunner((_, args) =>
             {
+                if (args.Contains("for-each-ref") && args.Contains("refs/heads/main"))
+                {
+                    return new CommandResult(0, "refs/remotes/origin/main", string.Empty);
+                }
+                if (args.Contains("--merged"))
+                {
+                    return new CommandResult(0, args.Contains("-r") ? "origin/feature/old" : "feature/stale", string.Empty);
+                }
                 Interlocked.Increment(ref gitCalls);
                 if (args.Any(a => a.Contains("refs/heads", StringComparison.Ordinal)))
                 {
@@ -1810,6 +1870,16 @@ public sealed class PipelineAndWorktreeProviderTests
 
         var runner = new FakeCommandRunner((fileName, args) =>
         {
+            if (fileName == "git" && args.Contains("for-each-ref") && args.Contains("refs/heads/main"))
+            {
+                return new CommandResult(0, "refs/remotes/origin/main", string.Empty);
+            }
+
+            if (fileName == "git" && args.Contains("--merged"))
+            {
+                return new CommandResult(0, args.Contains("-r") ? "origin/feat/stale-remote" : "feat/stale-local", string.Empty);
+            }
+
             if (fileName == "git" && args.Contains("worktree"))
             {
                 return new CommandResult(0, porcelain, string.Empty);

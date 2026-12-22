@@ -8,7 +8,6 @@ namespace AGENTSflow.Dashboard.Api.Providers;
 public sealed partial class AntigravityMonitorProvider
 {
     private const int MaxParentWalkHops = 8;
-    private static readonly TimeSpan NotFullyIdleMaxAge = TimeSpan.FromHours(12);
     private static readonly TimeSpan SubAgentRecentWindow = TimeSpan.FromMinutes(DashboardOptions.DefaultBusyIdleAfterMinutes);
     private static readonly TimeSpan StaleIdleRootSessionMaxAge = TimeSpan.FromHours(12);
 
@@ -19,23 +18,38 @@ public sealed partial class AntigravityMonitorProvider
         string? lastModifiedRaw,
         DateTimeOffset now)
     {
+        return IsConversationActive(status, notFullyIdle, killed, lastModifiedRaw, now, SubAgentRecentWindow);
+    }
+
+    internal static bool IsConversationActive(
+        string status,
+        bool notFullyIdle,
+        bool killed,
+        string? lastModifiedRaw,
+        DateTimeOffset now,
+        TimeSpan activeWindow)
+    {
         if (killed)
         {
             return false;
         }
 
-        if (string.Equals(status, "CASCADE_RUN_STATUS_RUNNING", StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        if (!notFullyIdle)
+        var isRunningOrPending = notFullyIdle ||
+            string.Equals(status, "CASCADE_RUN_STATUS_RUNNING", StringComparison.OrdinalIgnoreCase);
+        if (!isRunningOrPending)
         {
             return false;
         }
 
         var lastModifiedUtc = ParseLastActivityUtc(lastModifiedRaw);
-        return !lastModifiedUtc.HasValue || (now - lastModifiedUtc.Value) <= NotFullyIdleMaxAge;
+        if (!lastModifiedUtc.HasValue)
+        {
+            return false;
+        }
+
+        var effectiveWindow = MonitorStateRules.NormalizeThreshold(activeWindow);
+        var age = now - lastModifiedUtc.Value;
+        return age >= TimeSpan.FromMinutes(-1) && age <= effectiveWindow;
     }
 
     internal static bool IsWithinRecentWindow(string? lastModifiedRaw, DateTimeOffset now, TimeSpan window)
@@ -52,9 +66,9 @@ public sealed partial class AntigravityMonitorProvider
 
     private static bool IsActiveRootSession(AntigravityConversationRecord conversation, DateTimeOffset now)
     {
-        if (IsHostConversationRunning(conversation))
+        if (conversation.Killed)
         {
-            return true;
+            return false;
         }
 
         var lastModifiedUtc = ParseLastActivityUtc(conversation.LastModifiedRaw);
@@ -108,9 +122,7 @@ public sealed partial class AntigravityMonitorProvider
 
             var lastModifiedUtc = ParseLastActivityUtc(row.LastModifiedRaw);
             var isRecentlyActiveRoot =
-                string.Equals(row.Status, "CASCADE_RUN_STATUS_RUNNING", StringComparison.OrdinalIgnoreCase) ||
-                row.NotFullyIdle ||
-                (lastModifiedUtc.HasValue && (now - lastModifiedUtc.Value) <= StaleIdleRootSessionMaxAge);
+                lastModifiedUtc.HasValue && (now - lastModifiedUtc.Value) <= StaleIdleRootSessionMaxAge;
             if (!isRecentlyActiveRoot && !activeChildRootIds.Contains(row.Id))
             {
                 continue;
@@ -396,50 +408,5 @@ public sealed partial class AntigravityMonitorProvider
             HostFallbackActivityUtc: fallbackActivityUtc,
             HostFallbackModel: fallbackModel,
             HostFallbackConversationId: fallbackConversationId);
-    }
-
-    private static HashSet<string> ReadConversationSummaryColumns(SqliteConnection connection)
-    {
-        var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        using var pragmaCommand = connection.CreateCommand();
-        pragmaCommand.CommandText = "PRAGMA table_info(conversation_summaries)";
-        using var reader = pragmaCommand.ExecuteReader();
-        while (reader.Read())
-        {
-            var columnName = ReadOptionalString(reader, 1);
-            if (!string.IsNullOrWhiteSpace(columnName))
-            {
-                columns.Add(columnName);
-            }
-        }
-
-        return columns;
-    }
-
-    private static bool ReadOptionalBool(SqliteDataReader reader, int ordinal)
-    {
-        if (ordinal < 0 || reader.IsDBNull(ordinal)) return false;
-        return reader.GetValue(ordinal) switch
-        {
-            bool b => b,
-            long l => l != 0,
-            int i => i != 0,
-            short s => s != 0,
-            byte bt => bt != 0,
-            double d => double.IsFinite(d) && d != 0,
-            float f => float.IsFinite(f) && f != 0,
-            decimal m => m != 0m,
-            string str => ParseBoolString(str),
-            _ => false,
-        };
-    }
-
-    private static bool ParseBoolString(string value)
-    {
-        var trimmed = value.Trim();
-        return string.Equals(trimmed, "true", StringComparison.OrdinalIgnoreCase) ||
-               (double.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out var numeric) &&
-                double.IsFinite(numeric) &&
-                numeric != 0);
     }
 }

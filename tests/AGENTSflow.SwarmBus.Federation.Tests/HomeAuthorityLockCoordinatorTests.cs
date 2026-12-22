@@ -84,6 +84,40 @@ public sealed class HomeAuthorityLockCoordinatorTests
     }
 
     [Fact]
+    public async Task RemoteLockClaim_OnSlowMachine_IsNotCutOffByRealTimeWhileTheInjectedClockStandsStill()
+    {
+        var time = new MutableTestTimeProvider();
+        var (peers, homePriv, peerPriv) = TestFederationPeers.CreateKeyRing();
+        using var homeFixture = new TempFederationBusFixture();
+        using var peerFixture = new TempFederationBusFixture();
+        var homeStore = homeFixture.CreateStore();
+        var hub = new InMemoryMqttFederationHub();
+
+        await using var homeBridge = new SwarmBusMqttFederationBridge(
+            homeStore,
+            hub.CreateClientTransport(),
+            CreateNodeOptions(peers, "home-01", "maintainer-home", "ecdsa:home-01", homePriv, isHomeAuthority: true),
+            time);
+        await using var peerBridge = new SwarmBusMqttFederationBridge(
+            peerFixture.CreateStore(),
+            hub.CreateClientTransport(),
+            CreateNodeOptions(peers, "peer-02", "collaborator-b", "ecdsa:peer-02", peerPriv, isHomeAuthority: false, rpcTimeoutMs: 40),
+            time);
+
+        await homeBridge.StartAsync();
+        await peerBridge.StartAsync();
+
+        // Every clock read now takes longer than the whole RPC timeout.
+        time.RealDelayPerRead = TimeSpan.FromMilliseconds(60);
+        var claim = await peerBridge.LockCoordinator.ClaimLocksRemoteAsync(
+            new LockClaimRequest("collaborator-b", ["src/auth/**"], WorkspaceId: "agentsflow"));
+        time.RealDelayPerRead = TimeSpan.Zero;
+
+        Assert.True(claim.Ok, claim.ErrorMessage);
+        Assert.Single(homeStore.ListLocks("agentsflow"));
+    }
+
+    [Fact]
     public async Task RemoteReviewClaim_EnforcesModelProvenance_AndFencesStaleEpochs()
     {
         var time = new MutableTestTimeProvider();
@@ -197,8 +231,12 @@ public sealed class HomeAuthorityLockCoordinatorTests
 
         // 2. Connected, but Home Authority is offline -> bounded timeout fail-closed
         await peerBridge.StartAsync();
-        var timeoutResult = await peerBridge.LockCoordinator.ClaimLocksRemoteAsync(
+        var pendingClaim = peerBridge.LockCoordinator.ClaimLocksRemoteAsync(
             new LockClaimRequest("collaborator-b", ["src/file.cs"], WorkspaceId: "agentsflow"));
+        time.Advance(TimeSpan.FromMilliseconds(119));
+        Assert.False(pendingClaim.IsCompleted);
+        time.Advance(TimeSpan.FromMilliseconds(1));
+        var timeoutResult = await pendingClaim;
         Assert.False(timeoutResult.Ok);
         Assert.Equal("authority_timeout", timeoutResult.ErrorCode);
         Assert.Empty(peerStore.ListLocks("agentsflow"));
@@ -350,6 +388,10 @@ public sealed class HomeAuthorityLockCoordinatorTests
         }
 
         public void ResetCounter() => Interlocked.Exchange(ref _calls, 0);
+
+        // Deadline checks are driven by GetUtcNow here, so timers must never fire in real time.
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+            new MutableTestTimeProvider().CreateTimer(callback, state, dueTime, period);
 
         public override DateTimeOffset GetUtcNow()
         {

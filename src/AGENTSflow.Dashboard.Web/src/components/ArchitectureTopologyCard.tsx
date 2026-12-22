@@ -1,6 +1,7 @@
 import type { KeyboardEvent } from 'react';
 import { Card, Text, tokens } from '@fluentui/react-components';
 import { getStatusStyles } from '../theme/mobaFluentTheme';
+import { formatSubAgentCounts } from './ActiveAgentsStrip';
 import {
   stateLabelShort,
   stateToStatusKey,
@@ -62,9 +63,9 @@ export function ArchitectureTopologyCard({
           </ContextChip>
           <StatusBadge
             tone={summary.activeSubAgentsTotal > 0 ? 'warn' : 'neutral'}
-            title="Antigravity uses live RUNNING status; Codex (3m) and Claude (2m mtime + busy sessions) reflect recent sub-agent activity"
+            title="Active: working right now. Recent: finished or quiet for a few minutes."
           >
-            <span className="tabular">Live/Recent Sub-Agents: {summary.activeSubAgentsTotal}</span>
+            <span className="tabular">Sub-Agents: {formatSubAgentCounts(summary)}</span>
           </StatusBadge>
         </div>
       </div>
@@ -325,7 +326,7 @@ export function ArchitectureTopologyCard({
               fontSize="11.5"
               fontWeight="600"
             >
-              Live/Recent: {summary.activeSubAgentsTotal}
+              {formatSubAgentCounts(summary)}
             </text>
             <rect x="984" y="212" width="140" height="21" rx="10.5" fill={neutralColors.bg} stroke={neutralColors.border} strokeWidth="1" />
             <text x="1054" y="226.5" textAnchor="middle" fill={neutralColors.fg} fontSize="11.5" fontWeight="600">

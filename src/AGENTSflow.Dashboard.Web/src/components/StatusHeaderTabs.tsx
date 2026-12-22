@@ -52,33 +52,54 @@ export function StatusHeaderTabs({
           selectedValue={activeTab}
           onTabSelect={(_, data) => onTabChange(data.value as DashboardTab)}
         >
-          <Tab value="live">Live</Tab>
-          <Tab value="communication">
+          <Tab id="tab-live" aria-controls="tabpanel-live" value="live">
+            Live
+          </Tab>
+          <Tab id="tab-communication" aria-controls="tabpanel-communication" value="communication">
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <span>Communication</span>
               {communicationUnreadCount > 0 && (
-                <CounterBadge count={communicationUnreadCount} color="informative" size="small" />
+                <CounterBadge
+                  count={communicationUnreadCount}
+                  color="informative"
+                  size="small"
+                  aria-label={`${communicationUnreadCount} unread Swarm Bus messages`}
+                />
               )}
             </span>
           </Tab>
-          <Tab value="hygiene">
+          <Tab id="tab-hygiene" aria-controls="tabpanel-hygiene" value="hygiene">
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <span>Hygiene</span>
               {hygieneWarningCount > 0 && (
-                <CounterBadge count={hygieneWarningCount} color="important" size="small" />
+                <CounterBadge
+                  count={hygieneWarningCount}
+                  color="important"
+                  size="small"
+                  aria-label={`${hygieneWarningCount} hygiene warnings`}
+                />
               )}
             </span>
           </Tab>
-          <Tab value="architecture">Architecture</Tab>
-          <Tab value="matrix">
+          <Tab id="tab-architecture" aria-controls="tabpanel-architecture" value="architecture">
+            Architecture
+          </Tab>
+          <Tab id="tab-matrix" aria-controls="tabpanel-matrix" value="matrix">
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <span>Rules</span>
               {driftBadgeCount > 0 && (
-                <CounterBadge count={driftBadgeCount} color="important" size="small" />
+                <CounterBadge
+                  count={driftBadgeCount}
+                  color="important"
+                  size="small"
+                  aria-label={`${driftBadgeCount} governance rule alerts`}
+                />
               )}
             </span>
           </Tab>
-          <Tab value="agentsflow-docs">Manifest</Tab>
+          <Tab id="tab-agentsflow-docs" aria-controls="tabpanel-agentsflow-docs" value="agentsflow-docs">
+            Manifest
+          </Tab>
         </TabList>
       </nav>
       {rightSlot && <div className={styles.rightSlot}>{rightSlot}</div>}

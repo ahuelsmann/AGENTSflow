@@ -175,25 +175,73 @@ public sealed partial class ClaudeMonitorProvider
             var trimmedName = session.Name?.Trim();
             if (!string.IsNullOrEmpty(trimmedName))
             {
+                if (HumanMonitorSessions.IsHumanMonitorName(trimmedName))
+                {
+                    continue;
+                }
+
                 if (IsMobaSessionName(trimmedName))
                 {
                     filtered.Add(session);
+                    continue;
                 }
-
-                continue;
             }
 
-            // Unnamed sessions belong to the swarm only when cwd is empty (legacy/tests) or inside a configured repo/worktree.
-            if (string.IsNullOrWhiteSpace(session.Cwd) ||
-                IsPathUnder(session.Cwd, paths.MobaFlowRepoPath) ||
-                IsPathUnder(session.Cwd, paths.AgentsFlowRepoPath) ||
-                (paths.Workspaces?.Any(ws => IsPathUnder(session.Cwd, ws.RepoPath)) == true))
+            // Unnamed sessions with empty cwd (legacy/tests) or any non-human session (e.g. "Lotse") whose cwd
+            // sits inside a configured repo or its worktrees belong to the swarm.
+            if ((string.IsNullOrEmpty(trimmedName) && string.IsNullOrWhiteSpace(session.Cwd)) ||
+                IsPathUnderConfiguredWorkspace(session.Cwd, paths))
             {
                 filtered.Add(session);
             }
         }
 
         return filtered;
+    }
+
+    internal static bool IsPathUnderConfiguredWorkspace(string? candidateCwd, ResolvedDashboardPaths paths)
+    {
+        if (string.IsNullOrWhiteSpace(candidateCwd))
+        {
+            return false;
+        }
+
+        if (IsPathUnderOrWorktreeSibling(candidateCwd, paths.MobaFlowRepoPath) ||
+            IsPathUnderOrWorktreeSibling(candidateCwd, paths.AgentsFlowRepoPath) ||
+            (paths.Workspaces?.Any(ws => IsPathUnderOrWorktreeSibling(candidateCwd, ws.RepoPath)) == true))
+        {
+            return true;
+        }
+
+        foreach (var siblingName in EnumerateMonitoredSiblingNames(paths))
+        {
+            foreach (var knownRepoPath in new[] { paths.AgentsFlowRepoPath, paths.MobaFlowRepoPath })
+            {
+                var sibling = ResolveSiblingRepoPath(knownRepoPath, siblingName);
+                if (IsPathUnderOrWorktreeSibling(candidateCwd, sibling))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsPathUnderOrWorktreeSibling(string candidatePath, string? rootPath)
+    {
+        if (string.IsNullOrWhiteSpace(rootPath))
+        {
+            return false;
+        }
+
+        if (IsPathUnder(candidatePath, rootPath))
+        {
+            return true;
+        }
+
+        var trimmedRoot = rootPath.Trim().TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        return !string.IsNullOrEmpty(trimmedRoot) && IsPathUnder(candidatePath, trimmedRoot + "-wt");
     }
 
     private static bool IsMobaSessionName(string trimmedName)

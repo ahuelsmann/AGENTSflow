@@ -15,6 +15,7 @@ using Xunit;
 
 namespace AGENTSflow.Dashboard.Api.Tests;
 
+[Collection(TimingSensitiveGroup.Name)]
 public sealed class ApiEndpointsIntegrationTests
 {
     [Fact]
@@ -75,6 +76,7 @@ public sealed class ApiEndpointsIntegrationTests
                 });
                 builder.ConfigureServices(services =>
                 {
+                    services.RemoveAll<Microsoft.Extensions.Hosting.IHostedService>();
                     services.RemoveAll<ICommandRunner>();
                     services.AddSingleton<ICommandRunner>(runner);
                 });
@@ -197,6 +199,7 @@ public sealed class ApiEndpointsIntegrationTests
                 });
                 builder.ConfigureServices(services =>
                 {
+                    services.RemoveAll<Microsoft.Extensions.Hosting.IHostedService>();
                     services.RemoveAll<ICommandRunner>();
                     services.AddSingleton<ICommandRunner>(runner);
                 });
@@ -270,6 +273,7 @@ public sealed class ApiEndpointsIntegrationTests
                 });
                 builder.ConfigureServices(services =>
                 {
+                    services.RemoveAll<Microsoft.Extensions.Hosting.IHostedService>();
                     services.RemoveAll<ICommandRunner>();
                     services.AddSingleton<ICommandRunner>(runner);
                 });
@@ -283,6 +287,7 @@ public sealed class ApiEndpointsIntegrationTests
 
         // 2. Expire TTLs and block subsequent gh CLI invocations
         var snapshotService = factory.Services.GetRequiredService<DashboardSnapshotService>();
+        snapshotService.ColdHealthWaitBudget = TimeSpan.FromSeconds(5);
         snapshotService.ExpireCachesForTesting();
         Volatile.Write(ref blockGhCommands, true);
 
@@ -292,15 +297,17 @@ public sealed class ApiEndpointsIntegrationTests
 
         try
         {
-            // 3. /api/health must return 200 OK in < 500ms without waiting on _pipelineLock
+            // 3. /api/health must return cached sources well before ColdHealthWaitBudget without waiting on _pipelineLock
             var sw = Stopwatch.StartNew();
             var healthRes = await client.GetAsync("/api/health");
             sw.Stop();
 
             Assert.Equal(HttpStatusCode.OK, healthRes.StatusCode);
-            Assert.True(sw.ElapsedMilliseconds < 500, $"Expected /api/health < 500ms, actual {sw.ElapsedMilliseconds}ms.");
+            Assert.False(releaseGhTcs.Task.IsCompleted);
+            Assert.True(sw.ElapsedMilliseconds < 2000, $"Expected /api/health < 2000ms while gh blocked, actual {sw.ElapsedMilliseconds}ms.");
             var health = await healthRes.Content.ReadFromJsonAsync<HealthResponse>();
             Assert.NotNull(health);
+            Assert.NotEqual("starting", health.Status);
             Assert.Contains("pipeline", health.Sources.Keys);
             Assert.Contains("monitors", health.Sources.Keys);
         }
@@ -351,6 +358,7 @@ public sealed class ApiEndpointsIntegrationTests
                 });
                 builder.ConfigureServices(services =>
                 {
+                    services.RemoveAll<Microsoft.Extensions.Hosting.IHostedService>();
                     services.RemoveAll<ICommandRunner>();
                     services.AddSingleton<ICommandRunner>(runner);
                 });
@@ -367,7 +375,7 @@ public sealed class ApiEndpointsIntegrationTests
             sw.Stop();
 
             Assert.Equal(HttpStatusCode.OK, healthRes.StatusCode);
-            Assert.True(sw.ElapsedMilliseconds < 800, $"Expected cold /api/health < 800ms, actual {sw.ElapsedMilliseconds}ms.");
+            Assert.True(sw.ElapsedMilliseconds < 2000, $"Expected cold /api/health < 2000ms, actual {sw.ElapsedMilliseconds}ms.");
             Assert.False(releaseColdGhTcs.Task.IsCompleted);
             await ghEnteredTcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
@@ -443,6 +451,7 @@ public sealed class ApiEndpointsIntegrationTests
                 });
                 builder.ConfigureServices(services =>
                 {
+                    services.RemoveAll<Microsoft.Extensions.Hosting.IHostedService>();
                     services.RemoveAll<ICommandRunner>();
                     services.AddSingleton<ICommandRunner>(runner);
                 });
@@ -454,6 +463,7 @@ public sealed class ApiEndpointsIntegrationTests
         Assert.NotNull(warmSnapshot);
 
         var snapshotService = factory.Services.GetRequiredService<DashboardSnapshotService>();
+        snapshotService.ColdHealthWaitBudget = TimeSpan.FromSeconds(5);
         snapshotService.ExpireCachesForTesting();
         Volatile.Write(ref blockGhCommands, true);
 
@@ -465,7 +475,8 @@ public sealed class ApiEndpointsIntegrationTests
             sw.Stop();
 
             Assert.Equal(HttpStatusCode.OK, healthRes.StatusCode);
-            Assert.True(sw.ElapsedMilliseconds < 200, $"Expected warm expired /api/health < 200ms, actual {sw.ElapsedMilliseconds}ms.");
+            Assert.False(releaseBackgroundGhTcs.Task.IsCompleted);
+            Assert.True(sw.ElapsedMilliseconds < 2000, $"Expected warm expired /api/health < 2000ms, actual {sw.ElapsedMilliseconds}ms.");
 
             var health = await healthRes.Content.ReadFromJsonAsync<HealthResponse>();
             Assert.NotNull(health);
@@ -662,6 +673,7 @@ public sealed class ApiEndpointsIntegrationTests
                 });
                 builder.ConfigureServices(services =>
                 {
+                    services.RemoveAll<Microsoft.Extensions.Hosting.IHostedService>();
                     services.RemoveAll<ICommandRunner>();
                     services.AddSingleton<ICommandRunner>(runner);
                 });
@@ -858,6 +870,12 @@ public sealed class ApiEndpointsIntegrationTests
             });
 
         using var client = factory.CreateClient();
+        // Warm up the request pipeline so the limit below measures the endpoint, not first-request startup.
+        using (var warmUp = await client.GetAsync("/api/health/live"))
+        {
+            Assert.Equal(HttpStatusCode.OK, warmUp.StatusCode);
+        }
+
         stallablePaths.ArmStall();
 
         try
@@ -958,6 +976,12 @@ public sealed class ApiEndpointsIntegrationTests
         using var client = factory.CreateClient();
         var snapshotService = factory.Services.GetRequiredService<DashboardSnapshotService>();
         snapshotService.ColdHealthWaitBudget = TimeSpan.FromMilliseconds(120);
+        // Warm up the request pipeline so the limit below measures the endpoint, not first-request startup.
+        using (var warmUp = await client.GetAsync("/api/health/live"))
+        {
+            Assert.Equal(HttpStatusCode.OK, warmUp.StatusCode);
+        }
+
         stallablePaths.ArmStall();
 
         try

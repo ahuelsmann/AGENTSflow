@@ -200,7 +200,8 @@ describe('System Audit lifecycle phase, cadence indicator, and v4.5.0 UX polish'
 
     const versionBtn = screen.getByRole('button', { name: 'Version v4.5.0 — open CHANGELOG.md' });
     const versionBadge = within(versionBtn).getByText('v4.5.0');
-    expect(versionBadge).toHaveStyle({ color: 'var(--colorNeutralForeground1)' });
+    // Read the inline style: jsdom 29 lowercases custom property names in computed styles.
+    expect(versionBadge.style.color).toBe('var(--colorNeutralForeground1)');
 
     const lockText = screen.getByText(
       'src/AGENTSflow.Dashboard.Web/src/components/flowdeck/VeryLongNestedComponentPathWithoutSpacesForWrappingCheck.tsx'

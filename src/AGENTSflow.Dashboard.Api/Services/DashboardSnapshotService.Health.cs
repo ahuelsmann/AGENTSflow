@@ -206,6 +206,8 @@ public sealed partial class DashboardSnapshotService
                 Volatile.Write(ref _cachedDefaultPipeline, existingPipeline with { ExpiresAtUtc = DateTimeOffset.MinValue });
             }
             _localCacheExpiresAt = DateTimeOffset.MinValue;
+            _reviewFindingsCacheExpiresAt = DateTimeOffset.MinValue;
+            _localCacheEpoch++;
             ClearWorkspaceCaches();
             _pathsProvider.Invalidate();
             var existing = Volatile.Read(ref _cachedHealthEntry);
@@ -291,6 +293,36 @@ public sealed partial class DashboardSnapshotService
             inflight.RefreshTask = refreshTask;
             _inflightHealthRefresh = inflight;
             return refreshTask;
+        }
+    }
+
+    private async Task PublishHealthEntryIfEpochCurrentAsync(
+        ResolvedPathsOptionsStamp stamp,
+        string workspaceKey,
+        DashboardSnapshot snapshot,
+        DateTimeOffset expiresAtUtc,
+        long observedSwarmBusEpoch,
+        long observedMonitorsEpoch,
+        long observedLocalEpoch,
+        CancellationToken cancellationToken)
+    {
+        await _localLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (_swarmBusCacheEpoch != observedSwarmBusEpoch ||
+                _monitorsCacheEpoch != observedMonitorsEpoch ||
+                _localCacheEpoch != observedLocalEpoch)
+            {
+                return;
+            }
+
+            Volatile.Write(
+                ref _cachedHealthEntry,
+                new CachedHealthEntry(stamp, workspaceKey, BuildHealthResponseFromSnapshot(snapshot), expiresAtUtc));
+        }
+        finally
+        {
+            _localLock.Release();
         }
     }
 

@@ -297,7 +297,29 @@ export function resolveLiveSubAgentEntries(params: {
       ? entries
       : entries.filter((e) => !e.workspaceId || e.workspaceId === normalizedScope);
 
-  return filtered.sort((a, b) => {
+  const shortIdCounts = new Map<string, number>();
+  for (const entry of filtered) {
+    if (!entry.isAggregateFallback && entry.shortId) {
+      shortIdCounts.set(entry.shortId, (shortIdCounts.get(entry.shortId) ?? 0) + 1);
+    }
+  }
+
+  const usedDisambiguatedIds = new Set<string>();
+  const disambiguated = filtered.map((entry) => {
+    if (entry.isAggregateFallback || !entry.shortId || (shortIdCounts.get(entry.shortId) ?? 0) <= 1) {
+      return entry;
+    }
+
+    const tail = entry.conversationId.length > 10 ? entry.conversationId.slice(-4) : entry.conversationId;
+    let candidate = tail && tail !== entry.shortId ? `${entry.shortId}…${tail}` : entry.conversationId;
+    if (usedDisambiguatedIds.has(candidate)) {
+      candidate = entry.conversationId;
+    }
+    usedDisambiguatedIds.add(candidate);
+    return { ...entry, shortId: candidate };
+  });
+
+  return disambiguated.sort((a, b) => {
     const aHasIssue = a.issueNumber !== null ? 0 : 1;
     const bHasIssue = b.issueNumber !== null ? 0 : 1;
     if (aHasIssue !== bHasIssue) return aHasIssue - bHasIssue;

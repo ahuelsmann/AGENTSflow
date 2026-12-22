@@ -31,10 +31,22 @@ public sealed partial class CodexMonitorProvider
     private static readonly TimeSpan SubAgentActiveWindow = TimeSpan.FromMinutes(DashboardOptions.DefaultBusyIdleAfterMinutes);
     private static readonly TimeSpan RolloutLookbackWindow = TimeSpan.FromHours(12);
 
+    private readonly TimeProvider _timeProvider;
+
+    public CodexMonitorProvider()
+        : this(TimeProvider.System)
+    {
+    }
+
+    internal CodexMonitorProvider(TimeProvider timeProvider)
+    {
+        _timeProvider = timeProvider ?? TimeProvider.System;
+    }
+
     public Task<MonitorInfo> GetMonitorAsync(ResolvedDashboardPaths paths, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var now = DateTimeOffset.UtcNow;
+        var now = _timeProvider.GetUtcNow();
 
         var dbPath = Path.Combine(paths.CodexHomePath, "state_5.sqlite");
         var automationStatus = ReadAutomationStatus(paths.CodexHomePath);
@@ -53,12 +65,21 @@ public sealed partial class CodexMonitorProvider
         {
             using var connection = SqliteReadOnlyHelper.OpenReadOnly(dbPath);
             using var command = connection.CreateCommand();
-            command.CommandText = """
-                SELECT id, name, model, updated_at
-                FROM threads
-                WHERE archived = 0
-                ORDER BY updated_at DESC
-                """;
+            var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            using (var pragma = connection.CreateCommand())
+            {
+                pragma.CommandText = "PRAGMA table_info(threads)";
+                using var pragmaReader = pragma.ExecuteReader();
+                while (pragmaReader.Read())
+                {
+                    if (!pragmaReader.IsDBNull(1))
+                    {
+                        columns.Add(pragmaReader.GetString(1));
+                    }
+                }
+            }
+
+            ConfigureCodexThreadsCommand(command, columns);
 
             var mobaThreads = new List<CodexThreadRecord>();
             var standingThreads = new List<CodexThreadRecord>();
@@ -69,13 +90,17 @@ public sealed partial class CodexMonitorProvider
                 var name = reader.IsDBNull(1) ? null : reader.GetString(1);
                 var model = reader.IsDBNull(2) ? null : reader.GetString(2);
                 var updatedAtSeconds = reader.IsDBNull(3) ? 0L : reader.GetInt64(3);
+                var cwd = reader.IsDBNull(4) ? null : reader.GetString(4);
+                var title = reader.IsDBNull(5) ? null : reader.GetString(5);
+                var source = reader.IsDBNull(6) ? null : reader.GetString(6);
+                var threadSource = reader.IsDBNull(7) ? null : reader.GetString(7);
 
-                if (IsForeignProjectNamedThread(name) || HumanMonitorSessions.IsHumanMonitorName(name))
+                if (IsForeignProjectNamedThread(name, cwd) || HumanMonitorSessions.IsHumanMonitorName(name))
                 {
                     continue;
                 }
 
-                var record = new CodexThreadRecord(id, name ?? string.Empty, model, updatedAtSeconds);
+                var record = new CodexThreadRecord(id, name ?? string.Empty, model, updatedAtSeconds, cwd, title, source, threadSource);
                 mobaThreads.Add(record);
                 if (IsMobaStandingThread(name))
                 {
@@ -87,11 +112,8 @@ public sealed partial class CodexMonitorProvider
 
             if (standingThreads.Count == 0)
             {
-                var fallbackThreads = mobaThreads
-                    .Where(t => t.UpdatedAtSeconds >= subAgentCutoffSeconds)
-                    .ToList();
-                var fallbackByModel = CountThreadsByModel(fallbackThreads, "gpt-6.2-sol");
-                var fallbackSubAgents = BuildActiveSubAgents(fallbackThreads, "gpt-6.2-sol", now);
+                var (fallbackThreads, fallbackSubAgents, fallbackByModel, fallbackActiveCount, fallbackRecentCount) =
+                    BuildDeduplicatedSubAgents(paths.CodexHomePath, mobaThreads, subAgentCutoffSeconds, "gpt-6.2-sol", now);
                 if (fallbackThreads.Count == 0)
                 {
                     return Task.FromResult(Ready(now, automationStatus, 0, fallbackByModel));
@@ -112,16 +134,18 @@ public sealed partial class CodexMonitorProvider
                     Role: Role,
                     Profile: Profile,
                     Tool: Tool,
-                    State: "busy",
+                    State: fallbackActiveCount > 0 ? "busy" : "standby",
                     Model: latestFallbackModel,
                     LastActivityUtc: latestFallbackUtc,
                     RateLimitResetLabel: null,
-                    ActiveSessionCount: fallbackThreads.Count,
+                    // Workers are sub-agents, not extra sessions: never let them trigger "archive extra sessions".
+                    ActiveSessionCount: Math.Min(1, fallbackActiveCount),
                     AutomationStatus: automationStatus,
                     Source: new SourceHealth("ok", now, null),
-                    ActiveSubAgentCount: fallbackThreads.Count,
+                    ActiveSubAgentCount: fallbackActiveCount,
                     ActiveSubAgentsByModel: fallbackByModel,
-                    ActiveSubAgents: fallbackSubAgents));
+                    ActiveSubAgents: fallbackSubAgents,
+                    RecentSubAgentCount: fallbackRecentCount));
             }
 
             var selected = standingThreads
@@ -141,14 +165,11 @@ public sealed partial class CodexMonitorProvider
                     ? "busy"
                     : "standby";
 
-            var activeSubThreads = mobaThreads
-                .Where(t =>
-                    !string.Equals(t.Id, selected.Id, StringComparison.Ordinal) &&
-                    t.UpdatedAtSeconds >= subAgentCutoffSeconds)
+            var nonStandingThreads = mobaThreads
+                .Where(t => !string.Equals(t.Id, selected.Id, StringComparison.Ordinal))
                 .ToList();
-            var activeSubAgentCount = activeSubThreads.Count;
-            var activeSubAgentsByModel = CountThreadsByModel(activeSubThreads, selected.Model ?? "gpt-6.2-sol");
-            var activeSubAgents = BuildActiveSubAgents(activeSubThreads, selected.Model ?? "gpt-6.2-sol", now);
+            var (_, activeSubAgents, activeSubAgentsByModel, activeSubAgentCount, recentSubAgentCount) =
+                BuildDeduplicatedSubAgents(paths.CodexHomePath, nonStandingThreads, subAgentCutoffSeconds, selected.Model ?? "gpt-6.2-sol", now);
 
             var notice = standingThreads.Count > 1
                 ? $"{standingThreads.Count} non-archived Codex council threads active (target: 1)."
@@ -174,7 +195,8 @@ public sealed partial class CodexMonitorProvider
                 Source: new SourceHealth("ok", now, notice),
                 ActiveSubAgentCount: activeSubAgentCount,
                 ActiveSubAgentsByModel: activeSubAgentsByModel,
-                ActiveSubAgents: activeSubAgents));
+                ActiveSubAgents: activeSubAgents,
+                RecentSubAgentCount: recentSubAgentCount));
         }
         catch (SqliteException ex) when (SqliteReadOnlyHelper.IsBusyOrLocked(ex))
         {
@@ -219,7 +241,7 @@ public sealed partial class CodexMonitorProvider
                string.Equals(trimmed, LegacyMonitorDisplayName, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static bool IsForeignProjectNamedThread(string? name)
+    private static bool IsForeignProjectNamedThread(string? name, string? cwd)
     {
         var trimmed = name?.Trim();
         if (string.IsNullOrEmpty(trimmed) ||
@@ -228,7 +250,13 @@ public sealed partial class CodexMonitorProvider
             return false;
         }
 
-        return !IsMobaStandingThread(trimmed) && !IsTrackedSwarmWorkerThread(trimmed);
+        if (IsMobaStandingThread(trimmed) || IsTrackedSwarmWorkerThread(trimmed))
+        {
+            return false;
+        }
+
+        return string.IsNullOrWhiteSpace(cwd) ||
+               AntigravityMonitorProvider.ParseSubagentIssueContext(cwd, null).WorkspaceId is null;
     }
 
     private static bool IsTrackedSwarmWorkerThread(string? name)
@@ -287,58 +315,6 @@ public sealed partial class CodexMonitorProvider
         }
 
         return 0;
-    }
-
-    private static IReadOnlyDictionary<string, int> CountThreadsByModel(
-        IReadOnlyList<CodexThreadRecord> threads,
-        string fallbackModel)
-    {
-        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        foreach (var thread in threads)
-        {
-            var (canonicalModel, _) = SubAgentModelCatalog.Normalize(thread.Model, fallbackModel);
-            counts[canonicalModel] = counts.GetValueOrDefault(canonicalModel) + 1;
-        }
-
-        return counts;
-    }
-
-    private static IReadOnlyList<ActiveSubAgentInfo> BuildActiveSubAgents(
-        IReadOnlyList<CodexThreadRecord> threads,
-        string fallbackModel,
-        DateTimeOffset now)
-    {
-        if (threads.Count == 0)
-        {
-            return [];
-        }
-
-        var nowUnix = now.ToUnixTimeSeconds();
-        var list = new List<ActiveSubAgentInfo>(threads.Count);
-        foreach (var thread in threads)
-        {
-            var (canonicalModel, profile) = SubAgentModelCatalog.Normalize(thread.Model, fallbackModel);
-            var shortId = thread.Id.Length > 8 ? thread.Id[..8] : thread.Id;
-            var (workspaceId, issueNumber) = AntigravityMonitorProvider.ParseSubagentIssueContext(thread.Name, null);
-            var role = string.IsNullOrWhiteSpace(thread.Name)
-                ? "Codex Subagent"
-                : AntigravityMonitorProvider.SanitizeRoleLabel(thread.Name);
-            var ageSeconds = Math.Max(0, nowUnix - thread.UpdatedAtSeconds);
-            var status = ageSeconds <= 120 ? "Active" : "Recent";
-
-            list.Add(new ActiveSubAgentInfo(
-                ConversationId: thread.Id,
-                ShortId: shortId,
-                Model: canonicalModel,
-                Profile: profile,
-                Role: role,
-                Status: status,
-                WorkspaceId: workspaceId,
-                IssueNumber: issueNumber,
-                EvidenceSource: "Codex"));
-        }
-
-        return list;
     }
 
     private static MonitorInfo Ready(
@@ -434,5 +410,13 @@ public sealed partial class CodexMonitorProvider
     [GeneratedRegex("^rrule\\s*=\\s*\"([^\"]+)\"", RegexOptions.Multiline)]
     private static partial Regex TomlRruleRegex();
 
-    private sealed record CodexThreadRecord(string Id, string Name, string? Model, long UpdatedAtSeconds);
+    private sealed record CodexThreadRecord(
+        string Id,
+        string Name,
+        string? Model,
+        long UpdatedAtSeconds,
+        string? Cwd = null,
+        string? Title = null,
+        string? Source = null,
+        string? ThreadSource = null);
 }

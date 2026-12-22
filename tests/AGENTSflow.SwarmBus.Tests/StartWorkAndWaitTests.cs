@@ -113,6 +113,33 @@ public sealed class StartWorkAndWaitTests
     }
 
     [Fact]
+    public async Task WaitForMessagesAsyncDoesNotWakeItselfWhileIdle()
+    {
+        using var fx = new TempBusFixture();
+        var store = fx.CreateStore();
+        await store.EnsureInitializedAsync();
+
+        var walCreations = 0;
+        using var watcher = new FileSystemWatcher(fx.RootPath, Path.GetFileName(fx.DbPath) + "-wal")
+        {
+            NotifyFilter = NotifyFilters.FileName
+        };
+        watcher.Created += (_, _) => Interlocked.Increment(ref walCreations);
+        watcher.EnableRaisingEvents = true;
+
+        var result = await store.WaitForMessagesAsync(new SwarmWaitRequest(
+            Agent: "codex",
+            SinceId: 0,
+            TimeoutMs: 1_500,
+            Limit: 10));
+
+        Assert.True(result.TimedOut);
+        // One for the first read, one for the connection that stays open during the wait. Reopening per read gives one per
+        // 250 ms poll at least, and dozens once the loop wakes itself.
+        Assert.InRange(Volatile.Read(ref walCreations), 0, 2);
+    }
+
+    [Fact]
     public async Task WaitForMessagesAsyncPaginatesBurstInAscendingCursorOrder()
     {
         using var fx = new TempBusFixture();

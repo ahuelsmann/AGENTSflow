@@ -203,6 +203,16 @@ export function HygieneRepoCards({ hygiene, scope, availableWorkspaces, styles }
                   Stale / Merged
                 </Badge>
               )}
+              {wt.status === 'new' && (
+                <Badge
+                  appearance="outline"
+                  color="subtle"
+                  shape="rounded"
+                  title="An agent created this workspace; nothing has been committed yet. Do not clean it up."
+                >
+                  New, no commits yet
+                </Badge>
+              )}
               {wt.status === 'active' && (
                 <Badge appearance="outline" color="subtle" shape="rounded">
                   <span className="tabular">
@@ -333,6 +343,10 @@ export function HygieneRepoCards({ hygiene, scope, availableWorkspaces, styles }
                     icon={<Warning16Regular />}
                   >
                     Stale
+                  </Badge>
+                ) : branch.status === 'new' ? (
+                  <Badge appearance="outline" color="subtle" shape="rounded">
+                    New, no commits yet
                   </Badge>
                 ) : (
                   <Badge appearance="outline" color="subtle" shape="rounded">

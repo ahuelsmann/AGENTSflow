@@ -14,8 +14,9 @@ Zentrale, öffentlichkeitstaugliche Übersicht aller Websites, Repositories, Clo
 | **MOBAflow Projektseite** | https://ahuelsmann.github.io/MOBAflow/ | GitHub Pages (`MOBAflow/docs`) | MOBAflow | Live |
 | **MOBAnews** | https://mobaflow-fortschritt.ahuelsmann1177.chatgpt.site/ | ChatGPT Sites | MOBAflow / News | Live |
 | **MOBAflow Online-Demo (`MOBAdemo`)** | https://mobaflow-demo.azurewebsites.net | Azure App Service (`F1`) | MOBAflow | Live |
+| **FREE AGENTS – Research & Development** | https://free-agents-lab.ahuelsmann1177.chatgpt.site/ | ChatGPT Sites | Portfolio / AGENTSflow (`#101`) | Live |
 | **AGENTSflow · SwarmBus · Nexus Diagramm** | *(URL nach Veröffentlichung ergänzen)* | ChatGPT Sites *(geplant)* | AGENTSflow | In Vorbereitung |
-| **NEWSflow / MOBAnews Portal** | *(URL nach Einrichtung ergänzen)* | GitHub Pages *(geplant)* | Portfolio | Konzept |
+| **NewsMedia Verlags-Portal** | https://github.com/ahuelsmann/NewsMedia | GitHub Pages *(geplant)* | Portfolio | Konzept (pausiert) |
 
 ---
 

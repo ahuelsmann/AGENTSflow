@@ -10,6 +10,33 @@ Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onwar
 ### Changed
 - **Claude 5.6 model allowlist:** Replaced `Claude Opus 5.5` and `Claude Sonnet 5.5` with `Claude Opus 5.6` (`claude-opus-5-6`) and `Claude Sonnet 5.6` (`claude-sonnet-5-6`) in the binding allowlist, agent definitions, presets, and the ephemeral Claude worker. The `5.5` models are superseded. `FlowDeckModelAllowlist` maps `5.5` identifiers to `5.6`. Dashboard labels still show `5.5` and follow in a separate slice.
 
+## [4.13.1] - 2026-12-22
+
+### Added
+- **Documentation:** `docs/services-and-websites.md` lists the public websites and services of the projects.
+- **Models:** `Gemini Helium` is documented as an approved Google model for the `Builder` role.
+
+### Fixed
+- **Dashboard audit fixes (`Refs #98`):**
+  - Hygiene marks worktrees and branches stale **only** with positive git merge ancestry (`--merged`) using case-sensitive ref names; unmerged `[gone]` upstream branches and failed merge checks fail closed to active (C1).
+  - `/api/snapshot` refreshes are deduplicated and guarded by local + SwarmBus cache epochs without holding locks across awaits or leaving early tasks unobserved (A3/C2). The Claude card and the Live list agree on one session state, including named sessions in `-wt` worktrees (Finding 1/C3).
+  - Codex sub-agent rows have distinct labels without exposing raw prompt text on the LAN dashboard and cache rollout file lookups (C4). Communication shows the age of session status texts (C5), and the unread badge says whose messages it counts (C6, label only).
+  - Build freshness indicator in the header compares the compiled commit against `AGENTSflow/main` read-only without `git fetch`, showing `Version check not possible` when it cannot be verified (C10).
+  - Accessibility: tabs and tab panels are linked (C9). The screen-reader live region now announces only connection changes (live, reconnecting, polling), no longer every 15-second poll, and errors are announced once through the error alert.
+  - The Claude Code prompt hook hides only the exact own ids (`claude`, `claude-opus`). Locks and broadcasts of parallel Claude workers such as `claude-opus-476` are visible again, so No-Ghost-Work warnings stay complete.
+- **Dashboard test dependency:** `jsdom` 26 → 29 brings in `parse5` 8.1.1, which fixes the denial-of-service advisory GHSA-wp8c-jm64-5g84. Development and tests only; the shipped dashboard is unaffected (`Refs #98`).
+- **SwarmBus wait (`bus_wait`):** a waiting agent no longer wakes itself in a loop. When no other process had the database open, the wait used a full CPU core and could block the very message it was waiting for until the timeout (`Refs #98`).
+- **CI:** the .NET tests run strictly one after another, so tests with time limits no longer fail on a busy runner (`Refs #98`).
+- **Clearer dashboard labels (`Refs #98`):**
+  - A workspace or local branch that was just created and has no commits of its own shows `New, no commits yet` instead of `Stale / Merged`, and is not counted as stale.
+  - Recently finished Codex workers no longer make the Codex card `busy` or trigger "archive extra sessions".
+  - Counters show `2 active · 3 recent` instead of the mixed label `Live/Recent`.
+  - The version badge uses plain words: `Up to date (checked 2h ago)`, `Update available, restart needed`, `Local build` or `Version check not possible`. Commit ids moved to the tooltip.
+- **Manual refresh (`Refs #98`):** while a manual refresh waits for GitHub, other dashboard windows keep updating. Several refresh clicks at the same time share one refresh.
+- **Version badge (`Refs #98`):** the dashboard asks GitHub which commit is on main, at most once a minute and read-only. The badge is therefore correct right after a push, and it notices an update without a local `git fetch`. If GitHub does not answer, the last local fetch is used as before.
+- **SwarmBus federation:** the time limits for remote lock and review claims now follow the same clock as the deadline they enforce. A slow test machine no longer cuts off a claim whose deadline has not passed (`Refs #98`).
+- **Deferred to a follow-up:** C8 (narrow layout tab set, awaits a maintainer decision) and the linked open dashboard-findings header badge from C10.
+
 ## [4.13.0] - 2026-12-17
 
 ### Added

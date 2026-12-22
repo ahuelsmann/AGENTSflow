@@ -523,3 +523,101 @@ test('Nested Civitas worktree cwd resolves the civitas workspace_id', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('Excludes only the exact own ids (claude, claude-opus), keeps parallel claude-opus-* workers visible, surfaces stderr diagnostic on DB error, and runs under Windows bash with quoted forward-slash path', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentsflow-hook-479-'));
+  const dbPath = path.join(dir, 'swarm-bus-v2.db');
+  const statePath = path.join(dir, 'claude-hook-state.db');
+  const db = createV2SchemaDb(dbPath);
+  try {
+    const nowIso = new Date().toISOString();
+    const futureIso = new Date(Date.now() + 3600_000).toISOString();
+    const insertMsg = db.prepare(`
+      INSERT INTO messages (workspace_id, created_at_utc, sender, recipient, topic, body, status)
+      VALUES ('agentsflow', ?, ?, ?, ?, ?, 'unread')
+    `);
+    insertMsg.run(nowIso, 'claude-opus', 'all', 'own-all-base', 'Self broadcast ignored');
+    insertMsg.run(nowIso, 'claude-opus-476', 'all', 'worker-all-476', 'Parallel worker broadcast visible');
+    insertMsg.run(nowIso, 'claude', 'all', 'own-all-claude', 'Plain self broadcast ignored');
+    insertMsg.run(nowIso, 'codex', 'all', 'foreign-all-codex', 'Codex broadcast visible');
+
+    const insertLock = db.prepare(`
+      INSERT INTO locks (workspace_id, agent, path_pattern, pr_number, claimed_at_utc, expires_at_utc)
+      VALUES ('agentsflow', ?, ?, 479, ?, ?)
+    `);
+    insertLock.run('claude-opus-476', 'docs/worker-476.md', nowIso, futureIso);
+    insertLock.run('claude-opus', 'docs/own-self.md', nowIso, futureIso);
+    insertLock.run('codex', 'src/foreign-lock.cs', nowIso, futureIso);
+
+    const sessionStart = runHook(dbPath, statePath, {
+      hook_event_name: 'SessionStart',
+      session_id: 'self-filter-sess',
+      cwd: 'C:\\Repo\\ahuelsmann\\AGENTSflow'
+    }, { ...NO_DB_OVERRIDES, AGENTSFLOW_SWARM_BUS_V2_DB: dbPath });
+    assert.equal(sessionStart.status, 0);
+    const startCtx = JSON.parse(sessionStart.stdout.trim()).hookSpecificOutput.additionalContext;
+    assert.match(startCtx, /foreign-all-codex/);
+    assert.doesNotMatch(startCtx, /own-all-base/);
+    assert.doesNotMatch(startCtx, /own-all-claude/);
+    assert.match(startCtx, /worker-all-476/);
+    assert.match(startCtx, /src\/foreign-lock\.cs/);
+    assert.match(startCtx, /docs\/worker-476\.md/);
+    assert.doesNotMatch(startCtx, /docs\/own-self\.md/);
+
+    insertMsg.run(nowIso, 'claude-opus', 'all', 'own-mid-turn', 'Mid-turn own all ignored');
+    insertMsg.run(nowIso, 'antigravity-gemini', 'all', 'foreign-mid-turn', 'Mid-turn Nova all visible');
+    const postTool = runHook(dbPath, statePath, {
+      hook_event_name: 'PostToolUse',
+      session_id: 'self-filter-sess',
+      cwd: 'C:\\Repo\\ahuelsmann\\AGENTSflow'
+    }, { ...NO_DB_OVERRIDES, AGENTSFLOW_SWARM_BUS_V2_DB: dbPath });
+    assert.equal(postTool.status, 0);
+    const drainCtx = JSON.parse(postTool.stdout.trim()).hookSpecificOutput.additionalContext;
+    assert.match(drainCtx, /foreign-mid-turn/);
+    assert.doesNotMatch(drainCtx, /own-mid-turn/);
+
+    // Invalid/corrupt SQLite DB prints single-line stderr diagnostic and still exits 0 without blocking.
+    const corruptDbPath = path.join(dir, 'corrupt.db');
+    fs.writeFileSync(corruptDbPath, 'not a sqlite database', 'utf8');
+    const corruptRes = runHook(corruptDbPath, statePath, {
+      hook_event_name: 'UserPromptSubmit',
+      session_id: 'corrupt-sess'
+    }, { ...NO_DB_OVERRIDES, AGENTSFLOW_SWARM_BUS_HOOK_DB: corruptDbPath });
+    assert.equal(corruptRes.status, 0);
+    assert.equal(corruptRes.stdout, '');
+    const errLines = corruptRes.stderr.trim().split(/\r?\n/).filter(Boolean);
+    assert.equal(errLines.length, 1);
+    assert.match(errLines[0], /^\[Swarm Bus\] inbox unavailable: .+/);
+
+    // Windows Git Bash invocation with quoted forward-slash path (guards against unquoted backslash stripping).
+    const bashCandidates = process.platform === 'win32'
+      ? ['C:\\Program Files\\Git\\bin\\bash.exe', 'bash']
+      : ['bash'];
+    const bashExe = bashCandidates.find((c) => c === 'bash' || fs.existsSync(c));
+    if (bashExe) {
+      const forwardHook = HOOK_SCRIPT.replace(/\\/g, '/');
+      const forwardNode = process.execPath.replace(/\\/g, '/');
+      const bashRes = spawnSync(bashExe, ['-c', `"${forwardNode}" --no-warnings "${forwardHook}"`], {
+        env: {
+          ...process.env,
+          ...NO_DB_OVERRIDES,
+          AGENTSFLOW_SWARM_BUS_HOOK_DB: dbPath,
+          AGENTSFLOW_CLAUDE_HOOK_STATE_FILE: statePath
+        },
+        input: JSON.stringify({
+          hook_event_name: 'SessionStart',
+          session_id: 'bash-sess',
+          cwd: 'C:\\Repo\\ahuelsmann\\AGENTSflow'
+        }),
+        encoding: 'utf8'
+      });
+      assert.equal(bashRes.status, 0, bashRes.stderr);
+      const bashCtx = JSON.parse(bashRes.stdout.trim()).hookSpecificOutput.additionalContext;
+      assert.match(bashCtx, /foreign-all-codex/);
+      assert.doesNotMatch(bashCtx, /own-all-base/);
+    }
+  } finally {
+    db.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

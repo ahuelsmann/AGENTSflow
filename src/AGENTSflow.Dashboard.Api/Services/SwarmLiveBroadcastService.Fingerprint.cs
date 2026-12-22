@@ -45,6 +45,10 @@ public sealed partial class SwarmLiveBroadcastService
 
         var reviewKey = BuildReviewFindingsFingerprint(snapshot.Pipeline);
 
+        var buildFreshnessKey = snapshot.BuildFreshness is { } bf
+            ? $"{bf.Status}:{bf.BuildCommitShort ?? string.Empty}:{bf.MainCommitShort ?? string.Empty}:{bf.CommitsBehind?.ToString(CultureInfo.InvariantCulture) ?? string.Empty}"
+            : string.Empty;
+
         return string.Join('|',
             snapshot.OverallStatus,
             snapshot.WarningCount,
@@ -63,6 +67,7 @@ public sealed partial class SwarmLiveBroadcastService
             snapshot.SwarmBus?.Sessions?.Count ?? 0,
             snapshot.KanbanSync?.LastSyncAtUtc.UtcTicks ?? 0,
             snapshot.KanbanSync?.WarningCount ?? 0,
+            buildFreshnessKey,
             BuildMultiWorkspaceFingerprint(snapshot.MultiWorkspace));
     }
 

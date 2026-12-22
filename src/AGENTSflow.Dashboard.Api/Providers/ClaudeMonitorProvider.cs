@@ -52,6 +52,15 @@ public sealed partial class ClaudeMonitorProvider
         TimeSpan busyIdleThreshold,
         CancellationToken cancellationToken)
     {
+        return GetMonitorAsync(paths, busyIdleThreshold, swarmBusSessions: null, cancellationToken);
+    }
+
+    public Task<MonitorInfo> GetMonitorAsync(
+        ResolvedDashboardPaths paths,
+        TimeSpan busyIdleThreshold,
+        IReadOnlyList<SwarmBusSessionInfo>? swarmBusSessions,
+        CancellationToken cancellationToken)
+    {
         cancellationToken.ThrowIfCancellationRequested();
         var effectiveThreshold = MonitorStateRules.NormalizeThreshold(busyIdleThreshold);
         var now = _timeProvider.GetUtcNow();
@@ -72,6 +81,8 @@ public sealed partial class ClaudeMonitorProvider
         var sessions = FilterMobaSessions(rawSessions, paths)
             .Where(static s => !HumanMonitorSessions.IsHumanMonitorName(s.Name))
             .ToList();
+
+        var freshBusHeartbeats = CollectFreshClaudeSwarmBusSessions(swarmBusSessions, now, effectiveThreshold);
 
         if (sessions.Count == 0)
         {
@@ -108,6 +119,12 @@ public sealed partial class ClaudeMonitorProvider
                     Source: new SourceHealth("ok", now, headlessNotice),
                     ActiveSubAgentCount: combinedExternalModels.Count,
                     ActiveSubAgentsByModel: offlineByModel));
+            }
+
+            if (freshBusHeartbeats.Count > 0)
+            {
+                return Task.FromResult(BuildHeartbeatBusyMonitor(
+                    freshBusHeartbeats, now, effectiveThreshold, combinedExternalModels.Count, offlineByModel));
             }
 
             if (Directory.Exists(paths.ClaudeHomePath))
@@ -170,6 +187,15 @@ public sealed partial class ClaudeMonitorProvider
                 (!lastActivityUtc.HasValue || headlessUtc > lastActivityUtc.Value))
             {
                 lastActivityUtc = headlessUtc;
+            }
+        }
+        if (freshBusHeartbeats.Count > 0)
+        {
+            isBusy = true;
+            var latestHeartbeatUtc = freshBusHeartbeats.Max(static s => s.UpdatedAtUtc);
+            if (!lastActivityUtc.HasValue || latestHeartbeatUtc > lastActivityUtc.Value)
+            {
+                lastActivityUtc = latestHeartbeatUtc;
             }
         }
         var isStaleBusy = isBusy &&

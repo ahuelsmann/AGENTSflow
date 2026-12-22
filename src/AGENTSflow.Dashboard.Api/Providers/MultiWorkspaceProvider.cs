@@ -172,6 +172,11 @@ public sealed partial class MultiWorkspaceProvider
                 3);
             var wsProjectState = projectsState.FirstOrDefault(p =>
                 WorkspaceMatches(p.WorkspaceId, ws.WorkspaceId, ws.IsDefault, totalPods));
+            var resolvedAuditBaseline = wsProjectState?.LastAuditSha;
+            var baselineUnchanged = string.IsNullOrWhiteSpace(resolvedAuditBaseline)
+                ? string.IsNullOrWhiteSpace(existingPod.LastAuditSha) && existingPod.LastAuditAtUtc == wsProjectState?.LastAuditAtUtc
+                : string.Equals(existingPod.LastAuditSha, resolvedAuditBaseline, StringComparison.OrdinalIgnoreCase);
+            var alignedCommitsSinceAudit = baselineUnchanged ? existingPod.CommitsSinceLastAudit : null;
 
             updatedPods.Add(BuildWorkspacePodFromSwarmBus(
                 ws,
@@ -190,7 +195,7 @@ public sealed partial class MultiWorkspaceProvider
                 existingPod.ActiveWorktrees,
                 existingPod.Commits24hCount,
                 existingPod.StatusNotice,
-                existingPod.CommitsSinceLastAudit));
+                alignedCommitsSinceAudit));
         }
 
         var crossProjectMessages = recentMessages

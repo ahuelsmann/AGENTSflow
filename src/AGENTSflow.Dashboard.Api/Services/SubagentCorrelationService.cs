@@ -103,7 +103,10 @@ public static partial class SubagentCorrelationService
     {
         foreach (var sub in monitorSubAgents)
         {
-            var resolvedIssueNumber = sub.IssueNumber ?? ParseIssueReferenceFromText(sub.Role);
+            var resolvedIssueNumber = sub.IssueNumber ??
+                (string.Equals(sub.EvidenceSource, "Codex", StringComparison.OrdinalIgnoreCase)
+                    ? null
+                    : ParseIssueReferenceFromText(sub.Role));
             if (resolvedIssueNumber != issue.Number)
             {
                 continue;

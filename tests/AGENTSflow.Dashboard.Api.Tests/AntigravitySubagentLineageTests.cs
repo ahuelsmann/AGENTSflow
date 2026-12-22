@@ -9,7 +9,7 @@ namespace AGENTSflow.Dashboard.Api.Tests;
 public sealed class AntigravitySubagentLineageTests
 {
     [Fact]
-    public async Task NotFullyIdleUnkilledSubagents_AreCountedAndMarkIdleParentBusy()
+    public async Task OnlyFreshNotFullyIdleUnkilledSubagents_AreCountedAndMarkIdleParentBusy()
     {
         using var fx = new TempDashboardFixture();
         var now = new DateTimeOffset(2026, 12, 6, 14, 0, 0, TimeSpan.Zero);
@@ -33,8 +33,8 @@ public sealed class AntigravitySubagentLineageTests
             .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
 
         Assert.Equal("busy", heads[0].State);
-        Assert.Equal(2, heads[0].ActiveSubAgentCount);
-        Assert.Equal(2, heads[0].ActiveSubAgentsByModel!["Gemini 4 Hydrogen"]);
+        Assert.Equal(1, heads[0].ActiveSubAgentCount);
+        Assert.Equal(1, heads[0].ActiveSubAgentsByModel!["Gemini 4 Hydrogen"]);
         Assert.Equal("idle", heads[1].State);
         Assert.Equal(0, heads[1].ActiveSubAgentCount);
     }
@@ -68,7 +68,7 @@ public sealed class AntigravitySubagentLineageTests
         var heads = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
             .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
 
-        Assert.Equal("standby", heads[0].State);
+        Assert.Equal("idle", heads[0].State);
         Assert.Equal(0, heads[0].ActiveSubAgentCount);
         Assert.Empty(heads[0].ActiveSubAgentsByModel!);
     }
@@ -529,7 +529,7 @@ public sealed class AntigravitySubagentLineageTests
     }
 
     [Fact]
-    public void LineageAndFreshnessHelpers_EnforceCycleSafetyEightHopsAndTwelveHourCutoff()
+    public void LineageAndFreshnessHelpers_EnforceCycleSafetyEightHopsAndActivityCutoff()
     {
         var parentById = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -551,10 +551,10 @@ public sealed class AntigravitySubagentLineageTests
         Assert.False(AntigravityMonitorProvider.TryResolveRootAncestorId("hop-8", chain, out _, knownIds));
 
         var now = new DateTimeOffset(2026, 12, 6, 14, 0, 0, TimeSpan.Zero);
-        Assert.True(AntigravityMonitorProvider.IsConversationActive("CASCADE_RUN_STATUS_IDLE", true, false, now.AddHours(-12).ToString("O"), now));
-        Assert.False(AntigravityMonitorProvider.IsConversationActive("CASCADE_RUN_STATUS_IDLE", true, false, now.AddHours(-12).AddSeconds(-1).ToString("O"), now));
-        Assert.True(AntigravityMonitorProvider.IsConversationActive("CASCADE_RUN_STATUS_IDLE", true, false, "", now));
-        Assert.True(AntigravityMonitorProvider.IsConversationActive("CASCADE_RUN_STATUS_IDLE", true, false, "not-a-timestamp", now));
+        Assert.True(AntigravityMonitorProvider.IsConversationActive("CASCADE_RUN_STATUS_IDLE", true, false, now.AddMinutes(-5).ToString("O"), now, TimeSpan.FromMinutes(5)));
+        Assert.False(AntigravityMonitorProvider.IsConversationActive("CASCADE_RUN_STATUS_IDLE", true, false, now.AddMinutes(-5).AddSeconds(-1).ToString("O"), now, TimeSpan.FromMinutes(5)));
+        Assert.False(AntigravityMonitorProvider.IsConversationActive("CASCADE_RUN_STATUS_IDLE", true, false, "", now));
+        Assert.False(AntigravityMonitorProvider.IsConversationActive("CASCADE_RUN_STATUS_IDLE", true, false, "not-a-timestamp", now));
         Assert.False(AntigravityMonitorProvider.IsConversationActive("CASCADE_RUN_STATUS_RUNNING", true, true, now.ToString("O"), now));
     }
 
@@ -599,8 +599,10 @@ public sealed class AntigravitySubagentLineageTests
         Assert.Equal("Gemini 4 Neon", heads[0].DisplayName);
         Assert.Equal("busy", heads[0].State);
         Assert.Equal(1, heads[0].ActiveSessionCount);
-        Assert.Equal(2, heads[0].ActiveSubAgentCount);
+        Assert.Equal(1, heads[0].ActiveSubAgentCount);
+        Assert.Equal(1, heads[0].RecentSubAgentCount);
         Assert.NotNull(heads[0].ActiveSubAgents);
+        Assert.Equal(2, heads[0].ActiveSubAgents!.Count);
 
         var runningSub = Assert.Single(heads[0].ActiveSubAgents!, s => s.ConversationId == "sub-running");
         Assert.Equal("Active", runningSub.Status);
@@ -668,6 +670,63 @@ public sealed class AntigravitySubagentLineageTests
         Assert.Equal("custom-child", nucleoraSub.ConversationId);
         Assert.Equal("nucleora", nucleoraSub.WorkspaceId);
         Assert.Equal(12, nucleoraSub.IssueNumber);
+    }
+
+    [Fact]
+    public async Task TranscriptWorkspaceMatching_PreservesBackslashSegmentsBeginningWithEscapeLetters_RunnerAdminAndNew()
+    {
+        const string escapedWindowsJson =
+            """{"model":"gemini-4-neon","cwd":"C:\\Users\\runneradmin\\repos\\new\\test\\b\\f\\AGENTSflow"}""";
+        var unescaped = AntigravityMonitorProvider.UnescapeJsonFragment(escapedWindowsJson);
+        Assert.Contains(@"C:\Users\runneradmin\repos\new\test\b\f\AGENTSflow", unescaped, StringComparison.Ordinal);
+        Assert.DoesNotContain("\r", unescaped, StringComparison.Ordinal);
+        Assert.DoesNotContain("\n", unescaped, StringComparison.Ordinal);
+        Assert.DoesNotContain("\t", unescaped, StringComparison.Ordinal);
+
+        using var fx = new TempDashboardFixture();
+        var runnerLikeRepoPath = Path.Combine(fx.RootPath, "Users", "runneradmin", "new", "test", "AGENTSflow");
+        Directory.CreateDirectory(runnerLikeRepoPath);
+        var now = new DateTimeOffset(2026, 12, 21, 8, 30, 0, TimeSpan.Zero);
+        var activeIso = now.AddSeconds(-20).ToString("O");
+
+        CreateSummariesDb(fx.AntigravityHomePath, $"""
+            INSERT INTO conversation_summaries VALUES ('runner-root', 'Runner Admin Session', 'CASCADE_RUN_STATUS_IDLE', '{activeIso}', '', 1, 0, '');
+            INSERT INTO conversation_summaries VALUES ('runner-child', 'Nucleora #18', 'CASCADE_RUN_STATUS_RUNNING', '{activeIso}', '', 1, 0, 'runner-root');
+            INSERT INTO conversation_summaries VALUES ('sibling-root', 'Runner Admin Sibling', 'CASCADE_RUN_STATUS_IDLE', '{activeIso}', '', 1, 0, '');
+            INSERT INTO conversation_summaries VALUES ('sibling-child', 'Nucleora #19', 'CASCADE_RUN_STATUS_RUNNING', '{activeIso}', '', 1, 0, 'sibling-root');
+            """);
+
+        var runnerLogsDir = Path.Combine(fx.AntigravityHomePath, "brain", "runner-root", ".system_generated", "logs");
+        Directory.CreateDirectory(runnerLogsDir);
+        var jsonCwd = @"C:\Users\runneradmin\new\test\AGENTSflow".Replace("\\", "\\\\");
+        var actualEscapedPath = runnerLikeRepoPath.Replace("\\", "\\\\");
+        await File.WriteAllTextAsync(
+            Path.Combine(runnerLogsDir, "transcript.jsonl"),
+            $"{{\"model\":\"gemini-4-neon\",\"cwd\":\"{actualEscapedPath}\",\"note\":\"{jsonCwd}\"}}\n");
+        var siblingLogsDir = Path.Combine(fx.AntigravityHomePath, "brain", "sibling-root", ".system_generated", "logs");
+        Directory.CreateDirectory(siblingLogsDir);
+        await File.WriteAllTextAsync(
+            Path.Combine(siblingLogsDir, "transcript.jsonl"),
+            $"{{\"model\":\"gemini-4-neon\",\"cwd\":\"{actualEscapedPath}-unrelated\"}}\n");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "runner-child", "gemini-4-hydrogen-xhigh");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "sibling-child", "gemini-4-hydrogen-xhigh");
+
+        var paths = new ResolvedDashboardPaths(
+            runnerLikeRepoPath,
+            fx.MobaFlowPath,
+            fx.ClaudeHomePath,
+            fx.CodexHomePath,
+            fx.AntigravityHomePath,
+            fx.GeminiConfigPath,
+            string.Empty);
+
+        var heads = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
+            .GetMonitorsAsync(paths, CancellationToken.None);
+        Assert.Equal(1, heads[0].ActiveSubAgentCount);
+        var matched = Assert.Single(heads[0].ActiveSubAgents!);
+        Assert.Equal("runner-child", matched.ConversationId);
+        Assert.Equal("nucleora", matched.WorkspaceId);
+        Assert.Equal(18, matched.IssueNumber);
     }
 
     private static void CreateSummariesDb(string antigravityHomePath, string insertSql)

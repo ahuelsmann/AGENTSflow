@@ -33,6 +33,7 @@ export interface MonitorInfo {
   automationStatus?: string | null;
   source: SourceHealth;
   activeSubAgentCount?: number;
+  recentSubAgentCount?: number;
   activeSubAgentsByModel?: Record<string, number> | null;
   activeSubAgents?: ActiveSubAgentInfo[] | null;
 }
@@ -49,6 +50,7 @@ export interface ActiveAgentsSummary {
   standingMonitorsBusy: number;
   activeSubAgentsTotal: number;
   totalActiveAgents: number;
+  recentSubAgentsTotal?: number;
   subAgentsByModel?: SubAgentModelCount[] | null;
 }
 
@@ -373,6 +375,15 @@ export interface KanbanSyncStatusInfo {
   workspaces: KanbanWorkspaceSyncStatusInfo[];
 }
 
+export interface BuildFreshnessInfo {
+  status: 'up_to_date' | 'behind' | 'ahead' | 'unknown' | string;
+  buildCommitShort?: string | null;
+  mainCommitShort?: string | null;
+  commitsBehind?: number | null;
+  checkedAtUtc?: string | null;
+  mainFetchedAtUtc?: string | null;
+}
+
 export interface DashboardSnapshot {
   generatedAtUtc: string;
   readOnly: boolean;
@@ -389,6 +400,7 @@ export interface DashboardSnapshot {
   selectedWorkspaceId?: string;
   availableWorkspaces?: WorkspaceOptionInfo[] | null;
   kanbanSync?: KanbanSyncStatusInfo | null;
+  buildFreshness?: BuildFreshnessInfo | null;
 }
 
 export type ThemePreference = 'system' | 'light' | 'dark';

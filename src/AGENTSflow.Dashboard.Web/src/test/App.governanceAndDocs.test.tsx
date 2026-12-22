@@ -189,6 +189,15 @@ describe('AGENTSflow — Governance, Hygiene, Architecture & Configuration Docs'
         status: 'main',
         linkedPrNumber: null,
         isDirty: false
+      },
+      {
+        folderName: 'fresh-workspace',
+        branch: 'fix/just-created',
+        headShort: '72a78bd0',
+        isMain: false,
+        status: 'new',
+        linkedPrNumber: null,
+        isDirty: false
       }
     ];
     stubDashboardFetch(customPayload);
@@ -197,6 +206,7 @@ describe('AGENTSflow — Governance, Hygiene, Architecture & Configuration Docs'
     const hygieneTab = await screen.findByRole('tab', { name: /^Hygiene/i });
     await user.click(hygieneTab);
     const worktreesCard = await screen.findByLabelText('Git Worktrees MOBAflow');
+    expect(within(worktreesCard).getByText('New, no commits yet')).toBeInTheDocument();
     expect(within(worktreesCard).getByText('1 Stale')).toBeInTheDocument();
     expect(within(worktreesCard).getByText('Stale / Merged')).toBeInTheDocument();
     expect(within(worktreesCard).getByText('Dirty · Preserved')).toBeInTheDocument();
