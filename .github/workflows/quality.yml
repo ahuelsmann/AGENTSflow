@@ -265,10 +265,11 @@ jobs:
           -p:TreatWarningsAsErrors=true
           -p:NuGetAuditMode=all
 
-      # One test project at a time: several at once overload the Windows runner and break the tests with time limits.
+      # One test at a time (-m:1: projects, xUnit setting: test collections). Parallel tests overload the Windows
+      # runner and break the tests with time limits.
       - name: Test solution (Release)
         shell: pwsh
-        run: dotnet test AGENTSflow.slnx -c Release --no-build --verbosity normal -m:1
+        run: dotnet test AGENTSflow.slnx -c Release --no-build --verbosity normal -m:1 -- xUnit.ParallelizeTestCollections=false
 
   web:
     name: Dashboard Web (ubuntu-latest)
