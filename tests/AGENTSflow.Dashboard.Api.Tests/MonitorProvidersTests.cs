@@ -1068,7 +1068,8 @@ public sealed class MonitorProvidersTests
         Assert.Equal("Systems · Build-Graph, Specs & Integration", codex.Role);
 
         var ag = await new AntigravityMonitorProvider().GetMonitorsAsync(paths, CancellationToken.None);
-        Assert.All(ag, m => Assert.Equal("idle", m.State));
+        Assert.Equal("idle", ag[0].State);
+        Assert.Equal("unavailable", ag[1].State);
         Assert.Equal("Gemini 4 Neon", ag[0].Model);
         Assert.Equal("Claude Opus 5.6", ag[1].Model);
     }

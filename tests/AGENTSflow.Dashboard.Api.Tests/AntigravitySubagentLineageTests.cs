@@ -316,7 +316,7 @@ public sealed class AntigravitySubagentLineageTests
 
         Assert.Equal("busy", failClosedHeads[0].State);
         Assert.Equal(2, failClosedHeads[0].ActiveSubAgentCount);
-        Assert.Equal("idle", failClosedHeads[1].State);
+        Assert.Equal("unavailable", failClosedHeads[1].State);
         Assert.Equal(0, failClosedHeads[1].ActiveSubAgentCount);
 
         // 2. Standing Argon head RUNNING without transcript fails closed to Carbon busy;
@@ -328,7 +328,7 @@ public sealed class AntigravitySubagentLineageTests
         var argonUnknownHeads = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
             .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
         Assert.Equal("busy", argonUnknownHeads[0].State);
-        Assert.Equal("idle", argonUnknownHeads[1].State);
+        Assert.Equal("unavailable", argonUnknownHeads[1].State);
 
         CreateSummariesDb(fx.AntigravityHomePath, $"""
             INSERT INTO conversation_summaries VALUES ('argon-stale-claude', 'AGENTSflow Antigravity Gemini', 'CASCADE_RUN_STATUS_RUNNING', '{staleIso}', '', 1, 0, '');
@@ -338,7 +338,7 @@ public sealed class AntigravitySubagentLineageTests
         var staleClaudeHeads = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
             .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
         Assert.Equal("standby", staleClaudeHeads[0].State);
-        Assert.Equal("idle", staleClaudeHeads[1].State);
+        Assert.Equal("unavailable", staleClaudeHeads[1].State);
     }
 
     [Fact]
@@ -469,7 +469,7 @@ public sealed class AntigravitySubagentLineageTests
             .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
 
         // Neither foreign child, claudeless-v1, traversal ID, stale (>12h), nor killed Claude subagent activates Fallback
-        Assert.Equal("idle", hardenedHeads[1].State);
+        Assert.Equal("unavailable", hardenedHeads[1].State);
         Assert.Equal(0, hardenedHeads[1].ActiveSubAgentCount);
         Assert.Empty(hardenedHeads[1].ActiveSubAgentsByModel!);
 
@@ -520,7 +520,7 @@ public sealed class AntigravitySubagentLineageTests
 
         var legacyHeads = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
             .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
-        Assert.Equal("idle", legacyHeads[1].State);
+        Assert.Equal("unavailable", legacyHeads[1].State);
 
         // #81 Zero-Trust correlation: stale/killed Claude subagents never attach to issue #86
         var issue86 = new ActiveIssueInfo(
