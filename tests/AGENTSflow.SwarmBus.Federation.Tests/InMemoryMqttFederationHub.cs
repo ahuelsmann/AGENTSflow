@@ -55,8 +55,14 @@ internal sealed class TempFederationBusFixture : IDisposable
     }
 }
 
+/// <summary>
+/// Clock that only moves on <see cref="Advance"/>. Its timers follow the same clock, so a slow test machine
+/// can never trigger a timeout.
+/// </summary>
 internal sealed class MutableTestTimeProvider : TimeProvider
 {
+    private readonly object _timerGate = new();
+    private readonly List<ManualTimer> _timers = [];
     private DateTimeOffset _utcNow;
 
     public MutableTestTimeProvider(DateTimeOffset? initialUtc = null)
@@ -64,9 +70,87 @@ internal sealed class MutableTestTimeProvider : TimeProvider
         _utcNow = initialUtc ?? new DateTimeOffset(2026, 12, 15, 13, 0, 0, TimeSpan.Zero);
     }
 
-    public override DateTimeOffset GetUtcNow() => _utcNow;
+    /// <summary>Real time spent on every clock read; imitates a very slow machine while the test clock stands still.</summary>
+    public TimeSpan RealDelayPerRead { get; set; }
 
-    public void Advance(TimeSpan delta) => _utcNow = _utcNow.Add(delta);
+    public override DateTimeOffset GetUtcNow()
+    {
+        if (RealDelayPerRead > TimeSpan.Zero)
+        {
+            Thread.Sleep(RealDelayPerRead);
+        }
+
+        return _utcNow;
+    }
+
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+        var timer = new ManualTimer(this, callback, state);
+        timer.Change(dueTime, period);
+        return timer;
+    }
+
+    public void Advance(TimeSpan delta)
+    {
+        List<ManualTimer> due;
+        lock (_timerGate)
+        {
+            _utcNow = _utcNow.Add(delta);
+            due = _timers.Where(t => t.DueUtc <= _utcNow).ToList();
+            foreach (var timer in due)
+            {
+                _timers.Remove(timer);
+            }
+        }
+
+        foreach (var timer in due)
+        {
+            timer.Fire();
+        }
+    }
+
+    /// <summary>One-shot timer; periodic timers are not needed by the federation code and are rejected.</summary>
+    private sealed class ManualTimer(MutableTestTimeProvider owner, TimerCallback callback, object? state) : ITimer
+    {
+        public DateTimeOffset DueUtc { get; private set; }
+
+        public void Fire() => callback(state);
+
+        public bool Change(TimeSpan dueTime, TimeSpan period)
+        {
+            if (period != Timeout.InfiniteTimeSpan)
+            {
+                throw new NotSupportedException("Only one-shot timers are supported.");
+            }
+
+            lock (owner._timerGate)
+            {
+                owner._timers.Remove(this);
+                if (dueTime != Timeout.InfiniteTimeSpan)
+                {
+                    DueUtc = owner._utcNow.Add(dueTime);
+                    owner._timers.Add(this);
+                }
+            }
+
+            return true;
+        }
+
+        public void Dispose()
+        {
+            lock (owner._timerGate)
+            {
+                owner._timers.Remove(this);
+            }
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            Dispose();
+            return ValueTask.CompletedTask;
+        }
+    }
 }
 
 /// <summary>

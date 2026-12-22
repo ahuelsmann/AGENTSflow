@@ -56,8 +56,8 @@ public sealed partial class HomeAuthorityLockCoordinator
         }
 
         var gate = GetWorkspaceGate(ws);
-        using var deadlineCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        deadlineCts.CancelAfter(remaining);
+        using var deadlineTimer = new CancellationTokenSource(remaining, _timeProvider);
+        using var deadlineCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, deadlineTimer.Token);
 
         try
         {
