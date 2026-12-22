@@ -76,7 +76,7 @@ public sealed class ClaudeSessionCountingRegressionTests
         Assert.Equal("busy", monitor.State);
         Assert.Equal(1, monitor.ActiveSessionCount);
         Assert.Equal(Now.AddSeconds(-30), monitor.LastActivityUtc);
-        Assert.Equal("Claude Opus 5.5", monitor.Model);
+        Assert.Equal("Claude Opus 5.6", monitor.Model);
     }
 
     [Fact]
@@ -135,7 +135,7 @@ public sealed class ClaudeSessionCountingRegressionTests
             Agent: agent,
             SessionId: $"{agent}-session",
             Tool: tool,
-            Model: "claude-opus-5-5",
+            Model: "claude-opus-5-6",
             State: state,
             EffectiveState: state,
             Activity: "Issue #98 regression tests",

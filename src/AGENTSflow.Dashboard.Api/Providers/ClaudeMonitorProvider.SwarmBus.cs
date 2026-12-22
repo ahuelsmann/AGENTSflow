@@ -81,7 +81,7 @@ public sealed partial class ClaudeMonitorProvider
     {
         var latest = heartbeats.OrderByDescending(static s => s.UpdatedAtUtc).First();
         var (state, _) = MonitorStateRules.ResolveState(true, null, latest.UpdatedAtUtc, now, effectiveThreshold);
-        var model = SubAgentModelCatalog.Normalize(latest.Model, "Claude Opus 5.5").Model;
+        var model = SubAgentModelCatalog.Normalize(latest.Model, "Claude Opus 5.6").Model;
         var sessionCount = Math.Max(1, heartbeats
             .Select(static s => string.IsNullOrWhiteSpace(s.SessionId) ? s.Agent : s.SessionId!)
             .Distinct(StringComparer.OrdinalIgnoreCase)

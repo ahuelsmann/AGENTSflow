@@ -33,7 +33,7 @@ public sealed class MonitorProvidersTests
 
         const string secretPrompt = "PRIVATE_USER_PROMPT_SHOULD_NEVER_LEAK";
         var line1 = $$$"""{"type":"user","message":{"role":"user","content":[{"type":"text","text":"{{{secretPrompt}}}"}]}}""";
-        const string line2 = """{"timestamp":"2026-11-18T21:15:00Z","type":"assistant","message":{"role":"assistant","model":"claude-opus-5-5","content":[{"type":"text","text":"You've hit your monthly spend limit · your 5-hour limit resets 12am (Europe/Berlin)"}]}}""";
+        const string line2 = """{"timestamp":"2026-11-18T21:15:00Z","type":"assistant","message":{"role":"assistant","model":"claude-opus-5-6","content":[{"type":"text","text":"You've hit your monthly spend limit · your 5-hour limit resets 12am (Europe/Berlin)"}]}}""";
         await File.WriteAllLinesAsync(Path.Combine(projectDir, $"{sessionId}.jsonl"), [line1, line2]);
 
         var fixedClock = new FixedTimeProvider(new DateTimeOffset(2026, 11, 18, 21, 30, 0, TimeSpan.Zero));
@@ -45,13 +45,13 @@ public sealed class MonitorProvidersTests
         var monitor = await provider.GetMonitorAsync(paths, CancellationToken.None);
 
         Assert.Equal("rate_limited", monitor.State);
-        Assert.Equal("Claude Opus 5.5", monitor.Model);
+        Assert.Equal("Claude Opus 5.6", monitor.Model);
         Assert.Equal("12am (Europe/Berlin)", monitor.RateLimitResetLabel);
         Assert.Equal(1, monitor.ActiveSessionCount);
         Assert.DoesNotContain(secretPrompt, monitor.Source.Notice ?? string.Empty);
 
         // Also verifies German monthly spend-limit wording is detected accurately
-        const string germanLimitLine = """{"timestamp":"2026-11-18T21:15:00Z","type":"assistant","message":{"role":"assistant","model":"claude-opus-5-5","content":[{"type":"text","text":"Monatliches Ausgabenlimit erreicht\nErhöhe dein Limit, um weiterzuarbeiten · Die Plannutzung wird am Mo., 23. Nov., 20:00 zurückgesetzt"}]}}""";
+        const string germanLimitLine = """{"timestamp":"2026-11-18T21:15:00Z","type":"assistant","message":{"role":"assistant","model":"claude-opus-5-6","content":[{"type":"text","text":"Monatliches Ausgabenlimit erreicht\nErhöhe dein Limit, um weiterzuarbeiten · Die Plannutzung wird am Mo., 23. Nov., 20:00 zurückgesetzt"}]}}""";
         await File.WriteAllLinesAsync(Path.Combine(projectDir, $"{sessionId}.jsonl"), [germanLimitLine]);
         var germanMonitor = await provider.GetMonitorAsync(paths, CancellationToken.None);
         Assert.Equal("rate_limited", germanMonitor.State);
@@ -59,7 +59,7 @@ public sealed class MonitorProvidersTests
 
         // Also verifies rate_limited quota pause remains visible even after local session file is closed
         Directory.Delete(sessionsDir, recursive: true);
-        const string closedWeeklyLimitLine = """{"timestamp":"2026-11-18T21:20:00Z","type":"assistant","message":{"role":"assistant","model":"claude-opus-5-5","content":[{"type":"text","text":"You've hit your monthly spend limit · your weekly limit resets Nov 23, 8pm (Europe/Berlin)"}]}}""";
+        const string closedWeeklyLimitLine = """{"timestamp":"2026-11-18T21:20:00Z","type":"assistant","message":{"role":"assistant","model":"claude-opus-5-6","content":[{"type":"text","text":"You've hit your monthly spend limit · your weekly limit resets Nov 23, 8pm (Europe/Berlin)"}]}}""";
         await File.WriteAllLinesAsync(Path.Combine(projectDir, $"{sessionId}.jsonl"), [closedWeeklyLimitLine]);
         var closedMonitor = await provider.GetMonitorAsync(paths, CancellationToken.None);
         Assert.Equal("rate_limited", closedMonitor.State);
@@ -244,7 +244,7 @@ public sealed class MonitorProvidersTests
         Directory.CreateDirectory(opusLogDir);
         Directory.CreateDirectory(workerLogDir);
         await File.WriteAllTextAsync(Path.Combine(argonLogDir, "transcript.jsonl"), "{\"model\":\"gemini-4-argon-medium\"}\n{\"model\":\"gemini-4-hydrogen-xhigh\"}\n");
-        await File.WriteAllTextAsync(Path.Combine(opusLogDir, "transcript.jsonl"), "{\"model\":\"claude-opus-5-5-medium\"}\n{\"model\":\"gemini-4-hydrogen-xhigh\"}\n");
+        await File.WriteAllTextAsync(Path.Combine(opusLogDir, "transcript.jsonl"), "{\"model\":\"claude-opus-5-6-medium\"}\n{\"model\":\"gemini-4-hydrogen-xhigh\"}\n");
         await File.WriteAllTextAsync(Path.Combine(workerLogDir, "transcript.jsonl"), "{\"model\":\"gemini-4-hydrogen-xhigh\"}\n");
 
         var gpt = await new CodexMonitorProvider().GetMonitorAsync(paths, CancellationToken.None);
@@ -252,7 +252,7 @@ public sealed class MonitorProvidersTests
         var antigravityHeads = await new AntigravityMonitorProvider().GetMonitorsAsync(paths, CancellationToken.None);
 
         Assert.Equal("GPT-6.2 Sol", gpt.DisplayName);
-        Assert.Equal("Claude Opus 5.5", claude.DisplayName);
+        Assert.Equal("Claude Opus 5.6", claude.DisplayName);
         Assert.Equal(2, antigravityHeads.Count);
         Assert.Equal("Gemini 4 Neon", antigravityHeads[0].DisplayName);
         Assert.Equal("Gemini 4 Neon", antigravityHeads[0].Model);
@@ -263,8 +263,8 @@ public sealed class MonitorProvidersTests
         Assert.Equal(1, antigravityHeads[0].ActiveSubAgentsByModel!["Gemini 4 Hydrogen"]);
         Assert.Null(antigravityHeads[0].Source.Notice);
 
-        Assert.Equal("Claude Opus 5.5 (Fallback)", antigravityHeads[1].DisplayName);
-        Assert.Equal("Claude Opus 5.5", antigravityHeads[1].Model);
+        Assert.Equal("Claude Opus 5.6 (Fallback)", antigravityHeads[1].DisplayName);
+        Assert.Equal("Claude Opus 5.6", antigravityHeads[1].Model);
         Assert.Equal("standby", antigravityHeads[1].State);
         Assert.Equal(1, antigravityHeads[1].ActiveSessionCount);
         Assert.Equal(0, antigravityHeads[1].ActiveSubAgentCount);
@@ -273,7 +273,7 @@ public sealed class MonitorProvidersTests
         Assert.Contains(summary, x => x.Model == "Gemini 4 Hydrogen" && x.Profile == "Builder" && x.Count == 1);
         Assert.Contains(summary, x => x.Model == "GPT-6.2-sol" && x.Profile == "Systems" && x.Count == 0);
         Assert.Contains(summary, x => x.Model == "GPT-6.3-astra" && x.Profile == "Builder" && x.Count == 0);
-        Assert.Contains(summary, x => x.Model == "Claude Opus 5.5" && x.Profile == "Architect" && x.Count == 0);
+        Assert.Contains(summary, x => x.Model == "Claude Opus 5.6" && x.Profile == "Architect" && x.Count == 0);
         Assert.Contains(summary, x => x.Model == "Claude Haiku 4.5" && x.Profile == "Builder" && x.Count == 0);
         Assert.Equal(("GPT-6.3-astra", "Builder"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("gpt-6.3-astra"));
         Assert.Equal(("GPT-6.3-astra", "Builder"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("gpt-6.2-astra"));
@@ -290,7 +290,7 @@ public sealed class MonitorProvidersTests
         Assert.Equal(("GPT-6.2-sol", "Systems"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("GPT-6.2-sol (Antigravity)"));
         Assert.Equal(("GPT-6.3-astra", "Builder"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("GPT-6.3-astra (Antigravity)"));
         Assert.Equal(("GPT-6.3-astra", "Builder"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("GPT-6.2-astra (Antigravity)"));
-        Assert.Equal(("Claude Sonnet 5.5", "Builder"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("Claude Fable 5.2"));
+        Assert.Equal(("Claude Sonnet 5.6", "Builder"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("Claude Fable 5.2"));
         Assert.Equal(8, summary.Count);
     }
 
@@ -410,7 +410,7 @@ public sealed class MonitorProvidersTests
         Assert.Equal(0, codex.ActiveSubAgentCount);
         Assert.Null(codex.Source.Notice);
 
-        Assert.Equal("Claude Opus 5.5", claude.DisplayName);
+        Assert.Equal("Claude Opus 5.6", claude.DisplayName);
         Assert.Equal(1, claude.ActiveSessionCount);
         Assert.Equal(0, claude.ActiveSubAgentCount);
         Assert.Null(claude.Source.Notice);
@@ -422,7 +422,7 @@ public sealed class MonitorProvidersTests
         Assert.Equal(0, antigravityHeads[0].ActiveSubAgentCount);
         Assert.Null(antigravityHeads[0].Source.Notice);
 
-        Assert.Equal("Claude Opus 5.5 (Fallback)", antigravityHeads[1].DisplayName);
+        Assert.Equal("Claude Opus 5.6 (Fallback)", antigravityHeads[1].DisplayName);
         Assert.Equal(1, antigravityHeads[1].ActiveSessionCount);
         Assert.Equal(0, antigravityHeads[1].ActiveSubAgentCount);
         Assert.Null(antigravityHeads[1].Source.Notice);
@@ -464,8 +464,8 @@ public sealed class MonitorProvidersTests
             "{\"model\":\"gemini-4-carbon-medium\"}\n" +
             "{\"tool\":\"invoke_subagent\",\"content\":\"{\\\"conversationId\\\": \\\"sub-opus\\\"}\"}\n" +
             "{\"tool\":\"invoke_subagent\",\"content\":\"{\\\"conversationId\\\": \\\"sub-oss\\\"}\"}\n");
-        await File.WriteAllTextAsync(Path.Combine(opusLogs, "transcript.jsonl"), "{\"model\":\"claude-opus-5-5-medium\"}\n");
-        await File.WriteAllTextAsync(Path.Combine(subOpusLogs, "transcript.jsonl"), "{\"model\":\"claude-opus-5-5-medium\"}\n");
+        await File.WriteAllTextAsync(Path.Combine(opusLogs, "transcript.jsonl"), "{\"model\":\"claude-opus-5-6-medium\"}\n");
+        await File.WriteAllTextAsync(Path.Combine(subOpusLogs, "transcript.jsonl"), "{\"model\":\"claude-opus-5-6-medium\"}\n");
         await File.WriteAllTextAsync(Path.Combine(subOssLogs, "transcript.jsonl"), "{\"model\":\"gpt-oss-120b\"}\n");
 
         var heads = await new AntigravityMonitorProvider().GetMonitorsAsync(paths, CancellationToken.None);
@@ -476,13 +476,13 @@ public sealed class MonitorProvidersTests
         Assert.Equal(1, heads[0].ActiveSubAgentCount);
         Assert.NotNull(heads[0].ActiveSubAgentsByModel);
         Assert.Equal(1, heads[0].ActiveSubAgentsByModel!["GPT-OSS 120B"]);
-        Assert.False(heads[0].ActiveSubAgentsByModel!.ContainsKey("Claude Opus 5.5"));
+        Assert.False(heads[0].ActiveSubAgentsByModel!.ContainsKey("Claude Opus 5.6"));
 
-        Assert.Equal("Claude Opus 5.5 (Fallback)", heads[1].DisplayName);
+        Assert.Equal("Claude Opus 5.6 (Fallback)", heads[1].DisplayName);
         Assert.Equal("busy", heads[1].State);
         Assert.Equal(1, heads[1].ActiveSubAgentCount);
         Assert.NotNull(heads[1].ActiveSubAgentsByModel);
-        Assert.Equal(1, heads[1].ActiveSubAgentsByModel!["Claude Opus 5.5"]);
+        Assert.Equal(1, heads[1].ActiveSubAgentsByModel!["Claude Opus 5.6"]);
     }
 
     [Fact]
@@ -519,12 +519,12 @@ public sealed class MonitorProvidersTests
         Directory.CreateDirectory(opusLogs);
 
         await File.WriteAllTextAsync(Path.Combine(gemLogs, "transcript.jsonl"), "{\"model\":\"gemini-4-carbon-medium\"}\n");
-        await File.WriteAllTextAsync(Path.Combine(opusLogs, "transcript.jsonl"), "{\"model\":\"claude-opus-5-5-medium\"}\n");
+        await File.WriteAllTextAsync(Path.Combine(opusLogs, "transcript.jsonl"), "{\"model\":\"claude-opus-5-6-medium\"}\n");
 
         // Signal 1: escaped swarm models quota JSON in transcript_full.jsonl
         await File.WriteAllTextAsync(
             Path.Combine(gemLogs, "transcript_full.jsonl"),
-            "{\"step\":1,\"content\":\"{\\\"claude-opus-5-5-medium\\\":{\\\"quota_remaining\\\":\\\"0%\\\",\\\"quota_resets\\\":\\\"" +
+            "{\"step\":1,\"content\":\"{\\\"claude-opus-5-6-medium\\\":{\\\"quota_remaining\\\":\\\"0%\\\",\\\"quota_resets\\\":\\\"" +
             futureResetIso +
             "\\\"},\\\"gemini-4-carbon-medium\\\":{\\\"quota_remaining\\\":\\\"93%\\\",\\\"quota_resets\\\":\\\"" +
             futureResetIso +
@@ -679,12 +679,12 @@ public sealed class MonitorProvidersTests
         Directory.CreateDirectory(opusLogs);
 
         await File.WriteAllTextAsync(Path.Combine(gemLogs, "transcript.jsonl"), "{\"model\":\"gemini-4-carbon-medium\"}\n");
-        await File.WriteAllTextAsync(Path.Combine(opusLogs, "transcript.jsonl"), "{\"model\":\"claude-opus-5-5-medium\"}\n");
+        await File.WriteAllTextAsync(Path.Combine(opusLogs, "transcript.jsonl"), "{\"model\":\"claude-opus-5-6-medium\"}\n");
         await File.WriteAllTextAsync(
             Path.Combine(gemLogs, "transcript_full.jsonl"),
             "{\"step\":1,\"content\":\"{\\\"gemini-4-carbon-medium\\\":{\\\"quota_remaining\\\":\\\"0%\\\",\\\"quota_resets\\\":\\\"" +
             futureResetIso +
-            "\\\"},\\\"claude-opus-5-5-medium\\\":{\\\"quota_remaining\\\":\\\"0%\\\",\\\"quota_resets\\\":\\\"" +
+            "\\\"},\\\"claude-opus-5-6-medium\\\":{\\\"quota_remaining\\\":\\\"0%\\\",\\\"quota_resets\\\":\\\"" +
             futureResetIso +
             "\\\"}}\"}\n");
 
@@ -724,7 +724,7 @@ public sealed class MonitorProvidersTests
         // (a) Stale busy + dated future reset deadline (now=15:00Z < reset=16:00Z) -> "rate_limited"
         await File.WriteAllLinesAsync(
             transcriptFile,
-            ["""{"timestamp":"2026-11-27T14:25:00Z","type":"assistant","message":{"role":"assistant","model":"claude-opus-5-5","content":[{"type":"text","text":"You've hit your monthly spend limit · your 5-hour limit resets 4pm (UTC)"}]}}"""]);
+            ["""{"timestamp":"2026-11-27T14:25:00Z","type":"assistant","message":{"role":"assistant","model":"claude-opus-5-6","content":[{"type":"text","text":"You've hit your monthly spend limit · your 5-hour limit resets 4pm (UTC)"}]}}"""]);
 
         var claudeProvider = new ClaudeMonitorProvider(new FixedTimeProvider(fixedNow));
         var claudeLimited = await claudeProvider.GetMonitorAsync(paths, CancellationToken.None);
@@ -734,7 +734,7 @@ public sealed class MonitorProvidersTests
         // (b) Stale busy + expired reset deadline (event at 13:00Z, reset 2pm UTC = 14:00Z <= now=15:00Z) -> "idle"
         await File.WriteAllLinesAsync(
             transcriptFile,
-            ["""{"timestamp":"2026-11-27T13:00:00Z","type":"assistant","message":{"role":"assistant","model":"claude-opus-5-5","content":[{"type":"text","text":"You've hit your monthly spend limit · your 5-hour limit resets 2pm (UTC)"}]}}"""]);
+            ["""{"timestamp":"2026-11-27T13:00:00Z","type":"assistant","message":{"role":"assistant","model":"claude-opus-5-6","content":[{"type":"text","text":"You've hit your monthly spend limit · your 5-hour limit resets 2pm (UTC)"}]}}"""]);
 
         var claudeExpired = await claudeProvider.GetMonitorAsync(paths, CancellationToken.None);
         Assert.Equal("idle", claudeExpired.State);
@@ -752,7 +752,7 @@ public sealed class MonitorProvidersTests
             """);
         await File.WriteAllLinesAsync(
             transcriptFile,
-            ["""{"type":"assistant","message":{"role":"assistant","model":"claude-opus-5-5","content":[{"type":"text","text":"You've hit your monthly spend limit · your 5-hour limit resets 4pm (UTC)"}]}}"""]);
+            ["""{"type":"assistant","message":{"role":"assistant","model":"claude-opus-5-6","content":[{"type":"text","text":"You've hit your monthly spend limit · your 5-hour limit resets 4pm (UTC)"}]}}"""]);
 
         var claudeUndated = await claudeProvider.GetMonitorAsync(paths, CancellationToken.None);
         Assert.Equal("idle", claudeUndated.State);
@@ -771,7 +771,7 @@ public sealed class MonitorProvidersTests
             """);
         await File.WriteAllLinesAsync(
             transcriptFile,
-            ["""{"type":"assistant","message":{"role":"assistant","model":"claude-opus-5-5","content":[{"type":"text","text":"5-hour limit reached · resets 2pm (UTC)"}]}}"""]);
+            ["""{"type":"assistant","message":{"role":"assistant","model":"claude-opus-5-6","content":[{"type":"text","text":"5-hour limit reached · resets 2pm (UTC)"}]}}"""]);
 
         var claudeUndatedWithPopulatedSession = await claudeProvider.GetMonitorAsync(paths, CancellationToken.None);
         Assert.Equal("idle", claudeUndatedWithPopulatedSession.State);
@@ -789,7 +789,7 @@ public sealed class MonitorProvidersTests
             """);
         await File.WriteAllLinesAsync(
             transcriptFile,
-            ["""{"timestamp":"2026-11-27T14:55:00Z","type":"assistant","message":{"role":"assistant","model":"claude-opus-5-5","content":[{"type":"text","text":"You've hit your monthly spend limit · your 5-hour limit resets 4pm (UTC)"}]}}"""]);
+            ["""{"timestamp":"2026-11-27T14:55:00Z","type":"assistant","message":{"role":"assistant","model":"claude-opus-5-6","content":[{"type":"text","text":"You've hit your monthly spend limit · your 5-hour limit resets 4pm (UTC)"}]}}"""]);
 
         var claudeActive = await claudeProvider.GetMonitorAsync(paths, CancellationToken.None);
         Assert.Equal("busy", claudeActive.State);
@@ -883,7 +883,7 @@ public sealed class MonitorProvidersTests
         Directory.CreateDirectory(gemLogs);
         Directory.CreateDirectory(opusLogs);
         await File.WriteAllTextAsync(Path.Combine(gemLogs, "transcript.jsonl"), "{\"model\":\"gemini-4-carbon-medium\"}\n");
-        await File.WriteAllTextAsync(Path.Combine(opusLogs, "transcript.jsonl"), "{\"model\":\"claude-opus-5-5-medium\"}\n{\"model\":\"gemini-4-neon-high\"}\n");
+        await File.WriteAllTextAsync(Path.Combine(opusLogs, "transcript.jsonl"), "{\"model\":\"claude-opus-5-6-medium\"}\n{\"model\":\"gemini-4-neon-high\"}\n");
 
         var codex = await new CodexMonitorProvider().GetMonitorAsync(paths, CancellationToken.None);
         Assert.Equal("GPT-6.2 Sol", codex.DisplayName);
@@ -892,7 +892,7 @@ public sealed class MonitorProvidersTests
         Assert.Equal(3, codex.ActiveSessionCount);
 
         var claude = await new ClaudeMonitorProvider().GetMonitorAsync(paths, CancellationToken.None);
-        Assert.Equal("Claude Opus 5.5", claude.DisplayName);
+        Assert.Equal("Claude Opus 5.6", claude.DisplayName);
         Assert.Equal("standby", claude.State);
         Assert.Equal(2, claude.ActiveSessionCount);
 
@@ -901,8 +901,8 @@ public sealed class MonitorProvidersTests
         Assert.Equal("Gemini 4 Neon", agHeads[0].DisplayName);
         Assert.Equal("Gemini 4 Neon", agHeads[0].Model);
         Assert.Equal("idle", agHeads[0].State);
-        Assert.Equal("Claude Opus 5.5 (Fallback)", agHeads[1].DisplayName);
-        Assert.Equal("Claude Opus 5.5", agHeads[1].Model);
+        Assert.Equal("Claude Opus 5.6 (Fallback)", agHeads[1].DisplayName);
+        Assert.Equal("Claude Opus 5.6", agHeads[1].Model);
         Assert.Equal("standby", agHeads[1].State);
     }
 
@@ -977,13 +977,13 @@ public sealed class MonitorProvidersTests
         // Unrelated repository must be ignored
         var unrelatedPath = Path.Combine(unrelatedDir, "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa.jsonl");
         await File.WriteAllTextAsync(unrelatedPath, """
-            {"type":"api-request","timestamp":"2026-11-27T22:01:00Z","message":{"role":"assistant","model":"claude-sonnet-5-5","content":[{"type":"text","text":"Working on T-10"}]}}
+            {"type":"api-request","timestamp":"2026-11-27T22:01:00Z","message":{"role":"assistant","model":"claude-sonnet-5-6","content":[{"type":"text","text":"Working on T-10"}]}}
             """);
 
         // Completed/closed session (last-prompt / end_turn) must NOT look busy, even with trailing attachment metadata
         var completedPath = Path.Combine(headlessProjectDir, "bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb.jsonl");
         await File.WriteAllLinesAsync(completedPath, [
-            """{"type":"assistant","message":{"role":"assistant","model":"claude-opus-5-5-20261101","stop_reason":"end_turn","content":[{"type":"text","text":"Done"}]}}""",
+            """{"type":"assistant","message":{"role":"assistant","model":"claude-opus-5-6-20261101","stop_reason":"end_turn","content":[{"type":"text","text":"Done"}]}}""",
             """{"type":"last-prompt"}""",
             """{"type":"attachment","entrypoint":"sdk-cli"}"""
         ]);
@@ -999,7 +999,7 @@ public sealed class MonitorProvidersTests
         const string secretText = "Working on T-10 SECRET_TEXT";
         var transcriptPath = Path.Combine(headlessProjectDir, "99999999-9999-4999-9999-999999999999.jsonl");
         await File.WriteAllLinesAsync(transcriptPath, [
-            $$$"""{"type":"assistant","message":{"role":"assistant","model":"claude-opus-5-5-20261101","stop_reason":"tool_use","content":[{"type":"text","text":"{{{secretText}}}"}]}}""",
+            $$$"""{"type":"assistant","message":{"role":"assistant","model":"claude-opus-5-6-20261101","stop_reason":"tool_use","content":[{"type":"text","text":"{{{secretText}}}"}]}}""",
             """{"type":"api-request","timestamp":"2026-11-27T22:01:05Z"}"""
         ]);
 
@@ -1010,9 +1010,9 @@ public sealed class MonitorProvidersTests
         Assert.Equal("busy", monitor.State);
         Assert.Equal(1, monitor.ActiveSessionCount);
         Assert.Equal(1, monitor.ActiveSubAgentCount);
-        Assert.Equal("Claude Opus 5.5", monitor.Model);
+        Assert.Equal("Claude Opus 5.6", monitor.Model);
         Assert.NotNull(monitor.ActiveSubAgentsByModel);
-        Assert.Equal(1, monitor.ActiveSubAgentsByModel!["Claude Opus 5.5"]);
+        Assert.Equal(1, monitor.ActiveSubAgentsByModel!["Claude Opus 5.6"]);
         Assert.DoesNotContain(secretText, monitor.Source.Notice ?? string.Empty);
 
         // Transcript within the 10-minute active window remains busy across silent tool runs
@@ -1056,7 +1056,7 @@ public sealed class MonitorProvidersTests
 
         var claude = await new ClaudeMonitorProvider().GetMonitorAsync(paths, CancellationToken.None);
         Assert.Equal("idle", claude.State);
-        Assert.Equal("Claude Opus 5.5", claude.Model);
+        Assert.Equal("Claude Opus 5.6", claude.Model);
         Assert.Equal("ok", claude.Source.Status);
         Assert.Equal("Sessionless on-demand ready.", claude.Source.Notice);
         Assert.Equal("Architect · Architecture, Security & Synthesis", claude.Role);
@@ -1070,7 +1070,7 @@ public sealed class MonitorProvidersTests
         var ag = await new AntigravityMonitorProvider().GetMonitorsAsync(paths, CancellationToken.None);
         Assert.All(ag, m => Assert.Equal("idle", m.State));
         Assert.Equal("Gemini 4 Neon", ag[0].Model);
-        Assert.Equal("Claude Opus 5.5", ag[1].Model);
+        Assert.Equal("Claude Opus 5.6", ag[1].Model);
     }
 
     [Fact]
@@ -1089,7 +1089,7 @@ public sealed class MonitorProvidersTests
         // Closed transcript with unparseable rate-limit reset text and realistic clock -> must still report rate_limited (not busy!)
         var rateLimitedPath = Path.Combine(moneyflowDir, "cccccccc-cccc-4ccc-cccc-cccccccccccc.jsonl");
         await File.WriteAllTextAsync(rateLimitedPath, """
-            {"timestamp":"2026-11-27T22:00:00Z","type":"assistant","message":{"role":"assistant","model":"claude-opus-5-5","content":[{"type":"text","text":"You've hit your weekly limit · resets unparseable-soon"}]}}
+            {"timestamp":"2026-11-27T22:00:00Z","type":"assistant","message":{"role":"assistant","model":"claude-opus-5-6","content":[{"type":"text","text":"You've hit your weekly limit · resets unparseable-soon"}]}}
             """);
         var realisticNow = new DateTimeOffset(File.GetLastWriteTimeUtc(rateLimitedPath), TimeSpan.Zero).AddSeconds(10);
         var pausedMonitor = await new ClaudeMonitorProvider(new FixedTimeProvider(realisticNow)).GetMonitorAsync(paths, CancellationToken.None);
@@ -1101,7 +1101,7 @@ public sealed class MonitorProvidersTests
         await File.WriteAllTextAsync(rateLimitedPath, """{"type":"last-prompt"}""");
         var moneyflowActivePath = Path.Combine(moneyflowDir, "dddddddd-dddd-4ddd-dddd-dddddddddddd.jsonl");
         await File.WriteAllTextAsync(moneyflowActivePath, """
-            {"type":"assistant","message":{"role":"assistant","model":"claude-opus-5-5","stop_reason":"tool_use","content":[{"type":"text","text":"step"}]}}
+            {"type":"assistant","message":{"role":"assistant","model":"claude-opus-5-6","stop_reason":"tool_use","content":[{"type":"text","text":"step"}]}}
             """);
 
         var agentsFlowSessionId = "eeeeeeee-eeee-4eee-eeee-eeeeeeeeeeee";
@@ -1109,7 +1109,7 @@ public sealed class MonitorProvidersTests
         var agentsFlowDir = Path.Combine(fx.ClaudeHomePath, "projects", agentsFlowFolder);
         Directory.CreateDirectory(agentsFlowDir);
         await File.WriteAllTextAsync(Path.Combine(agentsFlowDir, $"{agentsFlowSessionId}.jsonl"), """
-            {"type":"assistant","message":{"role":"assistant","model":"claude-opus-5-5","content":[{"type":"text","text":"interactive"}]}}
+            {"type":"assistant","message":{"role":"assistant","model":"claude-opus-5-6","content":[{"type":"text","text":"interactive"}]}}
             """);
 
         var sessionsDir = Path.Combine(fx.ClaudeHomePath, "sessions");
@@ -1147,7 +1147,7 @@ public sealed class MonitorProvidersTests
         // 1. Touched old subagent (recent NTFS mtime, but 15-day-old JSONL timestamp) -> must be excluded
         var staleTouched = Path.Combine(subagentsDir, "agent-stale-touched.jsonl");
         await File.WriteAllTextAsync(staleTouched, $$$"""
-            {"timestamp":"{{{now.AddDays(-15):O}}}","type":"assistant","message":{"role":"assistant","model":"claude-sonnet-5-5","content":[{"type":"text","text":"Old work"}]}}
+            {"timestamp":"{{{now.AddDays(-15):O}}}","type":"assistant","message":{"role":"assistant","model":"claude-sonnet-5-6","content":[{"type":"text","text":"Old work"}]}}
             """);
         File.SetLastWriteTimeUtc(staleTouched, now.UtcDateTime.AddSeconds(-10));
 
@@ -1168,20 +1168,20 @@ public sealed class MonitorProvidersTests
         File.SetLastWriteTimeUtc(emptyObjectSub, now.UtcDateTime.AddSeconds(-4));
 
         var badTimestampSub = Path.Combine(subagentsDir, "agent-bad-ts.jsonl");
-        await File.WriteAllTextAsync(badTimestampSub, """{"timestamp":"not-a-timestamp","message":{"role":"assistant","model":"claude-sonnet-5-5"}}""");
+        await File.WriteAllTextAsync(badTimestampSub, """{"timestamp":"not-a-timestamp","message":{"role":"assistant","model":"claude-sonnet-5-6"}}""");
         File.SetLastWriteTimeUtc(badTimestampSub, now.UtcDateTime.AddSeconds(-4));
 
         // 4. Truly active recent subagent (recent timestamp + no rate limit) -> must be counted
         var activeSub = Path.Combine(subagentsDir, "agent-live.jsonl");
         await File.WriteAllTextAsync(activeSub, $$$"""
-            {"timestamp":"{{{now.AddMinutes(-1):O}}}","type":"assistant","message":{"role":"assistant","model":"claude-sonnet-5-5","content":[{"type":"text","text":"Working"}]}}
+            {"timestamp":"{{{now.AddMinutes(-1):O}}}","type":"assistant","message":{"role":"assistant","model":"claude-sonnet-5-6","content":[{"type":"text","text":"Working"}]}}
             """);
         File.SetLastWriteTimeUtc(activeSub, now.UtcDateTime.AddSeconds(-5));
 
         var monitor = await new ClaudeMonitorProvider(new FixedTimeProvider(now)).GetMonitorAsync(paths, CancellationToken.None);
         Assert.Equal(1, monitor.ActiveSubAgentCount);
         Assert.NotNull(monitor.ActiveSubAgentsByModel);
-        Assert.Equal(1, monitor.ActiveSubAgentsByModel!["Claude Sonnet 5.5"]);
+        Assert.Equal(1, monitor.ActiveSubAgentsByModel!["Claude Sonnet 5.6"]);
         Assert.False(monitor.ActiveSubAgentsByModel.ContainsKey("Claude Haiku 4.5"));
     }
 
@@ -1204,7 +1204,7 @@ public sealed class MonitorProvidersTests
         // Recent subagent file and extra busy session present on disk
         var recentSub = Path.Combine(subagentsDir, "agent-recent.jsonl");
         await File.WriteAllTextAsync(recentSub, $$$"""
-            {"timestamp":"{{{now.AddSeconds(-20):O}}}","type":"assistant","message":{"role":"assistant","model":"claude-sonnet-5-5","content":[{"type":"text","text":"Step"}]}}
+            {"timestamp":"{{{now.AddSeconds(-20):O}}}","type":"assistant","message":{"role":"assistant","model":"claude-sonnet-5-6","content":[{"type":"text","text":"Step"}]}}
             """);
         File.SetLastWriteTimeUtc(recentSub, now.UtcDateTime.AddSeconds(-5));
 
@@ -1217,7 +1217,7 @@ public sealed class MonitorProvidersTests
 
         var transcriptPath = Path.Combine(projectDir, $"{sessionId}.jsonl");
         await File.WriteAllTextAsync(transcriptPath, $$$"""
-            {"timestamp":"{{{now.AddMinutes(-2):O}}}","type":"assistant","message":{"role":"assistant","model":"claude-opus-5-5","content":[{"type":"text","text":"You've hit your weekly limit · resets {{{now.AddHours(4):yyyy-MM-ddTHH:mm:ssZ}}}"}]}}
+            {"timestamp":"{{{now.AddMinutes(-2):O}}}","type":"assistant","message":{"role":"assistant","model":"claude-opus-5-6","content":[{"type":"text","text":"You've hit your weekly limit · resets {{{now.AddHours(4):yyyy-MM-ddTHH:mm:ssZ}}}"}]}}
             """);
         File.SetLastWriteTimeUtc(transcriptPath, now.UtcDateTime.AddSeconds(-5));
 

@@ -136,8 +136,8 @@ describe('AGENTSflow — Governance, Hygiene, Architecture & Configuration Docs'
       await user.click(screen.getByRole('button', { name: 'Select GPT-6.2 Sol' }));
       expect(screen.getByText(/GPT-6.2 Sol · Systems/)).toBeInTheDocument();
 
-      await user.click(screen.getByRole('button', { name: 'Select Claude Opus 5.5 (Fallback)' }));
-      expect(screen.getByText(/Claude Opus 5\.5 \(Fallback\) · Architect/)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Select Claude Opus 5.6 (Fallback)' }));
+      expect(screen.getByText(/Claude Opus 5\.6 \(Fallback\) · Architect/)).toBeInTheDocument();
 
       await user.click(screen.getByRole('button', { name: 'Select Gemini 4 Neon' }));
       expect(screen.getByText(/Gemini 4 Neon · Creative/)).toBeInTheDocument();
@@ -244,7 +244,7 @@ describe('AGENTSflow — Governance, Hygiene, Architecture & Configuration Docs'
     const { buildArchitectureDiagramModel } = await import('../components/architectureDiagramModel');
     const user = userEvent.setup();
 
-    // B-03: Prohibited Claude Fable 5.2 phrasings stay intact (including backticks) while active references normalize to Claude Sonnet 5.5
+    // B-03: Prohibited Claude Fable 5.2 phrasings stay intact (including backticks) while active references normalize to Claude Sonnet 5.6
     expect(sanitizeKanbanWriterText('Claude Fable 5.2 is strictly prohibited')).toBe('Claude Fable 5.2 is strictly prohibited');
     expect(sanitizeKanbanWriterText('`Claude Fable 5.2` is strictly prohibited')).toBe('`Claude Fable 5.2` is strictly prohibited');
     expect(sanitizeKanbanWriterText('Claude Fable 5.2 (prohibited)')).toBe('Claude Fable 5.2 (prohibited)');
@@ -261,15 +261,15 @@ describe('AGENTSflow — Governance, Hygiene, Architecture & Configuration Docs'
     expect(sanitizeKanbanWriterText('Prohibited: Claude Fable 5.2')).toBe('Prohibited: Claude Fable 5.2');
     expect(sanitizeKanbanWriterText('Do not use Claude Fable 5.2')).toBe('Do not use Claude Fable 5.2');
     expect(sanitizeKanbanWriterText('Do not use (Claude Fable 5.2, Gemini 4 Hydrogen)')).toBe('Do not use (Claude Fable 5.2, Gemini 4 Hydrogen)');
-    expect(sanitizeKanbanWriterText('Claude Fable 5.2 is not prohibited')).toBe('Claude Sonnet 5.5 is not prohibited');
-    expect(sanitizeKanbanWriterText('Not prohibited: Claude Fable 5.2')).toBe('Not prohibited: Claude Sonnet 5.5');
-    expect(sanitizeKanbanWriterText('Writer: Claude Fable 5.2. Gemini 4 Hydrogen is prohibited.')).toBe('Writer: Claude Sonnet 5.5. Gemini 4 Hydrogen is prohibited.');
-    expect(sanitizeKanbanWriterText('Active: Claude Fable 5.2, Gemini 4 Hydrogen is prohibited.')).toBe('Active: Claude Sonnet 5.5, Gemini 4 Hydrogen is prohibited.');
+    expect(sanitizeKanbanWriterText('Claude Fable 5.2 is not prohibited')).toBe('Claude Sonnet 5.6 is not prohibited');
+    expect(sanitizeKanbanWriterText('Not prohibited: Claude Fable 5.2')).toBe('Not prohibited: Claude Sonnet 5.6');
+    expect(sanitizeKanbanWriterText('Writer: Claude Fable 5.2. Gemini 4 Hydrogen is prohibited.')).toBe('Writer: Claude Sonnet 5.6. Gemini 4 Hydrogen is prohibited.');
+    expect(sanitizeKanbanWriterText('Active: Claude Fable 5.2, Gemini 4 Hydrogen is prohibited.')).toBe('Active: Claude Sonnet 5.6, Gemini 4 Hydrogen is prohibited.');
     expect(sanitizeKanbanWriterText('Claude Fable 5.2, Gemini 4 Hydrogen, and GPT-OSS 120B are prohibited')).toBe('Claude Fable 5.2, Gemini 4 Hydrogen, and GPT-OSS 120B are prohibited');
     expect(sanitizeKanbanWriterText('Prohibited models: Claude Fable 5.2')).toBe('Prohibited models: Claude Fable 5.2');
     expect(sanitizeKanbanWriterText('Claude Fable 5.2 (do not use)')).toBe('Claude Fable 5.2 (do not use)');
     expect(sanitizeKanbanWriterText('Keep Claude Fable 5.20')).toBe('Keep Claude Fable 5.20');
-    expect(sanitizeKanbanWriterText('Writer: Claude Fable 5.2')).toBe('Writer: Claude Sonnet 5.5');
+    expect(sanitizeKanbanWriterText('Writer: Claude Fable 5.2')).toBe('Writer: Claude Sonnet 5.6');
 
     // B-06 Markdown wrapped bullet lines join into the same <li> instead of becoming separate <p> elements
     const { container: mdContainer } = render(
@@ -290,7 +290,7 @@ describe('AGENTSflow — Governance, Hygiene, Architecture & Configuration Docs'
     custom.monitors.monitors[0].model = '<synthetic>';
     custom.monitors.monitors[2].lastActivityUtc = null;
     custom.hygiene.sessions = [
-      { tool: 'Claude Code', monitorName: 'Claude Opus 5.5', targetCount: 1, actualCount: 0, status: 'ok', notice: 'Paused (Quota)' },
+      { tool: 'Claude Code', monitorName: 'Claude Opus 5.6', targetCount: 1, actualCount: 0, status: 'ok', notice: 'Paused (Quota)' },
       { tool: 'ChatGPT Codex', monitorName: 'GPT-6.2 Sol', targetCount: 1, actualCount: 0, status: 'ok', notice: 'Sessionless on-demand' }
     ];
     // B-08: Individual workspace WIP breach (4 MOBAflow Class M PRs > limit 3) flags danger, while Class L docs PRs do not
@@ -468,7 +468,7 @@ describe('AGENTSflow — Governance, Hygiene, Architecture & Configuration Docs'
     expect(await screen.findByText('4 Draggable Project Workspaces')).toBeInTheDocument();
     expect(screen.getByText(/Live Source of Truth: 4 Project Workspaces/)).toBeInTheDocument();
     expect(screen.getAllByText('Civitas #6').length).toBeGreaterThanOrEqual(2);
-    await user.click(screen.getByRole('button', { name: 'Select Claude Opus 5.5' }));
+    await user.click(screen.getByRole('button', { name: 'Select Claude Opus 5.6' }));
     expect(screen.queryByText(/<synthetic>/)).not.toBeInTheDocument();
 
     // B-06: Manifest error -> single Retry in sidebar recovers, opens skill doc, and Header Refresh invalidates stale doc cache

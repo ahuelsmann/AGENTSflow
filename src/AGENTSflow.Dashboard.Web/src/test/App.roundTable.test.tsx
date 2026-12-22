@@ -46,7 +46,7 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
       tool: 'Antigravity',
       role: 'Final Reviewer',
       profile: 'P1',
-      model: 'Claude Opus 5.5',
+      model: 'Claude Opus 5.6',
       status: 'Active',
       evidenceSource: 'Label'
     };
@@ -80,13 +80,13 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
       tool: 'Claude Code',
       role: 'Senior Developer',
       profile: 'P4',
-      model: 'Claude Sonnet 5.5',
+      model: 'Claude Sonnet 5.6',
       status: 'Active',
       evidenceSource: 'Subagent'
     };
     expect(isParticipantActivelyWorking(claudeP4Sonnet, onlyBusyClaudeOpus, 'In progress')).toBe(false);
     const busyClaudeWithSonnetSub = onlyBusyClaudeOpus.map((m) =>
-      m.id === 'claude-monitor' ? { ...m, activeSubAgentsByModel: { 'claude-sonnet-5-5': 1 } } : m
+      m.id === 'claude-monitor' ? { ...m, activeSubAgentsByModel: { 'claude-sonnet-5-6': 1 } } : m
     );
     expect(isParticipantActivelyWorking(claudeP4Sonnet, busyClaudeWithSonnetSub, 'In progress')).toBe(true);
 
@@ -130,7 +130,7 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
             tool: 'Antigravity',
             role: 'Final Reviewer',
             profile: 'P1',
-            model: 'Claude Opus 5.5',
+            model: 'Claude Opus 5.6',
             status: 'Assigned',
             evidenceSource: 'Risk Class M rule'
           }
@@ -185,7 +185,7 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
       expect(writerSeat.querySelector('.roundtable-pulse-dot')).toBeNull();
 
       const reviewerSeat = screen.getByRole('button', {
-        name: /Architect Final Reviewer · Claude Opus 5\.5 · Assigned/i
+        name: /Architect Final Reviewer · Claude Opus 5\.6 · Assigned/i
       });
       expect(reviewerSeat).toHaveAttribute('data-live-working', 'false');
       expect(reviewerSeat.querySelector('.roundtable-pulse-halo')).toBeNull();
@@ -250,7 +250,7 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
             tool: 'Claude Code',
             role: 'Chief Operating Officer (COO)',
             profile: 'P1',
-            model: 'Claude Opus 5.5',
+            model: 'Claude Opus 5.6',
             status: 'Active',
             evidenceSource: 'Live'
           }
@@ -270,7 +270,7 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
     );
 
     const cooSeat = await screen.findByRole('button', {
-      name: /Architect Chief Operating Officer \(COO\) · Claude Opus 5\.5 · Active · Live working/i
+      name: /Architect Chief Operating Officer \(COO\) · Claude Opus 5\.6 · Active · Live working/i
     });
     const svg = cooSeat.closest('svg') as SVGSVGElement;
     const activeLines = svg.querySelectorAll('line.roundtable-flow-active[data-flow-active="true"]');
@@ -302,7 +302,7 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
             tool: 'Antigravity',
             role: 'Final Reviewer (Quorum)',
             profile: 'P1',
-            model: 'Orchestrator · Claude Opus 5.5',
+            model: 'Orchestrator · Claude Opus 5.6',
             status: 'PASS',
             evidenceSource: 'Kanban Quorum'
           }
@@ -346,7 +346,7 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
     });
     expect(quorumTable.getAttribute('viewBox')).toBe('0 0 1080 128');
     expect(within(quorumTable).getByText('Final Reviewer (Quorum)')).toBeInTheDocument();
-    expect(within(quorumTable).getByText('Claude Opus 5.5')).toBeInTheDocument();
+    expect(within(quorumTable).getByText('Claude Opus 5.6')).toBeInTheDocument();
     const cardRect = Array.from(quorumTable.querySelectorAll('rect')).find(
       (r) => r.getAttribute('width') === '340' && r.getAttribute('height') === '56'
     );
@@ -391,11 +391,11 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
             evidenceSource: 'Slice Header'
           },
           {
-            agent: 'Claude Opus (Claude Opus 5.5)',
+            agent: 'Claude Opus (Claude Opus 5.6)',
             tool: 'Claude Code',
             role: 'Final Reviewer',
             profile: 'P1',
-            model: 'Claude Opus 5.5',
+            model: 'Claude Opus 5.6',
             status: 'PASS',
             evidenceSource: 'P1 Final Review'
           },
@@ -499,7 +499,7 @@ describe('AGENTSflow — Agent Round Table Activity, Geometry & Interaction', ()
             tool: 'Claude Code',
             role: 'Final Reviewer (Quorum)',
             profile: 'P1',
-            model: 'Claude Opus 5.5',
+            model: 'Claude Opus 5.6',
             status: 'Assigned',
             evidenceSource: 'Kanban Quorum'
           }

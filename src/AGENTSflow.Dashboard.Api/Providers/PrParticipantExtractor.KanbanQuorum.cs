@@ -200,9 +200,9 @@ public static partial class PrParticipantExtractor
                 model = (tool, profile) switch
                 {
                     ("ChatGPT Codex", _) => "GPT-6.2 Sol",
-                    (_, SwarmRoleCatalog.Architect) => "Claude Opus 5.5",
+                    (_, SwarmRoleCatalog.Architect) => "Claude Opus 5.6",
                     ("Antigravity", SwarmRoleCatalog.Builder) => "Gemini 4 Hydrogen",
-                    (_, SwarmRoleCatalog.Builder) => "Claude Sonnet 5.5",
+                    (_, SwarmRoleCatalog.Builder) => "Claude Sonnet 5.6",
                     _ => "Gemini 4 Neon"
                 };
             }
@@ -279,8 +279,8 @@ public static partial class PrParticipantExtractor
             : isLegacyProfileCode
                 ? (tool, profile) switch
                 {
-                    ("Claude Code", SwarmRoleCatalog.Builder) => "Claude Sonnet 5.5",
-                    ("Claude Code", _) => "Claude Opus 5.5",
+                    ("Claude Code", SwarmRoleCatalog.Builder) => "Claude Sonnet 5.6",
+                    ("Claude Code", _) => "Claude Opus 5.6",
                     ("ChatGPT Codex", _) => "GPT-6 Astra",
                     ("Antigravity", SwarmRoleCatalog.Builder) => "Gemini 4 Hydrogen",
                     ("Antigravity", _) => "Gemini 4 Neon",

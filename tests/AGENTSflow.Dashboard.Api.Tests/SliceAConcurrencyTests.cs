@@ -22,7 +22,7 @@ public sealed class SliceAConcurrencyTests
 
             | Profile | Active models and clients | Strengths and typical assignments |
             | --- | --- | --- |
-            | `P4` Cadence, Triage & Fast Delivery | **Claude Sonnet 5.5** (Claude Fable 5.2, Gemini 4 Hydrogen, and GPT-OSS 120B are prohibited; Prohibited models: Claude Fable 5.2; Do not use (Claude Fable 5.2, Gemini 4 Hydrogen); Claude Fable 5.2 (do not use); Claude Fable 5.2 should not be used; Claude Fable 5.2 is not permitted; Claude Fable 5.2 is no longer allowed; Claude Fable 5.2, despite prior approval, is prohibited.; Claude Fable 5.2, although deprecated, is prohibited.; Claude Fable 5.2 is not prohibited; Not prohibited: Claude Fable 5.2) | Fast routine slices |
+            | `P4` Cadence, Triage & Fast Delivery | **Claude Sonnet 5.6** (Claude Fable 5.2, Gemini 4 Hydrogen, and GPT-OSS 120B are prohibited; Prohibited models: Claude Fable 5.2; Do not use (Claude Fable 5.2, Gemini 4 Hydrogen); Claude Fable 5.2 (do not use); Claude Fable 5.2 should not be used; Claude Fable 5.2 is not permitted; Claude Fable 5.2 is no longer allowed; Claude Fable 5.2, despite prior approval, is prohibited.; Claude Fable 5.2, although deprecated, is prohibited.; Claude Fable 5.2 is not prohibited; Not prohibited: Claude Fable 5.2) | Fast routine slices |
             """);
 
         var provider = new GovernanceProvider();
@@ -41,17 +41,17 @@ public sealed class SliceAConcurrencyTests
         Assert.Contains("Claude Fable 5.2 is no longer allowed", p4.Models, StringComparison.Ordinal);
         Assert.Contains("Claude Fable 5.2, despite prior approval, is prohibited.", p4.Models, StringComparison.Ordinal);
         Assert.Contains("Claude Fable 5.2, although deprecated, is prohibited.", p4.Models, StringComparison.Ordinal);
-        Assert.Contains("Claude Sonnet 5.5 is not prohibited", p4.Models, StringComparison.Ordinal);
-        Assert.Contains("Not prohibited: Claude Sonnet 5.5", p4.Models, StringComparison.Ordinal);
-        Assert.DoesNotContain("Claude Sonnet 5.5, Gemini 4 Hydrogen, and GPT-OSS 120B are prohibited", p4.Models, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("Prohibited models: Claude Sonnet 5.5", p4.Models, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("Do not use (Claude Sonnet 5.5, Gemini 4 Hydrogen)", p4.Models, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("Claude Sonnet 5.5 (do not use)", p4.Models, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("Claude Sonnet 5.5 should not be used", p4.Models, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("Claude Sonnet 5.5 is not permitted", p4.Models, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("Claude Sonnet 5.5 is no longer allowed", p4.Models, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("Claude Sonnet 5.5, despite prior approval, is prohibited.", p4.Models, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("Claude Sonnet 5.5, although deprecated, is prohibited.", p4.Models, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Claude Sonnet 5.6 is not prohibited", p4.Models, StringComparison.Ordinal);
+        Assert.Contains("Not prohibited: Claude Sonnet 5.6", p4.Models, StringComparison.Ordinal);
+        Assert.DoesNotContain("Claude Sonnet 5.6, Gemini 4 Hydrogen, and GPT-OSS 120B are prohibited", p4.Models, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Prohibited models: Claude Sonnet 5.6", p4.Models, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Do not use (Claude Sonnet 5.6, Gemini 4 Hydrogen)", p4.Models, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Claude Sonnet 5.6 (do not use)", p4.Models, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Claude Sonnet 5.6 should not be used", p4.Models, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Claude Sonnet 5.6 is not permitted", p4.Models, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Claude Sonnet 5.6 is no longer allowed", p4.Models, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Claude Sonnet 5.6, despite prior approval, is prohibited.", p4.Models, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Claude Sonnet 5.6, although deprecated, is prohibited.", p4.Models, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Claude Fable 5.2 is not prohibited", p4.Models, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Not prohibited: Claude Fable 5.2", p4.Models, StringComparison.OrdinalIgnoreCase);
     }

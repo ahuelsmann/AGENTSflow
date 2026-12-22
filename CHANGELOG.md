@@ -9,6 +9,7 @@ Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onwar
 
 ### Changed
 - **Claude 5.6 model allowlist:** Replaced `Claude Opus 5.5` and `Claude Sonnet 5.5` with `Claude Opus 5.6` (`claude-opus-5-6`) and `Claude Sonnet 5.6` (`claude-sonnet-5-6`) in the binding allowlist, agent definitions, presets, and the ephemeral Claude worker. The `5.5` models are superseded. `FlowDeckModelAllowlist` maps `5.5` identifiers to `5.6`. Dashboard labels still show `5.5` and follow in a separate slice.
+- **Claude 5.6 in the dashboard (`Refs #102`):** The dashboard and the guides show `Claude Opus 5.6` and `Claude Sonnet 5.6`. Older records that name 5.5 are counted under the 5.6 models. If Antigravity lists both versions, an exhausted 5.5 quota is not shown as the quota of 5.6.
 
 ## [4.13.1] - 2026-12-22
 

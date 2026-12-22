@@ -17,7 +17,7 @@ public sealed partial class MultiWorkspaceProvider
     private static readonly SeatTemplate[] CanonicalSeats =
     [
         new SeatTemplate("codex", "ChatGPT Codex", SwarmRoleCatalog.Systems, "ChatGPT Codex", "GPT-6.2 Sol"),
-        new SeatTemplate("claude-opus", "Claude Code", SwarmRoleCatalog.Architect, "Claude Code", "Claude Opus 5.5"),
+        new SeatTemplate("claude-opus", "Claude Code", SwarmRoleCatalog.Architect, "Claude Code", "Claude Opus 5.6"),
         new SeatTemplate("antigravity-gemini", "Antigravity", SwarmRoleCatalog.Creative, "Antigravity", "Gemini 4 Neon")
     ];
 

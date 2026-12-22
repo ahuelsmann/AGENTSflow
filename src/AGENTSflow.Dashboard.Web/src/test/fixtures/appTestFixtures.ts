@@ -37,22 +37,22 @@ export function createSnapshotFixture(overrides?: Partial<DashboardSnapshot>): D
         totalActiveAgents: 3,
         subAgentsByModel: [
           { model: 'GPT-6.2-sol', profile: 'P2', count: 1 },
-          { model: 'Claude Opus 5.5', profile: 'P1', count: 0 },
+          { model: 'Claude Opus 5.6', profile: 'P1', count: 0 },
           { model: 'Gemini 4 Neon', profile: 'P3', count: 0 },
           { model: 'Gemini 4 Hydrogen', profile: 'P4', count: 1 },
-          { model: 'Claude Sonnet 5.5', profile: 'P4', count: 0 },
+          { model: 'Claude Sonnet 5.6', profile: 'P4', count: 0 },
           { model: 'GPT-OSS 120B', profile: 'P2', count: 0 }
         ]
       },
       monitors: [
         {
           id: 'claude-monitor',
-          displayName: 'Claude Opus 5.5',
+          displayName: 'Claude Opus 5.6',
           role: 'Chief Operating Officer (COO)',
           profile: 'P1',
           tool: 'Claude Code',
           state: 'rate_limited',
-          model: 'claude-opus-5-5',
+          model: 'claude-opus-5-6',
           lastActivityUtc: nowIso,
           rateLimitResetLabel: '12am (Europe/Berlin)',
           activeSessionCount: 1,
@@ -92,12 +92,12 @@ export function createSnapshotFixture(overrides?: Partial<DashboardSnapshot>): D
         },
         {
           id: 'antigravity-opus-head',
-          displayName: 'Claude Opus 5.5 (Fallback)',
+          displayName: 'Claude Opus 5.6 (Fallback)',
           role: 'Acting COO & Opus Orchestrator',
           profile: 'P1',
           tool: 'Antigravity',
           state: 'standby',
-          model: 'Claude Opus 5.5',
+          model: 'Claude Opus 5.6',
           lastActivityUtc: nowIso,
           rateLimitResetLabel: null,
           activeSessionCount: 1,
@@ -113,7 +113,7 @@ export function createSnapshotFixture(overrides?: Partial<DashboardSnapshot>): D
         {
           profile: 'P1',
           name: 'Depth, Architecture & Safety',
-          models: 'Claude Opus 5.5',
+          models: 'Claude Opus 5.6',
           strengths: 'Deep architecture and safety gate'
         }
       ],
@@ -122,14 +122,14 @@ export function createSnapshotFixture(overrides?: Partial<DashboardSnapshot>): D
           role: 'Swarm Orchestrator (orchestrator)',
           profiles: 'P3 / P1 / P2',
           tier: 'core',
-          eligibleModels: ['Gemini 4 Neon', 'Claude Opus 5.5', 'GPT-6.2 Sol'],
+          eligibleModels: ['Gemini 4 Neon', 'Claude Opus 5.6', 'GPT-6.2 Sol'],
           responsibility: 'Coordinates swarm delegation, isolated worktrees, and Kanban sync'
         },
         {
           role: 'Security & Supply Chain (security-auditor)',
           profiles: 'P2 / P1',
           tier: 'on-demand',
-          eligibleModels: ['GPT-6.2 Sol', 'Claude Opus 5.5'],
+          eligibleModels: ['GPT-6.2 Sol', 'Claude Opus 5.6'],
           responsibility: 'Threat models, loopback trust, path boundaries, and secrets gates'
         }
       ],
@@ -150,7 +150,7 @@ export function createSnapshotFixture(overrides?: Partial<DashboardSnapshot>): D
           description: 'Core multi-model orchestrator',
           profileHint: 'P3',
           tier: 'core',
-          eligibleModels: ['Gemini 4 Neon', 'Claude Opus 5.5', 'GPT-6.2 Sol'],
+          eligibleModels: ['Gemini 4 Neon', 'Claude Opus 5.6', 'GPT-6.2 Sol'],
           syncStatus: 'drift',
           repoHash: '5df3fc1eba23',
           localHash: '4c75aab1d12b',
@@ -223,7 +223,7 @@ export function createSnapshotFixture(overrides?: Partial<DashboardSnapshot>): D
               tool: 'Claude Code',
               role: 'Final Reviewer',
               profile: 'P1',
-              model: 'Claude Opus 5.5',
+              model: 'Claude Opus 5.6',
               status: 'PASS',
               evidenceSource: 'P1 Final Review'
             }
@@ -263,7 +263,7 @@ export function createSnapshotFixture(overrides?: Partial<DashboardSnapshot>): D
               tool: 'Claude Code',
               role: 'Final Reviewer',
               profile: 'P1',
-              model: 'Claude Opus 5.5',
+              model: 'Claude Opus 5.6',
               status: 'PASS',
               evidenceSource: 'P1 Final Review'
             },

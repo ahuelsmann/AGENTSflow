@@ -24,10 +24,10 @@ public sealed class GovernanceProviderTests
 
             | Profile | Active models and clients | Strengths and typical assignments |
             | --- | --- | --- |
-            | `P1` Depth, Architecture & Safety | **Claude Opus 5.5** | Deep architecture and safety gate |
+            | `P1` Depth, Architecture & Safety | **Claude Opus 5.6** | Deep architecture and safety gate |
             | `P2` Repo, Build & Fact Precision | **GPT-6 Astra** | Solution/build graph and CI verification |
             | `P3` System Context, Product & UI/UX | **Gemini 4 Argon** | WinUI 3 and MAUI UX |
-            | `P4` Cadence, Triage & Fast Delivery | **Claude Sonnet 5.5**, **Gemini 4 Hydrogen** | Fast routine slices |
+            | `P4` Cadence, Triage & Fast Delivery | **Claude Sonnet 5.6**, **Gemini 4 Hydrogen** | Fast routine slices |
             """);
 
         await File.WriteAllTextAsync(Path.Combine(instDir, "master-coordination.instructions.md"), """
@@ -80,15 +80,15 @@ public sealed class GovernanceProviderTests
         // Drift
         await File.WriteAllTextAsync(
             Path.Combine(repoAgyDir, "orchestrator.md"),
-            "---\nname: orchestrator\ntier: core\neligibleModels: [Gemini 4 Carbon, Claude Opus 5.5, GPT-6.2 Sol]\ndescription: Core swarm orchestrator (P3)\n---\nLine A\n");
+            "---\nname: orchestrator\ntier: core\neligibleModels: [Gemini 4 Carbon, Claude Opus 5.6, GPT-6.2 Sol]\ndescription: Core swarm orchestrator (P3)\n---\nLine A\n");
         await File.WriteAllTextAsync(
             Path.Combine(localAgyDir, "orchestrator.md"),
-            "---\nname: orchestrator\ntier: core\neligibleModels: [Gemini 4 Carbon, Claude Opus 5.5, GPT-6.2 Sol]\ndescription: Core swarm orchestrator (P3)\n---\nLine A\nLine B modified\n");
+            "---\nname: orchestrator\ntier: core\neligibleModels: [Gemini 4 Carbon, Claude Opus 5.6, GPT-6.2 Sol]\ndescription: Core swarm orchestrator (P3)\n---\nLine A\nLine B modified\n");
 
         // Missing locally
         await File.WriteAllTextAsync(
             Path.Combine(repoClaudeDir, "cross-family-reviewer.md"),
-            "---\nname: cross-family-reviewer\ntier: core\neligibleModels: [GPT-6.2 Sol, Claude Opus 5.5, Gemini 4 Carbon]\ndescription: Fresh P1 cross-family reviewer\n---\n");
+            "---\nname: cross-family-reviewer\ntier: core\neligibleModels: [GPT-6.2 Sol, Claude Opus 5.6, Gemini 4 Carbon]\ndescription: Fresh P1 cross-family reviewer\n---\n");
 
         // Skill
         var skillDir = Path.Combine(fx.AgentsFlowPath, "skills", "mobaflow-delivery-handoff");
@@ -206,7 +206,7 @@ public sealed class GovernanceProviderTests
 
             | Profile | Active models and clients | Strengths and typical assignments |
             | --- | --- | --- |
-            | `P1` Depth, Architecture & Safety | **Opus 5.5** | Deep architecture and safety |
+            | `P1` Depth, Architecture & Safety | **Opus 5.6** | Deep architecture and safety |
             | `P2` Repo, Build & Fact Precision | **GPT-6.2 Sol** | Build and CI precision |
             """);
 
@@ -219,7 +219,7 @@ public sealed class GovernanceProviderTests
 
         Assert.Equal("ok", result.Source.Status);
         Assert.Equal(2, result.Profiles.Count);
-        Assert.Contains(result.Profiles, p => p.Profile == "Architect" && p.Models.Contains("Opus 5.5", StringComparison.Ordinal));
+        Assert.Contains(result.Profiles, p => p.Profile == "Architect" && p.Models.Contains("Opus 5.6", StringComparison.Ordinal));
         Assert.Contains(result.Profiles, p => p.Profile == "Systems" && p.Models.Contains("GPT-6.2 Sol", StringComparison.Ordinal));
         Assert.DoesNotContain(result.Profiles, p => p.Models.Contains("Legacy Model", StringComparison.Ordinal));
     }
@@ -236,7 +236,7 @@ public sealed class GovernanceProviderTests
 
             | Profile | Active models and clients | Strengths and typical assignments |
             | --- | --- | --- |
-            | `P4` Cadence, Triage & Fast Delivery | **Claude Sonnet 5.5** (`Claude Code` / `Antigravity`; `Claude Fable 5.2` prohibited), **Gemini 4 Hydrogen** | Fast routine slices |
+            | `P4` Cadence, Triage & Fast Delivery | **Claude Sonnet 5.6** (`Claude Code` / `Antigravity`; `Claude Fable 5.2` prohibited), **Gemini 4 Hydrogen** | Fast routine slices |
             """);
 
         var provider = new GovernanceProvider();
@@ -247,9 +247,9 @@ public sealed class GovernanceProviderTests
         var result = await provider.GetGovernanceAsync(paths, CancellationToken.None);
 
         var p4 = Assert.Single(result.Profiles, p => p.Profile == "Builder");
-        Assert.Contains("Claude Sonnet 5.5", p4.Models, StringComparison.Ordinal);
+        Assert.Contains("Claude Sonnet 5.6", p4.Models, StringComparison.Ordinal);
         Assert.Contains("Claude Fable 5.2 prohibited", p4.Models, StringComparison.Ordinal);
-        Assert.DoesNotContain("Claude Sonnet 5.5 prohibited", p4.Models, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Claude Sonnet 5.6 prohibited", p4.Models, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -265,7 +265,7 @@ public sealed class GovernanceProviderTests
             | Profile | Active models and clients | Strengths and typical assignments |
             | --- | --- | --- |
             | `P3` System Context, Product & UI/UX | **Gemini 4 Carbon**, **Gemini 4 Neon** (Orchestrator alias) | Strategy and UI/UX |
-            | `P4` Cadence, Triage & Fast Delivery | **Claude Sonnet 5.5**, **Gemini 4 Hydrogen** (`ONLY Claude Fable 5.2 (claude-fable-5-2) is strictly prohibited`; Claude Fable 5.2 is strictly prohibited (claude-fable-5-2); Claude Fable 5.2 is strictly prohibited as a writer model (claude-fable-5-2); Claude Fable 5.2 is strictly prohibited, but the fallback remains (claude-fable-5-2); Never select claude-fable-5-2; active fallback: Claude Fable 5.2; secondary fallback: claude-fable-5-2) | Fast routine slices |
+            | `P4` Cadence, Triage & Fast Delivery | **Claude Sonnet 5.6**, **Gemini 4 Hydrogen** (`ONLY Claude Fable 5.2 (claude-fable-5-2) is strictly prohibited`; Claude Fable 5.2 is strictly prohibited (claude-fable-5-2); Claude Fable 5.2 is strictly prohibited as a writer model (claude-fable-5-2); Claude Fable 5.2 is strictly prohibited, but the fallback remains (claude-fable-5-2); Never select claude-fable-5-2; active fallback: Claude Fable 5.2; secondary fallback: claude-fable-5-2) | Fast routine slices |
             """);
 
         var provider = new GovernanceProvider();
@@ -284,10 +284,10 @@ public sealed class GovernanceProviderTests
         Assert.Contains("ONLY Claude Fable 5.2 (claude-fable-5-2) is strictly prohibited", p4.Models, StringComparison.Ordinal);
         Assert.Contains("Claude Fable 5.2 is strictly prohibited (claude-fable-5-2)", p4.Models, StringComparison.Ordinal);
         Assert.Contains("Claude Fable 5.2 is strictly prohibited as a writer model (claude-fable-5-2)", p4.Models, StringComparison.Ordinal);
-        Assert.Contains("Claude Fable 5.2 is strictly prohibited, but the fallback remains (Claude Sonnet 5.5)", p4.Models, StringComparison.Ordinal);
+        Assert.Contains("Claude Fable 5.2 is strictly prohibited, but the fallback remains (Claude Sonnet 5.6)", p4.Models, StringComparison.Ordinal);
         Assert.Contains("Never select claude-fable-5-2", p4.Models, StringComparison.Ordinal);
-        Assert.Contains("active fallback: Claude Sonnet 5.5", p4.Models, StringComparison.Ordinal);
-        Assert.Contains("secondary fallback: Claude Sonnet 5.5", p4.Models, StringComparison.Ordinal);
+        Assert.Contains("active fallback: Claude Sonnet 5.6", p4.Models, StringComparison.Ordinal);
+        Assert.Contains("secondary fallback: Claude Sonnet 5.6", p4.Models, StringComparison.Ordinal);
 
         var presetPath = Path.Combine(FindWorktreeRoot(), "presets", "mobaflow.swarm.json");
         var presetConfig = SwarmWorkspaceConfigLoader.LoadFromFile(presetPath, new Dictionary<string, string?>());

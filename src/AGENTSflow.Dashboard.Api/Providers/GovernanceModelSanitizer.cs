@@ -12,7 +12,7 @@ internal static partial class GovernanceModelSanitizer
 {
     public static string SanitizeDeprecatedModels(string models) =>
         DeprecatedFableModelRegex().Replace(models, match =>
-            IsModelProhibitedInContext(models, match.Index, match.Length) ? match.Value : "Claude Sonnet 5.5");
+            IsModelProhibitedInContext(models, match.Index, match.Length) ? match.Value : "Claude Sonnet 5.6");
 
     private static bool IsModelProhibitedInContext(string text, int matchIndex, int matchLength)
     {

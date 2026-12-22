@@ -148,10 +148,10 @@ public sealed class SystemAuditCadenceTests
                 }
               ],
               "capabilityProfiles": {
-                "P1": { "description": "P1", "allowedModels": ["Opus 5.5"], "prohibitedModels": ["Claude Fable 5.2", "claude-fable-5-2"] },
+                "P1": { "description": "P1", "allowedModels": ["Opus 5.6"], "prohibitedModels": ["Claude Fable 5.2", "claude-fable-5-2"] },
                 "P2": { "description": "P2", "allowedModels": ["GPT-6.2 Sol"], "prohibitedModels": ["Claude Fable 5.2", "claude-fable-5-2"] },
                 "P3": { "description": "P3", "allowedModels": ["Gemini 4 Carbon"], "prohibitedModels": ["Claude Fable 5.2", "claude-fable-5-2"] },
-                "P4": { "description": "P4", "allowedModels": ["Sonnet 5.5"], "prohibitedModels": ["Claude Fable 5.2", "claude-fable-5-2"] }
+                "P4": { "description": "P4", "allowedModels": ["Sonnet 5.6"], "prohibitedModels": ["Claude Fable 5.2", "claude-fable-5-2"] }
               },
               "standingAgents": [
                 { "id": "codex", "displayName": "Codex", "family": "openai", "profile": "P2", "role": "TD", "wakeAdapter": { "kind": "none" } }

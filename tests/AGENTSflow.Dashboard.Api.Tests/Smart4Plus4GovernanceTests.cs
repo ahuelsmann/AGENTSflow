@@ -116,7 +116,7 @@ public sealed class Smart4Plus4GovernanceTests
 
         await File.WriteAllTextAsync(
             Path.Combine(repoAgyDir, "custom.md"),
-            "---\nname: custom\ntier: experimental\neligibleModels: [\"Claude Fable 5.2\", 'Claude Sonnet 5.5', GPT-6.3 Astra]\ndescription: Edge test\n---\n");
+            "---\nname: custom\ntier: experimental\neligibleModels: [\"Claude Fable 5.2\", 'Claude Sonnet 5.6', GPT-6.3 Astra]\ndescription: Edge test\n---\n");
         await File.WriteAllTextAsync(
             Path.Combine(repoAgyDir, "empty-models.md"),
             "---\nname: empty-models\ntier: CORE\neligibleModels: []\n---\n");
@@ -134,7 +134,7 @@ public sealed class Smart4Plus4GovernanceTests
         var customCard = Assert.Single(result.Agents, a => a.FileName == "custom.md");
         Assert.Equal("unknown", customCard.Tier);
         Assert.NotNull(customCard.EligibleModels);
-        Assert.Equal(["Claude Sonnet 5.5", "GPT-6.3 Astra"], customCard.EligibleModels);
+        Assert.Equal(["Claude Sonnet 5.6", "GPT-6.3 Astra"], customCard.EligibleModels);
 
         var emptyModelsCard = Assert.Single(result.Agents, a => a.FileName == "empty-models.md");
         Assert.Equal("core", emptyModelsCard.Tier);

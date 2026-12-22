@@ -243,7 +243,7 @@ describe('AGENTSflow — Live Subagent-to-Issue Card Correlation (#78)', () => {
           ...m,
           state: 'busy' as const,
           activeSubAgentCount: 1,
-          activeSubAgentsByModel: { 'Claude Opus 5.5': 1 }
+          activeSubAgentsByModel: { 'Claude Opus 5.6': 1 }
         };
       }
       return { ...m, state: 'standby' as const, activeSubAgentCount: 0, activeSubAgentsByModel: {} };
@@ -255,7 +255,7 @@ describe('AGENTSflow — Live Subagent-to-Issue Card Correlation (#78)', () => {
       activeSubAgentsTotal: 1,
       totalActiveAgents: 2,
       subAgentsByModel: [
-        { model: 'Claude Opus 5.5', profile: 'P1', count: 1 },
+        { model: 'Claude Opus 5.6', profile: 'P1', count: 1 },
         { model: 'Gemini 4 Carbon', profile: 'P3', count: 0 }
       ]
     };
@@ -285,7 +285,7 @@ describe('AGENTSflow — Live Subagent-to-Issue Card Correlation (#78)', () => {
           {
             conversationId: 'opus-sub-86',
             shortId: 'opus-sub',
-            model: 'Claude Opus 5.5',
+            model: 'Claude Opus 5.6',
             profile: 'P1',
             role: 'Slice Implementer',
             status: 'Active',
@@ -306,17 +306,17 @@ describe('AGENTSflow — Live Subagent-to-Issue Card Correlation (#78)', () => {
     expect(within(neonCard).getByText(/Quota Pause/)).toBeInTheDocument();
     expect(within(neonCard).queryByText('Active')).not.toBeInTheDocument();
 
-    const fallbackCard = within(mastersList).getByRole('heading', { name: 'Claude Opus 5.5 (Fallback)' }).closest('div[role="listitem"]') as HTMLElement;
+    const fallbackCard = within(mastersList).getByRole('heading', { name: 'Claude Opus 5.6 (Fallback)' }).closest('div[role="listitem"]') as HTMLElement;
     expect(within(fallbackCard).getByText('Active')).toBeInTheDocument();
     expect(within(fallbackCard).getByText('1 sub-agent')).toBeInTheDocument();
-    expect(within(fallbackCard).getByText('Claude Opus 5.5: 1')).toBeInTheDocument();
+    expect(within(fallbackCard).getByText('Claude Opus 5.6: 1')).toBeInTheDocument();
 
     const issuesSection = screen.getByRole('region', { name: 'Active Issues' });
     expect(within(issuesSection).getByText('#86')).toBeInTheDocument();
     expect(within(issuesSection).getByText('Slice Implementer')).toBeInTheDocument();
     expect(
       within(issuesSection).getByRole('button', {
-        name: /Architect Slice Implementer · Claude Opus 5\.5 · Active/i
+        name: /Architect Slice Implementer · Claude Opus 5\.6 · Active/i
       })
     ).toHaveAttribute('data-agent', 'opus-sub');
   });

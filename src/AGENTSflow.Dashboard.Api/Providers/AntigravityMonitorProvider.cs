@@ -31,14 +31,14 @@ public sealed partial class AntigravityMonitorProvider
     private const string LegacyDesktopModel = "Orchestrator (Neon)";
 
     private const string OpusMonitorId = "antigravity-opus-head";
-    private const string OpusDisplayName = "Claude Opus 5.5 (Fallback)";
+    private const string OpusDisplayName = "Claude Opus 5.6 (Fallback)";
     private const string BrandedAGENTSflowOpusDisplayName = "AGENTSflow Antigravity Opus";
     private const string LegacyAiSwarmXOpusDisplayName = "AiSwarmX Antigravity Opus";
     private const string LegacyMobaiOpusDisplayName = "MOBAi Antigravity Opus";
     private const string LegacyOpusHeadName = "Opus Head";
     private const string OpusRole = "Architect · Fallback COO & Reserve";
     private const string OpusProfile = SwarmRoleCatalog.Architect;
-    private const string DefaultOpusModel = "Claude Opus 5.5";
+    private const string DefaultOpusModel = "Claude Opus 5.6";
 
     private const string Tool = "Antigravity";
     private readonly TimeProvider _timeProvider;

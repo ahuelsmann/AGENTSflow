@@ -59,7 +59,7 @@ export function ArchitectureTopologyCard({
         </h2>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <ContextChip appearance="tint">
-            Council: GPT-6.2 Sol (Systems) → Opus 5.5 (Architect) → Opus 5.5 Fallback (Architect) → Gemini 4 Neon (Creative)
+            Council: GPT-6.2 Sol (Systems) → Opus 5.6 (Architect) → Opus 5.6 Fallback (Architect) → Gemini 4 Neon (Creative)
           </ContextChip>
           <StatusBadge
             tone={summary.activeSubAgentsTotal > 0 ? 'warn' : 'neutral'}
@@ -337,7 +337,7 @@ export function ArchitectureTopologyCard({
             </text>
             <circle cx="510" cy="242" r="4" fill={p4Colors.solid} />
             <text x="519" y="246" fill={p4Colors.fg} fontSize="11.5" fontWeight="600">
-              Builder Fast Slices (Hydrogen / Sonnet 5.5 / Astra)
+              Builder Fast Slices (Hydrogen / Sonnet 5.6 / Astra)
             </text>
           </g>
 

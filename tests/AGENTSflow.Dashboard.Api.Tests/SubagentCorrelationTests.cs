@@ -184,7 +184,7 @@ public sealed class SubagentCorrelationTests
                     Agent: "claude-sonnet-22",
                     SessionId: "sess-22",
                     Tool: "claude-code",
-                    Model: "claude-sonnet-5-5",
+                    Model: "claude-sonnet-5-6",
                     State: "building",
                     EffectiveState: "building",
                     Activity: "Civitas #22 API filter",
@@ -275,7 +275,7 @@ public sealed class SubagentCorrelationTests
 
         var civitas22 = correlated.ActiveIssues[1];
         var sub22 = Assert.Single(civitas22.ActiveSubAgents!);
-        Assert.Equal("Claude Sonnet 5.5", sub22.Model);
+        Assert.Equal("Claude Sonnet 5.6", sub22.Model);
 
         // Workspace-less #22 fails closed; no leak onto agentsflow #22.
         Assert.Null(correlated.ActiveIssues[2].ActiveSubAgents);

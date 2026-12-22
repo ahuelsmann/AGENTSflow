@@ -141,13 +141,13 @@ describe('Extracted web modularization helpers (#71 Slice 10)', () => {
       activeSubAgentsByModel: {
         'Gemini 4 Hydrogen': 2,
         'GPT-OSS 120B': 1,
-        'Claude Sonnet 5.5': 1
+        'Claude Sonnet 5.6': 1
       }
     });
     const opusChips = resolveCardSubAgentChips(opusFallback);
     expect(opusChips).toEqual([
-      { key: 'Claude Opus 5.5', label: 'Opus 5.5', profile: 'Architect', count: 0 },
-      { key: 'Claude Sonnet 5.5', label: 'Sonnet 5.5', profile: 'Builder', count: 1 }
+      { key: 'Claude Opus 5.6', label: 'Opus 5.6', profile: 'Architect', count: 0 },
+      { key: 'Claude Sonnet 5.6', label: 'Sonnet 5.6', profile: 'Builder', count: 1 }
     ]);
 
     const opusWithOnlyNonClaude = makeMonitor('antigravity-opus-head', {
@@ -155,8 +155,8 @@ describe('Extracted web modularization helpers (#71 Slice 10)', () => {
       activeSubAgentsByModel: { 'Gemini 4 Hydrogen': 2 }
     });
     expect(resolveCardSubAgentChips(opusWithOnlyNonClaude)).toEqual([
-      { key: 'Claude Opus 5.5', label: 'Opus 5.5', profile: 'Architect', count: 0 },
-      { key: 'Claude Sonnet 5.5', label: 'Sonnet 5.5', profile: 'Builder', count: 0 }
+      { key: 'Claude Opus 5.6', label: 'Opus 5.6', profile: 'Architect', count: 0 },
+      { key: 'Claude Sonnet 5.6', label: 'Sonnet 5.6', profile: 'Builder', count: 0 }
     ]);
 
     const nowMs = Date.parse('2026-12-02T04:10:00.000Z');
@@ -284,14 +284,14 @@ describe('Extracted web modularization helpers (#71 Slice 10)', () => {
     expect(normalizeSubAgentModel('GPT-6.2-sol (Antigravity)')).toEqual({ model: 'GPT-6.2-sol', profile: 'Systems' });
     expect(normalizeSubAgentModel('GPT-6.3-astra (Antigravity)')).toEqual({ model: 'GPT-6.3-astra', profile: 'Builder' });
     expect(normalizeSubAgentModel('gpt-6.2-astra')).toEqual({ model: 'GPT-6.3-astra', profile: 'Builder' });
-    expect(normalizeSubAgentModel('Claude Fable 5.2')).toEqual({ model: 'Claude Sonnet 5.5', profile: 'Builder' });
+    expect(normalizeSubAgentModel('Claude Fable 5.2')).toEqual({ model: 'Claude Sonnet 5.6', profile: 'Builder' });
     expect(sanitizeKanbanWriterText('Gemini 4 Neon')).toBe('Gemini 4 Neon');
     expect(sanitizeKanbanWriterText('Gemini 4 Carbon')).toBe('Gemini 4 Neon');
     expect(sanitizeKanbanWriterText('gemini-4-neon')).toBe('Gemini 4 Neon');
     expect(sanitizeKanbanWriterText('gemini-pro-orchestrator-neon')).toBe('Gemini 4 Neon');
     expect(sanitizeKanbanWriterText('Orchestrator (Neon)')).toBe('Gemini 4 Neon');
     expect(sanitizeKanbanWriterText('gemini-4-neon-high')).toBe('gemini-4-neon-high');
-    expect(sanitizeKanbanWriterText('Writer: claude-fable-5-2')).toBe('Writer: Claude Sonnet 5.5');
+    expect(sanitizeKanbanWriterText('Writer: claude-fable-5-2')).toBe('Writer: Claude Sonnet 5.6');
     expect(sanitizeKanbanWriterText('ONLY claude-fable-5-2 is strictly prohibited')).toBe('ONLY claude-fable-5-2 is strictly prohibited');
     expect(sanitizeKanbanWriterText('Never select claude-fable-5-2.')).toBe('Never select claude-fable-5-2.');
     expect(sanitizeKanbanWriterText('Claude Fable 5.2 is strictly prohibited (claude-fable-5-2).')).toBe(
@@ -301,7 +301,7 @@ describe('Extracted web modularization helpers (#71 Slice 10)', () => {
       'Claude Fable 5.2 is strictly prohibited as a writer model (claude-fable-5-2).'
     );
     expect(sanitizeKanbanWriterText('Claude Fable 5.2 is strictly prohibited, but the fallback remains (claude-fable-5-2).')).toBe(
-      'Claude Fable 5.2 is strictly prohibited, but the fallback remains (Claude Sonnet 5.5).'
+      'Claude Fable 5.2 is strictly prohibited, but the fallback remains (Claude Sonnet 5.6).'
     );
   });
 });

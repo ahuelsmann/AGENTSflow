@@ -62,10 +62,10 @@ const useStyles = makeStyles({
 const CANONICAL_SUBAGENT_MODELS: ReadonlyArray<{ model: string; profile: string }> = [
   { model: 'GPT-6.2-sol', profile: 'Systems' },
   { model: 'GPT-6.3-astra', profile: 'Builder' },
-  { model: 'Claude Opus 5.5', profile: 'Architect' },
+  { model: 'Claude Opus 5.6', profile: 'Architect' },
   { model: 'Gemini 4 Neon', profile: 'Creative' },
   { model: 'Gemini 4 Hydrogen', profile: 'Builder' },
-  { model: 'Claude Sonnet 5.5', profile: 'Builder' },
+  { model: 'Claude Sonnet 5.6', profile: 'Builder' },
   { model: 'Claude Haiku 4.5', profile: 'Builder' },
   { model: 'GPT-OSS 120B', profile: 'Systems' }
 ];
@@ -84,16 +84,16 @@ export function normalizeSubAgentModel(
   const lower = candidate.toLowerCase();
 
   if (lower.includes('opus')) {
-    return { model: 'Claude Opus 5.5', profile: 'Architect' };
+    return { model: 'Claude Opus 5.6', profile: 'Architect' };
   }
   if (lower.includes('sonnet') || lower.includes('fable')) {
-    return { model: 'Claude Sonnet 5.5', profile: 'Builder' };
+    return { model: 'Claude Sonnet 5.6', profile: 'Builder' };
   }
   if (lower.includes('haiku')) {
     return { model: 'Claude Haiku 4.5', profile: 'Builder' };
   }
   if (lower.includes('claude')) {
-    return { model: 'Claude Opus 5.5', profile: 'Architect' };
+    return { model: 'Claude Opus 5.6', profile: 'Architect' };
   }
   if (lower.includes('hydrogen')) {
     return { model: 'Gemini 4 Hydrogen', profile: 'Builder' };
@@ -147,7 +147,7 @@ export function deriveSubAgentsByModel(monitorsResponse: MonitorsResponse): SubA
       const fallback = /codex|gpt/i.test(monitor.tool)
         ? 'GPT-6.2-sol'
         : /claude/i.test(monitor.tool)
-          ? 'Claude Opus 5.5'
+          ? 'Claude Opus 5.6'
           : 'Gemini 4 Neon';
       const norm = normalizeSubAgentModel(monitor.model, fallback);
       counts.set(norm.model, (counts.get(norm.model) ?? 0) + (monitor.activeSubAgentCount ?? 0));

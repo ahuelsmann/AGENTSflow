@@ -91,10 +91,10 @@ public sealed class AntigravitySubagentLineageTests
             INSERT INTO conversation_summaries VALUES ('foreign-cli-sub', '', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 0, 'foreign-cli');
             """);
 
-        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "opus-old", "claude-opus-5-5-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "opus-old", "claude-opus-5-6-medium");
         await WriteModelTranscriptAsync(fx.AntigravityHomePath, "h1", "gemini-4-hydrogen-xhigh");
         await WriteModelTranscriptAsync(fx.AntigravityHomePath, "h2", "gemini-4-hydrogen-xhigh");
-        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "h-claude", "claude-sonnet-5-5-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "h-claude", "claude-sonnet-5-6-medium");
         await WriteModelTranscriptAsync(fx.AntigravityHomePath, "foreign-cli-sub", "gemini-4-hydrogen-xhigh");
 
         var heads = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
@@ -103,11 +103,11 @@ public sealed class AntigravitySubagentLineageTests
         Assert.Equal("busy", heads[0].State);
         Assert.Equal(2, heads[0].ActiveSubAgentCount);
         Assert.Equal(2, heads[0].ActiveSubAgentsByModel!["Gemini 4 Hydrogen"]);
-        Assert.False(heads[0].ActiveSubAgentsByModel!.ContainsKey("Claude Sonnet 5.5"));
+        Assert.False(heads[0].ActiveSubAgentsByModel!.ContainsKey("Claude Sonnet 5.6"));
 
         Assert.Equal("busy", heads[1].State);
         Assert.Equal(1, heads[1].ActiveSubAgentCount);
-        Assert.Equal(1, heads[1].ActiveSubAgentsByModel!["Claude Sonnet 5.5"]);
+        Assert.Equal(1, heads[1].ActiveSubAgentsByModel!["Claude Sonnet 5.6"]);
     }
 
     [Fact]
@@ -122,7 +122,7 @@ public sealed class AntigravitySubagentLineageTests
             INSERT INTO conversation_summaries VALUES ('opus-hydrogen', '', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 1, 0, 'opus-root');
             """);
 
-        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "opus-root", "claude-opus-5-5-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "opus-root", "claude-opus-5-6-medium");
         await WriteModelTranscriptAsync(fx.AntigravityHomePath, "opus-hydrogen", "gemini-4-hydrogen-xhigh");
 
         var heads = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
@@ -146,7 +146,7 @@ public sealed class AntigravitySubagentLineageTests
             """);
         await WriteModelTranscriptAsync(fx.AntigravityHomePath, "human-sub", "gemini-4-hydrogen-xhigh");
         await WriteModelTranscriptAsync(fx.AntigravityHomePath, "moba-cli-child", "gemini-4-hydrogen-xhigh");
-        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "opus-cli-claude", "claude-sonnet-5-5-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "opus-cli-claude", "claude-sonnet-5-6-medium");
         await WriteModelTranscriptAsync(fx.AntigravityHomePath, "foreign-sub", "gemini-4-hydrogen-xhigh");
 
         var emptyHeads = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
@@ -157,7 +157,7 @@ public sealed class AntigravitySubagentLineageTests
         Assert.Equal(2, emptyHeads[0].ActiveSubAgentsByModel!["Gemini 4 Hydrogen"]);
         Assert.Equal("busy", emptyHeads[1].State);
         Assert.Equal(1, emptyHeads[1].ActiveSubAgentCount);
-        Assert.Equal(1, emptyHeads[1].ActiveSubAgentsByModel!["Claude Sonnet 5.5"]);
+        Assert.Equal(1, emptyHeads[1].ActiveSubAgentsByModel!["Claude Sonnet 5.6"]);
     }
 
     [Fact]
@@ -185,9 +185,9 @@ public sealed class AntigravitySubagentLineageTests
         await File.WriteAllTextAsync(
             Path.Combine(argonLogsDir, "transcript.jsonl"),
             "{\"model\":\"gemini-4-carbon-medium\"}\n{\"tool\":\"read\",\"conversationId\":\"legacy-opus-claude\"}\n");
-        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "opus-selected", "claude-opus-5-5-medium");
-        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "legacy-argon-claude", "claude-sonnet-5-5-medium");
-        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "legacy-opus-claude", "claude-sonnet-5-5-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "opus-selected", "claude-opus-5-6-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "legacy-argon-claude", "claude-sonnet-5-6-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "legacy-opus-claude", "claude-sonnet-5-6-medium");
 
         var heads = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
             .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
@@ -198,7 +198,7 @@ public sealed class AntigravitySubagentLineageTests
 
         Assert.Equal("busy", heads[1].State);
         Assert.Equal(2, heads[1].ActiveSubAgentCount);
-        Assert.Equal(2, heads[1].ActiveSubAgentsByModel!["Claude Sonnet 5.5"]);
+        Assert.Equal(2, heads[1].ActiveSubAgentsByModel!["Claude Sonnet 5.6"]);
     }
 
     [Fact]
@@ -210,7 +210,7 @@ public sealed class AntigravitySubagentLineageTests
         var fifteenDaysAgoIso = now.AddDays(-15).ToString("O");
         var futureResetIso = now.AddHours(4).ToString("O");
 
-        // Scenario A: Human monitor ('AGENTSflow Monitor') running on Claude Opus 5.5 with Gemini quota 0% + 15d-old Opus head + Opus/Sonnet/Haiku subagents
+        // Scenario A: Human monitor ('AGENTSflow Monitor') running on Claude Opus 5.6 with Gemini quota 0% + 15d-old Opus head + Opus/Sonnet/Haiku subagents
         CreateSummariesDb(fx.AntigravityHomePath, $"""
             INSERT INTO conversation_summaries VALUES ('human-mon', 'AGENTSflow Monitor', 'CASCADE_RUN_STATUS_RUNNING', '{recentIso}', '', 1, 0, '');
             INSERT INTO conversation_summaries VALUES ('opus-old', 'AiSwarmX Antigravity Opus', 'CASCADE_RUN_STATUS_IDLE', '{fifteenDaysAgoIso}', '', 0, 0, '');
@@ -223,17 +223,17 @@ public sealed class AntigravitySubagentLineageTests
         Directory.CreateDirectory(humanLogs);
         await File.WriteAllTextAsync(
             Path.Combine(humanLogs, "transcript.jsonl"),
-            "{\"model\":\"gemini-4-carbon-medium\"}\n{\"model\":\"claude-opus-5-5-medium\"}\n");
+            "{\"model\":\"gemini-4-carbon-medium\"}\n{\"model\":\"claude-opus-5-6-medium\"}\n");
         await File.WriteAllTextAsync(
             Path.Combine(humanLogs, "transcript_full.jsonl"),
             "{\"step\":1,\"content\":\"{\\\"gemini-4-carbon-medium\\\":{\\\"quota_remaining\\\":\\\"0%\\\",\\\"quota_resets\\\":\\\"" +
             futureResetIso +
-            "\\\"},\\\"claude-opus-5-5-medium\\\":{\\\"quota_remaining\\\":\\\"85%\\\",\\\"quota_resets\\\":\\\"" +
+            "\\\"},\\\"claude-opus-5-6-medium\\\":{\\\"quota_remaining\\\":\\\"85%\\\",\\\"quota_resets\\\":\\\"" +
             futureResetIso +
             "\\\"}}\"}\n");
-        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "opus-old", "claude-opus-5-5-medium");
-        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "sub-opus", "claude-opus-5-5-medium");
-        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "sub-sonnet", "claude-sonnet-5-5-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "opus-old", "claude-opus-5-6-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "sub-opus", "claude-opus-5-6-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "sub-sonnet", "claude-sonnet-5-6-medium");
         await WriteModelTranscriptAsync(fx.AntigravityHomePath, "sub-haiku", "claude-haiku-4-5-20251001");
 
         var heads = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
@@ -246,16 +246,16 @@ public sealed class AntigravitySubagentLineageTests
 
         Assert.Equal("busy", heads[1].State);
         Assert.Equal(3, heads[1].ActiveSubAgentCount);
-        Assert.Equal(1, heads[1].ActiveSubAgentsByModel!["Claude Opus 5.5"]);
-        Assert.Equal(1, heads[1].ActiveSubAgentsByModel!["Claude Sonnet 5.5"]);
+        Assert.Equal(1, heads[1].ActiveSubAgentsByModel!["Claude Opus 5.6"]);
+        Assert.Equal(1, heads[1].ActiveSubAgentsByModel!["Claude Sonnet 5.6"]);
         Assert.Equal(1, heads[1].ActiveSubAgentsByModel!["Claude Haiku 4.5"]);
         Assert.Equal(now.AddMinutes(-1), heads[1].LastActivityUtc);
 
-        // Scenario B: Standing Argon head running on Claude Opus 5.5 without subagents and without quota entry -> Carbon stays standby, Fallback becomes busy
+        // Scenario B: Standing Argon head running on Claude Opus 5.6 without subagents and without quota entry -> Carbon stays standby, Fallback becomes busy
         CreateSummariesDb(fx.AntigravityHomePath, $"""
             INSERT INTO conversation_summaries VALUES ('argon-root', 'AGENTSflow Antigravity Gemini', 'CASCADE_RUN_STATUS_RUNNING', '{recentIso}', '', 1, 0, '');
             """);
-        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "argon-root", "claude-opus-5-5-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "argon-root", "claude-opus-5-6-medium");
 
         var standingFallbackHeads = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
             .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
@@ -265,7 +265,7 @@ public sealed class AntigravitySubagentLineageTests
         Assert.Equal(0, standingFallbackHeads[0].ActiveSubAgentCount);
 
         Assert.Equal("busy", standingFallbackHeads[1].State);
-        Assert.Equal("Claude Opus 5.5", standingFallbackHeads[1].Model);
+        Assert.Equal("Claude Opus 5.6", standingFallbackHeads[1].Model);
         Assert.Equal(now.AddMinutes(-1), standingFallbackHeads[1].LastActivityUtc);
     }
 
@@ -308,7 +308,7 @@ public sealed class AntigravitySubagentLineageTests
         CreateSummariesDb(fx.AntigravityHomePath, $"""
             INSERT INTO conversation_summaries VALUES ('argon-stale-claude', 'AGENTSflow Antigravity Gemini', 'CASCADE_RUN_STATUS_RUNNING', '{staleIso}', '', 1, 0, '');
             """);
-        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "argon-stale-claude", "claude-opus-5-5-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "argon-stale-claude", "claude-opus-5-6-medium");
 
         var staleClaudeHeads = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
             .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
@@ -334,14 +334,14 @@ public sealed class AntigravitySubagentLineageTests
             INSERT INTO conversation_summaries VALUES ('opus-idle', 'AGENTSflow Antigravity Opus', 'CASCADE_RUN_STATUS_IDLE', '{idleOpusNewerIso}', '', 0, 0, '');
             INSERT INTO conversation_summaries VALUES ('human-sonnet', 'AGENTSflow Monitor', 'CASCADE_RUN_STATUS_RUNNING', '{freshHumanIso}', '', 1, 0, '');
             """);
-        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "opus-idle", "claude-opus-5-5-medium");
-        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "human-sonnet", "claude-sonnet-5-5-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "opus-idle", "claude-opus-5-6-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "human-sonnet", "claude-sonnet-5-6-medium");
 
         var sonnetFallbackHeads = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
             .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
         Assert.Equal("standby", sonnetFallbackHeads[0].State);
         Assert.Equal("busy", sonnetFallbackHeads[1].State);
-        Assert.Equal("Claude Sonnet 5.5", sonnetFallbackHeads[1].Model);
+        Assert.Equal("Claude Sonnet 5.6", sonnetFallbackHeads[1].Model);
         Assert.Equal(now.AddSeconds(-10), sonnetFallbackHeads[1].LastActivityUtc);
 
         // 1b. Unknown-model subagent during confirmed Claude fallback: stays idle (without quota) or rate_limited (with 0% Carbon quota)
@@ -351,7 +351,7 @@ public sealed class AntigravitySubagentLineageTests
             """);
         var humanOpusLogs = Path.Combine(fx.AntigravityHomePath, "brain", "human-opus", ".system_generated", "logs");
         Directory.CreateDirectory(humanOpusLogs);
-        await File.WriteAllTextAsync(Path.Combine(humanOpusLogs, "transcript.jsonl"), "{\"model\":\"claude-opus-5-5-medium\"}\n");
+        await File.WriteAllTextAsync(Path.Combine(humanOpusLogs, "transcript.jsonl"), "{\"model\":\"claude-opus-5-6-medium\"}\n");
         var idleWithUnknownSubHeads = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
             .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
         Assert.Equal("idle", idleWithUnknownSubHeads[0].State);
@@ -375,26 +375,26 @@ public sealed class AntigravitySubagentLineageTests
             INSERT INTO conversation_summaries VALUES ('opus-fresh-run', 'AGENTSflow Antigravity Opus', 'CASCADE_RUN_STATUS_RUNNING', '{runningOpusIso}', '', 1, 0, '');
             INSERT INTO conversation_summaries VALUES ('human-sonnet', 'AGENTSflow Monitor', 'CASCADE_RUN_STATUS_RUNNING', '{freshHumanIso}', '', 1, 0, '');
             """);
-        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "opus-fresh-run", "claude-opus-5-5-medium");
-        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "human-sonnet", "claude-sonnet-5-5-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "opus-fresh-run", "claude-opus-5-6-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "human-sonnet", "claude-sonnet-5-6-medium");
 
         var freshOpusVsFresherSonnet = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
             .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
         Assert.Equal("busy", freshOpusVsFresherSonnet[1].State);
-        Assert.Equal("Claude Sonnet 5.5", freshOpusVsFresherSonnet[1].Model);
+        Assert.Equal("Claude Sonnet 5.6", freshOpusVsFresherSonnet[1].Model);
         Assert.Equal(now.AddSeconds(-10), freshOpusVsFresherSonnet[1].LastActivityUtc);
 
         CreateSummariesDb(fx.AntigravityHomePath, $"""
             INSERT INTO conversation_summaries VALUES ('opus-stale-run', 'AGENTSflow Antigravity Opus', 'CASCADE_RUN_STATUS_RUNNING', '{staleIso}', '', 1, 0, '');
             INSERT INTO conversation_summaries VALUES ('human-sonnet', 'AGENTSflow Monitor', 'CASCADE_RUN_STATUS_RUNNING', '{freshHumanIso}', '', 1, 0, '');
             """);
-        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "opus-stale-run", "claude-opus-5-5-medium");
-        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "human-sonnet", "claude-sonnet-5-5-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "opus-stale-run", "claude-opus-5-6-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "human-sonnet", "claude-sonnet-5-6-medium");
 
         var staleOpusVsFreshSonnet = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
             .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
         Assert.Equal("busy", staleOpusVsFreshSonnet[1].State);
-        Assert.Equal("Claude Sonnet 5.5", staleOpusVsFreshSonnet[1].Model);
+        Assert.Equal("Claude Sonnet 5.6", staleOpusVsFreshSonnet[1].Model);
         Assert.Equal(now.AddSeconds(-10), staleOpusVsFreshSonnet[1].LastActivityUtc);
 
         // 3. Stale Argon RUNNING on Claude (30m ago) with idle Opus head -> Opus stays standby (not idle)
@@ -402,8 +402,8 @@ public sealed class AntigravitySubagentLineageTests
             INSERT INTO conversation_summaries VALUES ('argon-stale', 'AGENTSflow Antigravity Gemini', 'CASCADE_RUN_STATUS_RUNNING', '{staleIso}', '', 1, 0, '');
             INSERT INTO conversation_summaries VALUES ('opus-standby', 'AGENTSflow Antigravity Opus', 'CASCADE_RUN_STATUS_IDLE', '{staleIso}', '', 0, 0, '');
             """);
-        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "argon-stale", "claude-opus-5-5-medium");
-        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "opus-standby", "claude-opus-5-5-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "argon-stale", "claude-opus-5-6-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "opus-standby", "claude-opus-5-6-medium");
 
         var staleArgonIdleOpus = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
             .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
@@ -414,7 +414,7 @@ public sealed class AntigravitySubagentLineageTests
         //    traversal ID, and stale/killed #81 Claude subagents
         var outsideLogs = Path.Combine(fx.RootPath, "outside", ".system_generated", "logs");
         Directory.CreateDirectory(outsideLogs);
-        await File.WriteAllTextAsync(Path.Combine(outsideLogs, "transcript.jsonl"), "{\"model\":\"claude-opus-5-5-medium\"}\n");
+        await File.WriteAllTextAsync(Path.Combine(outsideLogs, "transcript.jsonl"), "{\"model\":\"claude-opus-5-6-medium\"}\n");
 
         var thirteenHoursAgoIso = now.AddHours(-13).ToString("O");
         CreateSummariesDb(fx.AntigravityHomePath, $"""
@@ -431,14 +431,14 @@ public sealed class AntigravitySubagentLineageTests
             INSERT INTO conversation_summaries VALUES ('sub-stale-claude', 'AGENTSflow #86', 'CASCADE_RUN_STATUS_IDLE', '{thirteenHoursAgoIso}', '', 1, 0, 'human-ok');
             INSERT INTO conversation_summaries VALUES ('sub-killed-claude', 'AGENTSflow #86', 'CASCADE_RUN_STATUS_RUNNING', '{freshHumanIso}', '', 1, 1, 'human-ok');
             """);
-        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "foreign-human-child", "claude-opus-5-5-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "foreign-human-child", "claude-opus-5-6-medium");
         await WriteModelTranscriptAsync(fx.AntigravityHomePath, "human-ok", "claudeless-v1");
         await WriteModelTranscriptAsync(fx.AntigravityHomePath, "argon-notcarbon", "notcarbon-v1");
         await WriteModelTranscriptAsync(fx.AntigravityHomePath, "sub-claudeless", "claudeless-v1");
         await WriteModelTranscriptAsync(fx.AntigravityHomePath, "sub-notcarbon", "notcarbon-v1");
         await WriteModelTranscriptAsync(fx.AntigravityHomePath, "sub-llama120b", "llama-3-120b");
-        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "sub-stale-claude", "claude-opus-5-5-medium");
-        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "sub-killed-claude", "claude-opus-5-5-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "sub-stale-claude", "claude-opus-5-6-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "sub-killed-claude", "claude-opus-5-6-medium");
 
         var hardenedHeads = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
             .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
@@ -454,7 +454,7 @@ public sealed class AntigravitySubagentLineageTests
         Assert.Equal(1, hardenedHeads[0].ActiveSubAgentsByModel!["notcarbon-v1"]);
         Assert.Equal(1, hardenedHeads[0].ActiveSubAgentsByModel!["llama-3-120b"]);
         Assert.DoesNotContain(hardenedHeads[0].ActiveSubAgents ?? [], s => s.ConversationId == "../../outside");
-        Assert.False(hardenedHeads[0].ActiveSubAgentsByModel!.ContainsKey("Claude Opus 5.5"));
+        Assert.False(hardenedHeads[0].ActiveSubAgentsByModel!.ContainsKey("Claude Opus 5.6"));
         Assert.False(hardenedHeads[0].ActiveSubAgentsByModel!.ContainsKey("GPT-OSS 120B"));
         Assert.Equal(("solar-v1", "Creative"), SubAgentModelCatalog.Normalize("solar-v1"));
         Assert.Equal(("sonnet5preview", "Creative"), SubAgentModelCatalog.Normalize("sonnet5preview"));
@@ -465,7 +465,7 @@ public sealed class AntigravitySubagentLineageTests
         CreateSummariesDb(fx.AntigravityHomePath, $"""
             INSERT INTO conversation_summaries VALUES ('argon-claude-429', 'AGENTSflow Antigravity Gemini', 'CASCADE_RUN_STATUS_IDLE', '{freshHumanIso}', '', 0, 0, '');
             """);
-        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "argon-claude-429", "claude-opus-5-5-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "argon-claude-429", "claude-opus-5-6-medium");
         TempDashboardFixture.CreateSqliteDb(Path.Combine(fx.AntigravityHomePath, "conversations", "argon-claude-429.db"), """
             CREATE TABLE steps (idx INTEGER PRIMARY KEY, step_type INTEGER, step_payload BLOB);
             INSERT INTO steps VALUES (1, 17, CAST('RESOURCE_EXHAUSTED (code 429)' AS BLOB));
@@ -475,7 +475,7 @@ public sealed class AntigravitySubagentLineageTests
         Assert.Equal("standby", claude429Heads[0].State);
         Assert.Null(claude429Heads[0].RateLimitResetLabel);
         var summary = SubAgentModelCatalog.BuildSummaryList(hardenedHeads);
-        Assert.Equal(0, summary.First(s => s.Model == "Claude Opus 5.5").Count);
+        Assert.Equal(0, summary.First(s => s.Model == "Claude Opus 5.6").Count);
         Assert.Equal(0, summary.First(s => s.Model == "GPT-OSS 120B").Count);
         Assert.Equal(0, summary.First(s => s.Model == "GPT-6.2-sol").Count);
 
@@ -491,7 +491,7 @@ public sealed class AntigravitySubagentLineageTests
             );
             INSERT INTO conversation_summaries VALUES ('legacy-human', 'AGENTSflow Monitor', 'CASCADE_RUN_STATUS_RUNNING', '{freshHumanIso}', '');
             """);
-        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "legacy-human", "claude-opus-5-5-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "legacy-human", "claude-opus-5-6-medium");
 
         var legacyHeads = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
             .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
@@ -587,7 +587,7 @@ public sealed class AntigravitySubagentLineageTests
         await WriteModelTranscriptAsync(fx.AntigravityHomePath, "sub-too-old", "gemini-4-hydrogen-xhigh");
         await WriteModelTranscriptAsync(fx.AntigravityHomePath, "sub-killed", "gemini-4-hydrogen-xhigh");
         await WriteModelTranscriptAsync(fx.AntigravityHomePath, "unrelated-sub", "gemini-4-hydrogen-xhigh");
-        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "opus-19d-idle", "claude-opus-5-5-medium");
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "opus-19d-idle", "claude-opus-5-6-medium");
         TempDashboardFixture.CreateSqliteDb(Path.Combine(fx.AntigravityHomePath, "conversations", "opus-19d-idle.db"), """
             CREATE TABLE steps (idx INTEGER PRIMARY KEY, step_type INTEGER, step_payload BLOB);
             INSERT INTO steps VALUES (1, 17, CAST('RESOURCE_EXHAUSTED (code 429)' AS BLOB));

@@ -25,7 +25,7 @@ public sealed class SliceABugFixesTests
         var now = eventTime.AddMinutes(1);
         var closedMonitor = await new ClaudeMonitorProvider(new FixedTimeProvider(now)).GetMonitorAsync(paths, CancellationToken.None);
         Assert.Equal("rate_limited", closedMonitor.State);
-        Assert.Equal("Claude Opus 5.5", closedMonitor.Model);
+        Assert.Equal("Claude Opus 5.6", closedMonitor.Model);
 
         var sessionsDir = Path.Combine(fx.ClaudeHomePath, "sessions");
         Directory.CreateDirectory(sessionsDir);
@@ -35,7 +35,7 @@ public sealed class SliceABugFixesTests
 
         var standingMonitor = await new ClaudeMonitorProvider(new FixedTimeProvider(now)).GetMonitorAsync(paths, CancellationToken.None);
         Assert.Equal("rate_limited", standingMonitor.State);
-        Assert.Equal("Claude Opus 5.5", standingMonitor.Model);
+        Assert.Equal("Claude Opus 5.6", standingMonitor.Model);
     }
 
     [Fact]
@@ -50,7 +50,7 @@ public sealed class SliceABugFixesTests
 
             | Profile | Active models and clients | Strengths and typical assignments |
             | --- | --- | --- |
-            | `P4` Cadence, Triage & Fast Delivery | **Claude Sonnet 5.5** (`Claude Fable 5.2` is strictly prohibited; prohibited: `Claude Fable 5.2`; Do not use Claude Fable 5.2; Claude Fable 5.2 must not be used; Claude Fable 5.2, which is prohibited; (Claude Fable 5.2) is strictly prohibited; [`Claude Fable 5.2`] must not be used; Claude Fable 5.2 (legacy) is prohibited. Writer: Claude Fable 5.2. Gemini 4 Hydrogen is prohibited. Active: Claude Fable 5.2, Gemini 4 Hydrogen is prohibited. Keep Claude Fable 5.20.) | Fast routine slices |
+            | `P4` Cadence, Triage & Fast Delivery | **Claude Sonnet 5.6** (`Claude Fable 5.2` is strictly prohibited; prohibited: `Claude Fable 5.2`; Do not use Claude Fable 5.2; Claude Fable 5.2 must not be used; Claude Fable 5.2, which is prohibited; (Claude Fable 5.2) is strictly prohibited; [`Claude Fable 5.2`] must not be used; Claude Fable 5.2 (legacy) is prohibited. Writer: Claude Fable 5.2. Gemini 4 Hydrogen is prohibited. Active: Claude Fable 5.2, Gemini 4 Hydrogen is prohibited. Keep Claude Fable 5.20.) | Fast routine slices |
             """);
 
         var provider = new GovernanceProvider();
@@ -69,16 +69,16 @@ public sealed class SliceABugFixesTests
         Assert.Contains("(Claude Fable 5.2) is strictly prohibited", p4.Models, StringComparison.Ordinal);
         Assert.Contains("[Claude Fable 5.2] must not be used", p4.Models, StringComparison.Ordinal);
         Assert.Contains("Claude Fable 5.2 (legacy) is prohibited.", p4.Models, StringComparison.Ordinal);
-        Assert.Contains("Writer: Claude Sonnet 5.5. Gemini 4 Hydrogen is prohibited.", p4.Models, StringComparison.Ordinal);
-        Assert.Contains("Active: Claude Sonnet 5.5, Gemini 4 Hydrogen is prohibited.", p4.Models, StringComparison.Ordinal);
+        Assert.Contains("Writer: Claude Sonnet 5.6. Gemini 4 Hydrogen is prohibited.", p4.Models, StringComparison.Ordinal);
+        Assert.Contains("Active: Claude Sonnet 5.6, Gemini 4 Hydrogen is prohibited.", p4.Models, StringComparison.Ordinal);
         Assert.Contains("Keep Claude Fable 5.20.", p4.Models, StringComparison.Ordinal);
-        Assert.DoesNotContain("Do not use Claude Sonnet 5.5", p4.Models, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("Claude Sonnet 5.5 is strictly prohibited", p4.Models, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("Claude Sonnet 5.5 must not be used", p4.Models, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("Claude Sonnet 5.5, which is prohibited", p4.Models, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("(Claude Sonnet 5.5) is strictly prohibited", p4.Models, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("[Claude Sonnet 5.5] must not be used", p4.Models, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("Claude Sonnet 5.5 (legacy) is prohibited", p4.Models, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Do not use Claude Sonnet 5.6", p4.Models, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Claude Sonnet 5.6 is strictly prohibited", p4.Models, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Claude Sonnet 5.6 must not be used", p4.Models, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Claude Sonnet 5.6, which is prohibited", p4.Models, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("(Claude Sonnet 5.6) is strictly prohibited", p4.Models, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("[Claude Sonnet 5.6] must not be used", p4.Models, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Claude Sonnet 5.6 (legacy) is prohibited", p4.Models, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

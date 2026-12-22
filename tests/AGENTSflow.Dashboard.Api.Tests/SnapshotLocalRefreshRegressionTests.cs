@@ -1444,7 +1444,7 @@ public sealed class SnapshotLocalRefreshRegressionTests
             INSERT INTO messages (created_at_utc, sender, recipient, topic, body, status)
             VALUES ('{newerMsgUtc}', 'codex', 'coo', 'newer', 'Newer bus message', 'unread');
             INSERT INTO agent_sessions (workspace_id, agent, session_id, tool, model, state, activity, issue_number, branch, registered_at_utc, updated_at_utc, activity_expires_utc)
-            VALUES ('mobaflow', 'claude-opus', 'sess-claude-1', 'Claude Code', 'Claude Opus 5.5', 'building', 'Fixing issue #98', 98, 'fix/issue-98', '{sessionRegUtc}', '{sessionUpdUtc}', '{sessionExpUtc}');
+            VALUES ('mobaflow', 'claude-opus', 'sess-claude-1', 'Claude Code', 'Claude Opus 5.6', 'building', 'Fixing issue #98', 98, 'fix/issue-98', '{sessionRegUtc}', '{sessionUpdUtc}', '{sessionExpUtc}');
             """);
         var refreshedBus = await service.TryRefreshActiveSwarmBusAsync(CancellationToken.None);
         Assert.NotNull(refreshedBus);

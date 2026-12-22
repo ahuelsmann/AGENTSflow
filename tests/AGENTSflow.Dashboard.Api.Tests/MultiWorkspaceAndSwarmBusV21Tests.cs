@@ -136,7 +136,7 @@ public sealed class MultiWorkspaceAndSwarmBusV21Tests
               workspace_id, agent, session_id, tool, model, state, activity, issue_number, branch, registered_at_utc, updated_at_utc, activity_expires_utc)
             VALUES
               ('mobaflow', 'codex', 'thread-1', 'ChatGPT Codex', 'GPT-6.2 Sol', 'building', 'Editing TrackPlan', 601, 'codex/trackplan', '{createdIso}', '{createdIso}', '{futureIso}'),
-              ('moneyflow', 'claude-opus', 'session-2', 'Claude Code', 'Claude Opus 5.5', 'planning', 'Stale activity', 42, 'claude/stale', '{pastIso}', '{pastIso}', '{pastIso}');
+              ('moneyflow', 'claude-opus', 'session-2', 'Claude Code', 'Claude Opus 5.6', 'planning', 'Stale activity', 42, 'claude/stale', '{pastIso}', '{pastIso}', '{pastIso}');
 
             INSERT INTO project_state (
               workspace_id, active_goal, current_slice, lead_agent, lead_lease_expires_utc, decisions_json, updated_at_utc, updated_by)
@@ -232,10 +232,10 @@ public sealed class MultiWorkspaceAndSwarmBusV21Tests
                 }
               ],
               "capabilityProfiles": {
-                "P1": { "description": "P1", "allowedModels": ["Opus 5.5"], "prohibitedModels": ["Claude Fable 5.2", "claude-fable-5-2"] },
+                "P1": { "description": "P1", "allowedModels": ["Opus 5.6"], "prohibitedModels": ["Claude Fable 5.2", "claude-fable-5-2"] },
                 "P2": { "description": "P2", "allowedModels": ["GPT-6.2 Sol"], "prohibitedModels": ["Claude Fable 5.2", "claude-fable-5-2"] },
                 "P3": { "description": "P3", "allowedModels": ["Gemini 4 Carbon"], "prohibitedModels": ["Claude Fable 5.2", "claude-fable-5-2"] },
-                "P4": { "description": "P4", "allowedModels": ["Sonnet 5.5"], "prohibitedModels": ["Claude Fable 5.2", "claude-fable-5-2"] }
+                "P4": { "description": "P4", "allowedModels": ["Sonnet 5.6"], "prohibitedModels": ["Claude Fable 5.2", "claude-fable-5-2"] }
               },
               "standingAgents": [
                 { "id": "codex", "displayName": "Codex", "family": "openai", "profile": "P2", "role": "TD", "wakeAdapter": { "kind": "none" } }

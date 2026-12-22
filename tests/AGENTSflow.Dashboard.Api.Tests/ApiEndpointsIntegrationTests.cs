@@ -102,7 +102,7 @@ public sealed class ApiEndpointsIntegrationTests
             ["codex-monitor", "claude-monitor", "antigravity-monitor", "antigravity-opus-head"],
             snapshot.Monitors.Monitors.Select(m => m.Id));
         Assert.Equal(
-            ["GPT-6.2 Sol", "Claude Opus 5.5", "Gemini 4 Neon", "Claude Opus 5.5 (Fallback)"],
+            ["GPT-6.2 Sol", "Claude Opus 5.6", "Gemini 4 Neon", "Claude Opus 5.6 (Fallback)"],
             snapshot.Monitors.Monitors.Select(m => m.DisplayName));
         Assert.NotNull(snapshot.Monitors.Summary);
         Assert.Equal(4, snapshot.Monitors.Summary.StandingMonitorsTotal);

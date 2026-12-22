@@ -170,7 +170,7 @@ describe('Slice A B-01/B-02 SignalR scope-bound merge', () => {
         sessions: [
           {
             tool: 'Claude Code',
-            monitorName: 'Claude Opus 5.5',
+            monitorName: 'Claude Opus 5.6',
             targetCount: 1,
             actualCount: 2,
             status: 'warning' as const,
@@ -282,7 +282,7 @@ describe('Slice A B-01/B-02 SignalR scope-bound merge', () => {
         sessions: [
           {
             tool: 'Claude Code',
-            monitorName: 'Claude Opus 5.5',
+            monitorName: 'Claude Opus 5.6',
             targetCount: 1,
             actualCount: 2,
             status: 'warning' as const,
@@ -469,7 +469,7 @@ describe('Slice A B-01/B-02 SignalR scope-bound merge', () => {
         sessions: [
           {
             tool: 'Claude Code',
-            monitorName: 'Claude Opus 5.5',
+            monitorName: 'Claude Opus 5.6',
             targetCount: 1,
             actualCount: 2,
             status: 'warning' as const,
@@ -517,8 +517,8 @@ describe('Slice A B-01/B-02 SignalR scope-bound merge', () => {
     const t0 = '2026-12-06T12:00:00.000Z';
     const t1 = '2026-12-06T12:02:00.000Z';
     const t2 = '2026-12-06T12:05:00.000Z';
-    const okSessions = [{ tool: 'Claude Code', monitorName: 'Claude Opus 5.5', targetCount: 1, actualCount: 1, status: 'ok' as const, notice: null }];
-    const warnSessions = [{ tool: 'Claude Code', monitorName: 'Claude Opus 5.5', targetCount: 1, actualCount: 2, status: 'warning' as const, notice: 'Extra session' }];
+    const okSessions = [{ tool: 'Claude Code', monitorName: 'Claude Opus 5.6', targetCount: 1, actualCount: 1, status: 'ok' as const, notice: null }];
+    const warnSessions = [{ tool: 'Claude Code', monitorName: 'Claude Opus 5.6', targetCount: 1, actualCount: 2, status: 'warning' as const, notice: 'Extra session' }];
     const branch = (name: string) => [{ scope: 'local' as const, name, repository: 'MONEYflow', status: 'active' as const, upstreamGone: false, linkedPrNumber: 1, workspaceId: 'moneyflow', projectDisplayName: 'MONEYflow' }];
 
     const restNewerRepoOlderSession = {

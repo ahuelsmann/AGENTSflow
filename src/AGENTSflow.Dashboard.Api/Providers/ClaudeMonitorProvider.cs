@@ -14,7 +14,7 @@ public sealed partial class ClaudeMonitorProvider
     private const int TailReadBytes = 64 * 1024;
     private static readonly TimeSpan SubAgentActiveWindow = TimeSpan.FromMinutes(DashboardOptions.DefaultBusyIdleAfterMinutes);
     private const string MonitorId = "claude-monitor";
-    private const string DisplayName = "Claude Opus 5.5";
+    private const string DisplayName = "Claude Opus 5.6";
     private const string BrandedAGENTSflowDisplayName = "AGENTSflow Claude Opus";
     private const string LegacyAiSwarmXDisplayName = "AiSwarmX Claude Opus";
     private const string LegacyHeadDisplayName = "Claude Head";
@@ -86,7 +86,7 @@ public sealed partial class ClaudeMonitorProvider
 
         if (sessions.Count == 0)
         {
-            var offlineByModel = GroupModels(combinedExternalModels, "claude-opus-5-5");
+            var offlineByModel = GroupModels(combinedExternalModels, "claude-opus-5-6");
             if (TryCreateClosedQuotaPauseMonitor(paths.ClaudeHomePath, now, out var pausedMonitor))
             {
                 return Task.FromResult(pausedMonitor);
@@ -100,7 +100,7 @@ public sealed partial class ClaudeMonitorProvider
                     headless.LatestWriteUtc,
                     now,
                     effectiveThreshold);
-                var headlessDisplayModel = SubAgentModelCatalog.Normalize(headless.LatestModel, "Claude Opus 5.5").Model;
+                var headlessDisplayModel = SubAgentModelCatalog.Normalize(headless.LatestModel, "Claude Opus 5.6").Model;
                 var headlessNotice = headless.AllSwarmModels.Count == 1
                     ? "Headless Claude CLI session active across swarm."
                     : $"{headless.AllSwarmModels.Count} headless Claude CLI sessions active across swarm.";
@@ -136,7 +136,7 @@ public sealed partial class ClaudeMonitorProvider
                     Profile: Profile,
                     Tool: Tool,
                     State: "idle",
-                    Model: SubAgentModelCatalog.Normalize("claude-opus-5-5", "Claude Opus 5.5").Model,
+                    Model: SubAgentModelCatalog.Normalize("claude-opus-5-6", "Claude Opus 5.6").Model,
                     LastActivityUtc: null,
                     RateLimitResetLabel: null,
                     ActiveSessionCount: 0,
@@ -155,7 +155,7 @@ public sealed partial class ClaudeMonitorProvider
             .First();
 
         var transcriptInspection = InspectTranscriptTail(paths.ClaudeHomePath, selected);
-        var model = SubAgentModelCatalog.Normalize(transcriptInspection.Model, "Claude Opus 5.5").Model;
+        var model = SubAgentModelCatalog.Normalize(transcriptInspection.Model, "Claude Opus 5.6").Model;
         var fallbackClaudeModel = model;
 
         var busyExtraSessionRecords = sessions
@@ -307,7 +307,7 @@ public sealed partial class ClaudeMonitorProvider
                     Profile: Profile,
                     Tool: Tool,
                     State: "rate_limited",
-                    Model: SubAgentModelCatalog.Normalize(inspection.Model, "Claude Opus 5.5").Model,
+                    Model: SubAgentModelCatalog.Normalize(inspection.Model, "Claude Opus 5.6").Model,
                     LastActivityUtc: lastActivityUtc,
                     RateLimitResetLabel: activeRateLimitResetLabel,
                     ActiveSessionCount: 0,

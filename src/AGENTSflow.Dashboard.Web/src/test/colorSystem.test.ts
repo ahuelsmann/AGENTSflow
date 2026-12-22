@@ -159,8 +159,8 @@ describe('AGENTSflow 2-Axis Color System & Accessibility Gates', () => {
 
     // P4 profile badge resolves to pink; individual models use distinct family hues
     expect(resolveProfileTone('P4')).toBe('pink');
-    expect(resolveModelVisual('Claude Opus 5.5').tone).toBe('red');
-    expect(resolveModelVisual('Claude Sonnet 5.5').tone).toBe('orange');
+    expect(resolveModelVisual('Claude Opus 5.6').tone).toBe('red');
+    expect(resolveModelVisual('Claude Sonnet 5.6').tone).toBe('orange');
     expect(resolveModelVisual('Claude Haiku 4.5').tone).toBe('gold');
     expect(resolveModelVisual('Gemini 4 Hydrogen').tone).toBe('teal');
     expect(resolveModelVisual('GPT-6.3-astra').tone).toBe('teal');

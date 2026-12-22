@@ -26,8 +26,8 @@ public sealed class ReviewFindingsProviderTests
         Assert.Equal("GPT-6.3 Astra", ReviewFindingsProvider.SanitizeModelName("gpt-6.2-astra"));
         Assert.Equal("GPT-OSS 120B", ReviewFindingsProvider.SanitizeModelName("gpt-oss-120b"));
         Assert.Equal("GPT-OSS 120B", ReviewFindingsProvider.SanitizeModelName("antigravity-gpt-oss-120b"));
-        Assert.Equal("Claude Opus 5.5", ReviewFindingsProvider.SanitizeModelName("claude-opus-5-5"));
-        Assert.Equal("Claude Opus 5.5", ReviewFindingsProvider.SanitizeModelName("<synthetic>", "claude-opus-p1-final"));
+        Assert.Equal("Claude Opus 5.6", ReviewFindingsProvider.SanitizeModelName("claude-opus-5-6"));
+        Assert.Equal("Claude Opus 5.6", ReviewFindingsProvider.SanitizeModelName("<synthetic>", "claude-opus-p1-final"));
         Assert.Equal("Claude Fable 5.2 (Deprecated)", ReviewFindingsProvider.SanitizeModelName("Claude Fable 5.2"));
         Assert.Equal("Gemini 4 Neon", ReviewFindingsProvider.SanitizeModelName("gemini-4-argon"));
         Assert.Equal("Gemini 4 Neon", ReviewFindingsProvider.SanitizeModelName("gemini-4-carbon"));
@@ -78,7 +78,7 @@ public sealed class ReviewFindingsProviderTests
             From: "reviewer-bot",
             To: "all",
             Topic: "review-changes",
-            Body: "Reviewed-By: GPT-6.2 Sol\nVerdict #55: Claude Opus 5.5 note verified, remaining issue:\n- Medium: All tests pass locally, but cache lock contention still leaks stale state.",
+            Body: "Reviewed-By: GPT-6.2 Sol\nVerdict #55: Claude Opus 5.6 note verified, remaining issue:\n- Medium: All tests pass locally, but cache lock contention still leaks stale state.",
             IssueNumber: 55,
             WorkspaceId: "mobaflow"));
 
@@ -165,7 +165,7 @@ public sealed class ReviewFindingsProviderTests
                 timestamp = now.AddMinutes(-10).ToString("O"),
                 message = new
                 {
-                    model = "claude-opus-5-5",
+                    model = "claude-opus-5-6",
                     content = new[]
                     {
                         new
@@ -186,7 +186,7 @@ public sealed class ReviewFindingsProviderTests
                 timestamp = now.ToString("O"),
                 message = new
                 {
-                    model = "claude-opus-5-5",
+                    model = "claude-opus-5-6",
                     content = new[] { new { type = "text", text = "Fixed M1-M3 findings and verified PASS. Ready for review." } }
                 }
             })
@@ -236,7 +236,7 @@ public sealed class ReviewFindingsProviderTests
         var issue55 = Assert.Single(snapshot.Issues, i => i.IssueNumber == 55);
         Assert.Equal(1, issue55.OpenCount); // Writer sessions, Revert, bypass topic, and Release build: PASS must NOT close #55!
         Assert.Contains("GPT-6.2 Sol", issue55.ModelFamilies); // Resolved from Reviewed-By header!
-        Assert.DoesNotContain("Claude Opus 5.5", issue55.ModelFamilies);
+        Assert.DoesNotContain("Claude Opus 5.6", issue55.ModelFamilies);
 
         var issue85 = Assert.Single(snapshot.Issues, i => i.IssueNumber == 85);
         Assert.Equal(3, issue85.TotalCount);
@@ -320,7 +320,7 @@ public sealed class ReviewFindingsProviderTests
             Action: "record",
             Repo: "example/MOBAflow",
             IssueNumber: 47,
-            ModelFamily: "Claude Opus 5.5",
+            ModelFamily: "Claude Opus 5.6",
             Severity: "medium",
             Category: "Architecture",
             Summary: "Ensure workspace isolation before reading board state.",
@@ -372,7 +372,7 @@ public sealed class ReviewFindingsProviderTests
         Assert.Equal(1, body.Summary.TotalFindings);
         var issue47 = Assert.Single(body.Issues);
         Assert.Equal(47, issue47.IssueNumber);
-        Assert.Contains("Claude Opus 5.5", issue47.ModelFamilies);
+        Assert.Contains("Claude Opus 5.6", issue47.ModelFamilies);
     }
 
     private sealed class FixedTimeProvider(DateTimeOffset fixedNow) : TimeProvider

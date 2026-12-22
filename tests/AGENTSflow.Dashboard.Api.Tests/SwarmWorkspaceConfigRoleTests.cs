@@ -41,7 +41,7 @@ public sealed class SwarmWorkspaceConfigRoleTests
 
         var dualKeyJson = presetJson.Replace(
             "\"Architect\": {",
-            "\"P1\": { \"description\": \"Legacy\", \"allowedModels\": [\"Opus 5.5\"], \"prohibitedModels\": [\"Claude Fable 5.2\", \"claude-fable-5-2\"] },\n    \"Architect\": {",
+            "\"P1\": { \"description\": \"Legacy\", \"allowedModels\": [\"Opus 5.6\"], \"prohibitedModels\": [\"Claude Fable 5.2\", \"claude-fable-5-2\"] },\n    \"Architect\": {",
             StringComparison.Ordinal);
 
         Assert.NotEqual(presetJson, dualKeyJson);

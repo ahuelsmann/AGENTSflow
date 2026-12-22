@@ -205,7 +205,7 @@ export function formatIdleStateLabel(
 
 export function resolveMonitorMandate(monitor: MonitorInfo): string {
   if (monitor.id === 'antigravity-opus-head' || /antigravity opus|opus head/i.test(monitor.displayName)) {
-    return 'AGENTSflow Antigravity Opus (Architect · Opus 5.5) · Acting COO & Sub-Agent Swarm Spawner';
+    return 'AGENTSflow Antigravity Opus (Architect · Opus 5.6) · Acting COO & Sub-Agent Swarm Spawner';
   }
   if (monitor.id === 'antigravity-monitor' || /antigravity gemini|argon head/i.test(monitor.displayName)) {
     return 'AGENTSflow Antigravity Gemini (Creative) · UI/UX, Accessibility & Sub-Agent Swarm Spawner';
@@ -227,8 +227,8 @@ export interface SubAgentChipDescriptor {
 }
 
 const CARD_SUBAGENT_LABELS: Record<string, string> = {
-  'Claude Opus 5.5': 'Opus 5.5',
-  'Claude Sonnet 5.5': 'Sonnet 5.5',
+  'Claude Opus 5.6': 'Opus 5.6',
+  'Claude Sonnet 5.6': 'Sonnet 5.6',
   'Claude Haiku 4.5': 'Haiku 4.5',
   'GPT-6.2-sol': 'GPT-6.2 Sol',
   'GPT-6.3-astra': 'GPT-6.3 Astra',
@@ -249,15 +249,15 @@ export function resolveCardSubAgentChips(monitor: MonitorInfo): SubAgentChipDesc
       break;
     case 'claude-monitor':
       basePool = [
-        { key: 'Claude Opus 5.5', label: 'Opus 5.5', profile: 'Architect' },
-        { key: 'Claude Sonnet 5.5', label: 'Sonnet 5.5', profile: 'Builder' },
+        { key: 'Claude Opus 5.6', label: 'Opus 5.6', profile: 'Architect' },
+        { key: 'Claude Sonnet 5.6', label: 'Sonnet 5.6', profile: 'Builder' },
         { key: 'Claude Haiku 4.5', label: 'Haiku 4.5', profile: 'Builder' }
       ];
       break;
     case 'antigravity-opus-head':
       basePool = [
-        { key: 'Claude Opus 5.5', label: 'Opus 5.5', profile: 'Architect' },
-        { key: 'Claude Sonnet 5.5', label: 'Sonnet 5.5', profile: 'Builder' }
+        { key: 'Claude Opus 5.6', label: 'Opus 5.6', profile: 'Architect' },
+        { key: 'Claude Sonnet 5.6', label: 'Sonnet 5.6', profile: 'Builder' }
       ];
       break;
     default:

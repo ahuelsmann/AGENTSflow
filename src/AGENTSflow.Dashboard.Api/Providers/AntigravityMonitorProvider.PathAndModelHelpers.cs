@@ -207,12 +207,12 @@ public sealed partial class AntigravityMonitorProvider
 
         if (RecognizedOpusRegex().IsMatch(normalized))
         {
-            return "Claude Opus 5.5";
+            return "Claude Opus 5.6";
         }
 
         if (RecognizedSonnetRegex().IsMatch(normalized))
         {
-            return "Claude Sonnet 5.5";
+            return "Claude Sonnet 5.6";
         }
 
         if (RecognizedHaikuRegex().IsMatch(normalized))
@@ -222,7 +222,7 @@ public sealed partial class AntigravityMonitorProvider
 
         if (ExactClaudePrefixRegex().IsMatch(normalized))
         {
-            return "Claude Opus 5.5";
+            return "Claude Opus 5.6";
         }
 
         if (RecognizedNeonRegex().IsMatch(normalized) ||

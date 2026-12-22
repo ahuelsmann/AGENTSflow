@@ -482,7 +482,7 @@ describe('Scope switching and SignalR push preservation (B-01 / B-02)', () => {
       pipeline: { ...base.pipeline, repository: 'ahuelsmann/MONEYflow', pullRequests: [], recentlyMerged: [], activeIssues: [] },
       hygiene: {
         ...base.hygiene,
-        sessions: [{ tool: 'Claude Code', monitorName: 'Claude Opus 5.5', targetCount: 1, actualCount: 0, status: 'ok', notice: 'Paused (Quota)' }],
+        sessions: [{ tool: 'Claude Code', monitorName: 'Claude Opus 5.6', targetCount: 1, actualCount: 0, status: 'ok', notice: 'Paused (Quota)' }],
         worktrees: [],
         staleWorktreeCount: 0,
         branches: [],

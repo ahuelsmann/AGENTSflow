@@ -21,7 +21,7 @@ function buildSampleSummary(issueNumber = 47): IssueReviewFindingsSummary {
     nitCount: 0,
     fixedCount: 2,
     openCount: 1,
-    modelFamilies: ['GPT-6.2 Sol', 'Claude Opus 5.5', 'Gemini 4 Carbon'],
+    modelFamilies: ['GPT-6.2 Sol', 'Claude Opus 5.6', 'Gemini 4 Carbon'],
     findings: [
       {
         id: 'rf-1',
@@ -41,7 +41,7 @@ function buildSampleSummary(issueNumber = 47): IssueReviewFindingsSummary {
         id: 'rf-2',
         repo: 'ahuelsmann/MOBAflow',
         issueNumber,
-        modelFamily: 'Claude Opus 5.5',
+        modelFamily: 'Claude Opus 5.6',
         role: 'P1 Final Reviewer',
         severity: 'medium',
         category: 'Concurrency',
@@ -97,7 +97,7 @@ describe('AGENTSflow #85 — Cross-Family Review Findings & AI Model Attribution
           issuesReviewed: 1
         },
         {
-          modelFamily: 'Claude Opus 5.5',
+          modelFamily: 'Claude Opus 5.6',
           totalFindings: 1,
           highCount: 0,
           mediumCount: 1,
@@ -136,7 +136,7 @@ describe('AGENTSflow #85 — Cross-Family Review Findings & AI Model Attribution
     const valueRegion = screen.getByRole('region', { name: 'Multi-Model Review Value' });
     expect(within(valueRegion).getByText(/3 findings across 1 issue · 2 fixed/i)).toBeInTheDocument();
     expect(within(valueRegion).getByText(/GPT-6\.2 Sol: 1/)).toBeInTheDocument();
-    expect(within(valueRegion).getByText(/Claude Opus 5\.5: 1/)).toBeInTheDocument();
+    expect(within(valueRegion).getByText(/Claude Opus 5\.6: 1/)).toBeInTheDocument();
     expect(within(valueRegion).getByText(/Gemini 4 Carbon: 1/)).toBeInTheDocument();
 
     // Issue card shows compact Cross-Family Review Badge + expand toggle
@@ -165,7 +165,7 @@ describe('AGENTSflow #85 — Cross-Family Review Findings & AI Model Attribution
       within(drawer).getByText(/Ensure model filter buttons expose aria-pressed/i)
     ).toBeInTheDocument();
 
-    // Filter by Claude Opus 5.5
+    // Filter by Claude Opus 5.6
     await user.click(within(drawer).getByRole('button', { name: /Opus \(1\)/i }));
     expect(
       within(drawer).getByText(/Guard snapshot cache refresh against concurrent/i)

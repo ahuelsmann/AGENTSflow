@@ -182,7 +182,7 @@ public static partial class SubagentCorrelationService
         var fallback = (agent ?? string.Empty).ToLowerInvariant() switch
         {
             var a when a.Contains("codex", StringComparison.Ordinal) || a.Contains("gpt", StringComparison.Ordinal) => "GPT-6.2-sol",
-            var a when a.Contains("claude", StringComparison.Ordinal) || a.Contains("opus", StringComparison.Ordinal) => "Claude Opus 5.5",
+            var a when a.Contains("claude", StringComparison.Ordinal) || a.Contains("opus", StringComparison.Ordinal) => "Claude Opus 5.6",
             var a when a.Contains("hydrogen", StringComparison.Ordinal) => "Gemini 4 Hydrogen",
             _ => "Gemini 4 Neon"
         };

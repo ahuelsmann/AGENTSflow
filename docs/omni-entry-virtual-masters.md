@@ -17,8 +17,8 @@ The Core Agents run **on demand** (`codex exec`, `claude -p --model opus`, Antig
 | Seat (`monitor id`) | Display name | Canonical Role (Default Affinity) | Tool | Responsibility |
 | :--- | :--- | :--- | :--- | :--- |
 | `codex-monitor` | `GPT-6.2 Sol` | `Systems` | ChatGPT Codex | Build-graph, protocols, specs, Technical Director |
-| `claude-monitor` | `Claude Opus 5.5` | `Architect` | Claude Code | Chief Operating Officer, safety, invariants |
-| `antigravity-opus-head` | `Claude Opus 5.5 (Fallback)` | `Architect` | Antigravity | Fallback COO · Quota Reserve |
+| `claude-monitor` | `Claude Opus 5.6` | `Architect` | Claude Code | Chief Operating Officer, safety, invariants |
+| `antigravity-opus-head` | `Claude Opus 5.6 (Fallback)` | `Architect` | Antigravity | Fallback COO · Quota Reserve |
 | `antigravity-monitor` | `Gemini 4 Carbon` | `Creative` | Antigravity | UI/UX, Accessibility, System Context & Orchestration |
 
 The dashboard reports a seat as `idle` (`Ready · On-Demand`, `Standby · Fallback` for the Antigravity Opus fallback) whenever the tool's home directory exists and no quota pause is active, and `offline` only when that directory is missing. Legacy session names (`AGENTSflow Claude Opus`, `Claude Head`, ...) are still recognized by the dashboard.
@@ -122,15 +122,15 @@ Strictly advisory: an agent **never** edits files inside a foreign repository; t
 
 ## 4. Model Allowlist & Flat-Rate Budget
 
-Sub-agents come only from the **8-model positive allowlist** ([allowed-models.md](allowed-models.md)): `GPT-6.2 Sol`, `GPT-6.3 Astra`, `Claude Opus 5.5`, `Claude Sonnet 5.5`, `Claude Haiku 4.5` (read-only `Explore` only), `Gemini 4 Carbon` (`Creative` default affinity, active Frontier Gemini model; `Gemini 4 Neon` is a **permitted / active** Frontier Orchestrator variant/alias normalized onto `Gemini 4 Carbon` in telemetry & dashboard catalogs — **NOT forbidden**), `Gemini 4 Hydrogen` (`Builder` active fast-delivery `slice-builder` model — NOT a "lower intelligence" label; never gives final sign-off on `Class M`/`H` gates), `GPT-OSS 120B`. **ONLY `Claude Fable 5.2` is strictly prohibited everywhere.**
+Sub-agents come only from the **8-model positive allowlist** ([allowed-models.md](allowed-models.md)): `GPT-6.2 Sol`, `GPT-6.3 Astra`, `Claude Opus 5.6`, `Claude Sonnet 5.6`, `Claude Haiku 4.5` (read-only `Explore` only), `Gemini 4 Carbon` (`Creative` default affinity, active Frontier Gemini model; `Gemini 4 Neon` is a **permitted / active** Frontier Orchestrator variant/alias normalized onto `Gemini 4 Carbon` in telemetry & dashboard catalogs — **NOT forbidden**), `Gemini 4 Hydrogen` (`Builder` active fast-delivery `slice-builder` model — NOT a "lower intelligence" label; never gives final sign-off on `Class M`/`H` gates), `GPT-OSS 120B`. **ONLY `Claude Fable 5.2` is strictly prohibited everywhere.**
 
 All work stays inside the existing flat-rate subscriptions with **`0 €` extra API spend**:
 
 | Subscription | Client & pool | Default affinity focus | Quota-preservation & decoupling strategy |
 | :--- | :--- | :--- | :--- |
-| **`Google AI Ultra`** | Antigravity (`Gemini 4 Carbon`, `Claude Opus 5.5 (Fallback)`) | `Creative`, `Builder` (`Gemini 4 Hydrogen`), `Architect`/`Systems` rotation | Absorbs bulk exploration & `Builder` turns; `GPT-OSS 120B` covers `Systems` failover |
+| **`Google AI Ultra`** | Antigravity (`Gemini 4 Carbon`, `Claude Opus 5.6 (Fallback)`) | `Creative`, `Builder` (`Gemini 4 Hydrogen`), `Architect`/`Systems` rotation | Absorbs bulk exploration & `Builder` turns; `GPT-OSS 120B` covers `Systems` failover |
 | **`ChatGPT Plus`** | ChatGPT Codex (`GPT-6.2 Sol`) | Precision repo/build-graph/Spec Kit work and Technical Director reviews | Routine edits, tests and searches go to `GPT-6.3 Astra` |
-| **`Claude Pro`** | Claude Code (`Claude Opus 5.5`) | Architecture, concurrency/safety invariants, COO intake, high-stakes reviews | Routine work to `Claude Sonnet 5.5`, read-only `Explore` to `Claude Haiku 4.5` |
+| **`Claude Pro`** | Claude Code (`Claude Opus 5.6`) | Architecture, concurrency/safety invariants, COO intake, high-stakes reviews | Routine work to `Claude Sonnet 5.6`, read-only `Explore` to `Claude Haiku 4.5` |
 
 ---
 

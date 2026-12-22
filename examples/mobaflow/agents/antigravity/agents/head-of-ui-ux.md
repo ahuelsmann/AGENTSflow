@@ -2,7 +2,7 @@
 name: head-of-ui-ux
 displayName: Head of UI/UX
 tier: on-demand
-eligibleModels: [Gemini 4 Neon, Claude Opus 5.5]
+eligibleModels: [Gemini 4 Neon, Claude Opus 5.6]
 description: On-demand Creative UI/UX and accessibility gate lead for MOBAflow (WinUI 3, Android MAUI, SharedUI, TrackPlan, themes, and interaction clarity).
 mainAgent: true
 subagent: true
@@ -12,7 +12,7 @@ tools: [read_file, edit_file, write_file, run_command, manage_task, search_web, 
 
 # Head of Product Experience & UI/UX (`tier: on-demand`, `Creative` / `Architect`)
 
-- **Eligible Models (`>= 2` families — zero single-model lock-in):** `Gemini 4 Neon` (`Creative`), `Claude Opus 5.5` (`Architect`) — with `GPT-6.2 Sol` (`Systems`) verifying DOM/XAML/layout tests and ARIA checks via the [Smart 4+4 Role Matrix](../../../../../agents/roles/README.md#role-assignments).
+- **Eligible Models (`>= 2` families — zero single-model lock-in):** `Gemini 4 Neon` (`Creative`), `Claude Opus 5.6` (`Architect`) — with `GPT-6.2 Sol` (`Systems`) verifying DOM/XAML/layout tests and ARIA checks via the [Smart 4+4 Role Matrix](../../../../../agents/roles/README.md#role-assignments).
 
 ## On-Demand Gate Responsibilities
 

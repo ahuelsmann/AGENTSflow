@@ -286,7 +286,7 @@ internal static partial class SwarmBusToolCatalog
                 ["execution_mode"] = EnumProp(["parallel", "sequential"], "parallel"),
                 ["status"] = EnumProp(["pending", "in_progress", "reviewing", "done"], null),
                 ["assigned_family"] = EnumProp(["openai", "claude", "gemini"], "claude"),
-                ["assigned_model"] = StringProp("Optional assigned model, e.g. GPT-6.2 Sol, Claude Opus 5.5, Gemini 4 Carbon."),
+                ["assigned_model"] = StringProp("Optional assigned model, e.g. GPT-6.2 Sol, Claude Opus 5.6, Gemini 4 Carbon."),
                 ["role"] = StringProp("Optional role, e.g. Assessment, Implementation, Context/UI, Independent Review."),
                 ["owner_agent"] = StringProp("Optional owning agent identifier."),
                 ["risk_class"] = EnumProp(["H", "M", "L"], "M")
@@ -302,7 +302,7 @@ internal static partial class SwarmBusToolCatalog
                 ["id"] = StringProp("Finding ID (optional for record; required for mark-fixed)."),
                 ["repo"] = StringProp("Repository slug, e.g. owner/repo (required for record)."),
                 ["issue_number"] = IntProp("GitHub issue number (required for record)."),
-                ["model_family"] = StringProp("Reviewing AI model family, e.g. GPT-6.2 Sol, Claude Opus 5.5, Gemini 4 Carbon (required for record)."),
+                ["model_family"] = StringProp("Reviewing AI model family, e.g. GPT-6.2 Sol, Claude Opus 5.6, Gemini 4 Carbon (required for record)."),
                 ["role"] = StringProp("Reviewer role label, e.g. Cross-Family Reviewer."),
                 ["severity"] = EnumProp(["high", "medium", "low", "nit"], "medium"),
                 ["category"] = StringProp("Finding category, e.g. Security, Concurrency, UI/UX, Persistence."),

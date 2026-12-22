@@ -235,7 +235,7 @@ public sealed class SubagentCorrelationCompletenessTests
                     Agent: "lotse",
                     SessionId: "lotse-476",
                     Tool: "Claude Code",
-                    Model: "claude-opus-5-5",
+                    Model: "claude-opus-5-6",
                     State: "building",
                     EffectiveState: "building",
                     Activity: "Reviewing MOBAflow #476",

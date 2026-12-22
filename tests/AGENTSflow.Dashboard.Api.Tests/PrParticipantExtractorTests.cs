@@ -29,13 +29,13 @@ public sealed class PrParticipantExtractorTests
 
         var participants = PrParticipantExtractor.Extract(branch, body, comments);
 
-        Assert.Contains(participants, p => p.Role == "Writer" && p.Profile == "Architect" && p.Model == "Claude Opus 5.5");
+        Assert.Contains(participants, p => p.Role == "Writer" && p.Profile == "Architect" && p.Model == "Claude Opus 5.6");
         Assert.Contains(participants, p => p.Role == "COO (Steering & Gate)" && p.Profile == "Architect" && p.Status == "Approved");
         Assert.Contains(participants, p => p.Role == "Companion / Auto-Review" && p.Profile == "Systems" && p.Status == "PASS");
         Assert.Contains(participants, p => p.Role == "Companion Reviewer" && p.Profile == "Systems");
         Assert.Contains(participants, p => p.Role == "UI/UX Specialist" && p.Profile == "Creative" && p.Model == "Gemini 4 Neon");
         Assert.Contains(participants, p => p.Role == "Head of AI Strategy" && p.Profile == "Creative" && p.Model == "Gemini 4 Neon");
-        Assert.Contains(participants, p => p.Role == "Final Reviewer" && p.Profile == "Architect" && p.Model == "Claude Opus 5.5" && p.Status == "PASS");
+        Assert.Contains(participants, p => p.Role == "Final Reviewer" && p.Profile == "Architect" && p.Model == "Claude Opus 5.6" && p.Status == "PASS");
         Assert.Contains(participants, p => p.Role == "Cross-Family Verifier (TD/CPM)" && p.Profile == "Systems" && p.Model == "Sol 6.2" && p.Status == "PASS");
         Assert.Contains(participants, p => p.Role == "Cross-Family Verifier" && p.Profile == "Creative" && p.Model == "Gemini 4 Neon" && p.Status == "PASS");
     }
@@ -75,7 +75,7 @@ public sealed class PrParticipantExtractorTests
 
         var writer = Assert.Single(participants, p => p.Role == "Writer");
         Assert.Equal("Builder", writer.Profile);
-        Assert.Equal("Claude Sonnet 5.5", writer.Model);
+        Assert.Equal("Claude Sonnet 5.6", writer.Model);
         Assert.Equal("Claude Code", writer.Tool);
         Assert.Equal("Slice Header", writer.EvidenceSource);
     }
@@ -84,18 +84,18 @@ public sealed class PrParticipantExtractorTests
     public void ParseKanbanParticipants_ExpandsQuorumSwarmIntoWriterReviewerAndCompanion()
     {
         var participants = PrParticipantExtractor.ParseKanbanParticipants(
-            "Antigravity (P3 Gemini 4 Argon + P1 Claude Opus 5.5) + Codex (P2 GPT-6.2 Sol)");
+            "Antigravity (P3 Gemini 4 Argon + P1 Claude Opus 5.6) + Codex (P2 GPT-6.2 Sol)");
 
         Assert.Equal(3, participants.Count);
         Assert.Contains(participants, p => p.Role == "Writer" && p.Tool == "Antigravity" && p.Profile == "Creative" && p.Model == "Gemini 4 Neon" && p.Status == "Assigned");
-        Assert.Contains(participants, p => p.Role == "Final Reviewer (Quorum)" && p.Tool == "Antigravity" && p.Profile == "Architect" && p.Model == "Claude Opus 5.5" && p.Status == "Assigned");
+        Assert.Contains(participants, p => p.Role == "Final Reviewer (Quorum)" && p.Tool == "Antigravity" && p.Profile == "Architect" && p.Model == "Claude Opus 5.6" && p.Status == "Assigned");
         Assert.Contains(participants, p => p.Role == "Quorum TD / Companion" && p.Tool == "ChatGPT Codex" && p.Profile == "Systems" && p.Model == "GPT-6.2 Sol" && p.Status == "Assigned");
     }
 
     [Fact]
     public void Extract_AttributesDecoupledModelFamiliesAndPreservesUnknownAndPriorityTokens()
     {
-        // Decoupled: Google Gemini 4 Carbon acting in Architect final review MUST NOT become Claude Opus 5.5.
+        // Decoupled: Google Gemini 4 Carbon acting in Architect final review MUST NOT become Claude Opus 5.6.
         var decoupled = PrParticipantExtractor.Extract(
             "codex/decoupled-architect-review",
             """
@@ -143,28 +143,28 @@ public sealed class PrParticipantExtractorTests
             "feature/decoupled-slice",
             """
             - Priority: **P2**
-            - Writer: Antigravity (Architect · Claude Opus 5.5)
+            - Writer: Antigravity (Architect · Claude Opus 5.6)
             """,
             [
-                new("reviewer-a", "Systems companion (Claude Opus 5.5): PASS"),
+                new("reviewer-a", "Systems companion (Claude Opus 5.6): PASS"),
                 new("reviewer-b", "Architect companion (GPT-6.2 Sol): Reviewed"),
                 new("reviewer-c", "Final review (Architect, GPT-6.2 Sol): NOT PASS — P1 finding remaining."),
                 new("reviewer-d", "Systems companion: Reviewed")
             ]);
 
-        // Writer resolves explicit Claude Opus 5.5 hosted in Antigravity, NOT Gemini 4 Argon.
+        // Writer resolves explicit Claude Opus 5.6 hosted in Antigravity, NOT Gemini 4 Argon.
         Assert.Contains(participants, p =>
             p.Role == "Writer" &&
             p.Tool == "Antigravity" &&
             p.Profile == "Architect" &&
-            p.Model == "Claude Opus 5.5");
+            p.Model == "Claude Opus 5.6");
 
         // Companion comments derive family from stated model or Unknown, never hardcoded from role.
         Assert.Contains(participants, p =>
             p.Role == "Companion Reviewer" &&
             p.Profile == "Systems" &&
             p.Tool == "Claude Code" &&
-            p.Model == "Claude Opus 5.5" &&
+            p.Model == "Claude Opus 5.6" &&
             p.Status == "PASS");
         Assert.Contains(participants, p =>
             p.Role == "Companion Reviewer" &&
@@ -220,16 +220,16 @@ public sealed class PrParticipantExtractorTests
             "feature/r4",
             "- Writer: Codex (Systems · GPT-6.3 Astra)",
             [
-                new("multi-reviewer", "P2 companion: **Reviewed!** Final review (Architect, Claude Opus 5.5): PASS"),
-                new("multiline-legacy", "Final review (P1, Claude Opus 5.5):\n**PASS** — zero findings."),
+                new("multi-reviewer", "P2 companion: **Reviewed!** Final review (Architect, Claude Opus 5.6): PASS"),
+                new("multiline-legacy", "Final review (P1, Claude Opus 5.6):\n**PASS** — zero findings."),
                 new("neg-reviewer", "Final review (Systems, GPT-6.2 Sol): __NOT__ **PASS** — finding."),
                 new("neg-reviewer-2", "Cross-family verification (Creative, Gemini 4 Carbon): __NOT__ __PASS__"),
-                new("formatted-followon", "P2 companion:\n**Final review (Architect, Claude Opus 5.5):** PASS"),
+                new("formatted-followon", "P2 companion:\n**Final review (Architect, Claude Opus 5.6):** PASS"),
                 new("heading-followon", "Systems companion:\n### **Final review (Creative, Gemini 4 Carbon):** PASS")
             ]);
         Assert.DoesNotContain(round4Participants, p =>
             p.Role == "Companion Reviewer" &&
-            (p.Model == "Claude Opus 5.5" || p.Model == "Gemini 4 Neon" || p.Model == "Gemini 4 Carbon"));
+            (p.Model == "Claude Opus 5.6" || p.Model == "Gemini 4 Neon" || p.Model == "Gemini 4 Carbon"));
         Assert.Contains(round4Participants, p =>
             p.Role == "Companion Reviewer" &&
             p.Profile == "Systems" &&
@@ -238,7 +238,7 @@ public sealed class PrParticipantExtractorTests
         Assert.Contains(round4Participants, p =>
             p.Role == "Final Reviewer" &&
             p.Profile == "Architect" &&
-            p.Model == "Claude Opus 5.5" &&
+            p.Model == "Claude Opus 5.6" &&
             p.Status == "PASS");
         Assert.Contains(round4Participants, p =>
             p.Role == "Cross-Family Verifier (TD/CPM)" &&

@@ -54,7 +54,7 @@ function makePod(
         tool: 'Claude Code',
         profile: 'P1',
         displayName: 'Claude Code',
-        model: 'Claude Opus 5.5',
+        model: 'Claude Opus 5.6',
         effectiveState: 'idle',
         isLead: workspaceId === 'mobaflow',
         activity: null,
@@ -280,7 +280,7 @@ describe('VirtualProjectMastersBoard free-placement grid, sub-tasks and tri-fami
               task(1, 'parallel', 'in_progress', 'openai', 'GPT-6.2 Sol'),
               task(2, 'sequential', 'reviewing', 'claude', null),
               task(3, 'parallel', 'pending', 'gemini', 'Gemini 4 Carbon'),
-              task(4, 'sequential', 'done', 'claude', 'Claude Sonnet 5.5'),
+              task(4, 'sequential', 'done', 'claude', 'Claude Sonnet 5.6'),
               task(5, 'parallel', 'pending', 'claude', null)
             ]
           };

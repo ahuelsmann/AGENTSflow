@@ -8,7 +8,7 @@ namespace AGENTSflow.Dashboard.Api.Contracts;
 /// <list type="bullet">
 /// <item><description><c>Gemini 4 Neon</c> (<c>Creative</c> affinity): primary active Frontier Gemini model (<c>orchestrator</c>, <c>cross-family-reviewer</c>, <c>system-auditor</c>, On-Demand specialists). Legacy <c>Gemini 4 Carbon</c> / <c>Gemini 4 Argon</c> identifiers normalize onto <c>Gemini 4 Neon</c>.</description></item>
 /// <item><description><c>Gemini 4 Hydrogen</c> (<c>Builder</c> tier): active fast-delivery <c>slice-builder</c> model (never gives final sign-off on Class M/H gates).</description></item>
-/// <item><description>ONLY <c>Claude Fable 5.2</c> is strictly prohibited everywhere (normalized onto <c>Claude Sonnet 5.5</c> in telemetry counts).</description></item>
+/// <item><description>ONLY <c>Claude Fable 5.2</c> is strictly prohibited everywhere (normalized onto <c>Claude Sonnet 5.6</c> in telemetry counts).</description></item>
 /// </list>
 /// </summary>
 public static partial class SubAgentModelCatalog
@@ -17,10 +17,10 @@ public static partial class SubAgentModelCatalog
     [
         ("GPT-6.2-sol", SwarmRoleCatalog.Systems),
         ("GPT-6.3-astra", SwarmRoleCatalog.Builder),
-        ("Claude Opus 5.5", SwarmRoleCatalog.Architect),
+        ("Claude Opus 5.6", SwarmRoleCatalog.Architect),
         ("Gemini 4 Neon", SwarmRoleCatalog.Creative),
         ("Gemini 4 Hydrogen", SwarmRoleCatalog.Builder),
-        ("Claude Sonnet 5.5", SwarmRoleCatalog.Builder),
+        ("Claude Sonnet 5.6", SwarmRoleCatalog.Builder),
         ("Claude Haiku 4.5", SwarmRoleCatalog.Builder),
         ("GPT-OSS 120B", SwarmRoleCatalog.Systems)
     ];
@@ -38,12 +38,12 @@ public static partial class SubAgentModelCatalog
         var lower = candidate.ToLowerInvariant();
         if (TokenOpusRegex().IsMatch(lower))
         {
-            return ("Claude Opus 5.5", SwarmRoleCatalog.Architect);
+            return ("Claude Opus 5.6", SwarmRoleCatalog.Architect);
         }
 
         if (TokenSonnetRegex().IsMatch(lower))
         {
-            return ("Claude Sonnet 5.5", SwarmRoleCatalog.Builder);
+            return ("Claude Sonnet 5.6", SwarmRoleCatalog.Builder);
         }
 
         if (TokenHaikuRegex().IsMatch(lower))
@@ -53,7 +53,7 @@ public static partial class SubAgentModelCatalog
 
         if (ExactClaudeTokenRegex().IsMatch(lower))
         {
-            return ("Claude Opus 5.5", SwarmRoleCatalog.Architect);
+            return ("Claude Opus 5.6", SwarmRoleCatalog.Architect);
         }
 
         if (TokenHydrogenRegex().IsMatch(lower))
@@ -136,7 +136,7 @@ public static partial class SubAgentModelCatalog
                 var fallback = monitor.Tool.Contains("Codex", StringComparison.OrdinalIgnoreCase)
                     ? "GPT-6.2-sol"
                     : monitor.Tool.Contains("Claude", StringComparison.OrdinalIgnoreCase)
-                        ? "Claude Opus 5.5"
+                        ? "Claude Opus 5.6"
                         : "Gemini 4 Neon";
                 var (normModel, normProfile) = Normalize(monitor.Model, fallback);
                 counts[normModel] = counts.GetValueOrDefault(normModel) + monitor.ActiveSubAgentCount;

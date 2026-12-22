@@ -128,7 +128,7 @@ public sealed class PipelineAndWorktreeProviderTests
         Assert.Equal("MERGED", mergedPr.State);
         Assert.Equal("Merged", mergedPr.StateLabel);
         Assert.NotNull(mergedPr.MergedAtUtc);
-        Assert.Contains(mergedPr.Participants, p => p.Role == "Final Reviewer" && p.Model == "Claude Opus 5.5" && p.Status == "PASS");
+        Assert.Contains(mergedPr.Participants, p => p.Role == "Final Reviewer" && p.Model == "Claude Opus 5.6" && p.Status == "PASS");
         Assert.Contains(mergedPr.Participants, p => p.Role == "Cross-Family Verifier" && p.Model == "Gemini 4 Neon" && p.Status == "PASS");
 
         // Second call: GitHub fails -> cached fallback with degraded status
@@ -1824,7 +1824,7 @@ public sealed class PipelineAndWorktreeProviderTests
             Monitors: new AGENTSflow.Dashboard.Api.Contracts.MonitorsResponse(ts, [
                 new AGENTSflow.Dashboard.Api.Contracts.MonitorInfo(
                     "claude-monitor", "AGENTSflow Claude Opus", "COO", "P1", "Claude Code",
-                    claudeState, "Claude Opus 5.5", ts, null, 1, null,
+                    claudeState, "Claude Opus 5.6", ts, null, 1, null,
                     new AGENTSflow.Dashboard.Api.Contracts.SourceHealth("ok", ts), 0, null)
             ], new AGENTSflow.Dashboard.Api.Contracts.SourceHealth("ok", ts)),
             Governance: new AGENTSflow.Dashboard.Api.Contracts.GovernanceResponse(

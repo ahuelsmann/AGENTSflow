@@ -63,8 +63,8 @@ describe('AGENTSflow — Decluttered 3-Zone Live Tab, Monitors & Grid Layout', (
           .map((h) => h.textContent)
       ).toEqual([
         'GPT-6.2 Sol',
-        'Claude Opus 5.5',
-        'Claude Opus 5.5 (Fallback)',
+        'Claude Opus 5.6',
+        'Claude Opus 5.6 (Fallback)',
         'Gemini 4 Neon'
       ]);
       expect(within(mastersList).getByText(/Quota Pause · 12am \(Europe\/Berlin\)/)).toBeInTheDocument();
@@ -82,7 +82,7 @@ describe('AGENTSflow — Decluttered 3-Zone Live Tab, Monitors & Grid Layout', (
 
       expect(resolveModelVisual('Orchestrator (Neon)').tone).toBe('blue');
       expect(resolveModelVisual('Orchestrator · Gemini 4 Argon').tone).toBe('blue');
-      expect(resolveModelVisual('Orchestrator · Claude Opus 5.5').tone).toBe('red');
+      expect(resolveModelVisual('Orchestrator · Claude Opus 5.6').tone).toBe('red');
       expect(resolveModelVisual('Gemini 4 Argon').tone).toBe('blue');
       expect(resolveRoleVisual('Head of AI Strategy').tone).toBe('blue');
       expect(resolveModelVisual('gpt-6.2-sol').tone).toBe('teal');
@@ -139,8 +139,8 @@ describe('AGENTSflow — Decluttered 3-Zone Live Tab, Monitors & Grid Layout', (
     );
 
     const monitorSection = screen.getByRole('region', { name: 'Live Monitor Status' });
-    const claudeSubs = within(monitorSection).getByLabelText('Sub-agents for Claude Opus 5.5');
-    const zeroChip = within(claudeSubs).getByText('Opus 5.5:').parentElement as HTMLElement;
+    const claudeSubs = within(monitorSection).getByLabelText('Sub-agents for Claude Opus 5.6');
+    const zeroChip = within(claudeSubs).getByText('Opus 5.6:').parentElement as HTMLElement;
     expect(zeroChip.style.opacity).not.toBe('0.48');
     expect(zeroChip.style.color).not.toBe('');
     expect(within(monitorSection).queryByText('<synthetic>')).not.toBeInTheDocument();
@@ -182,18 +182,18 @@ describe('AGENTSflow — Decluttered 3-Zone Live Tab, Monitors & Grid Layout', (
     }
 
     await user.click(
-      within(monitorSection).getByRole('button', { name: 'Move Claude Opus 5.5 (Fallback)' })
+      within(monitorSection).getByRole('button', { name: 'Move Claude Opus 5.6 (Fallback)' })
     );
     await user.click(
       within(monitorSection).getByRole('button', {
-        name: 'Swap here — replace Claude Opus 5.5 in grid slot 2'
+        name: 'Swap here — replace Claude Opus 5.6 in grid slot 2'
       })
     );
 
     await waitFor(() => {
       expect(
         within(within(monitorSection).getByTestId('monitor-slot-1')).getByRole('button', {
-          name: 'Move Claude Opus 5.5 (Fallback)'
+          name: 'Move Claude Opus 5.6 (Fallback)'
         })
       ).toHaveFocus();
     });

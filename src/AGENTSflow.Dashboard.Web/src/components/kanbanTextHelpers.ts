@@ -298,7 +298,7 @@ export function sanitizeKanbanWriterText(raw: string): string {
         return match;
       }
       const after = sliceAfterToContrast(full.slice(right, end));
-      return hasPostfixProhibition(after) ? match : 'Claude Sonnet 5.5';
+      return hasPostfixProhibition(after) ? match : 'Claude Sonnet 5.6';
     });
 }
 

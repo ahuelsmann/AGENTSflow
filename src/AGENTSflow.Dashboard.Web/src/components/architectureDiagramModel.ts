@@ -114,7 +114,7 @@ export function buildMultiProjectPodCards(
   return [
     {
       name: 'Core Council → Sub-Tasks → Projects',
-      body: '4-Agent Sessionless Core Council (GPT-6.2 Sol, Claude Opus 5.5, Claude Opus 5.5 Fallback, Gemini 4 Neon) decomposes issues into Parallel / Sequential Sub-Tasks across OpenAI, Claude and Gemini (Class H/M: all 3 families; Class L: fast-path).'
+      body: '4-Agent Sessionless Core Council (GPT-6.2 Sol, Claude Opus 5.6, Claude Opus 5.6 Fallback, Gemini 4 Neon) decomposes issues into Parallel / Sequential Sub-Tasks across OpenAI, Claude and Gemini (Class H/M: all 3 families; Class L: fast-path).'
     },
     ...workspaces.map((ws) => ({
       name: ws.boardSuffix ? `${ws.displayName} ${ws.boardSuffix}` : ws.displayName,
@@ -284,7 +284,7 @@ export function buildArchitectureDiagramModel(snapshot: DashboardSnapshot, isDar
       title: 'Core Council (4 Sessionless Lead Agents)',
       badge: `4/4 Council Agents · Code WIP ${codeWipCount}/${codeWipLimit}`,
       tone: isCodeWipExceeded ? 'danger' : 'ok',
-      body: 'Sessionless on-demand coordination layer: GPT-6.2 Sol (Systems affinity), Claude Opus 5.5 via Claude Code (Architect affinity), Claude Opus 5.5 via Antigravity (Architect reserve), and Gemini 4 Neon (Creative affinity). Any of the 3 families may staff any role based on affinity and quota posture while preserving writer-independent final reviews.'
+      body: 'Sessionless on-demand coordination layer: GPT-6.2 Sol (Systems affinity), Claude Opus 5.6 via Claude Code (Architect affinity), Claude Opus 5.6 via Antigravity (Architect reserve), and Gemini 4 Neon (Creative affinity). Any of the 3 families may staff any role based on affinity and quota posture while preserving writer-independent final reviews.'
     },
     'codex-monitor': {
       title: `GPT-6.2 Sol · Systems (${sanitizeDiagramModelLabel(codexMon?.model, 'gpt-6.2-sol')})`,
@@ -293,13 +293,13 @@ export function buildArchitectureDiagramModel(snapshot: DashboardSnapshot, isDar
       body: 'Sessionless ChatGPT Codex agent (codex exec) with Systems affinity (build-graph, protocols, specs, integration). Tracks Kanban slices, dispatches sub-agents in isolated worktrees, and runs read-only cross-family reviews.'
     },
     'claude-monitor': {
-      title: `Claude Opus 5.5 · Architect (${sanitizeDiagramModelLabel(claudeMon?.model, 'Claude Opus 5.5')})`,
+      title: `Claude Opus 5.6 · Architect (${sanitizeDiagramModelLabel(claudeMon?.model, 'Claude Opus 5.6')})`,
       badge: `${stateLabelShort(claudeMon?.state ?? 'offline')} · Sub-agents: ${claudeMon?.activeSubAgentCount ?? 0}`,
       tone: stateToStatusKey(claudeMon?.state ?? 'offline'),
       body: 'Sessionless Claude Code agent (claude -p --model opus) with Architect affinity (architecture, security, concurrency, invariants) and Kanban coordination. Spawns fresh sub-agents for implementation and clean-context Final Reviews.'
     },
     'antigravity-opus-head': {
-      title: `Claude Opus 5.5 (Fallback) · Architect (${sanitizeDiagramModelLabel(opusMon?.model, 'Claude Opus 5.5')})`,
+      title: `Claude Opus 5.6 (Fallback) · Architect (${sanitizeDiagramModelLabel(opusMon?.model, 'Claude Opus 5.6')})`,
       badge: `${stateLabelShort(opusMon?.state ?? 'offline')} · Sub-agents: ${opusMon?.activeSubAgentCount ?? 0}`,
       tone: stateToStatusKey(opusMon?.state ?? 'offline'),
       body: 'Antigravity-hosted Claude Opus acting as Architect quota reserve when Claude Code is paused, plus fresh Final Reviewer when Anthropic did not write the change.'
@@ -381,7 +381,7 @@ export function buildArchitectureDiagramModel(snapshot: DashboardSnapshot, isDar
       id: 'claude-monitor',
       x: 308,
       cx: 438,
-      title: 'Claude Opus 5.5',
+      title: 'Claude Opus 5.6',
       subtitle: 'Architecture, Security & Invariants',
       profile: 'Architect · Claude Code',
       identityColors: p1Colors,
@@ -391,7 +391,7 @@ export function buildArchitectureDiagramModel(snapshot: DashboardSnapshot, isDar
       id: 'antigravity-opus-head',
       x: 592,
       cx: 722,
-      title: 'Claude Opus 5.5 (Fallback)',
+      title: 'Claude Opus 5.6 (Fallback)',
       subtitle: 'Architect Reserve · Quota Failover',
       profile: 'Architect · Antigravity Opus',
       identityColors: p1Colors,
