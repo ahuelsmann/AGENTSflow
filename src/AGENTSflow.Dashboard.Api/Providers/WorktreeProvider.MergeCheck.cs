@@ -1,5 +1,5 @@
-using System.Diagnostics;
 using System.Globalization;
+using System.Text;
 using AGENTSflow.Dashboard.Api.Security;
 
 namespace AGENTSflow.Dashboard.Api.Providers;
@@ -95,49 +95,93 @@ public sealed partial class WorktreeProvider
     /// tip or was created within the grace period. Missing evidence never makes a branch new.
     /// The reflog files are read directly: no git process per branch, and one time budget for all branches together.
     /// </summary>
-    private static async Task<HashSet<string>> FindNewBranchesAsync(
+    private static Task<HashSet<string>> FindNewBranchesAsync(
         string repoPath,
         string baseTip,
         IEnumerable<string> mergedLocalBranches,
+        CancellationToken cancellationToken) =>
+        ResolveExpectedCommonGitDir(repoPath) is { } commonGitDir
+            ? FindNewBranchesAsync(
+                mergedLocalBranches,
+                baseTip,
+                branch => OpenContainedReflog(commonGitDir, branch),
+                NewBranchLookupBudget,
+                cancellationToken)
+            : Task.FromResult(new HashSet<string>(StringComparer.Ordinal));
+
+    /// <summary>The budget also interrupts a read that is already running. Branches not checked in time are not new.</summary>
+    internal static async Task<HashSet<string>> FindNewBranchesAsync(
+        IEnumerable<string> mergedLocalBranches,
+        string baseTip,
+        Func<string, Stream?> openReflog,
+        TimeSpan budget,
         CancellationToken cancellationToken)
     {
         var newBranches = new HashSet<string>(StringComparer.Ordinal);
-        if (ResolveExpectedCommonGitDir(repoPath) is not { } commonGitDir)
-        {
-            return newBranches;
-        }
-
         var createdAfter = DateTimeOffset.UtcNow.Subtract(NewBranchGracePeriod).ToUnixTimeSeconds();
-        var elapsed = Stopwatch.StartNew();
-        foreach (var branch in mergedLocalBranches)
+        using var budgetCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        budgetCts.CancelAfter(budget);
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (elapsed.Elapsed > NewBranchLookupBudget)
+            foreach (var branch in mergedLocalBranches)
             {
-                break;
-            }
-
-            var reflogPath = Path.Combine(commonGitDir, "logs", "refs", "heads", branch.Replace('/', Path.DirectorySeparatorChar));
-            if (!PathWhitelistGuard.IsAllowedContainedFilePath(reflogPath, commonGitDir, MaxNewBranchReflogBytes))
-            {
-                continue;
-            }
-
-            try
-            {
-                var reflog = await File.ReadAllTextAsync(reflogPath, cancellationToken).ConfigureAwait(false);
-                if (IsNewBranchReflog(reflog, baseTip, createdAfter))
+                budgetCts.Token.ThrowIfCancellationRequested();
+                try
                 {
-                    newBranches.Add(branch);
+                    var stream = openReflog(branch);
+                    if (stream is null)
+                    {
+                        continue;
+                    }
+
+                    await using (stream.ConfigureAwait(false))
+                    {
+                        // WaitAsync also returns on time when the file system ignores the token.
+                        var reflog = await ReadSmallReflogAsync(stream, budgetCts.Token)
+                            .WaitAsync(budgetCts.Token)
+                            .ConfigureAwait(false);
+                        if (reflog is not null && IsNewBranchReflog(reflog, baseTip, createdAfter))
+                        {
+                            newBranches.Add(branch);
+                        }
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // No readable evidence: the branch keeps its verified "merged" state.
                 }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // No readable evidence: the branch keeps its verified "merged" state.
-            }
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Budget used up: keep what was proven so far.
         }
 
         return newBranches;
+    }
+
+    private static FileStream? OpenContainedReflog(string commonGitDir, string branch)
+    {
+        var path = Path.Combine(commonGitDir, "logs", "refs", "heads", branch.Replace('/', Path.DirectorySeparatorChar));
+        return PathWhitelistGuard.IsAllowedContainedFilePath(path, commonGitDir, MaxNewBranchReflogBytes)
+            ? new FileStream(
+                path,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete,
+                bufferSize: 1,
+                FileOptions.Asynchronous | FileOptions.SequentialScan)
+            : null;
+    }
+
+    /// <summary>Counts the bytes actually read, because the file can grow after its size was checked.</summary>
+    private static async Task<string?> ReadSmallReflogAsync(Stream stream, CancellationToken cancellationToken)
+    {
+        var buffer = new byte[MaxNewBranchReflogBytes + 1];
+        var length = await stream
+            .ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken)
+            .ConfigureAwait(false);
+        return length > MaxNewBranchReflogBytes ? null : Encoding.UTF8.GetString(buffer, 0, length);
     }
 
     /// <summary>
