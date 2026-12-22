@@ -115,6 +115,57 @@ public sealed class WorktreeMergeCheckRegressionTests
         Assert.Equal(await CountGitCallsAsync(1), await CountGitCallsAsync(300));
     }
 
+    private const string CreatedOnTip = "0 tip D <d@e.f> 100 +0000\tbranch: Created from origin/main\n";
+
+    [Fact]
+    public async Task FindNewBranches_BudgetInterruptsARunningReadAndSkipsTheRest()
+    {
+        var opened = new List<string>();
+        var result = await WorktreeProvider.FindNewBranchesAsync(
+            ["fast", "hangs", "never-reached"],
+            "tip",
+            branch =>
+            {
+                opened.Add(branch);
+                return branch == "hangs" ? new NeverCompletingStream() : TextStream(CreatedOnTip);
+            },
+            TimeSpan.FromSeconds(2),
+            CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(15));
+
+        Assert.Equal(["fast"], result);
+        Assert.Equal(["fast", "hangs"], opened);
+    }
+
+    [Fact]
+    public async Task FindNewBranches_CallerCancellation_IsNotSwallowedAsBudget()
+    {
+        using var caller = new CancellationTokenSource();
+        var lookup = WorktreeProvider.FindNewBranchesAsync(
+            ["hangs"], "tip", static _ => new NeverCompletingStream(), TimeSpan.FromMinutes(5), caller.Token);
+
+        await caller.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => lookup.WaitAsync(TimeSpan.FromSeconds(15)));
+    }
+
+    [Fact]
+    public async Task FindNewBranches_StopsReadingAboveTheByteLimitEvenWhenTheFileGrewAfterTheSizeCheck()
+    {
+        // A creation line padded past 4096 bytes: it would count as new if the whole content were read.
+        using var grown = TextStream(CreatedOnTip.TrimEnd('\n') + new string('x', 100_000));
+        using var atLimit = TextStream(CreatedOnTip.TrimEnd('\n').PadRight(4096, 'x'));
+
+        var result = await WorktreeProvider.FindNewBranchesAsync(
+            ["grown", "at-limit"],
+            "tip",
+            branch => branch == "grown" ? new PositionTrackingStream(grown) : atLimit,
+            TimeSpan.FromMinutes(5),
+            CancellationToken.None);
+
+        Assert.Equal(["at-limit"], result);
+        Assert.Equal(4097, PositionTrackingStream.LastBytesRead);
+    }
+
     [Theory]
     [InlineData("0 tip D <d@e.f> 100 +0000\tbranch: Created from origin/main\n", true)] // old, but still on the tip of main
     [InlineData("0 other D <d@e.f> 1000 +0000\tbranch: Created from origin/main\n", true)] // main moved on, in the grace period
@@ -439,4 +490,25 @@ public sealed class WorktreeMergeCheckRegressionTests
     private static ResolvedDashboardPaths CreatePaths(TempDashboardFixture fx) => new(
         fx.AgentsFlowPath, fx.MobaFlowPath, fx.ClaudeHomePath, fx.CodexHomePath,
         fx.AntigravityHomePath, fx.GeminiConfigPath, string.Empty);
+
+    private static MemoryStream TextStream(string text) => new(System.Text.Encoding.UTF8.GetBytes(text));
+
+    /// <summary>Ignores cancellation on purpose, like a stalled network drive.</summary>
+    private sealed class NeverCompletingStream : MemoryStream
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+            new(new TaskCompletionSource<int>().Task);
+    }
+
+    private sealed class PositionTrackingStream(MemoryStream source) : MemoryStream
+    {
+        public static long LastBytesRead { get; private set; }
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            var read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+            LastBytesRead = source.Position;
+            return read;
+        }
+    }
 }
