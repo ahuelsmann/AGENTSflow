@@ -96,6 +96,17 @@ public sealed class BuildFreshnessAfterPushTests
         Assert.Equal("behind", await GetStatusAsync(service, fx));
     }
 
+    [Fact]
+    public async Task UnpushedBuild_IgnoresALocalMainThatOnlySharesTheShortShaWithGitHub()
+    {
+        // The same seven leading characters, but another commit.
+        var gitHubMain = FetchedSha[..7] + new string('9', 33);
+        using var fx = CreateFetchedRepo();
+        using var service = CreateService(fx, () => PushedSha, GitHub(gitHubMain));
+
+        Assert.Equal("unknown", await GetStatusAsync(service, fx));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("null\n")]

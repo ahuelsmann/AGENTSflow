@@ -23,7 +23,11 @@ public sealed partial class DashboardSnapshotService
             : null;
         if (mainSha is null)
         {
-            return await ComputeLocalBuildFreshnessAsync(agentsFlowRepoPath, cancellationToken, approvedRoots).ConfigureAwait(false);
+            return await ComputeLocalBuildFreshnessAsync(
+                agentsFlowRepoPath,
+                approvedRoots,
+                requiredMainSha: null,
+                cancellationToken).ConfigureAwait(false);
         }
 
         var observedUtc = _timeProvider.GetUtcNow();
@@ -42,8 +46,13 @@ public sealed partial class DashboardSnapshotService
         }
 
         // GitHub does not know the build commit (for example a local build that was never pushed).
-        var local = await ComputeLocalBuildFreshnessAsync(agentsFlowRepoPath, cancellationToken, approvedRoots).ConfigureAwait(false);
-        return string.Equals(local.MainCommitShort, ToShortSha(mainSha), StringComparison.Ordinal)
+        // Local history may answer only for exactly the main commit that GitHub named.
+        var local = await ComputeLocalBuildFreshnessAsync(
+            agentsFlowRepoPath,
+            approvedRoots,
+            requiredMainSha: mainSha,
+            cancellationToken).ConfigureAwait(false);
+        return local.Status != "unknown"
             ? local with { MainFetchedAtUtc = observedUtc }
             : new BuildFreshnessInfo(
                 "unknown",

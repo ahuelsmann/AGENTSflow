@@ -213,8 +213,9 @@ public sealed partial class DashboardSnapshotService
 
     private async Task<BuildFreshnessInfo> ComputeLocalBuildFreshnessAsync(
         string? agentsFlowRepoPath,
-        CancellationToken cancellationToken,
-        IReadOnlyCollection<string>? approvedRoots = null)
+        IReadOnlyCollection<string>? approvedRoots,
+        string? requiredMainSha,
+        CancellationToken cancellationToken)
     {
         var buildSha = NormalizeCommitSha(_buildCommitResolver());
         var buildShort = ToShortSha(buildSha);
@@ -306,7 +307,8 @@ public sealed partial class DashboardSnapshotService
                 resolvedRefs,
                 cancellationToken).ConfigureAwait(false);
             var mainShort = ToShortSha(mainSha);
-            if (!descOk || string.IsNullOrEmpty(mainRef) || string.IsNullOrEmpty(mainSha))
+            if (!descOk || string.IsNullOrEmpty(mainRef) || string.IsNullOrEmpty(mainSha) ||
+                (requiredMainSha is not null && !string.Equals(mainSha, requiredMainSha, StringComparison.OrdinalIgnoreCase)))
             {
                 return new BuildFreshnessInfo("unknown", buildShort, mainShort, CheckedAtUtc: _timeProvider.GetUtcNow(), MainFetchedAtUtc: mainFetchedAtUtc);
             }
