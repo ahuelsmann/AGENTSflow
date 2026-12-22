@@ -16,6 +16,8 @@ Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onwar
   - Accessibility: tabs and tab panels are linked (C9). The screen-reader live region now announces only connection changes (live, reconnecting, polling), no longer every 15-second poll, and errors are announced once through the error alert.
   - The Claude Code prompt hook hides only the exact own ids (`claude`, `claude-opus`). Locks and broadcasts of parallel Claude workers such as `claude-opus-476` are visible again, so No-Ghost-Work warnings stay complete.
 - **Dashboard test dependency:** `jsdom` 26 → 29 brings in `parse5` 8.1.1, which fixes the denial-of-service advisory GHSA-wp8c-jm64-5g84. Development and tests only; the shipped dashboard is unaffected (`Refs #98`).
+- **SwarmBus wait (`bus_wait`):** a waiting agent no longer wakes itself in a loop. When no other process had the database open, the wait used a full CPU core and could block the very message it was waiting for until the timeout (`Refs #98`).
+- **CI:** the .NET tests run strictly one after another, so tests with time limits no longer fail on a busy runner (`Refs #98`).
 - **Deferred to a follow-up:** C8 (narrow layout tab set, awaits a maintainer decision) and the linked open dashboard-findings header badge from C10.
 
 ## [4.13.0] - 2026-12-17
