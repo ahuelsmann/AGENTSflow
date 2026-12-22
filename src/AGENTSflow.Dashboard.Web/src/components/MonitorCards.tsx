@@ -226,10 +226,10 @@ export function MonitorCards({
               appearance="tint"
               color={totalActiveAgents > 0 ? 'success' : 'subtle'}
               shape="rounded"
-              title="Standing Busy Monitors plus live/recent runtime Sub-Agents"
+              title="Lead agents and sub-agents that are working right now"
               icon={totalActiveAgents > 0 ? <span className="pulse-dot" aria-hidden="true" /> : <Bot16Regular aria-hidden="true" />}
             >
-              <span className="tabular">{totalActiveAgents} Busy / Recent</span>
+              <span className="tabular">{totalActiveAgents} active</span>
             </Badge>
 
             {readyCount === totalSeats ? (

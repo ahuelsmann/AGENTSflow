@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button, Card, Text, makeStyles, tokens } from '@fluentui/react-components';
 import { ArrowRight16Regular, BranchFork16Regular } from '@fluentui/react-icons';
 import type { DashboardSnapshot } from '../types/dashboard';
+import { formatSubAgentCounts } from './ActiveAgentsStrip';
 import { ArchitectureLifecycleAndBoundaryCards } from './ArchitectureBoundaryCards';
 import {
   buildArchitectureDiagramModel,
@@ -105,7 +106,7 @@ export function ArchitectureDiagramsView({
             <StatusBadge tone={summaryTone}>
               <span className="tabular">
                 {summary.standingMonitorsOnline}/{summary.standingMonitorsTotal} Monitors ·{' '}
-                {summary.activeSubAgentsTotal} Live/Recent Sub-Agents
+                Sub-Agents: {formatSubAgentCounts(summary)}
               </span>
             </StatusBadge>
           </div>

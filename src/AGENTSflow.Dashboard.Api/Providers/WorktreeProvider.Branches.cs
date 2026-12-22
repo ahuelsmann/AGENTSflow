@@ -91,6 +91,7 @@ public sealed partial class WorktreeProvider
             (openPrByBranch is null || !openPrByBranch.ContainsKey(c.Name)));
 
         HashSet<string>? mergedBranches = null;
+        HashSet<string>? newBranches = null;
         if (needsMergeCheck)
         {
             var baseRef = await ResolveIntegrationBaseRefAsync(repoPath, cancellationToken).ConfigureAwait(false);
@@ -101,6 +102,11 @@ public sealed partial class WorktreeProvider
                 if (mergedOk)
                 {
                     mergedBranches = resolvedMerged;
+                    newBranches = await FindNewBranchesAsync(
+                        repoPath,
+                        baseRef,
+                        candidates.Select(static c => c.Name).Where(resolvedMerged.Contains),
+                        cancellationToken).ConfigureAwait(false);
                 }
             }
         }
@@ -109,6 +115,10 @@ public sealed partial class WorktreeProvider
         {
             var isMerged = mergedBranches is not null && mergedBranches.Contains(c.Name);
             var (status, linkedPr) = ClassifyBranchStatus(c.Name, openPrByBranch, isMerged);
+            if (status == "stale" && newBranches?.Contains(c.Name) == true)
+            {
+                status = "new";
+            }
 
             list.Add(new BranchHygieneInfo(
                 Repository: repositoryLabel,

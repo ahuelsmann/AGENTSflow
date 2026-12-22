@@ -46,6 +46,52 @@ public sealed class WorktreeMergeCheckRegressionTests
         Assert.False(merged.IsStatusUnknown);
     }
 
+    [Fact]
+    public async Task WorktreeProvider_BranchWithoutOwnCommits_IsNewAndNeverCountedAsStale()
+    {
+        using var fx = new TempDashboardFixture();
+        const string doneHead = "a12e606311111111111111111111111111111111";
+        var porcelain = BuildPorcelain(
+            fx,
+            (CreateVerifiableWorktree(fx, "fresh"), MainHead, "refs/heads/fix/fresh"),
+            (CreateVerifiableWorktree(fx, "done"), doneHead, "refs/heads/fix/done"));
+
+        var runner = CreateRunner(
+            porcelain,
+            branchRefs: "main|\nfix/fresh|\nfix/done|",
+            mergeCheck: MergeCheck.Succeeds,
+            mergedBranches: "fix/fresh\nfix/done",
+            targetRepoPath: fx.MobaFlowPath,
+            reflogs: new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["refs/heads/fix/fresh"] = $"{MainHead}\tfix/fresh@{{1700000000}}\tbranch: Created from origin/main\n",
+                ["refs/heads/fix/done"] = $"{doneHead}\tfix/done@{{1700000000}}\tcommit: done\n"
+            });
+        var provider = new WorktreeProvider(runner);
+
+        var (worktrees, _) = await provider.GetWorktreesAsync(CreatePaths(fx), [], CancellationToken.None);
+        Assert.Equal("new", Assert.Single(worktrees, w => w.Branch == "fix/fresh").Status);
+        Assert.Equal("stale", Assert.Single(worktrees, w => w.Branch == "fix/done").Status);
+
+        var (branches, staleLocalCount, _) = await provider.GetBranchHygieneAsync(CreatePaths(fx), [], CancellationToken.None);
+        Assert.Equal("new", Assert.Single(branches, b => b.Name == "fix/fresh").Status);
+        Assert.Equal(1, staleLocalCount);
+    }
+
+    [Theory]
+    [InlineData("tip\tfix/x@{100}\tbranch: Created from origin/main", true)] // old, but still on the tip of main
+    [InlineData("other\tfix/x@{1000}\tbranch: Created from origin/main", true)] // main moved on, still in the grace period
+    [InlineData("other\tfix/x@{999}\tbranch: Created from origin/main", false)] // unused for longer than the grace period
+    [InlineData("tip\tfix/x@{2000}\tcommit: work", false)]
+    [InlineData("tip\tfix/x@{2000}\tmerge origin/main: Fast-forward", false)]
+    [InlineData("other\tfix/x@{0}\tbranch: Created from origin/main", false)]
+    [InlineData("other\tfix/x\tbranch: Created from origin/main", false)]
+    [InlineData("", false)]
+    public void IsNewBranchReflogEntry_RequiresCreationAsNewestEntryPlusTipOrGracePeriod(string line, bool expected)
+    {
+        Assert.Equal(expected, WorktreeProvider.IsNewBranchReflogEntry(line, "tip", createdAfterUnixSeconds: 1000));
+    }
+
     [Theory]
     [InlineData(MergeCheck.MergedCommandFails)]
     [InlineData(MergeCheck.BaseRefMissing)]
@@ -257,7 +303,8 @@ public sealed class WorktreeMergeCheckRegressionTests
         string branchRefs,
         MergeCheck mergeCheck,
         string mergedBranches,
-        string? targetRepoPath = null)
+        string? targetRepoPath = null,
+        IReadOnlyDictionary<string, string>? reflogs = null)
     {
         return new FakeCommandRunner((fileName, args) =>
         {
@@ -286,6 +333,16 @@ public sealed class WorktreeMergeCheckRegressionTests
                 return new CommandResult(0, porcelain, string.Empty);
             }
 
+            if (args.Contains("rev-parse"))
+            {
+                return new CommandResult(0, MainHead + "\n", string.Empty);
+            }
+
+            if (args.Contains("reflog"))
+            {
+                return new CommandResult(0, reflogs?.GetValueOrDefault(args[^2]) ?? string.Empty, string.Empty);
+            }
+
             if (args.Contains("for-each-ref") && args.Contains("refs/heads/main"))
             {
                 return mergeCheck == MergeCheck.BaseRefMissing
@@ -302,7 +359,11 @@ public sealed class WorktreeMergeCheckRegressionTests
 
             if (args.Contains("for-each-ref") && args.Contains("refs/heads"))
             {
-                return new CommandResult(0, branchRefs, string.Empty);
+                // Like git: the upstream column is only printed when the format asks for it.
+                var output = args.Any(static a => a.Contains("%(upstream:track)", StringComparison.Ordinal))
+                    ? branchRefs
+                    : string.Join('\n', branchRefs.Split('\n').Select(static line => line.Split('|')[0]));
+                return new CommandResult(0, output, string.Empty);
             }
 
             if (args.Contains("status") && args.Contains("--porcelain"))

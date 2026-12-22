@@ -14,13 +14,11 @@ export function BuildFreshnessBadge({ buildFreshness, nowMs, size = 'medium' }: 
   const effectiveNowMs = nowMs ?? fallbackNowMs;
   const resolved: BuildFreshnessInfo = buildFreshness ?? { status: 'unknown' };
   const sha = resolved.buildCommitShort;
-  const prefix = sha ? `${sha} · ` : '';
-  const fetchedAge = resolved.mainFetchedAtUtc
-    ? `fetched ${formatRelativeTimeEn(resolved.mainFetchedAtUtc, effectiveNowMs)}`
-    : resolved.checkedAtUtc
-      ? `checked ${formatRelativeTimeEn(resolved.checkedAtUtc, effectiveNowMs)}`
-      : null;
-  const ageSuffix = fetchedAge ? ` · ${fetchedAge}` : '';
+  // The comparison is offline: it is only as current as the last fetch of main, so that age is what counts.
+  const lastFetch = resolved.mainFetchedAtUtc
+    ? `checked ${formatRelativeTimeEn(resolved.mainFetchedAtUtc, effectiveNowMs)}`
+    : 'last check unknown';
+  const buildDetail = `Running build ${sha ?? 'unknown'}, main ${resolved.mainCommitShort ?? 'unknown'}, ${lastFetch}.`;
   let text: string;
   let ariaLabel: string;
   let title: string;
@@ -28,36 +26,29 @@ export function BuildFreshnessBadge({ buildFreshness, nowMs, size = 'medium' }: 
   let appearance: 'tint' | 'outline';
 
   if (resolved.status === 'up_to_date') {
-    text = `${prefix}matches fetched main`;
-    ariaLabel = `Build ${sha ?? 'commit'} matches last fetched AGENTSflow/main`;
-    title = `Running build ${sha ?? ''} matches last fetched AGENTSflow/main${resolved.mainCommitShort ? ` (${resolved.mainCommitShort})` : ''}${ageSuffix} (offline check)`;
+    text = `Up to date (${lastFetch})`;
+    ariaLabel = `Dashboard is up to date, ${lastFetch}`;
+    title = `This dashboard runs the latest known version. ${buildDetail}`;
     color = 'success';
     appearance = 'tint';
   } else if (resolved.status === 'behind') {
-    const hasCount = typeof resolved.commitsBehind === 'number' && resolved.commitsBehind > 0;
-    if (hasCount) {
-      const count = resolved.commitsBehind!;
-      const unit = count === 1 ? 'commit' : 'commits';
-      text = `${prefix}${count} behind main`;
-      ariaLabel = `Newer version on AGENTSflow/main (${count} ${unit}) — update checkout, rebuild, and restart dashboard`;
-      title = `Newer version on AGENTSflow/main (${count} ${unit}${resolved.mainCommitShort ? `, main ${resolved.mainCommitShort}` : ''}${ageSuffix}) — update checkout, rebuild, and restart dashboard`;
-    } else {
-      text = `${prefix}behind main`;
-      ariaLabel = 'Newer version on AGENTSflow/main — update checkout, rebuild, and restart dashboard';
-      title = `Newer version on AGENTSflow/main${resolved.mainCommitShort ? ` (main ${resolved.mainCommitShort})` : ''}${ageSuffix} — update checkout, rebuild, and restart dashboard`;
-    }
+    const count = resolved.commitsBehind ?? 0;
+    const changes = count > 0 ? ` (${count} ${count === 1 ? 'change' : 'changes'})` : '';
+    text = 'Update available, restart needed';
+    ariaLabel = `Update available${changes}. Update, rebuild and restart the dashboard.`;
+    title = `A newer dashboard version is available${changes}. Update, rebuild and restart the dashboard. ${buildDetail}`;
     color = 'warning';
     appearance = 'tint';
   } else if (resolved.status === 'ahead') {
-    text = `${prefix}local build`;
-    ariaLabel = `Running local build ${sha ?? ''} ahead of AGENTSflow/main`;
-    title = `Running local build ${sha ?? ''}${resolved.mainCommitShort ? ` (AGENTSflow/main at ${resolved.mainCommitShort})` : ''}${ageSuffix}`;
+    text = 'Local build';
+    ariaLabel = 'Local build with changes that are not on main yet';
+    title = `This dashboard contains changes that are not on main yet. ${buildDetail}`;
     color = 'informative';
     appearance = 'outline';
   } else {
-    text = `${prefix}build unknown`;
-    ariaLabel = 'Build freshness against AGENTSflow/main is unknown';
-    title = `Unable to verify running build${sha ? ` (${sha})` : ''} against AGENTSflow/main${ageSuffix}`;
+    text = 'Version check not possible';
+    ariaLabel = 'Version check not possible. It is unknown whether an update is available.';
+    title = `It is unknown whether an update is available. ${buildDetail}`;
     color = 'subtle';
     appearance = 'outline';
   }
@@ -69,7 +60,6 @@ export function BuildFreshnessBadge({ buildFreshness, nowMs, size = 'medium' }: 
         color={color}
         shape="rounded"
         size={size}
-        className="mono"
         aria-hidden="true"
       >
         {text}

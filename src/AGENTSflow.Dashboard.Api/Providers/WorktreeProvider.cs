@@ -56,7 +56,7 @@ public sealed partial class WorktreeProvider
             {
                 "stale" when !w.IsDirty && !w.IsStatusUnknown => 0,
                 "stale" => 1,
-                "active" => 2,
+                "new" or "active" => 2,
                 _ => 3
             })
             .ThenBy(w => w.FolderName, StringComparer.OrdinalIgnoreCase)
@@ -220,7 +220,7 @@ public sealed partial class WorktreeProvider
             else if (mergeState is { MergeCheckSucceeded: true } verifiedState &&
                      verifiedState.MergedBranches.Contains(currentBranch))
             {
-                status = "stale";
+                status = verifiedState.NewBranches.Contains(currentBranch) ? "new" : "stale";
             }
             else if (mergeState is null || !mergeState.MergeCheckSucceeded)
             {

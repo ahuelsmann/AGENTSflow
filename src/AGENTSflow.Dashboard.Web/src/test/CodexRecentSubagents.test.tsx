@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   deriveActiveAgentsSummary,
+  formatSubAgentCounts,
   deriveSubAgentsByModel,
   normalizeSubAgentModel
 } from '../components/ActiveAgentsStrip';
@@ -202,5 +203,11 @@ describe('AGENTSflow — Codex recent sub-agents and duplicate ids (#98 C4)', ()
     const byModelGroup = within(section).getByRole('group', { name: 'Active sub-agents by model' });
     expect(byModelGroup).toHaveTextContent(/GPT-6\.3-astra:\s*1/);
     expect(byModelGroup).not.toHaveTextContent(/GPT-6\.3-astra:\s*3/);
+  });
+
+  it('labels active and recent sub-agents separately in shared counters', () => {
+    expect(formatSubAgentCounts({ activeSubAgentsTotal: 2, recentSubAgentsTotal: 3 })).toBe('2 active · 3 recent');
+    expect(formatSubAgentCounts({ activeSubAgentsTotal: 0, recentSubAgentsTotal: 0 })).toBe('0 active');
+    expect(formatSubAgentCounts({ activeSubAgentsTotal: 1 })).toBe('1 active');
   });
 });

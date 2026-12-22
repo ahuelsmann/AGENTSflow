@@ -206,6 +206,14 @@ export function deriveActiveAgentsSummary(monitorsResponse: MonitorsResponse): A
   };
 }
 
+/** "2 active · 3 recent"; recent sub-agents are never counted as active. */
+export function formatSubAgentCounts(
+  summary: Pick<ActiveAgentsSummary, 'activeSubAgentsTotal' | 'recentSubAgentsTotal'>
+): string {
+  const recent = summary.recentSubAgentsTotal ?? 0;
+  return `${summary.activeSubAgentsTotal} active${recent > 0 ? ` · ${recent} recent` : ''}`;
+}
+
 export function resolveActiveSummaryTone(summary: ActiveAgentsSummary): StatusKey {
   if (summary.totalActiveAgents > 0) {
     return 'ok';
@@ -256,7 +264,7 @@ export function ActiveAgentsStrip({
           <div className={styles.leftGroup}>
             <StatusBadge
               tone={totalTone}
-              title="Standing Busy Monitors plus live/recent runtime Sub-Agents (Antigravity: RUNNING state; Codex: 3m window; Claude: busy sessions + 2m mtime)"
+              title="Lead agents and sub-agents that are working right now"
               icon={
                 summary.totalActiveAgents > 0 ? (
                   <span className="pulse-dot" aria-hidden="true" />
@@ -266,7 +274,7 @@ export function ActiveAgentsStrip({
               }
             >
               <span className="tabular">
-                {summary.totalActiveAgents} Busy / Recent
+                {summary.totalActiveAgents} active
               </span>
             </StatusBadge>
 
@@ -280,10 +288,10 @@ export function ActiveAgentsStrip({
             <StatusBadge
               tone={subTone}
               appearance={summary.activeSubAgentsTotal > 0 ? 'tint' : 'outline'}
-              title="Runtime sub-agents detected live (Antigravity RUNNING state) or via recent 2-3m activity window (Codex/Claude)"
+              title="Active: working right now. Recent: finished or quiet for a few minutes."
             >
               <span className="tabular">
-                Sub-Agents (Live/Recent): {summary.activeSubAgentsTotal}
+                Sub-Agents: {formatSubAgentCounts(summary)}
               </span>
             </StatusBadge>
 

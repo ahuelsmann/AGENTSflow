@@ -244,14 +244,14 @@ describe('AGENTSflow #97 (v4.13.0) — Round Table Restoration, Header & Scope F
     };
     stubDashboardFetch(behindSnap);
     const { unmount } = render(<App />);
-    const behindBadge = await screen.findByText('a163460 · 3 behind main');
+    const behindBadge = await screen.findByText('Update available, restart needed');
     expect(behindBadge).toBeInTheDocument();
     expect(behindBadge.closest('span[title]')).toHaveAttribute(
       'title',
-      expect.stringMatching(/fetched .* — update checkout, rebuild, and restart dashboard/)
+      expect.stringMatching(/\(3 changes\).*restart the dashboard.*build a163460, main 251e24c, checked /)
     );
     expect(
-      screen.getByText('Newer version on AGENTSflow/main (3 commits) — update checkout, rebuild, and restart dashboard')
+      screen.getByText('Update available (3 changes). Update, rebuild and restart the dashboard.')
     ).toBeInTheDocument();
     unmount();
     resetAppTestEnvironment();
@@ -264,10 +264,10 @@ describe('AGENTSflow #97 (v4.13.0) — Round Table Restoration, Header & Scope F
     };
     stubDashboardFetch(behindWithoutCountSnap);
     const { unmount: unmountBehindNoCount } = render(<App />);
-    expect(await screen.findByText('a163460 · behind main')).toBeInTheDocument();
-    expect(screen.queryByText(/1 behind main/)).not.toBeInTheDocument();
+    expect(await screen.findByText('Update available, restart needed')).toBeInTheDocument();
+    expect(screen.queryByText(/1 change/)).not.toBeInTheDocument();
     expect(
-      screen.getByText('Newer version on AGENTSflow/main — update checkout, rebuild, and restart dashboard')
+      screen.getByText('Update available. Update, rebuild and restart the dashboard.')
     ).toBeInTheDocument();
     unmountBehindNoCount();
     resetAppTestEnvironment();
@@ -281,8 +281,8 @@ describe('AGENTSflow #97 (v4.13.0) — Round Table Restoration, Header & Scope F
     };
     stubDashboardFetch(okSnap);
     const { unmount: unmountOk } = render(<App />);
-    expect(await screen.findByText('251e24c · matches fetched main')).toBeInTheDocument();
-    expect(screen.getByText('Build 251e24c matches last fetched AGENTSflow/main')).toBeInTheDocument();
+    expect(await screen.findByText('Up to date (last check unknown)')).toBeInTheDocument();
+    expect(screen.getByText('Dashboard is up to date, last check unknown')).toBeInTheDocument();
     unmountOk();
     resetAppTestEnvironment();
 
@@ -290,8 +290,8 @@ describe('AGENTSflow #97 (v4.13.0) — Round Table Restoration, Header & Scope F
     unknownSnap.buildFreshness = { status: 'unknown' };
     stubDashboardFetch(unknownSnap);
     const { unmount: unmountUnknown } = render(<App />);
-    expect(await screen.findByText('build unknown')).toBeInTheDocument();
-    expect(screen.getByText('Build freshness against AGENTSflow/main is unknown')).toBeInTheDocument();
+    expect(await screen.findByText('Version check not possible')).toBeInTheDocument();
+    expect(screen.getByText('Version check not possible. It is unknown whether an update is available.')).toBeInTheDocument();
     unmountUnknown();
     resetAppTestEnvironment();
 
@@ -361,7 +361,7 @@ describe('AGENTSflow #97 (v4.13.0) — Round Table Restoration, Header & Scope F
     missingFreshnessSnap.buildFreshness = null;
     stubDashboardFetch(missingFreshnessSnap);
     const { unmount: unmountMissing } = render(<App />);
-    expect(await screen.findByText('build unknown')).toBeInTheDocument();
+    expect(await screen.findByText('Version check not possible')).toBeInTheDocument();
     unmountMissing();
     resetAppTestEnvironment();
 
@@ -378,7 +378,7 @@ describe('AGENTSflow #97 (v4.13.0) — Round Table Restoration, Header & Scope F
     }));
     stubDashboardFetch(okSnap);
     render(<App />);
-    expect(await screen.findByText('251e24c · matches fetched main')).toBeInTheDocument();
+    expect(await screen.findByText('Up to date (last check unknown)')).toBeInTheDocument();
   });
 
   it('renders HUMAN badge without negative overlap over adjacent participant avatars in AgentRoundTable', async () => {

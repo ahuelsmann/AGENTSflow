@@ -1450,6 +1450,11 @@ public sealed class PipelineAndWorktreeProviderTests
                 {
                     return new CommandResult(0, args.Contains("-r") ? "origin/feature/old" : "feature/stale", string.Empty);
                 }
+                if (args.Contains("rev-parse") || args.Contains("reflog"))
+                {
+                    // Per-branch check for new branches; only the branch listings are counted here.
+                    return new CommandResult(0, string.Empty, string.Empty);
+                }
                 Interlocked.Increment(ref gitCalls);
                 if (args.Any(a => a.Contains("refs/heads", StringComparison.Ordinal)))
                 {

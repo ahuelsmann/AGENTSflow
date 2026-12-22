@@ -18,6 +18,11 @@ Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onwar
 - **Dashboard test dependency:** `jsdom` 26 → 29 brings in `parse5` 8.1.1, which fixes the denial-of-service advisory GHSA-wp8c-jm64-5g84. Development and tests only; the shipped dashboard is unaffected (`Refs #98`).
 - **SwarmBus wait (`bus_wait`):** a waiting agent no longer wakes itself in a loop. When no other process had the database open, the wait used a full CPU core and could block the very message it was waiting for until the timeout (`Refs #98`).
 - **CI:** the .NET tests run strictly one after another, so tests with time limits no longer fail on a busy runner (`Refs #98`).
+- **Clearer dashboard labels (`Refs #98`):**
+  - A workspace or local branch that was just created and has no commits of its own shows `New, no commits yet` instead of `Stale / Merged`, and is not counted as stale.
+  - Recently finished Codex workers no longer make the Codex card `busy` or trigger "archive extra sessions".
+  - Counters show `2 active · 3 recent` instead of the mixed label `Live/Recent`.
+  - The version badge uses plain words: `Up to date (checked 2h ago)`, `Update available, restart needed`, `Local build` or `Version check not possible`. Commit ids moved to the tooltip.
 - **Deferred to a follow-up:** C8 (narrow layout tab set, awaits a maintainer decision) and the linked open dashboard-findings header badge from C10.
 
 ## [4.13.0] - 2026-12-17
