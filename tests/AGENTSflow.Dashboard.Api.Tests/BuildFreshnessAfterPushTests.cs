@@ -7,93 +7,41 @@ using Xunit;
 namespace AGENTSflow.Dashboard.Api.Tests;
 
 /// <summary>
-/// Regression tests for issue #98 (review finding 2): a push from this machine moves <c>origin/main</c> without a new
-/// FETCH_HEAD, and the version badge must not fall back to "unknown" because of that.
+/// Issue #98 (review finding 2): after a push from this machine, <c>update by push</c> is only local evidence. A global
+/// <c>pushInsteadOf</c> or a separate push URL can send the push elsewhere, so the new tip stays unknown until a fetch
+/// shows it on the canonical remote.
 /// </summary>
 public sealed class BuildFreshnessAfterPushTests
 {
     private const string FetchedSha = "1111111111111111111111111111111111111111";
     private const string PushedSha = "2222222222222222222222222222222222222222";
-    private const string PushedAgainSha = "3333333333333333333333333333333333333333";
-    private const string OtherSha = "4444444444444444444444444444444444444444";
     private const string CanonicalUrl = "https://github.com/ahuelsmann/AGENTSflow.git";
-    private const string ForkUrl = "https://github.com/contributor/AGENTSflow.git";
     private static readonly DateTime BaseUtc = new(2026, 12, 1, 8, 0, 0, DateTimeKind.Utc);
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task PushOnTopOfFetchedTip_IsVerified(bool packedRefs)
+    public async Task PushFromVerifiedTip_StaysUnknownUntilTheNewTipIsFetchedFromTheCanonicalRemote(bool packedRefs)
     {
         using var fx = new TempDashboardFixture();
-        WriteRepo(fx, PushedAgainSha, packedRefs: packedRefs);
-        WriteReflog(fx, (FetchedSha, "fetch origin: fast-forward"), (PushedSha, "update by push"), (PushedAgainSha, "update by push"));
-        WriteFetchHead(fx, FetchedSha, CanonicalUrl);
-        using var service = CreateService(fx, PushedAgainSha);
-
-        Assert.Equal("up_to_date", await GetStatusAsync(service, fx));
-
-        // A later fetch of another branch replaces FETCH_HEAD; the tip verified above stays verified.
-        WriteFetchHead(fx, OtherSha, CanonicalUrl);
-        Assert.Equal("up_to_date", await GetStatusAsync(service, fx));
-    }
-
-    [Fact]
-    public async Task PushOnTopOfRememberedTip_IsVerifiedWithoutMatchingFetchHead()
-    {
-        using var fx = new TempDashboardFixture();
-        WriteRepo(fx, FetchedSha);
+        WriteRepo(fx, FetchedSha, packedRefs);
         WriteReflog(fx, (FetchedSha, "fetch origin: fast-forward"));
         WriteFetchHead(fx, FetchedSha, CanonicalUrl);
-        using var service = CreateService(fx, PushedSha);
-        _ = await service.ComputeBuildFreshnessAsync(fx.AgentsFlowPath, CancellationToken.None);
-
-        WriteFetchHead(fx, OtherSha, CanonicalUrl);
-        WriteRepo(fx, PushedSha);
-        WriteReflog(fx, (FetchedSha, "fetch origin: fast-forward"), (PushedSha, "update by push"));
-
+        var buildSha = FetchedSha;
+        using var service = CreateService(fx, () => buildSha);
         Assert.Equal("up_to_date", await GetStatusAsync(service, fx));
-    }
 
-    [Theory]
-    [InlineData("no verified base")]
-    [InlineData("base from a fork")]
-    [InlineData("separate push url")]
-    [InlineData("config changed after push")]
-    [InlineData("local update-ref")]
-    [InlineData("local update-ref below push")]
-    [InlineData("push on unknown base")]
-    public async Task PushWithoutProof_StaysUnknown(string scenario)
-    {
-        using var fx = new TempDashboardFixture();
-        WriteRepo(
-            fx,
-            PushedSha,
-            extraRemoteConfig: scenario == "separate push url" ? $"\tpushurl = {ForkUrl}\n" : string.Empty,
-            configUtc: scenario == "config changed after push" ? BaseUtc.AddMinutes(30) : BaseUtc);
-        switch (scenario)
-        {
-            case "local update-ref":
-                WriteReflog(fx, (FetchedSha, "fetch origin: fast-forward"), (PushedSha, "update-ref"));
-                break;
-            case "local update-ref below push":
-                WriteReflog(fx, (FetchedSha, "fetch origin: fast-forward"), (OtherSha, "update-ref"), (PushedSha, "update by push"));
-                break;
-            case "push on unknown base":
-                WriteReflogLines(fx, Line(OtherSha, PushedSha, 1, "update by push"));
-                break;
-            default:
-                WriteReflog(fx, (FetchedSha, "fetch origin: fast-forward"), (PushedSha, "update by push"));
-                break;
-        }
-
-        WriteFetchHead(
-            fx,
-            scenario == "no verified base" ? OtherSha : FetchedSha,
-            scenario == "base from a fork" ? ForkUrl : CanonicalUrl);
-        using var service = CreateService(fx, PushedSha);
-
+        // The push may have been redirected by configuration outside this repository.
+        buildSha = PushedSha;
+        WriteRepo(fx, PushedSha, packedRefs);
+        WriteReflog(fx, (FetchedSha, "fetch origin: fast-forward"), (PushedSha, "update by push"));
         Assert.Equal("unknown", await GetStatusAsync(service, fx));
+
+        // Asking again must not turn the unproven tip into a remembered one.
+        Assert.Equal("unknown", await GetStatusAsync(service, fx));
+
+        WriteFetchHead(fx, PushedSha, CanonicalUrl);
+        Assert.Equal("up_to_date", await GetStatusAsync(service, fx));
     }
 
     private static async Task<string> GetStatusAsync(DashboardSnapshotService service, TempDashboardFixture fx) =>
@@ -109,9 +57,7 @@ public sealed class BuildFreshnessAfterPushTests
     private static void WriteRepo(
         TempDashboardFixture fx,
         string mainSha,
-        bool packedRefs = false,
-        string extraRemoteConfig = "",
-        DateTime? configUtc = null)
+        bool packedRefs)
     {
         Directory.CreateDirectory(Path.Combine(fx.AgentsFlowPath, ".git", "objects"));
         Directory.CreateDirectory(Path.Combine(fx.AgentsFlowPath, ".git", "refs"));
@@ -119,8 +65,8 @@ public sealed class BuildFreshnessAfterPushTests
         var config = GitPath(fx, "config");
         File.WriteAllText(
             config,
-            $"[remote \"origin\"]\n\turl = {CanonicalUrl}\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n{extraRemoteConfig}");
-        File.SetLastWriteTimeUtc(config, configUtc ?? BaseUtc);
+            $"[remote \"origin\"]\n\turl = {CanonicalUrl}\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n");
+        File.SetLastWriteTimeUtc(config, BaseUtc);
         var refFile = packedRefs ? GitPath(fx, "packed-refs") : GitPath(fx, "refs", "remotes", "origin", "main");
         File.WriteAllText(
             refFile,
@@ -150,7 +96,7 @@ public sealed class BuildFreshnessAfterPushTests
     private static void WriteFetchHead(TempDashboardFixture fx, string sha, string url) =>
         File.WriteAllText(GitPath(fx, "FETCH_HEAD"), $"{sha}\t\tbranch 'main' of {url}\n");
 
-    private static DashboardSnapshotService CreateService(TempDashboardFixture fx, string buildSha)
+    private static DashboardSnapshotService CreateService(TempDashboardFixture fx, Func<string> buildSha)
     {
         var runner = new PipelineAndWorktreeProviderTests.FakeCommandRunner(static (_, args) =>
             new CommandResult(0, args.Contains("cat-file") ? "commit\n" : "0\n", string.Empty));
@@ -175,7 +121,7 @@ public sealed class BuildFreshnessAfterPushTests
             new SwarmBusProvider(),
             new MultiWorkspaceProvider(runner),
             commandRunner: runner,
-            buildCommitResolver: () => buildSha);
+            buildCommitResolver: buildSha);
     }
 
     private sealed class FixedOptionsMonitor(DashboardOptions value) : IOptionsMonitor<DashboardOptions>

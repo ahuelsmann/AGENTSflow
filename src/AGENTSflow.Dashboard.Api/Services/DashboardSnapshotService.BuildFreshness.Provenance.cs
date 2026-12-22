@@ -53,7 +53,6 @@ public sealed partial class DashboardSnapshotService
         DateTimeOffset refLastWriteUtc,
         bool isFromPackedRefs,
         DateTimeOffset configLastWriteUtc,
-        bool hasSeparatePushUrl,
         IReadOnlyDictionary<string, List<string>> fetchHeadUrlsBySha,
         IReadOnlyDictionary<string, int> fetchHeadLastOrderBySha,
         int fetchHeadTotalLines,
@@ -75,10 +74,9 @@ public sealed partial class DashboardSnapshotService
         var refLogIsFetchPullOrClone = false;
         string? refLogFromUrl = null;
         DateTimeOffset? refLogTime = null;
-        var refLogContent = string.Empty;
         if (hasRefLog)
         {
-            if (!TryReadContainedTextFile(refLogPath, commonGitDir, 2 * 1024 * 1024, out refLogContent, out var refLogFileWriteUtc))
+            if (!TryReadContainedTextFile(refLogPath, commonGitDir, 2 * 1024 * 1024, out var refLogContent, out var refLogFileWriteUtc))
             {
                 return false;
             }
@@ -138,19 +136,6 @@ public sealed partial class DashboardSnapshotService
             isCanonicalFetchHead = true;
             fetchHeadOrder = fetchHeadLastOrderBySha.GetValueOrDefault(oid, -1);
             RecordDurablyVerifiedTrackingTip(commonGitDir, fullRefName, oid, configLastWriteUtc, observedUtc, hasTrustworthyTimestamp);
-            return true;
-        }
-
-        // After `git push` git moves the tracking ref itself (`update by push`) without touching FETCH_HEAD. The config
-        // read above is canonical; when it is not newer than the push and has no separate push URL, it is the one that push used.
-        if (!hasSeparatePushUrl &&
-            refLogMatchedOid &&
-            refLogTime is { } pushUtc &&
-            configLastWriteUtc <= pushUtc.AddSeconds(2) &&
-            IsPushedOnTopOfVerifiedTip(commonGitDir, fullRefName, refLogContent, oid, fetchHeadUrlsBySha))
-        {
-            observedUtc = isFromPackedRefs || pushUtc > refLastWriteUtc ? pushUtc : refLastWriteUtc;
-            RecordDurablyVerifiedTrackingTip(commonGitDir, fullRefName, oid, configLastWriteUtc, observedUtc, hasTrustworthyTimestamp: true);
             return true;
         }
 
@@ -289,7 +274,16 @@ public sealed partial class DashboardSnapshotService
         out DateTimeOffset observedUtc,
         out bool hasTrustworthyTimestamp)
     {
-        if (TryGetVerifiedTrackingTip(commonGitDir, fullRefName, out var prior) &&
+        var key = $"{Path.GetFullPath(commonGitDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)}|{fullRefName}";
+        VerifiedTrackingTip prior;
+        bool found;
+        lock (_buildFreshnessGate)
+        {
+            EnsureVerifiedTrackingTipsLoadedLocked();
+            found = _verifiedCanonicalMainTips.TryGetValue(key, out prior);
+        }
+
+        if (found &&
             string.Equals(prior.Oid, oid, StringComparison.OrdinalIgnoreCase) &&
             configLastWriteUtc <= prior.ConfigLastWriteUtc &&
             refObservedUtc <= prior.ObservedUtc.AddSeconds(2))
@@ -302,16 +296,6 @@ public sealed partial class DashboardSnapshotService
         observedUtc = DateTimeOffset.MinValue;
         hasTrustworthyTimestamp = true;
         return false;
-    }
-
-    private bool TryGetVerifiedTrackingTip(string commonGitDir, string fullRefName, out VerifiedTrackingTip tip)
-    {
-        var key = $"{Path.GetFullPath(commonGitDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)}|{fullRefName}";
-        lock (_buildFreshnessGate)
-        {
-            EnsureVerifiedTrackingTipsLoadedLocked();
-            return _verifiedCanonicalMainTips.TryGetValue(key, out tip);
-        }
     }
 
     private bool ShouldSkipVerifiedTipsPersistence(string normalizedGitDir)
