@@ -18,6 +18,7 @@ Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onwar
 - **Dashboard test dependency:** `jsdom` 26 → 29 brings in `parse5` 8.1.1, which fixes the denial-of-service advisory GHSA-wp8c-jm64-5g84. Development and tests only; the shipped dashboard is unaffected (`Refs #98`).
 - **SwarmBus wait (`bus_wait`):** a waiting agent no longer wakes itself in a loop. When no other process had the database open, the wait used a full CPU core and could block the very message it was waiting for until the timeout (`Refs #98`).
 - **CI:** the .NET tests run strictly one after another, so tests with time limits no longer fail on a busy runner (`Refs #98`).
+- **SwarmBus federation:** the time limits for remote lock and review claims now follow the same clock as the deadline they enforce. A slow test machine no longer cuts off a claim whose deadline has not passed (`Refs #98`).
 - **Deferred to a follow-up:** C8 (narrow layout tab set, awaits a maintainer decision) and the linked open dashboard-findings header badge from C10.
 
 ## [4.13.0] - 2026-12-17

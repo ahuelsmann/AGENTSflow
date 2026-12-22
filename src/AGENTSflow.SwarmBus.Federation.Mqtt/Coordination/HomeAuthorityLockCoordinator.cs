@@ -305,8 +305,9 @@ public sealed partial class HomeAuthorityLockCoordinator : IDisposable
             return FailClosedResponse(rpc.Operation, ws, "bridge_disposed", "Federation coordinator disposed (fail-closed).");
         }
 
-        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeoutCts.CancelAfter(_options.AuthorityRpcTimeout);
+        // Measured on the injected clock, like the ExpiresAtUtc deadline the Home Authority compares against.
+        using var rpcTimer = new CancellationTokenSource(_options.AuthorityRpcTimeout, _timeProvider);
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, rpcTimer.Token);
 
         try
         {
