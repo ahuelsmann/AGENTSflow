@@ -86,6 +86,7 @@ public sealed partial class DashboardSnapshotService
                     refLastWriteUtc,
                     isFromPackedRefs,
                     configLastWriteUtc,
+                    configContent.Contains("pushurl", StringComparison.OrdinalIgnoreCase),
                     fetchHeadUrlsBySha,
                     fetchHeadLastOrderBySha,
                     fetchHeadTotalLines,

@@ -23,6 +23,7 @@ Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onwar
   - Recently finished Codex workers no longer make the Codex card `busy` or trigger "archive extra sessions".
   - Counters show `2 active · 3 recent` instead of the mixed label `Live/Recent`.
   - The version badge uses plain words: `Up to date (checked 2h ago)`, `Update available, restart needed`, `Local build` or `Version check not possible`. Commit ids moved to the tooltip.
+- **Version badge after a push (`Refs #98`):** pushing `main` from this computer no longer turns the badge into `Version check not possible` until the next fetch.
 - **SwarmBus federation:** the time limits for remote lock and review claims now follow the same clock as the deadline they enforce. A slow test machine no longer cuts off a claim whose deadline has not passed (`Refs #98`).
 - **Deferred to a follow-up:** C8 (narrow layout tab set, awaits a maintainer decision) and the linked open dashboard-findings header badge from C10.
 

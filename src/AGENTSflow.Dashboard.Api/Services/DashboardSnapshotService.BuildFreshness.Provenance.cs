@@ -53,6 +53,7 @@ public sealed partial class DashboardSnapshotService
         DateTimeOffset refLastWriteUtc,
         bool isFromPackedRefs,
         DateTimeOffset configLastWriteUtc,
+        bool hasSeparatePushUrl,
         IReadOnlyDictionary<string, List<string>> fetchHeadUrlsBySha,
         IReadOnlyDictionary<string, int> fetchHeadLastOrderBySha,
         int fetchHeadTotalLines,
@@ -74,9 +75,10 @@ public sealed partial class DashboardSnapshotService
         var refLogIsFetchPullOrClone = false;
         string? refLogFromUrl = null;
         DateTimeOffset? refLogTime = null;
+        var refLogContent = string.Empty;
         if (hasRefLog)
         {
-            if (!TryReadContainedTextFile(refLogPath, commonGitDir, 2 * 1024 * 1024, out var refLogContent, out var refLogFileWriteUtc))
+            if (!TryReadContainedTextFile(refLogPath, commonGitDir, 2 * 1024 * 1024, out refLogContent, out var refLogFileWriteUtc))
             {
                 return false;
             }
@@ -136,6 +138,19 @@ public sealed partial class DashboardSnapshotService
             isCanonicalFetchHead = true;
             fetchHeadOrder = fetchHeadLastOrderBySha.GetValueOrDefault(oid, -1);
             RecordDurablyVerifiedTrackingTip(commonGitDir, fullRefName, oid, configLastWriteUtc, observedUtc, hasTrustworthyTimestamp);
+            return true;
+        }
+
+        // After `git push` git moves the tracking ref itself (`update by push`) without touching FETCH_HEAD. The config
+        // read above is canonical; when it is not newer than the push and has no separate push URL, it is the one that push used.
+        if (!hasSeparatePushUrl &&
+            refLogMatchedOid &&
+            refLogTime is { } pushUtc &&
+            configLastWriteUtc <= pushUtc.AddSeconds(2) &&
+            IsPushedOnTopOfVerifiedTip(commonGitDir, fullRefName, refLogContent, oid, fetchHeadUrlsBySha))
+        {
+            observedUtc = isFromPackedRefs || pushUtc > refLastWriteUtc ? pushUtc : refLastWriteUtc;
+            RecordDurablyVerifiedTrackingTip(commonGitDir, fullRefName, oid, configLastWriteUtc, observedUtc, hasTrustworthyTimestamp: true);
             return true;
         }
 
@@ -223,6 +238,45 @@ public sealed partial class DashboardSnapshotService
         return false;
     }
 
+    /// <summary>
+    /// Walks back over the newest consecutive <c>update by push</c> reflog entries. They count only on top of a tip that
+    /// was already seen from the canonical remote, because a push entry alone cannot disprove external URL rewrites.
+    /// </summary>
+    private bool IsPushedOnTopOfVerifiedTip(
+        string commonGitDir,
+        string fullRefName,
+        string refLogContent,
+        string oid,
+        IReadOnlyDictionary<string, List<string>> fetchHeadUrlsBySha)
+    {
+        var verifiedOid = TryGetVerifiedTrackingTip(commonGitDir, fullRefName, out var prior) ? prior.Oid : null;
+        var expectedOid = oid;
+        var lines = refLogContent.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+        for (var i = lines.Length - 1; i >= 0; i--)
+        {
+            var tabIdx = lines[i].IndexOf('\t', StringComparison.Ordinal);
+            var parts = tabIdx >= 0 ? lines[i][..tabIdx].Split(' ', StringSplitOptions.RemoveEmptyEntries) : [];
+            if (parts.Length < 4 ||
+                !string.Equals(lines[i][(tabIdx + 1)..].Trim(), "update by push", StringComparison.Ordinal) ||
+                !string.Equals(NormalizeCommitSha(parts[1]), expectedOid, StringComparison.OrdinalIgnoreCase) ||
+                NormalizeCommitSha(parts[0]) is not { } previousOid)
+            {
+                return false;
+            }
+
+            if (string.Equals(verifiedOid, expectedOid, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(verifiedOid, previousOid, StringComparison.OrdinalIgnoreCase) ||
+                (fetchHeadUrlsBySha.TryGetValue(previousOid, out var urls) && urls.Any(IsCanonicalAgentsFlowRemoteUrl)))
+            {
+                return true;
+            }
+
+            expectedOid = previousOid;
+        }
+
+        return false;
+    }
+
     private bool _verifiedTipsLoaded;
 
     private static string? ResolveDefaultVerifiedMainTipsPath()
@@ -274,16 +328,7 @@ public sealed partial class DashboardSnapshotService
         out DateTimeOffset observedUtc,
         out bool hasTrustworthyTimestamp)
     {
-        var key = $"{Path.GetFullPath(commonGitDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)}|{fullRefName}";
-        VerifiedTrackingTip prior;
-        bool found;
-        lock (_buildFreshnessGate)
-        {
-            EnsureVerifiedTrackingTipsLoadedLocked();
-            found = _verifiedCanonicalMainTips.TryGetValue(key, out prior);
-        }
-
-        if (found &&
+        if (TryGetVerifiedTrackingTip(commonGitDir, fullRefName, out var prior) &&
             string.Equals(prior.Oid, oid, StringComparison.OrdinalIgnoreCase) &&
             configLastWriteUtc <= prior.ConfigLastWriteUtc &&
             refObservedUtc <= prior.ObservedUtc.AddSeconds(2))
@@ -296,6 +341,16 @@ public sealed partial class DashboardSnapshotService
         observedUtc = DateTimeOffset.MinValue;
         hasTrustworthyTimestamp = true;
         return false;
+    }
+
+    private bool TryGetVerifiedTrackingTip(string commonGitDir, string fullRefName, out VerifiedTrackingTip tip)
+    {
+        var key = $"{Path.GetFullPath(commonGitDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)}|{fullRefName}";
+        lock (_buildFreshnessGate)
+        {
+            EnsureVerifiedTrackingTipsLoadedLocked();
+            return _verifiedCanonicalMainTips.TryGetValue(key, out tip);
+        }
     }
 
     private bool ShouldSkipVerifiedTipsPersistence(string normalizedGitDir)
