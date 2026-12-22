@@ -14,7 +14,7 @@ export function BuildFreshnessBadge({ buildFreshness, nowMs, size = 'medium' }: 
   const effectiveNowMs = nowMs ?? fallbackNowMs;
   const resolved: BuildFreshnessInfo = buildFreshness ?? { status: 'unknown' };
   const sha = resolved.buildCommitShort;
-  // The comparison is offline: it is only as current as the last fetch of main, so that age is what counts.
+  // Normally GitHub was asked just now. Without an answer the last local fetch counts, so its age matters.
   const lastFetch = resolved.mainFetchedAtUtc
     ? `checked ${formatRelativeTimeEn(resolved.mainFetchedAtUtc, effectiveNowMs)}`
     : 'last check unknown';

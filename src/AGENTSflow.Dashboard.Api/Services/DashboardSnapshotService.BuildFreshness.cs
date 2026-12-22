@@ -211,7 +211,7 @@ public sealed partial class DashboardSnapshotService
         return roots;
     }
 
-    internal async Task<BuildFreshnessInfo> ComputeBuildFreshnessAsync(
+    private async Task<BuildFreshnessInfo> ComputeLocalBuildFreshnessAsync(
         string? agentsFlowRepoPath,
         CancellationToken cancellationToken,
         IReadOnlyCollection<string>? approvedRoots = null)

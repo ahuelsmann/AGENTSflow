@@ -917,7 +917,7 @@ public sealed class SnapshotLocalRefreshRegressionTests
     public async Task DashboardSnapshotService_BuildFreshness_ExportsRealLooseAndPackedGitObjectsEndToEnd()
     {
         using var fx = new TempDashboardFixture();
-        var realRunner = new Providers.ProcessCommandRunner();
+        var realRunner = new OfflineGitHubRunner();
         var isolatedGitEnv = new Dictionary<string, string?>(StringComparer.Ordinal)
         {
             ["GIT_CONFIG_NOSYSTEM"] = "1",
@@ -975,6 +975,7 @@ public sealed class SnapshotLocalRefreshRegressionTests
             new WorktreeProvider(realRunner),
             new SwarmBusProvider(),
             new MultiWorkspaceProvider(realRunner),
+            commandRunner: realRunner,
             buildCommitResolver: () => buildSha);
 
         var looseUpToDate = await service.ComputeBuildFreshnessAsync(fx.AgentsFlowPath, CancellationToken.None);
@@ -1166,7 +1167,7 @@ public sealed class SnapshotLocalRefreshRegressionTests
     public async Task DashboardSnapshotService_BuildFreshness_StopsAtMergeBaseWithFiveThousandSharedAncestors()
     {
         using var fx = new TempDashboardFixture();
-        var realRunner = new ProcessCommandRunner();
+        var realRunner = new OfflineGitHubRunner();
 
         async Task<string> GitAsync(params string[] args)
         {
@@ -1281,6 +1282,7 @@ public sealed class SnapshotLocalRefreshRegressionTests
             new WorktreeProvider(realRunner),
             new SwarmBusProvider(),
             new MultiWorkspaceProvider(realRunner),
+            commandRunner: realRunner,
             buildCommitResolver: () => buildSha);
 
         var result = await service.ComputeBuildFreshnessAsync(fx.AgentsFlowPath, CancellationToken.None);
@@ -1302,6 +1304,7 @@ public sealed class SnapshotLocalRefreshRegressionTests
             new WorktreeProvider(realRunner),
             new SwarmBusProvider(),
             new MultiWorkspaceProvider(realRunner),
+            commandRunner: realRunner,
             buildCommitResolver: () => buildSha,
             verifiedMainTipsPath: persistedTipsPath))
         {
@@ -1325,6 +1328,7 @@ public sealed class SnapshotLocalRefreshRegressionTests
             new WorktreeProvider(realRunner),
             new SwarmBusProvider(),
             new MultiWorkspaceProvider(realRunner),
+            commandRunner: realRunner,
             buildCommitResolver: () => buildSha,
             verifiedMainTipsPath: persistedTipsPath))
         {
@@ -1367,6 +1371,7 @@ public sealed class SnapshotLocalRefreshRegressionTests
             new WorktreeProvider(realRunner),
             new SwarmBusProvider(),
             new MultiWorkspaceProvider(realRunner),
+            commandRunner: realRunner,
             buildCommitResolver: () => buildSha,
             verifiedMainTipsPath: persistedTipsPath);
         var spoofedObjResult = await freshReaderService.ComputeBuildFreshnessAsync(fx.AgentsFlowPath, CancellationToken.None);
@@ -1579,6 +1584,7 @@ public sealed class SnapshotLocalRefreshRegressionTests
             swarmBusProvider: gatedBus,
             multiWorkspaceProvider: new MultiWorkspaceProvider(multiWsRunner),
             timeProvider: new FixedTimeProvider(fixedNow),
+            commandRunner: offlineRunner,
             reviewFindingsProvider: new ReviewFindingsProvider(offlineRunner, new FixedTimeProvider(fixedNow)));
 
         // Seed initial cache with MultiWorkspace generation 1.
@@ -1674,6 +1680,7 @@ public sealed class SnapshotLocalRefreshRegressionTests
             new SwarmBusProvider(),
             new MultiWorkspaceProvider(offlineRunner),
             timeProvider: effectiveTimeProvider,
+            commandRunner: offlineRunner,
             reviewFindingsProvider: new ReviewFindingsProvider(offlineRunner, effectiveTimeProvider));
     }
 
@@ -1681,6 +1688,31 @@ public sealed class SnapshotLocalRefreshRegressionTests
     /// Serves <c>git worktree list</c> for the WorktreeProvider only, numbering each call as a data generation and
     /// optionally parking calls behind a gate so tests can interleave requests deterministically.
     /// </summary>
+    /// <summary>Runs real Git commands but keeps the tests independent of the network and of the real GitHub state.</summary>
+    private sealed class OfflineGitHubRunner : ICommandRunner
+    {
+        private readonly ProcessCommandRunner _inner = new();
+
+        public Task<CommandResult> RunAsync(
+            string fileName,
+            IReadOnlyList<string> arguments,
+            string? workingDirectory,
+            TimeSpan timeout,
+            CancellationToken cancellationToken) =>
+            RunAsync(fileName, arguments, workingDirectory, timeout, environmentOverrides: null, cancellationToken);
+
+        public Task<CommandResult> RunAsync(
+            string fileName,
+            IReadOnlyList<string> arguments,
+            string? workingDirectory,
+            TimeSpan timeout,
+            IReadOnlyDictionary<string, string?>? environmentOverrides,
+            CancellationToken cancellationToken) =>
+            fileName == "gh"
+                ? Task.FromResult(new CommandResult(1, string.Empty, "offline"))
+                : _inner.RunAsync(fileName, arguments, workingDirectory, timeout, environmentOverrides, cancellationToken);
+    }
+
     private sealed class OffsetTimeProvider : TimeProvider
     {
         public TimeSpan Offset { get; set; }
