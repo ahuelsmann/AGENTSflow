@@ -49,7 +49,7 @@ Checks live readiness and board synchronization via `gh` CLI and the read-only l
   - `FailedChecksPrs`: Lists any open PR with failing CI or SonarCloud checks and its target owner.
   - `ReadyIntakeAvailable` / `ReadyColumnOverloaded`: Flags whether Code WIP (`< 3`) has capacity and warns when `Ready` exceeds the target `2–3` issues.
 - **Fail-Closed SwarmBus v2.2 Access:** Queue/`code_wip` sync and event dispatch use **only** the `.NET` SwarmBus CLI (`%LOCALAPPDATA%\AGENTSflow\bin\AGENTSflow.SwarmBus.Mcp\AGENTSflow.SwarmBus.Mcp.exe`, read-compatible fallback to the not-yet-republished `%LOCALAPPDATA%\MOBAdev\bin\AiSwarmX.SwarmBus.Mcp\AiSwarmX.SwarmBus.Mcp.exe`, then the local `Release` build), all targeting `swarm-bus-v2.db`. Resolution and a live health probe (`--cli status`, which must exit `0` and return a JSON object) run **first**, before `-ResetEventState` touches the deduplication state, before repo hygiene, and before any `gh` board mutation. If no binary is found (`SwarmBusCliMissing`) or the probe fails because the binary cannot start, exits non-zero or returns no valid JSON (`SwarmBusCliUnhealthy`), the watchdog logs the alert, prints the error (plus a `FailClosed` JSON object with `-Json`) and exits with code `2` without any of those side effects; it never falls back to the retired Node v1 bus or its `swarm-bus.db`.
-- **Exact Kickoff Guidance:** Prints the recommended Root Head owner (honoring `Claude Opus 5.6` quota-pause failover to `Claude Opus 5.6 (Fallback)`) and ready-to-paste kickoff prompt.
+- **Exact Kickoff Guidance:** Prints the recommended Root Head owner (honoring `Claude Opus 5.6` quota-pause failover to `Claude Opus 5.6 (Fallback)` *(currently unavailable)*) and ready-to-paste kickoff prompt.
 
 ### Usage
 

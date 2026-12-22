@@ -56,14 +56,14 @@ public static partial class PrParticipantExtractor
 
         if (text.Contains("Opus", StringComparison.OrdinalIgnoreCase))
         {
-            model = "Claude Opus 5.6";
+            model = RecordedClaudeModel.ResolveOpus(text);
             tool = hostedAntigravity ? "Antigravity" : "Claude Code";
             return true;
         }
 
         if (text.Contains("Sonnet", StringComparison.OrdinalIgnoreCase))
         {
-            model = "Claude Sonnet 5.6";
+            model = RecordedClaudeModel.ResolveSonnet(text);
             tool = hostedAntigravity ? "Antigravity" : "Claude Code";
             return true;
         }
@@ -125,12 +125,15 @@ public static partial class PrParticipantExtractor
         return ProfileCodeRegex().Match(sanitized);
     }
 
+    private static string AntigravityOpusAgentName(string model) =>
+        $"{model.Replace("Claude ", string.Empty, StringComparison.Ordinal)} (Antigravity)";
+
     private static string ResolveDecoupledAgentName(string tool, string model, string partText, string fallbackKind)
     {
         if (partText.Contains("Head of UI/UX", StringComparison.OrdinalIgnoreCase)) return "Head of UI/UX";
         if (partText.Contains("Head of MOBAnews", StringComparison.OrdinalIgnoreCase)) return "Head of MOBAnews";
         if (model.Contains("Opus", StringComparison.OrdinalIgnoreCase))
-            return tool == "Antigravity" ? "Opus 5.6 (Antigravity)" : fallbackKind == "Writer" ? "Claude Writer" : "Fresh Claude Reviewer";
+            return tool == "Antigravity" ? AntigravityOpusAgentName(model) : fallbackKind == "Writer" ? "Claude Writer" : "Fresh Claude Reviewer";
         if (model.Contains("GPT-OSS", StringComparison.OrdinalIgnoreCase)) return "OpenAI Failover (GPT-OSS 120B)";
         if (model.Contains("GPT", StringComparison.OrdinalIgnoreCase) || tool == "ChatGPT Codex")
             return fallbackKind == "Writer" ? "Codex Writer" : "Codex (GPT-6.2 Sol)";

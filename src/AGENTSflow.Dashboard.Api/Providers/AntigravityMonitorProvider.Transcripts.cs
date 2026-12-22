@@ -41,10 +41,7 @@ public sealed partial class AntigravityMonitorProvider
                     var entryModel = match.Groups["model"].Value;
                     if (quotaPrefixes.Any(prefix =>
                         string.Equals(entryModel, prefix, StringComparison.OrdinalIgnoreCase) ||
-                        entryModel.StartsWith(prefix + "-", StringComparison.OrdinalIgnoreCase)) &&
-                        (lastMatchingEntry is null ||
-                         !IsSupersededClaudeQuotaKey(entryModel) ||
-                         IsSupersededClaudeQuotaKey(lastMatchingEntry.Groups["model"].Value)))
+                        entryModel.StartsWith(prefix + "-", StringComparison.OrdinalIgnoreCase)))
                     {
                         lastMatchingEntry = match;
                     }
@@ -163,11 +160,7 @@ public sealed partial class AntigravityMonitorProvider
             : $"{resetLocal.ToString("MMM d, HH:mm", CultureInfo.InvariantCulture)} · quota exhausted";
     }
 
-    // While Antigravity lists Claude 5.5 beside 5.6, the 5.5 quota must not be shown as the quota of 5.6.
-    private static bool IsSupersededClaudeQuotaKey(string modelKey) =>
-        modelKey.StartsWith("claude-opus-5-5", StringComparison.OrdinalIgnoreCase) ||
-        modelKey.StartsWith("claude-sonnet-5-5", StringComparison.OrdinalIgnoreCase);
-
+    // Claude keys name one version only: the quota of 5.5 says nothing about 5.6, which then stays unknown.
     private static IReadOnlyList<string> GetModelQuotaKeyPrefixes(string? model)
     {
         if (string.IsNullOrWhiteSpace(model))
@@ -178,12 +171,12 @@ public sealed partial class AntigravityMonitorProvider
         var lower = model.Trim().ToLowerInvariant();
         if (RecognizedOpusRegex().IsMatch(lower))
         {
-            return ["claude-opus-5-6", "claude-opus-5-5"];
+            return ["claude-opus-5-6"];
         }
 
         if (RecognizedSonnetRegex().IsMatch(lower))
         {
-            return ["claude-sonnet-5-6", "claude-sonnet-5-5"];
+            return ["claude-sonnet-5-6"];
         }
 
         if (RecognizedGptOssRegex().IsMatch(lower))

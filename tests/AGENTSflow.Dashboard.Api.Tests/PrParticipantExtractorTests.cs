@@ -29,13 +29,13 @@ public sealed class PrParticipantExtractorTests
 
         var participants = PrParticipantExtractor.Extract(branch, body, comments);
 
-        Assert.Contains(participants, p => p.Role == "Writer" && p.Profile == "Architect" && p.Model == "Claude Opus 5.6");
+        Assert.Contains(participants, p => p.Role == "Writer" && p.Profile == "Architect" && p.Model == "Claude Opus");
         Assert.Contains(participants, p => p.Role == "COO (Steering & Gate)" && p.Profile == "Architect" && p.Status == "Approved");
         Assert.Contains(participants, p => p.Role == "Companion / Auto-Review" && p.Profile == "Systems" && p.Status == "PASS");
         Assert.Contains(participants, p => p.Role == "Companion Reviewer" && p.Profile == "Systems");
         Assert.Contains(participants, p => p.Role == "UI/UX Specialist" && p.Profile == "Creative" && p.Model == "Gemini 4 Neon");
         Assert.Contains(participants, p => p.Role == "Head of AI Strategy" && p.Profile == "Creative" && p.Model == "Gemini 4 Neon");
-        Assert.Contains(participants, p => p.Role == "Final Reviewer" && p.Profile == "Architect" && p.Model == "Claude Opus 5.6" && p.Status == "PASS");
+        Assert.Contains(participants, p => p.Role == "Final Reviewer" && p.Profile == "Architect" && p.Model == "Claude Opus" && p.Status == "PASS");
         Assert.Contains(participants, p => p.Role == "Cross-Family Verifier (TD/CPM)" && p.Profile == "Systems" && p.Model == "Sol 6.2" && p.Status == "PASS");
         Assert.Contains(participants, p => p.Role == "Cross-Family Verifier" && p.Profile == "Creative" && p.Model == "Gemini 4 Neon" && p.Status == "PASS");
     }
@@ -75,7 +75,7 @@ public sealed class PrParticipantExtractorTests
 
         var writer = Assert.Single(participants, p => p.Role == "Writer");
         Assert.Equal("Builder", writer.Profile);
-        Assert.Equal("Claude Sonnet 5.6", writer.Model);
+        Assert.Equal("Claude Sonnet", writer.Model);
         Assert.Equal("Claude Code", writer.Tool);
         Assert.Equal("Slice Header", writer.EvidenceSource);
     }

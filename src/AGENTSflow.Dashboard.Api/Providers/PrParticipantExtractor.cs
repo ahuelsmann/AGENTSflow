@@ -78,7 +78,7 @@ public static partial class PrParticipantExtractor
                 Tool: "Claude Code",
                 Role: "Writer",
                 Profile: isBuilder ? SwarmRoleCatalog.Builder : SwarmRoleCatalog.Architect,
-                Model: isBuilder ? "Claude Sonnet 5.6" : "Claude Opus 5.6",
+                Model: isBuilder ? RecordedClaudeModel.Sonnet : RecordedClaudeModel.Opus,
                 Status: "Implemented",
                 EvidenceSource: branch.StartsWith("claude/", StringComparison.OrdinalIgnoreCase)
                     ? "Branch & PR Body"
@@ -159,7 +159,7 @@ public static partial class PrParticipantExtractor
                 Tool: "Claude Code",
                 Role: "COO (Steering & Gate)",
                 Profile: SwarmRoleCatalog.Architect,
-                Model: "Claude Opus 5.6",
+                Model: RecordedClaudeModel.ResolveOpus(text),
                 Status: status,
                 EvidenceSource: "COO Comment")));
         }
@@ -271,7 +271,7 @@ public static partial class PrParticipantExtractor
                 text,
                 allowLegacyClaudeFallback ? "Fresh Claude Reviewer" : "Independent Reviewer",
                 allowLegacyClaudeFallback ? "Claude Code" : "Unknown",
-                allowLegacyClaudeFallback ? "Claude Opus 5.6" : "Unknown Model");
+                allowLegacyClaudeFallback ? RecordedClaudeModel.Opus : "Unknown Model");
 
             candidates.Add((4, new TaskParticipantInfo(
                 Agent: agent,
@@ -360,11 +360,11 @@ public static partial class PrParticipantExtractor
             text.Contains("GPT-6 Astra", StringComparison.OrdinalIgnoreCase))
             return ("Codex Worker", "ChatGPT Codex", "GPT-6.3 Astra");
         if (text.Contains("Opus", StringComparison.OrdinalIgnoreCase))
-            return (text.Contains("Antigravity", StringComparison.OrdinalIgnoreCase) ? "Opus 5.6 (Antigravity)" : "Fresh Claude Reviewer",
+            return (text.Contains("Antigravity", StringComparison.OrdinalIgnoreCase) ? AntigravityOpusAgentName(RecordedClaudeModel.ResolveOpus(text)) : "Fresh Claude Reviewer",
                     text.Contains("Antigravity", StringComparison.OrdinalIgnoreCase) ? "Antigravity" : "Claude Code",
-                    "Claude Opus 5.6");
+                    RecordedClaudeModel.ResolveOpus(text));
         if (text.Contains("Sonnet", StringComparison.OrdinalIgnoreCase))
-            return ("Claude Sonnet Reviewer", "Claude Code", "Claude Sonnet 5.6");
+            return ("Claude Sonnet Reviewer", "Claude Code", RecordedClaudeModel.ResolveSonnet(text));
 
         return (fallbackAgent, fallbackTool, fallbackModel);
     }

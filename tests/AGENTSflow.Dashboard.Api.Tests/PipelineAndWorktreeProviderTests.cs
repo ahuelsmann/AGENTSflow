@@ -128,7 +128,7 @@ public sealed class PipelineAndWorktreeProviderTests
         Assert.Equal("MERGED", mergedPr.State);
         Assert.Equal("Merged", mergedPr.StateLabel);
         Assert.NotNull(mergedPr.MergedAtUtc);
-        Assert.Contains(mergedPr.Participants, p => p.Role == "Final Reviewer" && p.Model == "Claude Opus 5.6" && p.Status == "PASS");
+        Assert.Contains(mergedPr.Participants, p => p.Role == "Final Reviewer" && p.Model == "Claude Opus" && p.Status == "PASS");
         Assert.Contains(mergedPr.Participants, p => p.Role == "Cross-Family Verifier" && p.Model == "Gemini 4 Neon" && p.Status == "PASS");
 
         // Second call: GitHub fails -> cached fallback with degraded status

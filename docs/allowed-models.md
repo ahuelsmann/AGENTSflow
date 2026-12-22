@@ -49,6 +49,8 @@ Only the **9 approved AI models** listed in this catalog may be selected or disp
 | `Claude Opus 5.6 (Fallback)` | Antigravity (Reserve) | Anthropic | `Architect` *(rotatable across `Systems`/`Creative`)* | `Opus 5.6` *(fresh `Anthropic`-family review & fallback COO pool on Google AI plan; cannot review `Anthropic`-written changes; spawns `Opus 5.6` / `Sonnet 5.6`)* |
 | `Gemini 4 Neon` | Antigravity | Google | `Creative` *(rotatable across `Architect`/`Systems`)* | `Gemini 4 Neon` *(execution turns via `Gemini Helium` / `Gemini 4 Hydrogen`; failover pool within allowed list incl. `GPT-OSS 120B`)* |
 
+> **Currently unavailable:** As of 2026-12-21, Antigravity's model picker lists no Claude Opus. The `Claude Opus 5.6 (Fallback)` seat and the failover to Antigravity below apply only once the picker offers `Opus 5.6`. Until then, `GPT-6.2 Sol` or `Gemini 4 Neon` takes over when Claude Code is paused.
+>
 > **Bidirectional `Opus 5.6` Failover:** When Antigravity's third-party partner quota (`Opus 5.6` / `Sonnet 5.6` / `GPT-OSS 120B`) reaches `0%`, `Anthropic`-family `Architect`/`Systems`/`Creative` reviews route cleanly via a fresh `Opus 5.6` sub-agent in Claude Code (separate Anthropic plan), and vice versa during Anthropic quota pauses — always respecting Hard Invariant #1 (never reviewing code written by `Anthropic`).
 
 ---

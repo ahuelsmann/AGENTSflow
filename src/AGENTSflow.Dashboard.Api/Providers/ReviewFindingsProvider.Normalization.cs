@@ -54,12 +54,12 @@ public sealed partial class ReviewFindingsProvider
 
         if (lower.Contains("opus", StringComparison.Ordinal))
         {
-            return "Claude Opus 5.6";
+            return RecordedClaudeModel.ResolveOpus(candidate);
         }
 
         if (lower.Contains("sonnet", StringComparison.Ordinal))
         {
-            return "Claude Sonnet 5.6";
+            return RecordedClaudeModel.ResolveSonnet(candidate);
         }
 
         if (lower.Contains("haiku", StringComparison.Ordinal))

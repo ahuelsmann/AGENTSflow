@@ -7,7 +7,7 @@ namespace AGENTSflow.Dashboard.Api.Tests;
 
 /// <summary>
 /// Issue #102: the dashboard names Claude Opus 5.6 and Sonnet 5.6. Records and configs that still carry the
-/// superseded 5.5 names are recognized and counted under the current model.
+/// superseded 5.5 names are counted under the current model, but review evidence keeps the version it states.
 /// </summary>
 public sealed class ClaudeModelNamesTests
 {
@@ -41,12 +41,47 @@ public sealed class ClaudeModelNamesTests
     }
 
     [Fact]
-    public void AntigravityQuota_OnlySupersededModelListed_IsStillUsed()
+    public void AntigravityQuota_OnlySupersededModelListed_StaysUnknownForCurrentModel()
     {
         using var fixture = new TempDashboardFixture();
 
-        Assert.NotNull(DetectRateLimit(fixture, QuotaEntry("claude-opus-5-5-medium", 0)));
+        Assert.Null(DetectRateLimit(fixture, QuotaEntry("claude-opus-5-5-medium", 0)));
     }
+
+    [Theory]
+    [InlineData("Final review (Architect, Claude Opus 5.5): PASS", "Claude Opus 5.5")]
+    [InlineData("Final review (Architect, Claude Opus 5.6): PASS", "Claude Opus 5.6")]
+    [InlineData("Final review (Architect, claude-opus-5-5): PASS", "Claude Opus 5.5")]
+    [InlineData("Final review (Architect, Claude Sonnet 5.5): PASS", "Claude Sonnet 5.5")]
+    [InlineData("Final review (Architect, Claude Opus): PASS", "Claude Opus")]
+    [InlineData("Final review (Architect, Claude Opus 5.6): PASS, replaces the Opus 5.5 review", "Claude Opus")]
+    public void ReviewEvidence_KeepsTheStatedVersion(string comment, string expectedModel)
+    {
+        var participants = PrParticipantExtractor.Extract("feat/x", string.Empty, [new("reviewer", comment)]);
+
+        Assert.Equal(expectedModel, Assert.Single(participants, p => p.Role == "Final Reviewer").Model);
+    }
+
+    [Fact]
+    public void WriterAndAntigravityReviewer_KeepTheStatedVersion()
+    {
+        const string body = "## Slice header\n\n- Writer: Claude Code (Architect · Claude Opus 5.5)\n";
+
+        var participants = PrParticipantExtractor.Extract(
+            "feat/x", body, [new("reviewer", "Final review (Architect, Antigravity Claude Opus 5.5): PASS")]);
+
+        Assert.Equal("Claude Opus 5.5", Assert.Single(participants, p => p.Role == "Writer").Model);
+        Assert.Equal("Opus 5.5 (Antigravity)", Assert.Single(participants, p => p.Role == "Final Reviewer").Agent);
+    }
+
+    [Theory]
+    [InlineData("claude-opus-5-5", "Claude Opus 5.5")]
+    [InlineData("claude-opus-5-6-medium", "Claude Opus 5.6")]
+    [InlineData("claude-sonnet-5-5", "Claude Sonnet 5.5")]
+    [InlineData("claude-opus-476", "Claude Opus")]
+    [InlineData("claude-opus-4-20250514", "Claude Opus")]
+    public void ReviewFindings_KeepTheStatedVersion(string rawModel, string expectedModel) =>
+        Assert.Equal(expectedModel, ReviewFindingsProvider.SanitizeModelName(rawModel));
 
     private static string QuotaEntry(string model, int percent) =>
         "\\\"" + model + "\\\":{\\\"quota_remaining\\\":\\\"" + percent + "%\\\",\\\"quota_resets\\\":\\\"2026-12-22T15:00:00Z\\\"}";

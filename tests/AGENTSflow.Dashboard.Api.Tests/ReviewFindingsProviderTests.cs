@@ -27,7 +27,7 @@ public sealed class ReviewFindingsProviderTests
         Assert.Equal("GPT-OSS 120B", ReviewFindingsProvider.SanitizeModelName("gpt-oss-120b"));
         Assert.Equal("GPT-OSS 120B", ReviewFindingsProvider.SanitizeModelName("antigravity-gpt-oss-120b"));
         Assert.Equal("Claude Opus 5.6", ReviewFindingsProvider.SanitizeModelName("claude-opus-5-6"));
-        Assert.Equal("Claude Opus 5.6", ReviewFindingsProvider.SanitizeModelName("<synthetic>", "claude-opus-p1-final"));
+        Assert.Equal("Claude Opus", ReviewFindingsProvider.SanitizeModelName("<synthetic>", "claude-opus-p1-final"));
         Assert.Equal("Claude Fable 5.2 (Deprecated)", ReviewFindingsProvider.SanitizeModelName("Claude Fable 5.2"));
         Assert.Equal("Gemini 4 Neon", ReviewFindingsProvider.SanitizeModelName("gemini-4-argon"));
         Assert.Equal("Gemini 4 Neon", ReviewFindingsProvider.SanitizeModelName("gemini-4-carbon"));
