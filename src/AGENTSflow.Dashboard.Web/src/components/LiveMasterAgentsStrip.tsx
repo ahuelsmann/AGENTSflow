@@ -141,9 +141,11 @@ function MasterStatePill({
       color="subtle"
       shape="rounded"
       size="small"
-      icon={state === 'offline' ? <Prohibited16Regular /> : <Clock16Regular />}
+      icon={
+        state === 'offline' || state === 'unavailable' ? <Prohibited16Regular /> : <Clock16Regular />
+      }
     >
-      Offline
+      {state === 'unavailable' ? 'Unavailable' : 'Offline'}
     </Badge>
   );
 }
@@ -215,6 +217,10 @@ export function LiveMasterAgentsStrip({
                 rateLimitResetLabel={monitor.rateLimitResetLabel}
               />
             </div>
+
+            {monitor.state === 'unavailable' && monitor.source.notice && (
+              <Text size={200}>{monitor.source.notice}</Text>
+            )}
 
             <div className={styles.masterBottom}>
               <div className={styles.masterMetaChips}>

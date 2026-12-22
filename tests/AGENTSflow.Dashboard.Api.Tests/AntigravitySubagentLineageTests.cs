@@ -35,7 +35,7 @@ public sealed class AntigravitySubagentLineageTests
         Assert.Equal("busy", heads[0].State);
         Assert.Equal(1, heads[0].ActiveSubAgentCount);
         Assert.Equal(1, heads[0].ActiveSubAgentsByModel!["Gemini 4 Hydrogen"]);
-        Assert.Equal("idle", heads[1].State);
+        Assert.Equal("unavailable", heads[1].State);
         Assert.Equal(0, heads[1].ActiveSubAgentCount);
     }
 
@@ -108,6 +108,31 @@ public sealed class AntigravitySubagentLineageTests
         Assert.Equal("busy", heads[1].State);
         Assert.Equal(1, heads[1].ActiveSubAgentCount);
         Assert.Equal(1, heads[1].ActiveSubAgentsByModel!["Claude Sonnet 5.6"]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task IdleOpusReserve_IsUnavailableWithReason_AndNotCountedOnline(bool withSummariesDb)
+    {
+        using var fx = new TempDashboardFixture();
+        var now = new DateTimeOffset(2026, 12, 22, 14, 0, 0, TimeSpan.Zero);
+        if (withSummariesDb)
+        {
+            CreateSummariesDb(fx.AntigravityHomePath, string.Empty);
+        }
+
+        var heads = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
+            .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
+
+        Assert.Equal("idle", heads[0].State);
+        Assert.Equal("unavailable", heads[1].State);
+        Assert.Contains("Claude Opus 5.5, not the approved 5.6", heads[1].Source.Notice, StringComparison.Ordinal);
+        Assert.Equal("ok", heads[1].Source.Status);
+
+        var summary = DashboardSnapshotService.ComputeActiveAgentsSummary(heads);
+        Assert.Equal(2, summary.StandingMonitorsTotal);
+        Assert.Equal(1, summary.StandingMonitorsOnline);
     }
 
     [Fact]
@@ -616,8 +641,8 @@ public sealed class AntigravitySubagentLineageTests
 
         Assert.DoesNotContain(heads[0].ActiveSubAgents!, s => s.ConversationId is "sub-too-old" or "sub-killed" or "unrelated-sub");
 
-        // 19d-old IDLE Opus fallback (even with old HTTP 429 in its DB) must stay idle with 0 active sessions
-        Assert.Equal("idle", heads[1].State);
+        // 19d-old IDLE Opus fallback (even with old HTTP 429 in its DB) must show the unavailable seat with 0 active sessions
+        Assert.Equal("unavailable", heads[1].State);
         Assert.Equal(0, heads[1].ActiveSessionCount);
         Assert.Null(heads[1].LastActivityUtc);
         Assert.Null(heads[1].RateLimitResetLabel);

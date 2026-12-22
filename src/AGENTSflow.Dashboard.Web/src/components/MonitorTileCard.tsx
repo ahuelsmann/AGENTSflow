@@ -105,8 +105,8 @@ function MonitorStateBadge({ monitorId, state }: Readonly<{ monitorId?: string; 
     return <Badge appearance="tint" color="warning" shape="rounded" icon={<Timer16Regular />}>Quota Pause</Badge>;
   }
   return (
-    <Badge appearance="tint" color="subtle" shape="rounded" icon={state === 'offline' ? <Prohibited16Regular /> : <Clock16Regular />}>
-      Offline / Unknown
+    <Badge appearance="tint" color="subtle" shape="rounded" icon={state === 'offline' || state === 'unavailable' ? <Prohibited16Regular /> : <Clock16Regular />}>
+      {state === 'unavailable' ? 'Unavailable' : 'Offline / Unknown'}
     </Badge>
   );
 }
@@ -221,7 +221,7 @@ export function MonitorGridSlot(props: MonitorGridSlotProps) {
               <MessageBarBody className="tabular">Quota Pause — Reset: {item.rateLimitResetLabel}</MessageBarBody>
             </MessageBar>
           )}
-          {item.source.status !== 'ok' && item.source.notice && (
+          {(item.source.status !== 'ok' || item.state === 'unavailable') && item.source.notice && (
             <MessageBar intent="warning" layout="multiline">
               <MessageBarBody>{item.source.notice}</MessageBarBody>
             </MessageBar>

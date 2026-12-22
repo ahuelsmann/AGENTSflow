@@ -165,6 +165,8 @@ export function stateLabelShort(state: string): string {
       return 'Quota Pause';
     case 'offline':
       return 'Offline';
+    case 'unavailable':
+      return 'Unavailable';
     default:
       return 'Unknown';
   }

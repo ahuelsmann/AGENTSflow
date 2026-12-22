@@ -25,7 +25,7 @@ export interface MonitorInfo {
   role: string;
   profile: string;
   tool: string;
-  state: 'busy' | 'idle' | 'standby' | 'rate_limited' | 'offline';
+  state: 'busy' | 'idle' | 'standby' | 'rate_limited' | 'offline' | 'unavailable';
   model?: string | null;
   lastActivityUtc?: string | null;
   rateLimitResetLabel?: string | null;

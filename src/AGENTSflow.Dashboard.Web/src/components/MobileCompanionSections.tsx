@@ -41,6 +41,8 @@ function resolveMonitorStatus(monitor: MonitorInfo): { label: string; tone: Stat
           : 'Quota Pause',
         tone: 'warn'
       };
+    case 'unavailable':
+      return { label: 'Unavailable', tone: 'neutral' };
     default:
       return { label: 'Offline', tone: 'neutral' };
   }

@@ -263,7 +263,7 @@ public sealed partial class AntigravityMonitorProvider
 
         if (!isBusy && string.IsNullOrEmpty(rateLimitResetLabel))
         {
-            return Ready(
+            var ready = Ready(
                 id,
                 displayName,
                 role,
@@ -275,6 +275,7 @@ public sealed partial class AntigravityMonitorProvider
                 subAgents,
                 isBusy: false,
                 recentSubAgentCount: recentSubAgentCount);
+            return id == OpusMonitorId ? ReserveSeat(ready) : ready;
         }
 
         return BuildResolvedMonitorInfo(

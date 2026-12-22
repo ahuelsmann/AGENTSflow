@@ -40,6 +40,12 @@ public sealed partial class AntigravityMonitorProvider
     private const string OpusProfile = SwarmRoleCatalog.Architect;
     private const string DefaultOpusModel = "Claude Opus 5.6";
 
+    /// <summary>
+    /// Why the idle reserve seat cannot be used. <c>agy models</c> listed only Opus 5.5 on 2026-12-22.
+    /// Remove this together with <see cref="ReserveSeat"/> once Antigravity lists <see cref="DefaultOpusModel"/>.
+    /// </summary>
+    private const string OpusNotOfferedNotice = "Antigravity offers Claude Opus 5.5, not the approved 5.6.";
+
     private const string Tool = "Antigravity";
     private readonly TimeProvider _timeProvider;
 
@@ -103,7 +109,7 @@ public sealed partial class AntigravityMonitorProvider
             IReadOnlyList<MonitorInfo> ready =
             [
                 Ready(ArgonMonitorId, ArgonDisplayName, ArgonRole, ArgonProfile, now, DefaultArgonModel),
-                Ready(OpusMonitorId, OpusDisplayName, OpusRole, OpusProfile, now, DefaultOpusModel)
+                ReserveSeat(Ready(OpusMonitorId, OpusDisplayName, OpusRole, OpusProfile, now, DefaultOpusModel))
             ];
             return Task.FromResult(ready);
         }
@@ -213,6 +219,13 @@ public sealed partial class AntigravityMonitorProvider
 
         return list;
     }
+
+    /// <summary>
+    /// Shows the Opus reserve seat as unavailable instead of ready. Seats with observed activity or a quota
+    /// pause never come through here, so real evidence always wins over this fixed statement.
+    /// </summary>
+    private static MonitorInfo ReserveSeat(MonitorInfo ready) =>
+        ready with { State = "unavailable", Source = ready.Source with { Notice = OpusNotOfferedNotice } };
 
     private static MonitorInfo Ready(
         string id,

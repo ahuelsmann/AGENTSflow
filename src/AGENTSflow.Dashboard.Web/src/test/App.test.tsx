@@ -319,6 +319,40 @@ describe('AGENTSflow — Decluttered 3-Zone Live Tab, Monitors & Grid Layout', (
     expect(await screen.findAllByText('Idle')).not.toHaveLength(0);
   });
 
+  it('shows a seat without the approved model as Unavailable with the reason and does not count it as ready', async () => {
+    const user = userEvent.setup();
+    const reason = 'Antigravity offers Claude Opus 5.5, not the approved 5.6.';
+    const customPayload = createSnapshotFixture();
+    customPayload.monitors.summary = undefined;
+    customPayload.monitors.monitors = customPayload.monitors.monitors.map((m) => ({
+      ...m,
+      state: m.id === 'antigravity-opus-head' ? 'unavailable' : 'idle',
+      source: m.id === 'antigravity-opus-head' ? { ...m.source, notice: reason } : m.source
+    }));
+    expect(deriveActiveAgentsSummary(customPayload.monitors).standingMonitorsOnline).toBe(3);
+
+    const cards = render(
+      <FluentProvider theme={mobaLightTheme}>
+        <MonitorCards monitors={customPayload.monitors.monitors} nowMs={Date.now()} isDark={false} />
+      </FluentProvider>
+    );
+    expect(screen.getByText('Unavailable')).toBeInTheDocument();
+    expect(screen.getByText(reason)).toBeInTheDocument();
+    expect(screen.queryByText('Standby · Fallback')).not.toBeInTheDocument();
+    cards.unmount();
+
+    stubDashboardFetch(customPayload);
+    render(<App />);
+    const activitySection = await screen.findByRole('region', { name: 'Live Agent Activity' });
+    expect(within(activitySection).getByText('3/4 Masters Ready')).toBeInTheDocument();
+    expect(within(activitySection).getAllByText('Standby')).toHaveLength(3);
+    expect(within(activitySection).getByText('Unavailable')).toBeInTheDocument();
+    expect(within(activitySection).getByText(reason)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: /Architecture/i }));
+    expect(await screen.findAllByText('Unavailable')).not.toHaveLength(0);
+  }, 20_000);
+
   it('still shows Offline when a monitor is genuinely unavailable', async () => {
     const customPayload = createSnapshotFixture();
     customPayload.monitors.summary = undefined;
