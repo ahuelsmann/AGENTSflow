@@ -161,6 +161,7 @@ describe('LiveStoppedRuns', () => {
       </FluentProvider>
     );
     expect(screen.getByRole('region', { name: 'Stopped automated checks' })).toHaveTextContent('Quality cancelled');
+    expect(screen.getByRole('heading', { name: 'Stopped automated checks', level: 3 })).toBeInTheDocument();
   });
 
   it('follows the project filter above the list', () => {
@@ -204,5 +205,6 @@ describe('LiveStoppedRuns', () => {
       </FluentProvider>
     );
     expect(screen.getByRole('region', { name: 'Stopped automated checks' })).toHaveTextContent('Quality cancelled');
+    expect(screen.getByRole('heading', { name: 'Stopped automated checks', level: 2 })).toBeInTheDocument();
   });
 });

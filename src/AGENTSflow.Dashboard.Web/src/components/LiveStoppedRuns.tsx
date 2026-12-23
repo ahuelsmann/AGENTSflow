@@ -76,6 +76,7 @@ export function LiveStoppedRuns({
 }) {
   const styles = useStyles();
   const headingId = useId();
+  const Heading = standalone ? 'h2' : 'h3';
   const stopped = findStoppedRuns(runs);
   const unavailable = !source || source.status === 'unavailable';
   const outdated = !unavailable && (source.status === 'degraded' || Boolean(source.fromCache));
@@ -89,9 +90,9 @@ export function LiveStoppedRuns({
       className={mergeClasses(styles.panel, standalone && styles.standalone)}
       aria-labelledby={headingId}
     >
-      <h3 id={headingId} className={styles.heading}>
+      <Heading id={headingId} className={styles.heading}>
         Stopped automated checks
-      </h3>
+      </Heading>
       {stopped.length > 0 && (
         <ul className={styles.list}>
           {stopped.map(({ run, outcome, tone }) => {
