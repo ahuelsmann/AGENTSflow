@@ -15,6 +15,8 @@ import {
   resolveProfileTone,
   resolveToolTone
 } from './RoleAndModelIcons';
+import { ContextChip } from './shared/ContextChip';
+import { StatusBadge } from './shared/StatusBadge';
 
 const useStyles = makeStyles({
   mastersGrid: {
@@ -224,19 +226,18 @@ export function LiveMasterAgentsStrip({
 
             <div className={styles.masterBottom}>
               <div className={styles.masterMetaChips}>
-                <Badge
+                <StatusBadge
                   appearance={subCount > 0 ? 'tint' : 'outline'}
-                  color={subCount > 0 ? 'success' : 'subtle'}
-                  shape="rounded"
+                  tone={subCount > 0 ? 'ok' : 'neutral'}
                   size="small"
                   className="tabular"
                 >
                   {subCount} {subCount === 1 ? 'sub-agent' : 'sub-agents'}
-                </Badge>
+                </StatusBadge>
                 {recentSubCount > 0 && (
-                  <Badge appearance="outline" color="subtle" shape="rounded" size="small" className="tabular">
+                  <ContextChip appearance="outline" size="small" className="tabular">
                     {recentSubCount} recent
-                  </Badge>
+                  </ContextChip>
                 )}
                 {activeModelCounts.map((entry) => {
                   const mv = resolveModelVisual(entry.model);

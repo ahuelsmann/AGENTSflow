@@ -1,4 +1,4 @@
-import { Badge, Button, Card, Text, makeStyles, tokens } from '@fluentui/react-components';
+import { Button, Card, Text, makeStyles, tokens } from '@fluentui/react-components';
 import { Chat16Regular, Pulse20Regular } from '@fluentui/react-icons';
 import { formatRelativeTimeEn } from '../api/dashboardClient';
 import type { LiveConnectionState } from '../api/swarmHubClient';
@@ -12,6 +12,7 @@ import type {
 } from '../types/dashboard';
 import { StatusBadge } from './shared/StatusBadge';
 import { formatWorkspaceDisplayName } from './shared/projectScope';
+import { ContextChip } from './shared/ContextChip';
 
 export interface ActivitySparklineBucket {
   index: number;
@@ -350,16 +351,16 @@ export function SwarmActivityPulseBar({
                 <div key={msg.id} className={styles.handoffChip}>
                   <span className={`${styles.handoffId} mono tabular`}>#{msg.id}</span>
                   {msg.workspaceId && msg.workspaceId !== 'default' && (
-                    <Badge appearance="outline" color="subtle" size="small">
+                    <ContextChip appearance="outline" size="small">
                       {formatWorkspaceDisplayName(msg.workspaceId)}
-                    </Badge>
+                    </ContextChip>
                   )}
                   <span className={styles.handoffRoute}>
                     {msg.sender} → {msg.recipient}
                   </span>
-                  <Badge appearance="outline" color="subtle" size="small">
+                  <ContextChip appearance="outline" size="small">
                     {msg.topic}
-                  </Badge>
+                  </ContextChip>
                   <span className={`${styles.handoffTime} tabular`}>
                     {formatRelativeTimeEn(msg.createdAtUtc, nowMs)}
                   </span>

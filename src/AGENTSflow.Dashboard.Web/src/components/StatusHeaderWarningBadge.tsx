@@ -5,6 +5,7 @@ import {
   WifiOff20Regular
 } from '@fluentui/react-icons';
 import type { WarningBreakdown } from '../types/dashboard';
+import { ContextChip } from './shared/ContextChip';
 
 export type WarningTarget = 'rules' | 'worktrees' | 'branches' | 'sessions' | 'monitors';
 
@@ -135,10 +136,8 @@ export function StatusHeaderWarningBadge({
       title={tooltip}
       aria-label={`${badgeLabel} — open ${targetTabLabel} tab`}
     >
-      <Badge
+      <ContextChip
         appearance="outline"
-        color="subtle"
-        shape="rounded"
         className="tabular"
         icon={
           isDegraded ? (
@@ -149,7 +148,7 @@ export function StatusHeaderWarningBadge({
         }
       >
         {badgeLabel}
-      </Badge>
+      </ContextChip>
     </Button>
   );
 }

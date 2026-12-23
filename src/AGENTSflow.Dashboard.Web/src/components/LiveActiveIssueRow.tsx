@@ -274,9 +274,9 @@ export function LiveActiveIssueRow({
                       className={styles.assignedPill}
                       title={`Assigned: ${p.agent} · ${p.role} · ${p.model} (${p.evidenceSource})`}
                     >
-                      <Badge appearance="outline" color="subtle" shape="rounded" size="small">
+                      <ContextChip appearance="outline" size="small">
                         Assigned
-                      </Badge>
+                      </ContextChip>
                       <ModelBadge model={p.model} isDark={isDark} />
                       {showAgentName && <span className={styles.agentName}>{p.agent}</span>}
                       {p.role && <span className={styles.roleLabel}>{p.role}</span>}
@@ -285,9 +285,9 @@ export function LiveActiveIssueRow({
                 })
               ) : issue.writer ? (
                 <span className={styles.assignedPill}>
-                  <Badge appearance="outline" color="subtle" shape="rounded" size="small">
+                  <ContextChip appearance="outline" size="small">
                     Assigned
-                  </Badge>
+                  </ContextChip>
                   <span>{sanitizeKanbanWriterText(issue.writer)}</span>
                 </span>
               ) : !showRoundTable ? (

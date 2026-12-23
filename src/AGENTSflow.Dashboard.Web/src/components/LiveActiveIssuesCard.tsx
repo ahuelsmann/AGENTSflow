@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import {
-  Badge,
   Button,
   Card,
   Link,
@@ -251,9 +250,9 @@ export function LiveActiveIssuesCard({
             <StatusBadge tone={inProgressCount > 0 ? 'warn' : 'neutral'} size="small">
               <span className="tabular">{inProgressCount} In Progress</span>
             </StatusBadge>
-            <Badge appearance="outline" color="subtle" shape="rounded" size="small" className="tabular">
+            <ContextChip appearance="outline" size="small" className="tabular">
               {inReviewCount} In Review
-            </Badge>
+            </ContextChip>
             {kanbanSync && (
               <Text
                 size={200}
