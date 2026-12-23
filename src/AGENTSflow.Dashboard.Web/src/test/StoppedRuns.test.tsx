@@ -14,6 +14,7 @@ const OK: SourceHealth = { status: 'ok', updatedAtUtc: '2026-12-23T19:36:00Z', f
 function run(overrides: Partial<WorkflowRunInfo> = {}): WorkflowRunInfo {
   return {
     databaseId: 1,
+    workflowId: 100,
     repository: 'ahuelsmann/Civitas',
     workflowName: 'Quality',
     displayTitle: 'Quality',
@@ -63,6 +64,20 @@ describe('findStoppedRuns', () => {
     expect(findStoppedRuns([newest, run()])).toEqual([]);
   });
 
+  it.each([{ workflowId: null }, { workflowId: undefined }, { headBranch: '' }])(
+    'does not let a newer green run hide a failure when the identity is missing: %o',
+    (missing) => {
+      const green = run({ ...later, conclusion: 'success', ...missing });
+      expect(findStoppedRuns([run(missing), green]).map((s) => s.run.databaseId)).toEqual([1]);
+    }
+  );
+
+  it.each(['success', null])('does not call a run ended while its state is unknown (%s)', (conclusion) => {
+    expect(findStoppedRuns([run({ status: 'unknown', conclusion })]).map((s) => s.outcome)).toEqual([
+      'is in an unknown state'
+    ]);
+  });
+
   it('drops a failure when the same run is started again', () => {
     const rerun = run({ status: 'in_progress', conclusion: null, updatedAtUtc: '2026-12-23T19:43:00Z' });
     expect(findStoppedRuns([rerun])).toEqual([]);
@@ -83,7 +98,7 @@ describe('findStoppedRuns', () => {
   it.each([
     { headBranch: 'feat/other' },
     { headBranch: 'FEAT/issue-88' },
-    { workflowName: 'CodeQL' },
+    { workflowId: 200 },
     { repository: 'ahuelsmann/MOBAflow' }
   ])('keeps a failure when the newer green run belongs elsewhere: %o', (elsewhere) => {
     const stopped = findStoppedRuns([run(), run({ ...later, conclusion: 'success', ...elsewhere })]);
@@ -100,7 +115,7 @@ describe('LiveStoppedRuns', () => {
     expect(row).toHaveTextContent('Quality was cancelled, see run for the reason');
     expect(row).toHaveTextContent('feat/issue-88');
     expect(row).toHaveTextContent('9h ago');
-    expect(region).toHaveTextContent('Based on the 5 newest runs per project.');
+    expect(region).toHaveTextContent('Covers only the newest CI runs, at most 5 per project.');
     expect(within(row).getByRole('link', { name: /Open run: Quality was cancelled.*feat\/issue-88/ }))
       .toHaveAttribute('href', run().url);
   });
@@ -129,10 +144,12 @@ describe('LiveStoppedRuns', () => {
     }
   );
 
-  it('limits the list and says how many more there are', () => {
-    show(Array.from({ length: 7 }, (_, i) => run({ databaseId: i, headBranch: `feat/${i}` })));
-    expect(screen.getAllByRole('listitem')).toHaveLength(5);
-    expect(screen.getByRole('region')).toHaveTextContent('and 2 more');
+  it('shows every loaded stopped run with its link', () => {
+    const runs = Array.from({ length: 7 }, (_, i) =>
+      run({ databaseId: i + 1, repository: `ahuelsmann/${i < 4 ? 'Civitas' : 'MOBAflow'}`, headBranch: `feat/${i}` })
+    );
+    show(runs);
+    expect(screen.getAllByRole('link')).toHaveLength(7);
   });
 
   it('is part of the Live view', () => {

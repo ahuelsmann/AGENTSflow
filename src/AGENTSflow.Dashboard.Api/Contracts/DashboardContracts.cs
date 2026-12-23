@@ -225,7 +225,8 @@ public sealed record WorkflowRunInfo(
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset UpdatedAtUtc,
     string? WorkspaceId = null,
-    string? ProjectDisplayName = null);
+    string? ProjectDisplayName = null,
+    long? WorkflowId = null);
 
 public sealed record WorkspaceBoardLink(
     string WorkspaceId,

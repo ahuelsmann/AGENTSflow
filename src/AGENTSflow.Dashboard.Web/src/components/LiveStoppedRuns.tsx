@@ -7,17 +7,11 @@ import { ContextChip } from './shared/ContextChip';
 import { StatusBadge } from './shared/StatusBadge';
 import { findStoppedRuns } from './stoppedRuns';
 
-const MAX_VISIBLE_RUNS = 5;
-
 const useStyles = makeStyles({
   panel: {
     display: 'flex',
     flexDirection: 'column',
-    gap: '6px',
-    padding: '8px 10px',
-    borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: tokens.colorNeutralBackground2,
-    border: `1px solid ${tokens.colorNeutralStroke2}`
+    gap: '6px'
   },
   list: {
     display: 'flex',
@@ -62,12 +56,11 @@ export function LiveStoppedRuns({
     return null;
   }
 
-  const hiddenCount = stopped.length - MAX_VISIBLE_RUNS;
   return (
     <section className={styles.panel} aria-label="Stopped CI runs">
       {stopped.length > 0 && (
         <ul className={styles.list}>
-          {stopped.slice(0, MAX_VISIBLE_RUNS).map(({ run, outcome, tone }) => {
+          {stopped.map(({ run, outcome, tone }) => {
             const label = `${run.workflowName} ${outcome}`;
             return (
               <li key={`${run.repository}-${run.databaseId}`} className={styles.row}>
@@ -99,8 +92,7 @@ export function LiveStoppedRuns({
       )}
       {stopped.length > 0 && (
         <Text size={200} className={styles.note}>
-          {hiddenCount > 0 && `and ${hiddenCount} more. `}
-          Based on the 5 newest runs per project.
+          Covers only the newest CI runs, at most 5 per project.
         </Text>
       )}
       {(unavailable || outdated) && (

@@ -23,6 +23,10 @@ const UNKNOWN_OUTCOME: Pick<StoppedRun, 'outcome' | 'tone'> = {
   outcome: 'ended with an unknown result',
   tone: 'warn'
 };
+const UNKNOWN_STATE: Pick<StoppedRun, 'outcome' | 'tone'> = {
+  outcome: 'is in an unknown state',
+  tone: 'warn'
+};
 
 function normalize(value: string | null | undefined): string {
   return (value ?? '').trim().toLowerCase();
@@ -30,6 +34,26 @@ function normalize(value: string | null | undefined): string {
 
 export function isRunningWorkflow(run: WorkflowRunInfo): boolean {
   return RUNNING_STATUSES.has(normalize(run.status));
+}
+
+/** Without a known workflow and branch, a run is only ever compared with itself. */
+function groupKey(run: WorkflowRunInfo): string {
+  // Branch names are case-sensitive, repository names are not.
+  const repository = normalize(run.repository);
+  return run.workflowId && run.headBranch
+    ? JSON.stringify([repository, 'workflow', run.workflowId, run.headBranch])
+    : JSON.stringify([repository, 'run', run.databaseId]);
+}
+
+function endedWell(run: WorkflowRunInfo): boolean {
+  return normalize(run.status) === 'completed' && FINE_CONCLUSIONS.has(normalize(run.conclusion));
+}
+
+function describe(run: WorkflowRunInfo): Pick<StoppedRun, 'outcome' | 'tone'> {
+  if (normalize(run.status) !== 'completed') {
+    return UNKNOWN_STATE;
+  }
+  return OUTCOMES.get(normalize(run.conclusion)) ?? UNKNOWN_OUTCOME;
 }
 
 function isNewer(candidate: WorkflowRunInfo, current: WorkflowRunInfo): boolean {
@@ -49,8 +73,7 @@ function isNewer(candidate: WorkflowRunInfo, current: WorkflowRunInfo): boolean 
 export function findStoppedRuns(runs: readonly WorkflowRunInfo[] | null | undefined): StoppedRun[] {
   const newestByBranch = new Map<string, WorkflowRunInfo>();
   for (const run of runs ?? []) {
-    // Branch names are case-sensitive, repository names are not.
-    const key = JSON.stringify([normalize(run.repository), run.workflowName, run.headBranch]);
+    const key = groupKey(run);
     const current = newestByBranch.get(key);
     if (!current || isNewer(run, current)) {
       newestByBranch.set(key, run);
@@ -58,7 +81,7 @@ export function findStoppedRuns(runs: readonly WorkflowRunInfo[] | null | undefi
   }
 
   return [...newestByBranch.values()]
-    .filter((run) => !isRunningWorkflow(run) && !FINE_CONCLUSIONS.has(normalize(run.conclusion)))
-    .map((run) => ({ run, ...(OUTCOMES.get(normalize(run.conclusion)) ?? UNKNOWN_OUTCOME) }))
+    .filter((run) => !isRunningWorkflow(run) && !endedWell(run))
+    .map((run) => ({ run, ...describe(run) }))
     .sort((a, b) => (Date.parse(b.run.updatedAtUtc) || 0) - (Date.parse(a.run.updatedAtUtc) || 0));
 }

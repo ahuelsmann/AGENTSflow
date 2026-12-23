@@ -1808,6 +1808,21 @@ public sealed class PipelineAndWorktreeProviderTests
         Assert.Empty(bothFailing.WorkflowRuns!);
     }
 
+    [Theory]
+    [InlineData("\"workflowDatabaseId\": 437453422,", 437453422L)]
+    [InlineData("\"workflowDatabaseId\": 0,", null)]
+    [InlineData("\"workflowDatabaseId\": null,", null)]
+    [InlineData("\"workflowDatabaseId\": \"x\",", null)]
+    [InlineData("", null)]
+    public void ParseWorkflowRuns_KeepsWorkflowIdOnlyWhenGitHubStatesOne(string idProperty, long? expected)
+    {
+        var json = $$"""[{ {{idProperty}} "databaseId": 7, "workflowName": "Quality", "status": "completed" }]""";
+
+        var run = Assert.Single(PipelineProvider.ParseWorkflowRuns(json, "ahuelsmann/Civitas"));
+
+        Assert.Equal(expected, run.WorkflowId);
+    }
+
     [Fact]
     public void SwarmLiveBroadcastService_ChangeKeyDetectsNonFirstWorkflowTransitionAndMonitorUpdates()
     {
