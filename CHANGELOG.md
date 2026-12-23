@@ -7,6 +7,9 @@ Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onwar
 
 ## [Unreleased]
 
+### Added
+- **Stopped CI runs stay visible (`Refs #105`):** The Live view showed only running CI runs, so a failed or cancelled run simply disappeared. It now stays above the issue list, also in the phone view, with project, reason, branch and age, until a newer run of the same workflow on the same branch replaces it. Unknown results and missing CI data are named as such. The dashboard checks the five newest runs per repository.
+
 ### Changed
 - **Claude 5.6 model allowlist:** Replaced `Claude Opus 5.5` and `Claude Sonnet 5.5` with `Claude Opus 5.6` (`claude-opus-5-6`) and `Claude Sonnet 5.6` (`claude-sonnet-5-6`) in the binding allowlist, agent definitions, presets, and the ephemeral Claude worker. The `5.5` models are superseded. `FlowDeckModelAllowlist` maps `5.5` identifiers to `5.6`. Dashboard labels still show `5.5` and follow in a separate slice.
 - **Claude 5.6 in the dashboard (`Refs #102`):** The dashboard and the guides show `Claude Opus 5.6` and `Claude Sonnet 5.6`. Counters include older records that name 5.5. Reviews and pull request roles keep the version they state; without one, only `Claude Opus` or `Claude Sonnet` is shown. The Antigravity quota of 5.5 is never shown as the quota of 5.6. The guides mark the Antigravity Opus fallback as currently unavailable.

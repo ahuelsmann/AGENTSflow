@@ -1,0 +1,161 @@
+import { FluentProvider } from '@fluentui/react-components';
+import { render, screen, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { LiveActiveIssuesCard } from '../components/LiveActiveIssuesCard';
+import { LiveStoppedRuns } from '../components/LiveStoppedRuns';
+import { MobileCompanionView } from '../components/MobileCompanionView';
+import { findStoppedRuns } from '../components/stoppedRuns';
+import type { SourceHealth, WorkflowRunInfo } from '../types/dashboard';
+import { createSnapshotFixture } from './fixtures/appTestFixtures';
+
+const NOW = Date.parse('2026-12-23T19:36:00Z');
+const OK: SourceHealth = { status: 'ok', updatedAtUtc: '2026-12-23T19:36:00Z', fromCache: false };
+
+function run(overrides: Partial<WorkflowRunInfo> = {}): WorkflowRunInfo {
+  return {
+    databaseId: 1,
+    repository: 'ahuelsmann/Civitas',
+    workflowName: 'Quality',
+    displayTitle: 'Quality',
+    headBranch: 'feat/issue-88',
+    status: 'completed',
+    conclusion: 'cancelled',
+    url: 'https://github.com/ahuelsmann/Civitas/actions/runs/1',
+    createdAtUtc: '2026-12-23T09:31:00Z',
+    updatedAtUtc: '2026-12-23T10:36:00Z',
+    ...overrides
+  };
+}
+const later = { databaseId: 2, createdAtUtc: '2026-12-23T12:00:00Z' };
+
+function show(runs: WorkflowRunInfo[], source: SourceHealth | null = OK) {
+  return render(
+    <FluentProvider>
+      <LiveStoppedRuns runs={runs} source={source} nowMs={NOW} />
+    </FluentProvider>
+  );
+}
+
+describe('findStoppedRuns', () => {
+  it.each([
+    ['failure', 'failed'],
+    ['startup_failure', 'could not start'],
+    ['timed_out', 'hit its time limit'],
+    ['cancelled', 'was cancelled, by someone or by a time limit'],
+    ['action_required', 'is waiting for an approval'],
+    ['stale', 'ended with an unknown result'],
+    [null, 'ended with an unknown result']
+  ])('reports %s as "%s"', (conclusion, outcome) => {
+    expect(findStoppedRuns([run({ conclusion })]).map((s) => s.outcome)).toEqual([outcome]);
+  });
+
+  it.each(['success', 'skipped', 'neutral'])('ignores %s', (conclusion) => {
+    expect(findStoppedRuns([run({ conclusion })])).toEqual([]);
+  });
+
+  it.each([
+    { status: 'in_progress', conclusion: null },
+    { status: 'queued', conclusion: null },
+    { status: 'completed', conclusion: 'success' }
+  ])('drops a failure once a newer run is $status', (newer) => {
+    const newest = run({ ...later, ...newer });
+    expect(findStoppedRuns([run(), newest])).toEqual([]);
+    expect(findStoppedRuns([newest, run()])).toEqual([]);
+  });
+
+  it('reports a failure that follows a green run', () => {
+    const failed = run({ ...later, conclusion: 'failure' });
+    expect(findStoppedRuns([run({ conclusion: 'success' }), failed]).map((s) => s.run)).toEqual([failed]);
+  });
+
+  it.each([
+    { headBranch: 'feat/other' },
+    { headBranch: 'FEAT/issue-88' },
+    { workflowName: 'CodeQL' },
+    { repository: 'ahuelsmann/MOBAflow' }
+  ])('keeps a failure when the newer green run belongs elsewhere: %o', (elsewhere) => {
+    const stopped = findStoppedRuns([run(), run({ ...later, conclusion: 'success', ...elsewhere })]);
+    expect(stopped.map((s) => s.run.databaseId)).toEqual([1]);
+  });
+});
+
+describe('LiveStoppedRuns', () => {
+  it('shows project, reason, branch, age and an accessible link', () => {
+    show([run()]);
+    const region = screen.getByRole('region', { name: 'Stopped CI runs' });
+    const row = within(region).getByRole('listitem');
+    expect(row).toHaveTextContent('Civitas');
+    expect(row).toHaveTextContent('Quality was cancelled, by someone or by a time limit');
+    expect(row).toHaveTextContent('feat/issue-88');
+    expect(row).toHaveTextContent('9h ago');
+    expect(within(row).getByRole('link', { name: /Open run: Quality was cancelled.*feat\/issue-88/ }))
+      .toHaveAttribute('href', run().url);
+  });
+
+  it('offers no link for an unsafe address', () => {
+    show([run({ url: 'javascript:alert(1)' })]);
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('stays hidden when all is well', () => {
+    show([run({ conclusion: 'success' })]);
+    expect(screen.queryByRole('region')).toBeNull();
+  });
+
+  it.each([null, { ...OK, status: 'unavailable' as const }])('says when results are missing', (source) => {
+    show([], source);
+    expect(screen.getByRole('region')).toHaveTextContent('CI results could not be loaded');
+  });
+
+  it.each([{ ...OK, status: 'degraded' as const }, { ...OK, fromCache: true }])(
+    'says when results may be old',
+    (source) => {
+      show([run()], source);
+      expect(screen.getByRole('listitem')).toBeInTheDocument();
+      expect(screen.getByRole('region')).toHaveTextContent('CI results may be out of date.');
+    }
+  );
+
+  it('limits the list and says how many more there are', () => {
+    show(Array.from({ length: 7 }, (_, i) => run({ databaseId: i, headBranch: `feat/${i}` })));
+    expect(screen.getAllByRole('listitem')).toHaveLength(5);
+    expect(screen.getByRole('region')).toHaveTextContent('and 2 more');
+  });
+
+  it('is part of the Live view', () => {
+    const pipeline = createSnapshotFixture().pipeline;
+    pipeline.workflowRuns = [run()];
+    render(
+      <FluentProvider>
+        <LiveActiveIssuesCard pipeline={pipeline} nowMs={NOW} isDark={false} />
+      </FluentProvider>
+    );
+    expect(screen.getByRole('region', { name: 'Stopped CI runs' })).toHaveTextContent('Quality was cancelled');
+  });
+
+  it('is part of the phone view', () => {
+    const snapshot = createSnapshotFixture();
+    snapshot.pipeline.workflowRuns = [run()];
+    const ignore = () => {};
+    render(
+      <FluentProvider>
+        <MobileCompanionView
+          snapshot={snapshot}
+          loading={false}
+          refreshing={false}
+          apiError={null}
+          themePreference="light"
+          onThemeChange={ignore}
+          isDark={false}
+          selectedWorkspace="all"
+          onWorkspaceChange={ignore}
+          nowMs={NOW}
+          liveConnectionState="live"
+          onRefresh={ignore}
+          onSwitchToDesktop={ignore}
+        />
+      </FluentProvider>
+    );
+    expect(screen.getByRole('region', { name: 'Stopped CI runs' })).toHaveTextContent('Quality was cancelled');
+  });
+});

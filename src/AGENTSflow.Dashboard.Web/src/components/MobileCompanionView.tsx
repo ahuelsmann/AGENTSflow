@@ -26,6 +26,7 @@ import type {
   WorkspaceScope
 } from '../types/dashboard';
 import { deriveActiveAgentsSummary, deriveSubAgentsByModel } from './ActiveAgentsStrip';
+import { LiveStoppedRuns } from './LiveStoppedRuns';
 import { BuildFreshnessBadge } from './shared/BuildFreshnessBadge';
 import {
   MobileActiveAgentsCard,
@@ -237,6 +238,11 @@ export function MobileCompanionView({
               subAgentsByModel={subAgentsByModel}
               isDark={isDark}
               styles={styles}
+            />
+            <LiveStoppedRuns
+              runs={snapshot.pipeline.workflowRuns}
+              source={snapshot.pipeline.workflowRunsSource}
+              nowMs={nowMs}
             />
             <MobileActiveIssuesCard openIssues={openIssues} isDark={isDark} styles={styles} />
             <MobileRecentCommitsCard
