@@ -332,6 +332,8 @@ public sealed class RoutineSchedulerHostedService : BackgroundService
             DryRun = configured.DryRun,
             WorkspacePaths = workspacePaths,
             SwarmBusDbPath = dbPath,
+            EnableStuckHandoffWatchdog = configured.EnableStuckHandoffWatchdog,
+            StuckHandoffThresholdMinutes = configured.StuckHandoffThresholdMinutes,
             RecordSummaryToSwarmBus = configured.RecordSummaryToSwarmBus,
         };
     }

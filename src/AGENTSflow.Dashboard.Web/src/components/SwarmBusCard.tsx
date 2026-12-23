@@ -5,6 +5,10 @@ import type { SwarmBusResponse, WorkspaceScope } from '../types/dashboard';
 import { SwarmBusFilterBar, type StatusFilter } from './SwarmBusFilterBar';
 import { SwarmBusLocksSection } from './SwarmBusLocksSection';
 import { SwarmBusMessageList } from './SwarmBusMessageList';
+import {
+  StuckHandoffWatchdogPill,
+  filterStuckHandoffsByScope
+} from './StuckHandoffWatchdogPill';
 import { ContextChip } from './shared/ContextChip';
 import { normalizeWorkspaceScope, scopeLabel } from './shared/projectScope';
 
@@ -17,6 +21,7 @@ interface SwarmBusCardProps {
   liveConnectionState?: 'live' | 'reconnecting' | 'polling';
   selectedWorkspace?: WorkspaceScope;
   selectedWorkspaceLabel?: string;
+  isDark?: boolean;
   sectionRef?: Ref<HTMLElement>;
 }
 
@@ -65,6 +70,7 @@ export function SwarmBusCard({
   liveConnectionState = 'polling',
   selectedWorkspace = 'all',
   selectedWorkspaceLabel,
+  isDark = false,
   sectionRef
 }: SwarmBusCardProps) {
   const styles = useStyles();
@@ -83,6 +89,7 @@ export function SwarmBusCard({
   const scopedIdeas = (swarmBus.queuedIdeas ?? []).filter((i) => matchesScope(i.workspaceId));
   const scopedLocks = swarmBus.activeLocks.filter((l) => matchesScope(l.workspaceId));
   const scopedMessages = swarmBus.recentMessages.filter((m) => matchesScope(m.workspaceId));
+  const scopedStuckHandoffs = filterStuckHandoffsByScope(swarmBus.stuckHandoffs, activeScope);
 
   const unreadInFeed = scopedMessages.filter((m) => m.status === 'unread').length;
   const dbUnreadForScope =
@@ -162,6 +169,12 @@ export function SwarmBusCard({
           queuedIdeas={scopedIdeas}
           activeLocks={scopedLocks}
           nowMs={nowMs}
+        />
+
+        <StuckHandoffWatchdogPill
+          alerts={scopedStuckHandoffs}
+          isDark={isDark}
+          variant="banner"
         />
 
         <SwarmBusFilterBar

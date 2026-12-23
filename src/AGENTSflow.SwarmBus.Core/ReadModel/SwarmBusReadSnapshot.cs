@@ -24,7 +24,8 @@ public sealed record SwarmBusMessageSnapshot(
     long? ReplyToId,
     string Status,
     string? AckedBy,
-    string? WorkspaceId = null);
+    string? WorkspaceId = null,
+    DateTimeOffset? AckedAtUtc = null);
 
 /// <summary>
 /// Immutable read-only projection of an active (non-expired) Swarm Bus path lock lease.

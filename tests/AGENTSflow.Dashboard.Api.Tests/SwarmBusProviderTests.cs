@@ -1,5 +1,6 @@
 using AGENTSflow.Dashboard.Api.Configuration;
 using AGENTSflow.Dashboard.Api.Providers;
+using AGENTSflow.SwarmBus.Core.ReadModel;
 using Xunit;
 
 namespace AGENTSflow.Dashboard.Api.Tests;
@@ -216,5 +217,104 @@ public sealed class SwarmBusProviderTests
         Assert.Equal("ok", result.Source.Status);
         Assert.Equal("moneyflow", Assert.Single(result.RecentMessages).WorkspaceId);
         Assert.Equal("agentsflow", Assert.Single(result.ActiveLocks).WorkspaceId);
+    }
+
+    [Fact]
+    public async Task EvaluatesStuckHandoffsFromReadSnapshotWithoutExtraDbQueries()
+    {
+        using var fx = new TempDashboardFixture();
+        var dbPath = Path.Combine(fx.RootPath, "AGENTSflow", "swarm-bus-stuck.db");
+        var fixedNow = new DateTimeOffset(2026, 12, 23, 18, 0, 0, TimeSpan.Zero);
+        var stuckIso = fixedNow.AddMinutes(-45).ToString("O");
+        var freshIso = fixedNow.AddMinutes(-5).ToString("O");
+        var ackedIso = fixedNow.AddMinutes(-2).ToString("O");
+
+        TempDashboardFixture.CreateSqliteDb(dbPath, $"""
+            CREATE TABLE messages (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              workspace_id TEXT NOT NULL DEFAULT 'default',
+              created_at_utc TEXT NOT NULL,
+              sender TEXT NOT NULL,
+              recipient TEXT NOT NULL,
+              topic TEXT NOT NULL,
+              body TEXT NOT NULL,
+              pr_number INTEGER,
+              issue_number INTEGER,
+              priority TEXT NOT NULL DEFAULT 'normal',
+              reply_to_id INTEGER,
+              status TEXT NOT NULL DEFAULT 'unread',
+              acked_by TEXT,
+              acked_at_utc TEXT
+            );
+            CREATE TABLE locks (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              workspace_id TEXT NOT NULL DEFAULT 'default',
+              agent TEXT NOT NULL,
+              path_pattern TEXT NOT NULL,
+              pr_number INTEGER,
+              claimed_at_utc TEXT NOT NULL,
+              expires_at_utc TEXT NOT NULL
+            );
+            INSERT INTO messages (workspace_id, created_at_utc, sender, recipient, topic, body, issue_number, status)
+            VALUES ('agentsflow', '{stuckIso}', 'codex', 'antigravity-gemini', 'review-request', 'Please wake Nova', 106, 'unread');
+            INSERT INTO messages (workspace_id, created_at_utc, sender, recipient, topic, body, status)
+            VALUES ('agentsflow', '{stuckIso}', 'agentsflow-watchdog', 'antigravity-gemini', 'watchdog-stuck-1', 'Self alert', 'unread');
+            INSERT INTO messages (workspace_id, created_at_utc, sender, recipient, topic, body, status, acked_by, acked_at_utc)
+            VALUES ('agentsflow', '{stuckIso}', 'codex', 'antigravity-gemini', 'old-acked', 'Done', 'acked', 'antigravity-gemini', '{ackedIso}');
+            INSERT INTO messages (workspace_id, created_at_utc, sender, recipient, topic, body, status)
+            VALUES ('agentsflow', '{freshIso}', 'codex', 'antigravity-gemini', 'fresh', 'Too new', 'unread');
+            """);
+
+        var paths = new ResolvedDashboardPaths(
+            fx.AgentsFlowPath,
+            fx.MobaFlowPath,
+            fx.ClaudeHomePath,
+            fx.CodexHomePath,
+            fx.AntigravityHomePath,
+            fx.GeminiConfigPath,
+            string.Empty,
+            dbPath);
+
+        var spyReadModel = new CountingReadModel(new SqliteSwarmBusReadModel(new FixedTimeProvider(fixedNow)));
+        var result = await new SwarmBusProvider(spyReadModel).GetSwarmBusAsync(paths, CancellationToken.None);
+
+        Assert.Equal(1, spyReadModel.ReadCount);
+        var alert = Assert.Single(result.StuckHandoffs!);
+        Assert.Equal(1, alert.MessageId);
+        Assert.Equal("agentsflow", alert.WorkspaceId);
+        Assert.Equal("antigravity-gemini", alert.Recipient);
+        Assert.Equal(106, alert.IssueNumber);
+        Assert.Equal(45, alert.AgeMinutes);
+        Assert.True(alert.RequiresManualWake);
+        Assert.Equal("watchdog-stuck-1", alert.DeduplicationKey);
+        Assert.Contains(result.RecentMessages, m => m.Status == "acked" && m.AckedAtUtc is not null);
+    }
+
+    private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => utcNow;
+    }
+
+    private sealed class CountingReadModel(ISwarmBusReadModel inner) : ISwarmBusReadModel
+    {
+        public int ReadCount { get; private set; }
+
+        public Task<SwarmBusReadSnapshot> ReadSnapshotAsync(string? databasePath, CancellationToken cancellationToken = default)
+        {
+            ReadCount++;
+            return inner.ReadSnapshotAsync(databasePath, cancellationToken);
+        }
+
+        public FlowDeckReadSnapshot GetFlowDeckSnapshot(string? workspaceFilter = null, int threadLimit = 25, int recentTurnLimit = 60) =>
+            inner.GetFlowDeckSnapshot(workspaceFilter, threadLimit, recentTurnLimit);
+
+        public Task<FlowDeckReadSnapshot> GetFlowDeckSnapshotAsync(string? databasePath, string? workspaceFilter = null, int threadLimit = 25, int recentTurnLimit = 60, CancellationToken cancellationToken = default) =>
+            inner.GetFlowDeckSnapshotAsync(databasePath, workspaceFilter, threadLimit, recentTurnLimit, cancellationToken);
+
+        public FlowDeckThreadEventsSnapshot GetFlowDeckThreadEvents(string threadId, long afterSeq = 0, int limit = 200) =>
+            inner.GetFlowDeckThreadEvents(threadId, afterSeq, limit);
+
+        public Task<FlowDeckThreadEventsSnapshot> GetFlowDeckThreadEventsAsync(string? databasePath, string threadId, long afterSeq = 0, int limit = 200, CancellationToken cancellationToken = default) =>
+            inner.GetFlowDeckThreadEventsAsync(databasePath, threadId, afterSeq, limit, cancellationToken);
     }
 }

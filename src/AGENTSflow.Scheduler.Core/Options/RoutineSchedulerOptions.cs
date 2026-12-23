@@ -12,6 +12,7 @@ public sealed class RoutineSchedulerOptions
     public const int DefaultMaintenanceIntervalMinutes = 360;
     public const int DefaultKanbanSyncIntervalMinutes = 15;
     public const int DefaultStaleUnreadThresholdHours = 24;
+    public const int DefaultStuckHandoffThresholdMinutes = 30;
 
     /// <summary>
     /// Enables or disables background execution in hosted services.
@@ -77,6 +78,16 @@ public sealed class RoutineSchedulerOptions
     /// When true, allows <see cref="AckStaleAfterHours"/> to also acknowledge high/urgent priority messages.
     /// </summary>
     public bool IncludeHighPriorityInStaleAck { get; set; }
+
+    /// <summary>
+    /// Enables or disables the deterministic stuck-handoff watchdog evaluator (0 AI tokens, read-only).
+    /// </summary>
+    public bool EnableStuckHandoffWatchdog { get; set; } = true;
+
+    /// <summary>
+    /// Age threshold in minutes above which unread, unacked SwarmBus messages are flagged as stuck handoffs.
+    /// </summary>
+    public int StuckHandoffThresholdMinutes { get; set; } = DefaultStuckHandoffThresholdMinutes;
 
     /// <summary>
     /// When true (default) and <see cref="DryRun"/> is false, records compact routine summaries in SwarmBus metadata.

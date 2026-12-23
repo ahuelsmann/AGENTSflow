@@ -1,16 +1,22 @@
 using AGENTSflow.Dashboard.Api.Configuration;
 using AGENTSflow.Dashboard.Api.Contracts;
 using AGENTSflow.Dashboard.Api.Security;
+using AGENTSflow.Scheduler.Core.Options;
+using AGENTSflow.Scheduler.Core.Runners;
 using AGENTSflow.SwarmBus.Core.ReadModel;
+using Microsoft.Extensions.Options;
 
 namespace AGENTSflow.Dashboard.Api.Providers;
 
 /// <summary>
 /// Thin adapter mapping <see cref="ISwarmBusReadModel"/> snapshots to <see cref="SwarmBusResponse"/> contracts.
 /// </summary>
-public class SwarmBusProvider(ISwarmBusReadModel? readModel = null)
+public class SwarmBusProvider(
+    ISwarmBusReadModel? readModel = null,
+    IOptionsMonitor<RoutineSchedulerOptions>? schedulerOptionsMonitor = null)
 {
     private readonly ISwarmBusReadModel _readModel = readModel ?? new SqliteSwarmBusReadModel();
+    private readonly IOptionsMonitor<RoutineSchedulerOptions>? _schedulerOptionsMonitor = schedulerOptionsMonitor;
 
     public virtual async Task<SwarmBusResponse> GetSwarmBusAsync(
         ResolvedDashboardPaths paths,
@@ -38,15 +44,23 @@ public class SwarmBusProvider(ISwarmBusReadModel? readModel = null)
         return MapSnapshot(snapshot);
     }
 
-    private static SwarmBusResponse MapSnapshot(SwarmBusReadSnapshot snapshot) =>
-        new(
+    private SwarmBusResponse MapSnapshot(SwarmBusReadSnapshot snapshot)
+    {
+        var schedulerOptions = _schedulerOptionsMonitor?.CurrentValue ?? new RoutineSchedulerOptions();
+        var stuckHandoffs = StuckHandoffEvaluator.Evaluate(
+            snapshot.RecentMessages,
+            snapshot.GeneratedAtUtc,
+            schedulerOptions);
+
+        return new SwarmBusResponse(
             GeneratedAtUtc: snapshot.GeneratedAtUtc,
             UnreadCount: snapshot.UnreadCount,
             ActiveLockCount: snapshot.ActiveLockCount,
             RecentMessages: snapshot.RecentMessages
                 .Select(m => new SwarmBusMessageInfo(
                     m.Id, m.CreatedAtUtc, m.Sender, m.Recipient, m.Topic, m.Body,
-                    m.PrNumber, m.IssueNumber, m.Priority, m.ReplyToId, m.Status, m.AckedBy, m.WorkspaceId))
+                    m.PrNumber, m.IssueNumber, m.Priority, m.ReplyToId, m.Status, m.AckedBy, m.WorkspaceId,
+                    m.AckedAtUtc))
                 .ToList(),
             ActiveLocks: snapshot.ActiveLocks
                 .Select(l => new SwarmBusLockInfo(
@@ -81,5 +95,7 @@ public class SwarmBusProvider(ISwarmBusReadModel? readModel = null)
                     t.Id, t.WorkspaceId, t.IssueNumber, t.Title, t.ExecutionMode, t.Status,
                     t.AssignedFamily, t.AssignedModel, t.Role, t.OwnerAgent, t.RiskClass, t.UpdatedAtUtc))
                 .ToList(),
-            UnreadCountByWorkspace: snapshot.UnreadCountByWorkspace);
+            UnreadCountByWorkspace: snapshot.UnreadCountByWorkspace,
+            StuckHandoffs: stuckHandoffs);
+    }
 }

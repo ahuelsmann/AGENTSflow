@@ -26,6 +26,10 @@ import type {
   WorkspaceScope
 } from '../types/dashboard';
 import { deriveActiveAgentsSummary, deriveSubAgentsByModel } from './ActiveAgentsStrip';
+import {
+  StuckHandoffWatchdogPill,
+  filterStuckHandoffsByScope
+} from './StuckHandoffWatchdogPill';
 import { BuildFreshnessBadge } from './shared/BuildFreshnessBadge';
 import {
   MobileActiveAgentsCard,
@@ -117,6 +121,11 @@ export function MobileCompanionView({
     }
     return commits.filter((c) => normalizeWorkspaceScope(c.workspaceId) === scope);
   }, [snapshot, selectedWorkspace]);
+
+  const scopedStuckHandoffs = useMemo(
+    () => filterStuckHandoffsByScope(snapshot?.swarmBus?.stuckHandoffs, selectedWorkspace),
+    [snapshot, selectedWorkspace]
+  );
 
   const nextTheme: ThemePreference =
     themePreference === 'system' ? 'light' : themePreference === 'light' ? 'dark' : 'system';
@@ -213,6 +222,11 @@ export function MobileCompanionView({
       </header>
 
       <main className={styles.main}>
+        <StuckHandoffWatchdogPill
+          alerts={scopedStuckHandoffs}
+          isDark={isDark}
+          variant="banner"
+        />
         {apiError && (
           <MessageBar intent="error" role="alert">
             <MessageBarBody>{apiError}</MessageBarBody>

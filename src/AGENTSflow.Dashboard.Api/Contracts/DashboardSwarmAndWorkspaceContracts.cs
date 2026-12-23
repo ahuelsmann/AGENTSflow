@@ -1,3 +1,5 @@
+using AGENTSflow.Scheduler.Core.Contracts;
+
 namespace AGENTSflow.Dashboard.Api.Contracts;
 
 /// <summary>
@@ -27,7 +29,8 @@ public sealed record SwarmBusMessageInfo(
     long? ReplyToId,
     string Status,
     string? AckedBy,
-    string? WorkspaceId = null);
+    string? WorkspaceId = null,
+    DateTimeOffset? AckedAtUtc = null);
 
 public sealed record SwarmBusLockInfo(
     long Id,
@@ -121,7 +124,8 @@ public sealed record SwarmBusResponse(
     IReadOnlyList<SwarmBusProjectStateInfo>? Projects = null,
     IReadOnlyList<SwarmBusIdeaInfo>? QueuedIdeas = null,
     IReadOnlyList<ProjectSubTaskInfo>? SubTasks = null,
-    IReadOnlyDictionary<string, int>? UnreadCountByWorkspace = null);
+    IReadOnlyDictionary<string, int>? UnreadCountByWorkspace = null,
+    IReadOnlyList<StuckHandoffAlert>? StuckHandoffs = null);
 
 public sealed record VirtualMasterSeatInfo(
     string SeatId,

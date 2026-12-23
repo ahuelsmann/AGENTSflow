@@ -25,6 +25,7 @@ import { BuildFreshnessBadge } from './shared/BuildFreshnessBadge';
 import type {
   BuildFreshnessInfo,
   DashboardTab,
+  StuckHandoffAlert,
   ThemePreference,
   WarningBreakdown,
   WorkspaceOptionInfo,
@@ -34,6 +35,7 @@ import { ColorLegendPopover } from './ColorLegendPopover';
 import { GlossaryTooltip } from './GlossaryTooltip';
 import { StatusHeaderTabs } from './StatusHeaderTabs';
 import { StatusHeaderWarningBadge, type WarningTarget } from './StatusHeaderWarningBadge';
+import { StuckHandoffWatchdogPill } from './StuckHandoffWatchdogPill';
 import { ContextChip } from './shared/ContextChip';
 import {
   buildProjectScopeOptions,
@@ -131,6 +133,7 @@ interface StatusHeaderProps {
   driftBadgeCount: number;
   communicationUnreadCount?: number;
   hygieneWarningCount?: number;
+  stuckHandoffs?: readonly StuckHandoffAlert[] | null;
   isDark: boolean;
   selectedWorkspace?: WorkspaceScope;
   selectedWorkspaceLabel?: string;
@@ -158,6 +161,7 @@ export function StatusHeader({
   driftBadgeCount,
   communicationUnreadCount = 0,
   hygieneWarningCount = 0,
+  stuckHandoffs,
   isDark,
   selectedWorkspace = 'all',
   selectedWorkspaceLabel,
@@ -245,6 +249,11 @@ export function StatusHeader({
               activeScopeTag={activeScopeTag}
               onJumpToWarning={onJumpToWarning}
               onOpenHygiene={() => onTabChange('hygiene')}
+            />
+            <StuckHandoffWatchdogPill
+              alerts={stuckHandoffs}
+              isDark={isDark}
+              onOpenCommunication={() => onTabChange('communication')}
             />
           </div>
 

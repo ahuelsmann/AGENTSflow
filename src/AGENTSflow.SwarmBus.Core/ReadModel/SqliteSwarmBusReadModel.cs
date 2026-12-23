@@ -16,20 +16,9 @@ public sealed partial class SqliteSwarmBusReadModel(TimeProvider? timeProvider =
     private const int SqliteBusyErrorCode = 5;
     private const int SqliteLockedErrorCode = 6;
 
-    private const string SelectMessagesLegacySql = """
-        SELECT id, created_at_utc, sender, recipient, topic, body,
-               pr_number, issue_number, priority, reply_to_id, status, acked_by
-        FROM messages
-        ORDER BY id DESC
-        LIMIT @limit
-        """;
-
-    private const string SelectMessagesWithWorkspaceSql = """
-        SELECT id, created_at_utc, sender, recipient, topic, body,
-               pr_number, issue_number, priority, reply_to_id, status, acked_by, workspace_id
-        FROM messages
-        ORDER BY id DESC
-        LIMIT @limit
+    private const string SelectMessagesBaseColumns = """
+        id, created_at_utc, sender, recipient, topic, body,
+        pr_number, issue_number, priority, reply_to_id, status, acked_by
         """;
 
     private const string SelectLocksLegacySql = """
@@ -189,22 +178,30 @@ public sealed partial class SqliteSwarmBusReadModel(TimeProvider? timeProvider =
 
     private static List<SwarmBusMessageSnapshot> ReadRecentMessages(SqliteConnection connection, DateTimeOffset now)
     {
-        var hasMsgWorkspace = GetTableColumns(connection, SwarmBusReadTable.Messages).Contains("workspace_id");
+        var cols = GetTableColumns(connection, SwarmBusReadTable.Messages);
+        var hasMsgWorkspace = cols.Contains("workspace_id");
+        var hasAckedAtUtc = cols.Contains("acked_at_utc");
         var messages = new List<SwarmBusMessageSnapshot>(RecentMessageLimit);
 
-        using var msgCmd = connection.CreateCommand();
+        var columns = SelectMessagesBaseColumns;
         if (hasMsgWorkspace)
         {
-            msgCmd.CommandText = SelectMessagesWithWorkspaceSql;
-        }
-        else
-        {
-            msgCmd.CommandText = SelectMessagesLegacySql;
+            columns += ", workspace_id";
         }
 
+        if (hasAckedAtUtc)
+        {
+            columns += ", acked_at_utc";
+        }
+
+        using var msgCmd = connection.CreateCommand();
+        msgCmd.CommandText = $"SELECT {columns} FROM messages ORDER BY id DESC LIMIT @limit";
         msgCmd.Parameters.AddWithValue("@limit", RecentMessageLimit);
 
         using var reader = msgCmd.ExecuteReader();
+        var ordWorkspace = hasMsgWorkspace ? reader.GetOrdinal("workspace_id") : -1;
+        var ordAckedAt = hasAckedAtUtc ? reader.GetOrdinal("acked_at_utc") : -1;
+
         while (reader.Read())
         {
             var createdAt = ParseUtc(reader.IsDBNull(1) ? string.Empty : reader.GetString(1), now);
@@ -221,9 +218,10 @@ public sealed partial class SqliteSwarmBusReadModel(TimeProvider? timeProvider =
                 ReplyToId: reader.IsDBNull(9) ? null : reader.GetInt64(9),
                 Status: reader.IsDBNull(10) ? "unread" : reader.GetString(10),
                 AckedBy: reader.IsDBNull(11) ? null : reader.GetString(11),
-                WorkspaceId: hasMsgWorkspace && !reader.IsDBNull(12)
-                    ? CanonicalizeOptionalWorkspaceId(reader.GetString(12))
-                    : null));
+                WorkspaceId: ordWorkspace >= 0 && !reader.IsDBNull(ordWorkspace)
+                    ? CanonicalizeOptionalWorkspaceId(reader.GetString(ordWorkspace))
+                    : null,
+                AckedAtUtc: ReadNullableUtc(reader, ordAckedAt)));
         }
 
         return messages;

@@ -72,6 +72,7 @@ export interface SwarmBusMessageInfo {
   status: 'unread' | 'acked' | string;
   ackedBy?: string | null;
   workspaceId?: string | null;
+  ackedAtUtc?: string | null;
 }
 
 export interface SwarmBusLockInfo {
@@ -161,6 +162,18 @@ export interface TriFamilyCoverageInfo {
   riskClass: 'H' | 'M' | 'L' | string;
 }
 
+export interface StuckHandoffAlert {
+  messageId: number;
+  workspaceId: string;
+  sender: string;
+  recipient: string;
+  topic: string;
+  issueNumber?: number | null;
+  ageMinutes: number;
+  requiresManualWake: boolean;
+  deduplicationKey: string;
+}
+
 export interface SwarmBusResponse {
   generatedAtUtc: string;
   unreadCount: number;
@@ -173,6 +186,7 @@ export interface SwarmBusResponse {
   queuedIdeas?: SwarmBusIdeaInfo[] | null;
   subTasks?: ProjectSubTaskInfo[] | null;
   unreadCountByWorkspace?: Record<string, number> | null;
+  stuckHandoffs?: StuckHandoffAlert[] | null;
 }
 
 export interface VirtualMasterSeatInfo {

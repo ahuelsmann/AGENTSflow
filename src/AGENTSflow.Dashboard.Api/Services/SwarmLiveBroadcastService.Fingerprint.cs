@@ -49,6 +49,10 @@ public sealed partial class SwarmLiveBroadcastService
             ? $"{bf.Status}:{bf.BuildCommitShort ?? string.Empty}:{bf.MainCommitShort ?? string.Empty}:{bf.CommitsBehind?.ToString(CultureInfo.InvariantCulture) ?? string.Empty}"
             : string.Empty;
 
+        var stuckHandoffKey = snapshot.SwarmBus?.StuckHandoffs is { Count: > 0 } stuckHandoffs
+            ? string.Join(",", stuckHandoffs.Select(static s => $"{s.MessageId}:{s.AgeMinutes}"))
+            : string.Empty;
+
         return string.Join('|',
             snapshot.OverallStatus,
             snapshot.WarningCount,
@@ -64,6 +68,7 @@ public sealed partial class SwarmLiveBroadcastService
             snapshot.SwarmBus?.UnreadCount ?? 0,
             snapshot.SwarmBus?.ActiveLockCount ?? 0,
             snapshot.SwarmBus?.RecentMessages.FirstOrDefault()?.Id ?? 0,
+            stuckHandoffKey,
             snapshot.SwarmBus?.Sessions?.Count ?? 0,
             snapshot.KanbanSync?.LastSyncAtUtc.UtcTicks ?? 0,
             snapshot.KanbanSync?.WarningCount ?? 0,

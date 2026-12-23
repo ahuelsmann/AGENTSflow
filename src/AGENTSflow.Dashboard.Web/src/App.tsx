@@ -12,6 +12,7 @@ import { LiveAgentActivitySection } from './components/LiveAgentActivitySection'
 import { MOBILE_VIEWPORT_MEDIA_QUERY, MobileCompanionView } from './components/MobileCompanionView';
 import { RecentShippedTimelineCard } from './components/RecentShippedTimelineCard';
 import { StatusHeader, type WarningTarget } from './components/StatusHeader';
+import { filterStuckHandoffsByScope } from './components/StuckHandoffWatchdogPill';
 import { normalizeWorkspaceScope } from './components/shared/projectScope';
 import { SwarmBusCard } from './components/SwarmBusCard';
 import { preferredScrollBehavior, useDashboardSnapshot } from './hooks/useDashboardSnapshot';
@@ -217,6 +218,10 @@ export function App() {
   }
 
   const normalizedActiveScope = normalizeWorkspaceScope(selectedWorkspace) ?? 'all';
+  const scopedStuckHandoffs = filterStuckHandoffsByScope(
+    snapshot?.swarmBus?.stuckHandoffs,
+    normalizedActiveScope
+  );
   const communicationUnreadCount = !snapshot?.swarmBus
     ? 0
     : normalizedActiveScope === 'all'
@@ -269,6 +274,7 @@ export function App() {
           driftBadgeCount={driftBadgeCount}
           communicationUnreadCount={communicationUnreadCount}
           hygieneWarningCount={hygieneWarningCount}
+          stuckHandoffs={scopedStuckHandoffs}
           isDark={isDark}
           selectedWorkspace={selectedWorkspace}
           selectedWorkspaceLabel={scope?.label}
@@ -346,6 +352,7 @@ export function App() {
                 liveConnectionState={liveConnectionState}
                 selectedWorkspace={selectedWorkspace}
                 selectedWorkspaceLabel={scope?.label}
+                isDark={isDark}
               />
             )}
 
