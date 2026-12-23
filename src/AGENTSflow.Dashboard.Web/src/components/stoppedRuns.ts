@@ -15,8 +15,8 @@ const OUTCOMES = new Map<string, Pick<StoppedRun, 'outcome' | 'tone'>>([
   ['failure', { outcome: 'failed', tone: 'danger' }],
   ['startup_failure', { outcome: 'could not start', tone: 'danger' }],
   ['timed_out', { outcome: 'hit its time limit', tone: 'danger' }],
-  // GitHub also reports a run as cancelled when one of its jobs hits the time limit.
-  ['cancelled', { outcome: 'was cancelled, by someone or by a time limit', tone: 'warn' }],
+  // GitHub also reports a job that hits its time limit as cancelled; the loaded data cannot tell.
+  ['cancelled', { outcome: 'was cancelled, see run for the reason', tone: 'warn' }],
   ['action_required', { outcome: 'is waiting for an approval', tone: 'warn' }]
 ]);
 const UNKNOWN_OUTCOME: Pick<StoppedRun, 'outcome' | 'tone'> = {
@@ -33,6 +33,10 @@ export function isRunningWorkflow(run: WorkflowRunInfo): boolean {
 }
 
 function isNewer(candidate: WorkflowRunInfo, current: WorkflowRunInfo): boolean {
+  if (candidate.databaseId === current.databaseId) {
+    // A rerun keeps its run id and creation time; only the update time moves on.
+    return (Date.parse(candidate.updatedAtUtc) || 0) > (Date.parse(current.updatedAtUtc) || 0);
+  }
   const difference =
     (Date.parse(candidate.createdAtUtc) || 0) - (Date.parse(current.createdAtUtc) || 0);
   return difference === 0 ? candidate.databaseId > current.databaseId : difference > 0;

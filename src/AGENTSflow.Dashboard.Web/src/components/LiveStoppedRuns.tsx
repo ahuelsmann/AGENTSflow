@@ -97,9 +97,10 @@ export function LiveStoppedRuns({
           })}
         </ul>
       )}
-      {hiddenCount > 0 && (
+      {stopped.length > 0 && (
         <Text size={200} className={styles.note}>
-          and {hiddenCount} more
+          {hiddenCount > 0 && `and ${hiddenCount} more. `}
+          Based on the 5 newest runs per project.
         </Text>
       )}
       {(unavailable || outdated) && (

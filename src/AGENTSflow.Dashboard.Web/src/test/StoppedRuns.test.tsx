@@ -41,7 +41,7 @@ describe('findStoppedRuns', () => {
     ['failure', 'failed'],
     ['startup_failure', 'could not start'],
     ['timed_out', 'hit its time limit'],
-    ['cancelled', 'was cancelled, by someone or by a time limit'],
+    ['cancelled', 'was cancelled, see run for the reason'],
     ['action_required', 'is waiting for an approval'],
     ['stale', 'ended with an unknown result'],
     [null, 'ended with an unknown result']
@@ -61,6 +61,18 @@ describe('findStoppedRuns', () => {
     const newest = run({ ...later, ...newer });
     expect(findStoppedRuns([run(), newest])).toEqual([]);
     expect(findStoppedRuns([newest, run()])).toEqual([]);
+  });
+
+  it('drops a failure when the same run is started again', () => {
+    const rerun = run({ status: 'in_progress', conclusion: null, updatedAtUtc: '2026-12-23T19:43:00Z' });
+    expect(findStoppedRuns([rerun])).toEqual([]);
+    expect(findStoppedRuns([run(), rerun])).toEqual([]);
+    expect(findStoppedRuns([rerun, run()])).toEqual([]);
+  });
+
+  it('reports a rerun that fails again', () => {
+    const failedAgain = run({ conclusion: 'failure', updatedAtUtc: '2026-12-23T20:43:00Z' });
+    expect(findStoppedRuns([run(), failedAgain]).map((s) => s.run)).toEqual([failedAgain]);
   });
 
   it('reports a failure that follows a green run', () => {
@@ -85,9 +97,10 @@ describe('LiveStoppedRuns', () => {
     const region = screen.getByRole('region', { name: 'Stopped CI runs' });
     const row = within(region).getByRole('listitem');
     expect(row).toHaveTextContent('Civitas');
-    expect(row).toHaveTextContent('Quality was cancelled, by someone or by a time limit');
+    expect(row).toHaveTextContent('Quality was cancelled, see run for the reason');
     expect(row).toHaveTextContent('feat/issue-88');
     expect(row).toHaveTextContent('9h ago');
+    expect(region).toHaveTextContent('Based on the 5 newest runs per project.');
     expect(within(row).getByRole('link', { name: /Open run: Quality was cancelled.*feat\/issue-88/ }))
       .toHaveAttribute('href', run().url);
   });
