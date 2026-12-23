@@ -1,5 +1,5 @@
 import { FluentProvider } from '@fluentui/react-components';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { LiveActiveIssuesCard } from '../components/LiveActiveIssuesCard';
 import { LiveStoppedRuns } from '../components/LiveStoppedRuns';
@@ -41,11 +41,11 @@ describe('findStoppedRuns', () => {
   it.each([
     ['failure', 'failed'],
     ['startup_failure', 'could not start'],
-    ['timed_out', 'hit its time limit'],
-    ['cancelled', 'was cancelled, see run for the reason'],
-    ['action_required', 'is waiting for an approval'],
-    ['stale', 'ended with an unknown result'],
-    [null, 'ended with an unknown result']
+    ['timed_out', 'time limit reached'],
+    ['cancelled', 'cancelled'],
+    ['action_required', 'waiting for approval'],
+    ['stale', 'unknown result'],
+    [null, 'unknown result']
   ])('reports %s as "%s"', (conclusion, outcome) => {
     expect(findStoppedRuns([run({ conclusion })]).map((s) => s.outcome)).toEqual([outcome]);
   });
@@ -74,7 +74,7 @@ describe('findStoppedRuns', () => {
 
   it.each(['success', null])('does not call a run ended while its state is unknown (%s)', (conclusion) => {
     expect(findStoppedRuns([run({ status: 'unknown', conclusion })]).map((s) => s.outcome)).toEqual([
-      'is in an unknown state'
+      'unknown state'
     ]);
   });
 
@@ -109,14 +109,14 @@ describe('findStoppedRuns', () => {
 describe('LiveStoppedRuns', () => {
   it('shows project, reason, branch, age and an accessible link', () => {
     show([run()]);
-    const region = screen.getByRole('region', { name: 'Stopped CI runs' });
+    const region = screen.getByRole('region', { name: 'Stopped automated checks' });
     const row = within(region).getByRole('listitem');
     expect(row).toHaveTextContent('Civitas');
-    expect(row).toHaveTextContent('Quality was cancelled, see run for the reason');
-    expect(row).toHaveTextContent('feat/issue-88');
+    expect(row).toHaveTextContent('Quality cancelled');
+    expect(row).toHaveTextContent('branch feat/issue-88');
     expect(row).toHaveTextContent('9h ago');
-    expect(region).toHaveTextContent('Covers only the newest CI runs, at most 5 per project.');
-    expect(within(row).getByRole('link', { name: /Open run: Quality was cancelled.*feat\/issue-88/ }))
+    expect(region).toHaveTextContent('Covers only the 5 newest check runs per project.');
+    expect(within(row).getByRole('link', { name: /View details: Civitas, Quality cancelled, branch feat\/issue-88/ }))
       .toHaveAttribute('href', run().url);
   });
 
@@ -132,7 +132,7 @@ describe('LiveStoppedRuns', () => {
 
   it.each([null, { ...OK, status: 'unavailable' as const }])('says when results are missing', (source) => {
     show([], source);
-    expect(screen.getByRole('region')).toHaveTextContent('CI results could not be loaded');
+    expect(screen.getByRole('region')).toHaveTextContent('Check results could not be loaded');
   });
 
   it.each([{ ...OK, status: 'degraded' as const }, { ...OK, fromCache: true }])(
@@ -140,7 +140,7 @@ describe('LiveStoppedRuns', () => {
     (source) => {
       show([run()], source);
       expect(screen.getByRole('listitem')).toBeInTheDocument();
-      expect(screen.getByRole('region')).toHaveTextContent('Some CI results may be missing or out of date.');
+      expect(screen.getByRole('region')).toHaveTextContent('Some check results may be missing or out of date.');
     }
   );
 
@@ -160,7 +160,24 @@ describe('LiveStoppedRuns', () => {
         <LiveActiveIssuesCard pipeline={pipeline} nowMs={NOW} isDark={false} />
       </FluentProvider>
     );
-    expect(screen.getByRole('region', { name: 'Stopped CI runs' })).toHaveTextContent('Quality was cancelled');
+    expect(screen.getByRole('region', { name: 'Stopped automated checks' })).toHaveTextContent('Quality cancelled');
+  });
+
+  it('follows the project filter above the list', () => {
+    const pipeline = createSnapshotFixture().pipeline;
+    pipeline.workflowRuns = [
+      run({ workspaceId: 'civitas', projectDisplayName: 'Civitas' }),
+      run({ databaseId: 2, repository: 'ahuelsmann/MOBAflow', workspaceId: 'mobaflow', projectDisplayName: 'MOBAflow' })
+    ];
+    render(
+      <FluentProvider>
+        <LiveActiveIssuesCard pipeline={pipeline} nowMs={NOW} isDark={false} />
+      </FluentProvider>
+    );
+    const region = screen.getByRole('region', { name: 'Stopped automated checks' });
+    expect(within(region).getAllByRole('listitem')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: /^MOBAflow \(/ }));
+    expect(within(region).getByRole('listitem')).toHaveTextContent('MOBAflow');
   });
 
   it('is part of the phone view', () => {
@@ -186,6 +203,6 @@ describe('LiveStoppedRuns', () => {
         />
       </FluentProvider>
     );
-    expect(screen.getByRole('region', { name: 'Stopped CI runs' })).toHaveTextContent('Quality was cancelled');
+    expect(screen.getByRole('region', { name: 'Stopped automated checks' })).toHaveTextContent('Quality cancelled');
   });
 });

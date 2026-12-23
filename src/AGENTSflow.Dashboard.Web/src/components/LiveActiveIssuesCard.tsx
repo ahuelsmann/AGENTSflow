@@ -213,7 +213,12 @@ export function LiveActiveIssuesCard({
     (i) => i.kanbanStatus.trim().toLowerCase() === 'in review'
   ).length;
 
-  const runningWorkflows = (pipeline.workflowRuns ?? []).filter(isRunningWorkflow);
+  const visibleRuns = (pipeline.workflowRuns ?? []).filter(
+    (run) =>
+      effectiveProjectFilter === 'all' ||
+      (normalizeWorkspaceScope(run.workspaceId) ?? 'default') === effectiveProjectFilter
+  );
+  const runningWorkflows = visibleRuns.filter(isRunningWorkflow);
   const projectBoards = (pipeline.projectBoards ?? []).filter(
     (b) => b.available && isSafeHttpUrl(b.url)
   );
@@ -404,7 +409,7 @@ export function LiveActiveIssuesCard({
         )}
 
         <LiveStoppedRuns
-          runs={pipeline.workflowRuns}
+          runs={visibleRuns}
           source={pipeline.workflowRunsSource}
           nowMs={nowMs}
         />

@@ -243,6 +243,7 @@ export function MobileCompanionView({
               runs={snapshot.pipeline.workflowRuns}
               source={snapshot.pipeline.workflowRunsSource}
               nowMs={nowMs}
+              standalone
             />
             <MobileActiveIssuesCard openIssues={openIssues} isDark={isDark} styles={styles} />
             <MobileRecentCommitsCard

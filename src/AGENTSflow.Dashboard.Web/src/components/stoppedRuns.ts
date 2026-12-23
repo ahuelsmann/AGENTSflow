@@ -3,7 +3,7 @@ import type { WorkflowRunInfo } from '../types/dashboard';
 
 export interface StoppedRun {
   run: WorkflowRunInfo;
-  /** Plain words that follow the workflow name, e.g. "Quality failed". */
+  /** Short plain words for the badge next to the workflow name. */
   outcome: string;
   tone: StatusKey;
 }
@@ -14,17 +14,17 @@ const FINE_CONCLUSIONS = new Set(['success', 'skipped', 'neutral']);
 const OUTCOMES = new Map<string, Pick<StoppedRun, 'outcome' | 'tone'>>([
   ['failure', { outcome: 'failed', tone: 'danger' }],
   ['startup_failure', { outcome: 'could not start', tone: 'danger' }],
-  ['timed_out', { outcome: 'hit its time limit', tone: 'danger' }],
+  ['timed_out', { outcome: 'time limit reached', tone: 'danger' }],
   // GitHub also reports a job that hits its time limit as cancelled; the loaded data cannot tell.
-  ['cancelled', { outcome: 'was cancelled, see run for the reason', tone: 'warn' }],
-  ['action_required', { outcome: 'is waiting for an approval', tone: 'warn' }]
+  ['cancelled', { outcome: 'cancelled', tone: 'warn' }],
+  ['action_required', { outcome: 'waiting for approval', tone: 'warn' }]
 ]);
 const UNKNOWN_OUTCOME: Pick<StoppedRun, 'outcome' | 'tone'> = {
-  outcome: 'ended with an unknown result',
+  outcome: 'unknown result',
   tone: 'warn'
 };
 const UNKNOWN_STATE: Pick<StoppedRun, 'outcome' | 'tone'> = {
-  outcome: 'is in an unknown state',
+  outcome: 'unknown state',
   tone: 'warn'
 };
 
