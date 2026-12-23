@@ -32,6 +32,9 @@ const useStyles = makeStyles({
     color: tokens.colorNeutralForeground2,
     overflowWrap: 'anywhere'
   },
+  workflow: {
+    overflowWrap: 'anywhere'
+  },
   note: {
     color: tokens.colorNeutralForeground2
   }
@@ -68,8 +71,9 @@ export function LiveStoppedRuns({
                 <ContextChip size="small" appearance="tint">
                   {run.projectDisplayName ?? run.repository.split('/').pop() ?? run.repository}
                 </ContextChip>
+                <span className={styles.workflow}>{run.workflowName}</span>{' '}
                 <StatusBadge tone={tone} size="small">
-                  {label}
+                  {outcome}
                 </StatusBadge>
                 <span className={styles.branch}>{run.headBranch || 'unknown branch'}</span>
                 <span className="tabular" title={formatAbsoluteEn(run.updatedAtUtc)}>
@@ -99,7 +103,7 @@ export function LiveStoppedRuns({
         <Text size={200} className={styles.note}>
           {unavailable
             ? 'CI results could not be loaded, so stopped runs may be missing here.'
-            : 'CI results may be out of date.'}
+            : 'Some CI results may be missing or out of date.'}
         </Text>
       )}
     </section>

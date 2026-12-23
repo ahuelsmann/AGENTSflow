@@ -140,7 +140,7 @@ describe('LiveStoppedRuns', () => {
     (source) => {
       show([run()], source);
       expect(screen.getByRole('listitem')).toBeInTheDocument();
-      expect(screen.getByRole('region')).toHaveTextContent('CI results may be out of date.');
+      expect(screen.getByRole('region')).toHaveTextContent('Some CI results may be missing or out of date.');
     }
   );
 
