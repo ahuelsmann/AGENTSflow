@@ -117,9 +117,9 @@ export function MobileActiveAgentsCard({
                       </Badge>
                     )}
                     {recentSubCount > 0 && (
-                      <Badge appearance="outline" color="subtle" shape="rounded" size="small" className="tabular">
+                      <ContextChip appearance="outline" size="small" className="tabular">
                         {recentSubCount} recent
-                      </Badge>
+                      </ContextChip>
                     )}
                     <StatusBadge tone={stateBadge.tone} size="small">
                       {stateBadge.label}

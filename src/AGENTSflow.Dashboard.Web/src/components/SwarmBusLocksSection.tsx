@@ -7,6 +7,7 @@ import type {
   SwarmBusSessionInfo
 } from '../types/dashboard';
 import { formatWorkspaceDisplayName } from './shared/projectScope';
+import { ContextChip } from './shared/ContextChip';
 
 export function formatRemainingUtc(iso: string, nowMs: number): string {
   const ms = Date.parse(iso);
@@ -72,9 +73,9 @@ export function SwarmBusLocksSection({
             >
               <strong>{session.agent}</strong>
               {session.workspaceId && session.workspaceId !== 'default' ? (
-                <Badge appearance="outline" color="subtle" size="small">
+                <ContextChip appearance="outline" size="small">
                   {formatWorkspaceDisplayName(session.workspaceId)}
-                </Badge>
+                </ContextChip>
               ) : null}
               <Badge
                 appearance="tint"
@@ -102,13 +103,13 @@ export function SwarmBusLocksSection({
         <div className={styles.locksStrip} aria-label="Queued Project Ideas">
           {queuedIdeas.map((idea) => (
             <span key={idea.id} className={styles.lockChip}>
-              <Badge appearance="outline" color="subtle" size="small">
+              <ContextChip appearance="outline" size="small">
                 P{idea.priority}
-              </Badge>
+              </ContextChip>
               {idea.workspaceId && idea.workspaceId !== 'default' ? (
-                <Badge appearance="outline" color="subtle" size="small">
+                <ContextChip appearance="outline" size="small">
                   {formatWorkspaceDisplayName(idea.workspaceId)}
-                </Badge>
+                </ContextChip>
               ) : null}
               <strong>{idea.title}</strong>
               {idea.issueNumber ? <span>#{idea.issueNumber}</span> : null}
@@ -126,9 +127,9 @@ export function SwarmBusLocksSection({
               <LockClosed16Regular aria-hidden="true" />
               <strong>{lock.agent}</strong>
               {lock.workspaceId && lock.workspaceId !== 'default' ? (
-                <Badge appearance="outline" color="subtle" size="small">
+                <ContextChip appearance="outline" size="small">
                   {formatWorkspaceDisplayName(lock.workspaceId)}
-                </Badge>
+                </ContextChip>
               ) : null}
               <span>{lock.pathPattern}</span>
               {lock.prNumber ? <span>PR #{lock.prNumber}</span> : null}

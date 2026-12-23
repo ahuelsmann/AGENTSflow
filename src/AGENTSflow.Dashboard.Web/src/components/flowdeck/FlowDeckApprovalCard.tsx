@@ -24,6 +24,7 @@ import type {
 } from '../../types/flowdeckTypes';
 import { MarkdownReader } from '../MarkdownReader';
 import { resolveToolTone } from '../RoleAndModelIcons';
+import { ContextChip } from '../shared/ContextChip';
 
 const useStyles = makeStyles({
   card: {
@@ -175,12 +176,12 @@ export function FlowDeckApprovalCard({
           >
             {approval.requestedBy}
           </span>
-          <Badge appearance="outline" color="subtle" className="mono" title="Subject Git Ref / SHA">
+          <ContextChip appearance="outline" className="mono" title="Subject Git Ref / SHA">
             {approval.subjectRef}
-          </Badge>
-          <Badge appearance="outline" color="subtle" className="mono">
+          </ContextChip>
+          <ContextChip appearance="outline" className="mono">
             v{approval.version}
-          </Badge>
+          </ContextChip>
         </div>
 
         <div className={styles.metaGroup}>

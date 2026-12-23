@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import {
-  Badge,
   Button,
   Card,
   MessageBar,
@@ -133,9 +132,9 @@ export function MobileCompanionView({
             <div className={styles.brandGroup}>
               <h1 className={styles.title}>AGENTSflow</h1>
               {snapshot?.changelogVersion && (
-                <Badge appearance="outline" color="subtle" shape="rounded" size="small" className="mono">
+                <ContextChip appearance="outline" size="small" className="mono">
                   v{snapshot.changelogVersion}
-                </Badge>
+                </ContextChip>
               )}
               <BuildFreshnessBadge buildFreshness={snapshot?.buildFreshness} nowMs={nowMs} size="small" />
               <ContextChip size="small" appearance="tint" icon={<Eye16Regular aria-hidden="true" />}>

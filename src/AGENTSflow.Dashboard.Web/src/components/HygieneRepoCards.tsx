@@ -194,9 +194,9 @@ export function HygieneRepoCards({ hygiene, scope, availableWorkspaces, styles }
                 </Badge>
               )}
               {wt.status === 'stale' && !wt.isDirty && wt.isStatusUnknown && (
-                <Badge appearance="outline" color="subtle" shape="rounded">
+                <ContextChip appearance="outline">
                   Status unknown
-                </Badge>
+                </ContextChip>
               )}
               {wt.status === 'stale' && !wt.isDirty && !wt.isStatusUnknown && (
                 <Badge appearance="tint" color="warning" shape="rounded" icon={<Warning16Regular />}>
@@ -204,22 +204,20 @@ export function HygieneRepoCards({ hygiene, scope, availableWorkspaces, styles }
                 </Badge>
               )}
               {wt.status === 'new' && (
-                <Badge
+                <ContextChip
                   appearance="outline"
-                  color="subtle"
-                  shape="rounded"
                   title="An agent created this workspace; nothing has been committed yet. Do not clean it up."
                 >
                   New, no commits yet
-                </Badge>
+                </ContextChip>
               )}
               {wt.status === 'active' && (
-                <Badge appearance="outline" color="subtle" shape="rounded">
+                <ContextChip appearance="outline">
                   <span className="tabular">
                     Active{wt.linkedPrNumber ? ` (#${wt.linkedPrNumber})` : ''}
                     {wt.isStatusUnknown ? ' · Status unknown' : ''}
                   </span>
-                </Badge>
+                </ContextChip>
               )}
               {wt.status === 'main' && (
                 <Badge appearance="tint" color="success" shape="rounded">
@@ -345,15 +343,15 @@ export function HygieneRepoCards({ hygiene, scope, availableWorkspaces, styles }
                     Stale
                   </Badge>
                 ) : branch.status === 'new' ? (
-                  <Badge appearance="outline" color="subtle" shape="rounded">
+                  <ContextChip appearance="outline">
                     New, no commits yet
-                  </Badge>
+                  </ContextChip>
                 ) : (
-                  <Badge appearance="outline" color="subtle" shape="rounded">
+                  <ContextChip appearance="outline">
                     <span className="tabular">
                       Active{branch.linkedPrNumber ? ` (#${branch.linkedPrNumber})` : ''}
                     </span>
-                  </Badge>
+                  </ContextChip>
                 )}
               </div>
             ))}

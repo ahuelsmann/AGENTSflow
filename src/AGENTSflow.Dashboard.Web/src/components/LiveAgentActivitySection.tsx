@@ -185,16 +185,16 @@ export function LiveAgentActivitySection({
               </span>
             </StatusBadge>
             {recentDetailedCount > 0 && (
-              <Badge appearance="outline" color="subtle" shape="rounded" className="tabular">
+              <ContextChip appearance="outline" className="tabular">
                 {recentDetailedCount} Recent
-              </Badge>
+              </ContextChip>
             )}
           </div>
 
           <div className={styles.statusGroup}>
-            <Badge appearance="outline" color="subtle" shape="rounded" className="tabular">
+            <ContextChip appearance="outline" className="tabular">
               {onlineMasters}/{orderedMasters.length} Masters Ready
-            </Badge>
+            </ContextChip>
           </div>
         </div>
 

@@ -34,6 +34,7 @@ import { useGovernanceMatrixStyles } from './governanceMatrixStyles';
 import { GovernanceProfilesAndRolesSection } from './GovernanceProfilesAndRolesSection';
 import { RuleDiffPreview, SyncBadge } from './GovernanceRuleDiffPreview';
 import { ModelBadge, normalizeRoleProfile, ProfileBadge, RoleBadge } from './RoleAndModelIcons';
+import { ContextChip } from './shared/ContextChip';
 
 interface GovernanceMatrixViewProps {
   governance: GovernanceResponse;
@@ -385,9 +386,9 @@ export function GovernanceMatrixView({
                                 compact
                               />
                               {formatRoleTierLabel(agent.tier) && (
-                                <Badge appearance="outline" color="subtle" shape="rounded" size="small">
+                                <ContextChip appearance="outline" size="small">
                                   {formatRoleTierLabel(agent.tier)}
-                                </Badge>
+                                </ContextChip>
                               )}
                             </div>
                             <Text size={200} className="mono" style={{ color: tokens.colorNeutralForeground2 }}>
