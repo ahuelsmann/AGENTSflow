@@ -1,6 +1,5 @@
 import { Fragment } from 'react';
 import {
-  Badge,
   Link,
   MessageBar,
   MessageBarBody,
@@ -32,6 +31,7 @@ import {
 } from './PipelineBadgesAndPills';
 import type { PipelineCardStyles } from './pipelineCardStyles';
 import { ContextChip } from './shared/ContextChip';
+import { StatusBadge } from './shared/StatusBadge';
 
 type GateState = 'pass' | 'pending' | 'fail' | 'todo';
 
@@ -119,18 +119,17 @@ function MergeGatesStrip({
               ›
             </span>
           )}
-          <Badge
+          <StatusBadge
             appearance={gate.state === 'todo' ? 'outline' : 'tint'}
-            color={
+            tone={
               gate.state === 'pass'
-                ? 'success'
+                ? 'ok'
                 : gate.state === 'pending'
-                  ? 'warning'
+                  ? 'warn'
                   : gate.state === 'fail'
                     ? 'danger'
-                    : 'subtle'
+                    : 'neutral'
             }
-            shape="rounded"
             size="small"
             icon={
               gate.state === 'pass' ? (
@@ -145,7 +144,7 @@ function MergeGatesStrip({
             }
           >
             {gate.label}
-          </Badge>
+          </StatusBadge>
         </Fragment>
       ))}
     </div>

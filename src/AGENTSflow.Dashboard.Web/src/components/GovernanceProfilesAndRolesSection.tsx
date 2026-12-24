@@ -20,6 +20,7 @@ import type {
 import { GlossaryTooltip } from './GlossaryTooltip';
 import { formatRoleTierLabel } from './GovernanceMatrixView';
 import { ModelBadge, ProfileBadge, RoleBadge } from './RoleAndModelIcons';
+import { ContextChip } from './shared/ContextChip';
 
 export interface GovernanceTablesStyles {
   stack: string;
@@ -135,9 +136,9 @@ export function GovernanceProfilesAndRolesSection({
                 <Badge appearance="tint" color="subtle" shape="rounded">
                   <span className="tabular">{coreCount} Core</span>
                 </Badge>
-                <Badge appearance="outline" color="subtle" shape="rounded">
+                <ContextChip appearance="outline">
                   <span className="tabular">{onDemandCount} On-Demand</span>
-                </Badge>
+                </ContextChip>
               </div>
             )}
           </div>
@@ -174,9 +175,9 @@ export function GovernanceProfilesAndRolesSection({
                           <TableCell className={styles.tableCell}>
                             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
                               {tierLabel && (
-                                <Badge appearance="outline" color="subtle" shape="rounded" size="small">
+                                <ContextChip appearance="outline" size="small">
                                   {tierLabel}
-                                </Badge>
+                                </ContextChip>
                               )}
                               <span className={styles.wrapPill}>{role.profiles}</span>
                             </div>

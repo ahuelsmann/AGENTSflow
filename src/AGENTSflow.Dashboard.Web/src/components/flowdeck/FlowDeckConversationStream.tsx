@@ -31,6 +31,7 @@ import { resolveToolTone } from '../RoleAndModelIcons';
 import { formatWorkspaceDisplayName } from '../shared/projectScope';
 import { FlowDeckApprovalCard } from './FlowDeckApprovalCard';
 import { FlowDeckComposerBar } from './FlowDeckComposerBar';
+import { ContextChip } from '../shared/ContextChip';
 
 const useStyles = makeStyles({
   pane: {
@@ -158,9 +159,9 @@ export function FlowDeckConversationStream({
               {activeThread?.title ?? 'Orchestrator Stream'}
             </h2>
             {activeThread ? (
-              <Badge appearance="outline" color="subtle">
+              <ContextChip appearance="outline">
                 {formatWorkspaceDisplayName(activeThread.workspaceId)}
-              </Badge>
+              </ContextChip>
             ) : null}
             {activeThread?.issueNumber ? (
               <Badge appearance="tint" color="subtle" className="mono">
@@ -174,9 +175,9 @@ export function FlowDeckConversationStream({
               Live Command Mode
             </Badge>
           ) : (
-            <Badge appearance="outline" color="subtle" icon={<LockClosed16Regular />}>
+            <ContextChip appearance="outline" icon={<LockClosed16Regular />}>
               Read-Only Telemetry
-            </Badge>
+            </ContextChip>
           )}
         </div>
 
@@ -229,9 +230,9 @@ export function FlowDeckConversationStream({
                           {turn.sender}
                         </span>
                         {turn.targetAgentId ? (
-                          <Badge appearance="outline" color="subtle">
+                          <ContextChip appearance="outline">
                             → {turn.targetAgentId}
-                          </Badge>
+                          </ContextChip>
                         ) : null}
                         {turn.mode ? (
                           <Badge appearance="tint" color="subtle">
@@ -268,9 +269,9 @@ export function FlowDeckConversationStream({
                         <Text size={200} weight="semibold">
                           #{message.id} · {message.sender} → {message.recipient}
                         </Text>
-                        <Badge appearance="outline" color="subtle">
+                        <ContextChip appearance="outline">
                           {message.topic}
-                        </Badge>
+                        </ContextChip>
                         <Badge
                           appearance="tint"
                           color={message.status === 'unread' ? 'warning' : 'success'}
@@ -302,9 +303,9 @@ export function FlowDeckConversationStream({
                           <Text size={200} weight="semibold">
                             {item.events.length} Agent Event{item.events.length === 1 ? '' : 's'}
                           </Text>
-                          <Badge appearance="outline" color="subtle" className="mono">
+                          <ContextChip appearance="outline" className="mono">
                             {uniqueTypes}
-                          </Badge>
+                          </ContextChip>
                         </span>
                       </AccordionHeader>
                       <AccordionPanel>
@@ -313,9 +314,9 @@ export function FlowDeckConversationStream({
                             <div key={ev.seq} className={styles.eventRow}>
                               <div className={styles.itemTop}>
                                 <span className={styles.metaBadges}>
-                                  <Badge appearance="outline" color="subtle" className="mono">
+                                  <ContextChip appearance="outline" className="mono">
                                     #{ev.seq}
-                                  </Badge>
+                                  </ContextChip>
                                   <Badge appearance="tint" color="subtle" className="mono">
                                     {ev.eventType}
                                   </Badge>

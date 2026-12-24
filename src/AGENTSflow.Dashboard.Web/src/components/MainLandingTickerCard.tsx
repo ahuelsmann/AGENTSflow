@@ -271,13 +271,12 @@ export function MainLandingTickerCard({ pipeline, nowMs, scope }: MainLandingTic
                   {item.pr.title}
                 </span>
                 {item.pr.linkedIssues.map((issue) => (
-                  <Badge
+                  <ContextChip
                     key={`${item.pr.workspaceId ?? 'default'}-${issue.number}`}
                     appearance="outline"
-                    color="subtle"
                   >
                     #{issue.number}
-                  </Badge>
+                  </ContextChip>
                 ))}
               </div>
               <div className={styles.rowRight}>

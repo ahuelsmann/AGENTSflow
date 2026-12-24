@@ -12,6 +12,7 @@ import { ArrowClockwise16Regular, WindowConsole20Regular } from '@fluentui/react
 import { formatAbsoluteEn } from '../../api/dashboardClient';
 import { fetchFlowDeckLogTail } from '../../api/flowDeckApi';
 import type { FlowDeckLogSourceDto, FlowDeckLogTailDto } from '../../types/flowdeckTypes';
+import { ContextChip } from '../shared/ContextChip';
 
 function formatLogSizeBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) {
@@ -249,9 +250,8 @@ export function FlowDeckLogViewer({ sources, embedded = false }: FlowDeckLogView
                 </Text>
                 <span className={styles.headingGroup}>
                   {selectedSource ? (
-                    <Badge
+                    <ContextChip
                       appearance="outline"
-                      color="subtle"
                       size="small"
                       className="tabular"
                       title={
@@ -261,7 +261,7 @@ export function FlowDeckLogViewer({ sources, embedded = false }: FlowDeckLogView
                       }
                     >
                       {formatLogSizeBytes(selectedSource.sizeBytes)}
-                    </Badge>
+                    </ContextChip>
                   ) : null}
                   {tail?.truncated ? (
                     <Badge appearance="outline" color="warning" size="small">

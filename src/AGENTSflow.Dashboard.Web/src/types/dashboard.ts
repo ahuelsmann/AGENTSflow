@@ -297,6 +297,7 @@ export interface PullRequestInfo {
 
 export interface WorkflowRunInfo {
   databaseId: number;
+  workflowId?: number | null;
   repository: string;
   workflowName: string;
   displayTitle: string;

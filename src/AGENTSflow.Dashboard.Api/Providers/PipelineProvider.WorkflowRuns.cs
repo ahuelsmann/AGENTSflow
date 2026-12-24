@@ -114,7 +114,7 @@ public sealed partial class PipelineProvider
                     "run", "list",
                     "--repo", repository,
                     "--limit", "5",
-                    "--json", "databaseId,workflowName,displayTitle,headBranch,status,conclusion,url,createdAt,updatedAt"
+                    "--json", "databaseId,workflowDatabaseId,workflowName,displayTitle,headBranch,status,conclusion,url,createdAt,updatedAt"
                 ],
                 workingDirectory: null,
                 timeout: TimeSpan.FromSeconds(10),
@@ -161,6 +161,12 @@ public sealed partial class PipelineProvider
             var id = el.TryGetProperty("databaseId", out var idProp) && idProp.TryGetInt64(out var parsedId)
                 ? parsedId
                 : 0L;
+            long? workflowId = el.TryGetProperty("workflowDatabaseId", out var workflowIdProp) &&
+                               workflowIdProp.ValueKind == JsonValueKind.Number &&
+                               workflowIdProp.TryGetInt64(out var parsedWorkflowId) &&
+                               parsedWorkflowId > 0
+                ? parsedWorkflowId
+                : null;
             var workflowName = GetString(el, "workflowName") ?? "CI";
             var displayTitle = GetString(el, "displayTitle") ?? workflowName;
             var headBranch = GetString(el, "headBranch") ?? string.Empty;
@@ -180,7 +186,8 @@ public sealed partial class PipelineProvider
                 Conclusion: conclusion,
                 Url: url,
                 CreatedAtUtc: createdAt,
-                UpdatedAtUtc: updatedAt));
+                UpdatedAtUtc: updatedAt,
+                WorkflowId: workflowId));
         }
 
         return runs;

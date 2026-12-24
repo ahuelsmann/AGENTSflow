@@ -349,7 +349,7 @@ public sealed partial class DashboardSnapshotService
         };
     }
 
-    private static PipelineResponse MergePipelines(
+    internal static PipelineResponse MergePipelines(
         IReadOnlyList<(MultiWorkspaceProvider.ResolvedWorkspace Workspace, PipelineResponse Response)> parts,
         string selected,
         DateTimeOffset now)
@@ -380,7 +380,11 @@ public sealed partial class DashboardSnapshotService
             .Select(p => $"{p.Workspace.DisplayName}: {p.Response.ProjectBoardNotice}")
             .ToList();
 
-        var runSources = parts.Select(p => p.Response.WorkflowRunsSource).Where(s => s is not null).Select(s => s!).ToList();
+        // A project without a run source could not be loaded; it must not disappear behind the healthy ones.
+        var runSources = parts
+            .Where(p => !string.IsNullOrWhiteSpace(p.Workspace.GitHubRepository))
+            .Select(p => p.Response.WorkflowRunsSource ?? new SourceHealth("unavailable", now))
+            .ToList();
         SourceHealth? runsSource = runSources.Count == 0
             ? null
             : AggregateWorkspaceSources(runSources, [], now);
@@ -402,7 +406,6 @@ public sealed partial class DashboardSnapshotService
             Source: source,
             WorkflowRuns: parts.SelectMany(p => p.Response.WorkflowRuns ?? [])
                 .OrderByDescending(r => r.CreatedAtUtc)
-                .Take(20)
                 .ToList(),
             WorkflowRunsSource: runsSource,
             ProjectBoards: boards);

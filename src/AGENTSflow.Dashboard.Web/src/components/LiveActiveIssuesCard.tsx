@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import {
-  Badge,
   Button,
   Card,
   Link,
@@ -25,11 +24,11 @@ import type {
   MonitorInfo,
   PipelineResponse,
   PullRequestInfo,
-  WorkflowRunInfo,
   WorkspaceOptionInfo,
   WorkspaceScope
 } from '../types/dashboard';
 import { LiveActiveIssueRow } from './LiveActiveIssueRow';
+import { LiveStoppedRuns } from './LiveStoppedRuns';
 import { isSafeHttpUrl } from './PipelineBadgesAndPills';
 import { PullRequestRow } from './PipelinePullRequestRow';
 import { usePipelineStyles } from './pipelineCardStyles';
@@ -41,6 +40,7 @@ import {
   type ProjectScopeInfo
 } from './shared/projectScope';
 import { StatusBadge } from './shared/StatusBadge';
+import { isRunningWorkflow } from './stoppedRuns';
 
 type IssuesViewMode = 'active' | 'backlog' | 'prs';
 
@@ -113,17 +113,6 @@ function resolveStatusRank(status: string): number {
   if (lower === 'in progress') return 0;
   if (lower === 'in review') return 1;
   return 2;
-}
-
-function isRunningWorkflow(run: WorkflowRunInfo): boolean {
-  const lower = run.status.trim().toLowerCase();
-  return (
-    lower === 'in_progress' ||
-    lower === 'queued' ||
-    lower === 'waiting' ||
-    lower === 'requested' ||
-    lower === 'pending'
-  );
 }
 
 function resolveIssueWorkspace(issue: ActiveIssueInfo): string {
@@ -223,7 +212,12 @@ export function LiveActiveIssuesCard({
     (i) => i.kanbanStatus.trim().toLowerCase() === 'in review'
   ).length;
 
-  const runningWorkflows = (pipeline.workflowRuns ?? []).filter(isRunningWorkflow);
+  const visibleRuns = (pipeline.workflowRuns ?? []).filter(
+    (run) =>
+      effectiveProjectFilter === 'all' ||
+      (normalizeWorkspaceScope(run.workspaceId) ?? 'default') === effectiveProjectFilter
+  );
+  const runningWorkflows = visibleRuns.filter(isRunningWorkflow);
   const projectBoards = (pipeline.projectBoards ?? []).filter(
     (b) => b.available && isSafeHttpUrl(b.url)
   );
@@ -256,9 +250,9 @@ export function LiveActiveIssuesCard({
             <StatusBadge tone={inProgressCount > 0 ? 'warn' : 'neutral'} size="small">
               <span className="tabular">{inProgressCount} In Progress</span>
             </StatusBadge>
-            <Badge appearance="outline" color="subtle" shape="rounded" size="small" className="tabular">
+            <ContextChip appearance="outline" size="small" className="tabular">
               {inReviewCount} In Review
-            </Badge>
+            </ContextChip>
             {kanbanSync && (
               <Text
                 size={200}
@@ -412,6 +406,12 @@ export function LiveActiveIssuesCard({
             <Text size={200}>{pipeline.source.notice ?? 'Unable to load pipeline data right now.'}</Text>
           </div>
         )}
+
+        <LiveStoppedRuns
+          runs={visibleRuns}
+          source={pipeline.workflowRunsSource}
+          nowMs={nowMs}
+        />
 
         {runningWorkflows.length > 0 && (
           <div className={styles.runningCiBar} role="region" aria-label="Running CI Pipelines">

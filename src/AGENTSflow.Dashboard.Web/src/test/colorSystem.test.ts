@@ -20,6 +20,20 @@ import {
 
 type Rgb = [number, number, number];
 
+/** Opening <Badge ...> tags, including those with nested braces or markup in a property. */
+function findBadgeTags(source: string): string[] {
+  return [...source.matchAll(/<Badge\b/g)].map(({ index }) => {
+    let depth = 0;
+    let end = index;
+    while (end < source.length && !(depth === 0 && source[end] === '>')) {
+      if (source[end] === '{') depth += 1;
+      if (source[end] === '}') depth -= 1;
+      end += 1;
+    }
+    return source.slice(index, end + 1);
+  });
+}
+
 function parseHex(hex: string): Rgb {
   const clean = hex.replace('#', '');
   return [
@@ -200,6 +214,10 @@ describe('AGENTSflow 2-Axis Color System & Accessibility Gates', () => {
       }
       if (/<Badge[^>]*color=['"]informative['"]/.test(source)) {
         violations.push(`${filePath}: contains static <Badge color="informative">`);
+      }
+      // Fluent draws this combination in white, so it vanishes in the light theme.
+      if (findBadgeTags(source).some((tag) => /['"]outline['"]/.test(tag) && /['"]subtle['"]/.test(tag))) {
+        violations.push(`${filePath}: contains <Badge> with outline + subtle, use ContextChip or StatusBadge`);
       }
     }
 

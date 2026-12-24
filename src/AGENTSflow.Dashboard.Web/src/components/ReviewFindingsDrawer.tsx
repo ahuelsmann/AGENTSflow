@@ -11,6 +11,7 @@ import { getStatusStyles, getToneStyles } from '../theme/mobaFluentTheme';
 import type { IssueReviewFindingsSummary, ReviewFindingInfo } from '../types/dashboard';
 import { ModelBadge, resolveModelVisual } from './RoleAndModelIcons';
 import { StatusBadge } from './shared/StatusBadge';
+import { ContextChip } from './shared/ContextChip';
 
 const useStyles = makeStyles({
   badgeRow: {
@@ -376,9 +377,9 @@ export function ReviewFindingsDrawer({
                 <ModelBadge model={finding.modelFamily} isDark={isDark} mono={false} />
                 <SeverityPill severity={finding.severity} isDark={isDark} />
                 <FindingStatusPill status={finding.status} />
-                <Badge appearance="outline" color="subtle" shape="rounded" size="small" className="tabular">
+                <ContextChip appearance="outline" size="small" className="tabular">
                   R{finding.round}
-                </Badge>
+                </ContextChip>
                 <Badge appearance="tint" color="subtle" shape="rounded" size="small">
                   {finding.category}
                 </Badge>

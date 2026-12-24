@@ -62,14 +62,12 @@ export function KanbanItemRow({
     <div className={styles.prRow}>
       <div className={styles.prTop}>
         <div className={styles.prTitleWrap}>
-          <Badge
+          <ContextChip
             appearance={isPr ? 'tint' : 'outline'}
-            color="subtle"
-            shape="rounded"
             size="small"
           >
             {isPr ? 'PR' : 'Issue'}
-          </Badge>
+          </ContextChip>
           {issue.projectDisplayName && (
             <ContextChip
               appearance="tint"

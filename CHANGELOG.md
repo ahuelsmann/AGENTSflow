@@ -7,11 +7,15 @@ Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onwar
 
 ## [Unreleased]
 
+### Added
+- **Stopped CI runs stay visible (`Refs #105`):** The Live view showed only running CI runs, so a failed or cancelled run simply disappeared. It now stays above the issue list, also in the phone view, under the heading "Stopped automated checks" with project, result, branch and age, until a newer run of the same workflow on the same branch replaces it. Unknown results are named as such. The dashboard checks the five newest runs per project. In the Live view, running and stopped runs follow the selected project. The view of all projects no longer drops older runs, and it says so when the CI data of one project could not be loaded.
+
 ### Changed
 - **Claude 5.6 model allowlist:** Replaced `Claude Opus 5.5` and `Claude Sonnet 5.5` with `Claude Opus 5.6` (`claude-opus-5-6`) and `Claude Sonnet 5.6` (`claude-sonnet-5-6`) in the binding allowlist, agent definitions, presets, and the ephemeral Claude worker. The `5.5` models are superseded. `FlowDeckModelAllowlist` maps `5.5` identifiers to `5.6`. Dashboard labels still show `5.5` and follow in a separate slice.
 - **Claude 5.6 in the dashboard (`Refs #102`):** The dashboard and the guides show `Claude Opus 5.6` and `Claude Sonnet 5.6`. Counters include older records that name 5.5. Reviews and pull request roles keep the version they state; without one, only `Claude Opus` or `Claude Sonnet` is shown. The Antigravity quota of 5.5 is never shown as the quota of 5.6. The guides mark the Antigravity Opus fallback as currently unavailable.
 
 ### Fixed
+- **Readable badges in the light theme (`Refs #107`):** Neutral outline badges such as "0 sub-agents" or "9 In Review" were white on white. They now use the shared badge components with readable colours in both themes, and a test rejects the invisible combination.
 - **Reserve seat in the dashboard (`Refs #98`):** `Claude Opus 5.6 (Fallback)` was always shown as ready. It now shows `Unavailable` with the reason, because Antigravity offers only Opus 5.5, and it no longer counts as a ready master. If activity or a quota pause is detected on this seat, the dashboard shows that instead.
 
 ## [4.13.1] - 2026-12-22

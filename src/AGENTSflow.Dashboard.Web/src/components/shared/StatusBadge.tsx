@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { Badge, type BadgeProps } from '@fluentui/react-components';
+import type { CSSProperties, ReactNode } from 'react';
+import { Badge, tokens, type BadgeProps } from '@fluentui/react-components';
 import type { StatusKey } from '../../theme/mobaFluentTheme';
 
 const STATUS_BADGE_COLORS: Record<StatusKey, 'success' | 'warning' | 'danger' | 'subtle'> = {
@@ -7,6 +7,12 @@ const STATUS_BADGE_COLORS: Record<StatusKey, 'success' | 'warning' | 'danger' | 
   warn: 'warning',
   danger: 'danger',
   neutral: 'subtle'
+};
+
+/** Fluent's outline + subtle badge is white in both themes, so it needs its own colours. */
+const NEUTRAL_OUTLINE_STYLE: CSSProperties = {
+  color: tokens.colorNeutralForeground1,
+  borderColor: tokens.colorNeutralStroke1
 };
 
 export interface StatusBadgeProps {
@@ -41,6 +47,7 @@ export function StatusBadge({
       icon={icon}
       className={className}
       title={title}
+      style={tone === 'neutral' && appearance === 'outline' ? NEUTRAL_OUTLINE_STYLE : undefined}
     >
       {children}
     </Badge>

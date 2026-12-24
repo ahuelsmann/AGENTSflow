@@ -1,5 +1,4 @@
 import {
-  Badge,
   Button,
   Menu,
   MenuItemRadio,
@@ -218,10 +217,8 @@ export function StatusHeader({
                 title="Internal version from CHANGELOG.md — open changelog"
                 aria-label={`Version v${changelogVersion} — open CHANGELOG.md`}
               >
-                <Badge
+                <ContextChip
                   appearance="outline"
-                  color="subtle"
-                  shape="rounded"
                   className="mono"
                   style={{
                     color: tokens.colorNeutralForeground1,
@@ -229,7 +226,7 @@ export function StatusHeader({
                   }}
                 >
                   v{changelogVersion}
-                </Badge>
+                </ContextChip>
               </Button>
             )}
             <BuildFreshnessBadge buildFreshness={buildFreshness} nowMs={nowMs} />

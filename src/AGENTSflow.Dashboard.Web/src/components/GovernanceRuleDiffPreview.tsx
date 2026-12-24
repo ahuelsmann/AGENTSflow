@@ -13,6 +13,7 @@ import {
 } from '@fluentui/react-icons';
 import { getToneStyles } from '../theme/mobaFluentTheme';
 import type { RuleDiffResponse } from '../types/dashboard';
+import { ContextChip } from './shared/ContextChip';
 
 export interface GovernanceDiffStyles {
   diffContainer: string;
@@ -71,9 +72,9 @@ export function RuleDiffPreview({
             -{diff.removedLines} removed
           </Badge>
           {diff.truncated && (
-            <Badge appearance="outline" color="subtle" shape="rounded" size="small">
+            <ContextChip appearance="outline" size="small">
               Truncated
-            </Badge>
+            </ContextChip>
           )}
         </div>
       </div>

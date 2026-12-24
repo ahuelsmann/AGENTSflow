@@ -23,6 +23,7 @@ import { resolveToolTone } from '../RoleAndModelIcons';
 import { formatRemainingUtc } from '../SwarmBusLocksSection';
 import { canonicalWorkspaceId, formatWorkspaceDisplayName } from '../shared/projectScope';
 import { FlowDeckLogViewer } from './FlowDeckLogViewer';
+import { ContextChip } from '../shared/ContextChip';
 
 const useStyles = makeStyles({
   pane: {
@@ -152,9 +153,9 @@ export function FlowDeckInspectorPane({
             <Pulse20Regular style={{ width: 16, height: 16 }} aria-hidden="true" />
             <h2 className={styles.title}>Live Swarm Inspector</h2>
           </span>
-          <Badge appearance="outline" color="subtle" className="tabular">
+          <ContextChip appearance="outline" className="tabular">
             {monitors.length} Agents
-          </Badge>
+          </ContextChip>
         </div>
 
         <div className={styles.scrollArea}>
@@ -269,9 +270,9 @@ export function FlowDeckInspectorPane({
                         <span className={styles.rowLeft}>
                           <strong>{lock.agent}</strong>
                           {lock.workspaceId && lock.workspaceId !== 'default' ? (
-                            <Badge appearance="outline" color="subtle" size="small">
+                            <ContextChip appearance="outline" size="small">
                               {formatWorkspaceDisplayName(lock.workspaceId)}
-                            </Badge>
+                            </ContextChip>
                           ) : null}
                           <span className={`mono ${styles.lockPath}`}>{lock.pathPattern}</span>
                         </span>

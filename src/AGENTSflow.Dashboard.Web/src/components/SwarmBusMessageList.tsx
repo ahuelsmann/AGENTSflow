@@ -3,6 +3,7 @@ import { formatAbsoluteEn, formatRelativeTimeEn } from '../api/dashboardClient';
 import type { SwarmBusMessageInfo } from '../types/dashboard';
 import type { StatusFilter } from './SwarmBusFilterBar';
 import { formatWorkspaceDisplayName } from './shared/projectScope';
+import { ContextChip } from './shared/ContextChip';
 
 const useStyles = makeStyles({
   feed: {
@@ -91,13 +92,13 @@ export function SwarmBusMessageList({
                     #{msg.id} · {msg.sender} → {msg.recipient}
                   </span>
                   {msg.workspaceId && msg.workspaceId !== 'default' ? (
-                    <Badge appearance="outline" color="subtle">
+                    <ContextChip appearance="outline">
                       {formatWorkspaceDisplayName(msg.workspaceId)}
-                    </Badge>
+                    </ContextChip>
                   ) : null}
-                  <Badge appearance="outline" color="subtle">
+                  <ContextChip appearance="outline">
                     {msg.topic}
-                  </Badge>
+                  </ContextChip>
                   {msg.priority === 'high' || msg.priority === 'urgent' ? (
                     <Badge appearance="tint" color="warning">
                       {msg.priority}

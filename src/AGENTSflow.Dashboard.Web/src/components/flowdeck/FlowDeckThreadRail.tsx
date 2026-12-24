@@ -13,6 +13,7 @@ import { formatRelativeTimeEn } from '../../api/dashboardClient';
 import { getStatusStyles } from '../../theme/mobaFluentTheme';
 import type { FlowDeckThreadDto } from '../../types/flowdeckTypes';
 import { formatWorkspaceDisplayName, type ProjectScopeInfo } from '../shared/projectScope';
+import { ContextChip } from '../shared/ContextChip';
 
 const useStyles = makeStyles({
   pane: {
@@ -180,9 +181,9 @@ export function FlowDeckThreadRail({
               <ChatMultiple16Regular aria-hidden="true" />
               <h2 className={styles.heading}>Threads</h2>
             </span>
-            <Badge appearance="outline" color="subtle" shape="rounded">
+            <ContextChip appearance="outline">
               {scope?.label ?? selectedWorkspaceLabel}
-            </Badge>
+            </ContextChip>
           </div>
 
           <div className={styles.metaRow}>
@@ -256,9 +257,9 @@ export function FlowDeckThreadRail({
                   </div>
 
                   <div className={styles.threadBadges}>
-                    <Badge appearance="outline" color="subtle" size="small">
+                    <ContextChip appearance="outline" size="small">
                       {formatWorkspaceDisplayName(thread.workspaceId)}
-                    </Badge>
+                    </ContextChip>
                     {thread.issueNumber ? (
                       <Badge appearance="tint" color="subtle" size="small" className="mono">
                         #{thread.issueNumber}

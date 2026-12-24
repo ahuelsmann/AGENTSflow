@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import {
-  Badge,
   Button,
   Card,
   MessageBar,
@@ -30,6 +29,7 @@ import {
   StuckHandoffWatchdogPill,
   filterStuckHandoffsByScope
 } from './StuckHandoffWatchdogPill';
+import { LiveStoppedRuns } from './LiveStoppedRuns';
 import { BuildFreshnessBadge } from './shared/BuildFreshnessBadge';
 import {
   MobileActiveAgentsCard,
@@ -141,9 +141,9 @@ export function MobileCompanionView({
             <div className={styles.brandGroup}>
               <h1 className={styles.title}>AGENTSflow</h1>
               {snapshot?.changelogVersion && (
-                <Badge appearance="outline" color="subtle" shape="rounded" size="small" className="mono">
+                <ContextChip appearance="outline" size="small" className="mono">
                   v{snapshot.changelogVersion}
-                </Badge>
+                </ContextChip>
               )}
               <BuildFreshnessBadge buildFreshness={snapshot?.buildFreshness} nowMs={nowMs} size="small" />
               <ContextChip size="small" appearance="tint" icon={<Eye16Regular aria-hidden="true" />}>
@@ -251,6 +251,12 @@ export function MobileCompanionView({
               subAgentsByModel={subAgentsByModel}
               isDark={isDark}
               styles={styles}
+            />
+            <LiveStoppedRuns
+              runs={snapshot.pipeline.workflowRuns}
+              source={snapshot.pipeline.workflowRunsSource}
+              nowMs={nowMs}
+              standalone
             />
             <MobileActiveIssuesCard openIssues={openIssues} isDark={isDark} styles={styles} />
             <MobileRecentCommitsCard

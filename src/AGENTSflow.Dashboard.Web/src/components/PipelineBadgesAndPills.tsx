@@ -19,6 +19,7 @@ import {
 } from './kanbanTextHelpers';
 import type { PipelineCardStyles } from './pipelineCardStyles';
 import { StatusBadge } from './shared/StatusBadge';
+import { ContextChip } from './shared/ContextChip';
 
 export { isSafeHttpUrl, normalizeIssueParticipants, sanitizeKanbanWriterText };
 
@@ -176,9 +177,9 @@ export function PrStateBadge({
   }
   if (stateLabel === 'Draft') {
     return (
-      <Badge appearance="outline" color="subtle" shape="rounded">
+      <ContextChip appearance="outline">
         Draft
-      </Badge>
+      </ContextChip>
     );
   }
   return (
@@ -324,9 +325,9 @@ export function RiskClassBadge({ riskClass }: { riskClass: string }) {
     );
   }
   return (
-    <Badge appearance="outline" color="subtle" shape="rounded">
+    <ContextChip appearance="outline">
       Class ?
-    </Badge>
+    </ContextChip>
   );
 }
 
@@ -365,8 +366,8 @@ export function PriorityBadge({ priority }: { priority: string }) {
     );
   }
   return (
-    <Badge appearance="outline" color="subtle" shape="rounded">
+    <ContextChip appearance="outline">
       {normalized}
-    </Badge>
+    </ContextChip>
   );
 }

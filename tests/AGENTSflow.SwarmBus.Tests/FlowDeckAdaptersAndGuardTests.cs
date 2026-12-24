@@ -12,6 +12,9 @@ namespace AGENTSflow.SwarmBus.Tests;
 [Collection("EnvVarTests")]
 public sealed class FlowDeckAdaptersAndGuardTests
 {
+    // The first Node.js start on a cold Windows CI runner took 2 to 5 seconds, sometimes more than 8.
+    private static readonly TimeSpan ProcessStartTimeout = TimeSpan.FromSeconds(45);
+
     [Fact]
     public void WorktreeBoundaryGuard_AcceptsIsolatedGitFileWorktree_AndRejectsPrimaryCheckoutJunctionsAndBadSlugs()
     {
@@ -393,7 +396,7 @@ public sealed class FlowDeckAdaptersAndGuardTests
             ExecutablePath = treeScriptPath,
         });
 
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var cts = new CancellationTokenSource(ProcessStartTimeout * 2);
         var pidsReported = new TaskCompletionSource<(int ParentPid, int GrandchildPid)>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         var runTask = adapter.ExecuteTurnAsync(
@@ -421,7 +424,7 @@ public sealed class FlowDeckAdaptersAndGuardTests
             },
             cts.Token);
 
-        var (parentPid, grandchildPid) = await pidsReported.Task.WaitAsync(TimeSpan.FromSeconds(8));
+        var (parentPid, grandchildPid) = await pidsReported.Task.WaitAsync(ProcessStartTimeout);
         await cts.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => runTask);
@@ -449,7 +452,7 @@ public sealed class FlowDeckAdaptersAndGuardTests
                      new CodexExecTurnAdapter(new CodexExecTurnAdapterOptions { ExecutablePath = exitEarlyScriptPath }),
                  })
         {
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            using var cts = new CancellationTokenSource(ProcessStartTimeout * 2);
             var pidSeen = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
             var releaseEvent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -475,7 +478,7 @@ public sealed class FlowDeckAdaptersAndGuardTests
                 },
                 cts.Token);
 
-            var pid = await pidSeen.Task.WaitAsync(TimeSpan.FromSeconds(8));
+            var pid = await pidSeen.Task.WaitAsync(ProcessStartTimeout);
             await WaitForProcessExitAsync(pid, TimeSpan.FromSeconds(5));
             await cts.CancelAsync();
             releaseEvent.TrySetResult();
