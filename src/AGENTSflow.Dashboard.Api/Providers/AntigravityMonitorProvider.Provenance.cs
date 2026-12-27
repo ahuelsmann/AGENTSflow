@@ -23,60 +23,80 @@ public sealed partial class AntigravityMonitorProvider
 
         var cleanHeadRaw = UnescapeJsonFragment(transcriptHeadText);
         var cleanTailRaw = UnescapeJsonFragment(transcriptTailText);
+        var headIntent = ExtractTranscriptIntentText(transcriptHeadText);
+        var tailIntent = ExtractTranscriptIntentText(transcriptTailText);
+
+        var effectiveHeadUserText = headIntent.HasJsonlSteps
+            ? StripCollateralGitNoise(StripSystemPromptBoilerplate(headIntent.UserInputText))
+            : string.Empty;
+        var effectiveHeadText = headIntent.HasJsonlSteps
+            ? StripCollateralGitNoise(StripSystemPromptBoilerplate(headIntent.IntentText))
+            : StripCollateralGitNoise(StripSystemPromptBoilerplate(cleanHeadRaw));
+
+        var effectiveTailUserText = tailIntent.HasJsonlSteps
+            ? StripCollateralGitNoise(StripSystemPromptBoilerplate(tailIntent.UserInputText))
+            : string.Empty;
+        var effectiveTailText = tailIntent.HasJsonlSteps
+            ? StripCollateralGitNoise(StripSystemPromptBoilerplate(tailIntent.IntentText))
+            : StripCollateralGitNoise(StripSystemPromptBoilerplate(cleanTailRaw));
+
         var fallbackTitleIssue = ParseFallbackIssueNumber(cleanTitle);
         if (fallbackTitleIssue.HasValue)
         {
-            var resolvedWs = titleWs ?? InferWorkspaceId(cleanHeadRaw) ?? InferWorkspaceId(cleanTailRaw);
+            var resolvedWs = titleWs
+                ?? InferWorkspaceId(effectiveHeadUserText)
+                ?? InferWorkspaceId(effectiveHeadText)
+                ?? InferWorkspaceId(effectiveTailUserText)
+                ?? InferWorkspaceId(effectiveTailText);
             return (resolvedWs, fallbackTitleIssue);
         }
 
         var extractedRole = string.IsNullOrWhiteSpace(cleanTitle)
-            ? ExtractSubagentRole(null, string.IsNullOrWhiteSpace(cleanHeadRaw) ? cleanTailRaw : cleanHeadRaw)
+            ? ExtractSubagentRole(null, !string.IsNullOrWhiteSpace(effectiveHeadText) ? effectiveHeadText : effectiveTailText)
             : null;
         var roleWs = !string.IsNullOrWhiteSpace(extractedRole) && !string.Equals(extractedRole, "Subagent", StringComparison.Ordinal)
             ? InferWorkspaceId(extractedRole)
             : null;
         var effectiveWs = titleWs ?? roleWs;
 
-        var cleanedHead = StripCollateralGitNoise(cleanHeadRaw);
-        var cleanedTail = StripCollateralGitNoise(cleanTailRaw);
-        var intentHead = ExtractTranscriptIntentText(transcriptHeadText);
-
-        if (!string.IsNullOrWhiteSpace(intentHead))
+        if (!string.IsNullOrWhiteSpace(effectiveHeadUserText))
         {
-            var intentResult = TryResolveIssueFromSection(intentHead, titleWs, effectiveWs, cleanedTail);
-            if (intentResult.IssueNumber.HasValue)
+            var userHeadResult = TryResolveIssueFromSection(effectiveHeadUserText, titleWs, effectiveWs, effectiveTailText);
+            if (userHeadResult.IssueNumber.HasValue)
             {
-                return intentResult;
+                return userHeadResult;
             }
 
-            effectiveWs ??= InferWorkspaceId(intentHead);
+            effectiveWs ??= userHeadResult.WorkspaceId ?? InferWorkspaceId(effectiveHeadUserText);
         }
 
-        var headResult = TryResolveIssueFromSection(cleanedHead, titleWs, effectiveWs, cleanedTail);
+        var headResult = TryResolveIssueFromSection(effectiveHeadText, titleWs, effectiveWs, effectiveTailText);
         if (headResult.IssueNumber.HasValue)
         {
             return headResult;
         }
 
-        var wsFromHead = headResult.WorkspaceId;
-        var intentTail = ExtractTranscriptIntentText(transcriptTailText);
-        if (!string.IsNullOrWhiteSpace(intentTail))
+        var wsFromHead = headResult.WorkspaceId ?? InferWorkspaceId(effectiveHeadText);
+
+        if (!string.IsNullOrWhiteSpace(effectiveTailUserText))
         {
-            var intentTailResult = TryResolveIssueFromSection(intentTail, titleWs, effectiveWs ?? wsFromHead, null);
-            if (intentTailResult.IssueNumber.HasValue)
+            var userTailResult = TryResolveIssueFromSection(effectiveTailUserText, titleWs, effectiveWs ?? wsFromHead, null);
+            if (userTailResult.IssueNumber.HasValue)
             {
-                return intentTailResult;
+                return userTailResult;
             }
+
+            effectiveWs ??= userTailResult.WorkspaceId ?? InferWorkspaceId(effectiveTailUserText);
         }
 
-        var tailResult = TryResolveIssueFromSection(cleanedTail, titleWs, effectiveWs ?? wsFromHead, null);
+        var tailResult = TryResolveIssueFromSection(effectiveTailText, titleWs, effectiveWs ?? wsFromHead, null);
         if (tailResult.IssueNumber.HasValue)
         {
             return tailResult;
         }
 
-        var inferredWs = effectiveWs ?? wsFromHead ?? tailResult.WorkspaceId ?? InferWorkspaceId(cleanedHead) ?? InferWorkspaceId(cleanedTail);
+        var wsFromTail = tailResult.WorkspaceId ?? InferWorkspaceId(effectiveTailText);
+        var inferredWs = effectiveWs ?? wsFromHead ?? wsFromTail;
         return (inferredWs, null);
     }
 
@@ -110,15 +130,16 @@ public sealed partial class AntigravityMonitorProvider
         return (wsFromSection, null);
     }
 
-    private static string ExtractTranscriptIntentText(string? rawTranscriptText)
+    private static (bool HasJsonlSteps, string UserInputText, string IntentText) ExtractTranscriptIntentText(string? rawTranscriptText)
     {
         if (string.IsNullOrWhiteSpace(rawTranscriptText))
         {
-            return string.Empty;
+            return (false, string.Empty, string.Empty);
         }
 
         var lines = rawTranscriptText.Split('\n');
-        var builder = new StringBuilder();
+        var userBuilder = new StringBuilder();
+        var intentBuilder = new StringBuilder();
         var sawJsonlStep = false;
 
         foreach (var rawLine in lines)
@@ -130,16 +151,50 @@ public sealed partial class AntigravityMonitorProvider
             }
 
             sawJsonlStep = true;
-            if (trimmed.Contains("\"type\":\"GENERIC\"", StringComparison.Ordinal) ||
-                trimmed.Contains("\"type\": \"GENERIC\"", StringComparison.Ordinal))
+            if (IsIgnoredSystemOrGenericStep(trimmed))
             {
                 continue;
             }
 
-            builder.AppendLine(UnescapeJsonFragment(trimmed));
+            var unescaped = UnescapeJsonFragment(trimmed);
+            intentBuilder.AppendLine(unescaped);
+            if (IsUserInputStep(trimmed))
+            {
+                userBuilder.AppendLine(unescaped);
+            }
         }
 
-        return sawJsonlStep ? builder.ToString() : string.Empty;
+        return sawJsonlStep
+            ? (true, userBuilder.ToString(), intentBuilder.ToString())
+            : (false, string.Empty, string.Empty);
+    }
+
+    private static bool IsIgnoredSystemOrGenericStep(string trimmedJsonLine) =>
+        trimmedJsonLine.Contains("\"type\":\"GENERIC\"", StringComparison.Ordinal) ||
+        trimmedJsonLine.Contains("\"type\": \"GENERIC\"", StringComparison.Ordinal) ||
+        trimmedJsonLine.Contains("\"type\":\"SYSTEM\"", StringComparison.Ordinal) ||
+        trimmedJsonLine.Contains("\"type\": \"SYSTEM\"", StringComparison.Ordinal) ||
+        trimmedJsonLine.Contains("\"type\":\"CORTEX_STEP_TYPE_SYSTEM\"", StringComparison.Ordinal) ||
+        trimmedJsonLine.Contains("\"type\": \"CORTEX_STEP_TYPE_SYSTEM\"", StringComparison.Ordinal);
+
+    private static bool IsUserInputStep(string trimmedJsonLine) =>
+        trimmedJsonLine.Contains("\"type\":\"CORTEX_STEP_TYPE_USER_INPUT\"", StringComparison.Ordinal) ||
+        trimmedJsonLine.Contains("\"type\": \"CORTEX_STEP_TYPE_USER_INPUT\"", StringComparison.Ordinal) ||
+        trimmedJsonLine.Contains("\"type\":\"USER_INPUT\"", StringComparison.Ordinal) ||
+        trimmedJsonLine.Contains("\"type\": \"USER_INPUT\"", StringComparison.Ordinal);
+
+    private static string StripSystemPromptBoilerplate(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return text;
+        }
+
+        var result = ClosedSystemPromptBlockRegex().Replace(text, " ");
+        result = UnclosedSystemPromptBlockRegex().Replace(result, " ");
+        result = McpSwarmBusIdentifierRegex().Replace(result, " ");
+        result = LegacySwarmBusDataPathRegex().Replace(result, " ");
+        return result;
     }
 
     private static string StripCollateralGitNoise(string text)
@@ -259,30 +314,57 @@ public sealed partial class AntigravityMonitorProvider
             return null;
         }
 
-        var wsPropMatch = WorkspaceIdPropertyRegex().Match(text);
-        if (wsPropMatch.Success)
+        var propWs = ResolveSingleCanonicalWorkspace(WorkspaceIdPropertyRegex().Matches(text));
+        if (propWs is not null)
         {
-            var candidate = NormalizeWorkspaceToken(wsPropMatch.Groups["ws"].Value);
-            if (!string.IsNullOrWhiteSpace(candidate))
+            return propWs;
+        }
+
+        var slugWs = ResolveSingleCanonicalWorkspace(RepoSlugRegex().Matches(text));
+        if (slugWs is not null)
+        {
+            return slugWs;
+        }
+
+        var pathWs = ResolveSingleCanonicalWorkspace(RepoOrWorktreePathRegex().Matches(text));
+        if (pathWs is not null)
+        {
+            return pathWs;
+        }
+
+        return ResolveSingleCanonicalWorkspace(ProjectNameTokenRegex().Matches(text));
+    }
+
+    private static string? ResolveSingleCanonicalWorkspace(MatchCollection matches)
+    {
+        string? resolved = null;
+        foreach (Match match in matches)
+        {
+            var candidate = NormalizeWorkspaceToken(match.Groups["ws"].Value);
+            if (string.IsNullOrWhiteSpace(candidate) || !IsKnownCanonicalWorkspace(candidate))
             {
-                return candidate;
+                continue;
+            }
+
+            if (resolved is null)
+            {
+                resolved = candidate;
+            }
+            else if (!string.Equals(resolved, candidate, StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
             }
         }
 
-        var slugMatch = RepoSlugRegex().Match(text);
-        if (slugMatch.Success)
-        {
-            return NormalizeWorkspaceToken(slugMatch.Groups["ws"].Value);
-        }
-
-        var tokenMatch = ProjectNameTokenRegex().Match(text);
-        if (tokenMatch.Success)
-        {
-            return NormalizeWorkspaceToken(tokenMatch.Groups["ws"].Value);
-        }
-
-        return null;
+        return resolved;
     }
+
+    private static bool IsKnownCanonicalWorkspace(string canonicalWorkspaceId) =>
+        string.Equals(canonicalWorkspaceId, WorkspaceIdAliases.MobaFlow, StringComparison.Ordinal) ||
+        string.Equals(canonicalWorkspaceId, WorkspaceIdAliases.AgentsFlow, StringComparison.Ordinal) ||
+        string.Equals(canonicalWorkspaceId, WorkspaceIdAliases.MoneyFlow, StringComparison.Ordinal) ||
+        string.Equals(canonicalWorkspaceId, WorkspaceIdAliases.Civitas, StringComparison.Ordinal) ||
+        string.Equals(canonicalWorkspaceId, WorkspaceIdAliases.Nucleora, StringComparison.Ordinal);
 
     private static string? NormalizeWorkspaceToken(string? raw)
     {
@@ -321,8 +403,23 @@ public sealed partial class AntigravityMonitorProvider
     [GeneratedRegex(@"\b[A-Za-z0-9_.\-]+/(?<ws>AGENTSflow|MOBAflow|MONEYflow|Civitas|Nucleora|MOBAdev|AiSwarmX|SentiX)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex RepoSlugRegex();
 
-    [GeneratedRegex(@"\b(?<ws>AGENTSflow|MOBAflow|MONEYflow|Civitas|Nucleora|MOBAdev|AiSwarmX|SentiX)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:[A-Za-z]:)?[\\/](?<ws>AGENTSflow|MOBAflow|MONEYflow|Civitas|Nucleora|MOBAdev|AiSwarmX|SentiX)(?:-wt)?(?=[\\/""'`\s),.;:\]]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex RepoOrWorktreePathRegex();
+
+    [GeneratedRegex(@"\b(?<ws>AGENTSflow|MOBAflow|MONEYflow|Civitas|Nucleora|AiSwarmX|SentiX)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ProjectNameTokenRegex();
+
+    [GeneratedRegex(@"<(?<tag>mcp_servers|skills|subagents|user_rules|identity|artifacts|guidelines|work_efficiently|communication_style|messaging|conversation_transcript)\b[^>]*>[\s\S]*?</\k<tag>>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ClosedSystemPromptBlockRegex();
+
+    [GeneratedRegex(@"<(?:mcp_servers|skills|subagents|user_rules|identity|artifacts|guidelines|work_efficiently|communication_style|messaging|conversation_transcript)\b[^>]*>[\s\S]*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex UnclosedSystemPromptBlockRegex();
+
+    [GeneratedRegex(@"\b(?:mcp_)?mobai[-_]swarm[-_]bus(?:_[a-z0-9_\-]+)?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex McpSwarmBusIdentifierRegex();
+
+    [GeneratedRegex(@"(?:[A-Za-z]:)?[^\r\n""'`\s]*[\\/](?:AppData[\\/]Local|LOCALAPPDATA%?)[\\/]MOBAdev(?:[\\/][^\r\n""'`\s]*)?|[^\r\n""'`\s]*[\\/]MOBAdev[\\/]swarm-bus[^\r\n""'`\s]*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex LegacySwarmBusDataPathRegex();
 
     [GeneratedRegex(@"^\s*(?:[A-Za-z]:)?[/\\][^\r\n]+\s+[0-9a-f]{7,40}\s+\[[^\]\r\n]+\]\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex GitWorktreeListRowRegex();
