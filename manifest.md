@@ -34,4 +34,4 @@ Alongside the human maintainer and the internal Smart `4+4` swarm, `AGENTSflow` 
 
 Use the [agent instructions](AGENTS.md) for operating rules, including the review round limits, and the [architecture decision records](docs/adr/README.md) for their rationale.
 
-See [README.md](README.md), the [delivery workflow](docs/delivery-workflow.md), and the [Tri-Family Specialist Role Matrix](agents/roles/README.md).
+See [README.md](README.md), the [delivery workflow](docs/delivery-workflow.md), the [Tri-Family Specialist Role Matrix](agents/roles/README.md), and the [Creative & Cloud Toolbox](docs/creative-and-cloud-toolbox.md).
