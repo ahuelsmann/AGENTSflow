@@ -14,6 +14,9 @@ public sealed class Smart4Plus4GovernanceTests
         string[] expectedRoleFiles =
         [
             "cross-family-reviewer.md",
+            "game-art-director.md",
+            "game-mechanics-designer.md",
+            "graphics-performance-engineer.md",
             "head-of-ui-ux.md",
             "legal-and-licensing.md",
             "orchestrator.md",
@@ -55,9 +58,9 @@ public sealed class Smart4Plus4GovernanceTests
 
         // Even with matrix roles present, missing workspace governance docs must report degraded.
         Assert.Equal("degraded", result.Source.Status);
-        Assert.Equal(8, result.Roles.Count);
+        Assert.Equal(11, result.Roles.Count);
         Assert.Equal(4, result.Roles.Count(r => r.Tier == "core"));
-        Assert.Equal(4, result.Roles.Count(r => r.Tier == "on-demand"));
+        Assert.Equal(7, result.Roles.Count(r => r.Tier == "on-demand"));
 
         foreach (var role in result.Roles)
         {
@@ -69,7 +72,7 @@ public sealed class Smart4Plus4GovernanceTests
         }
 
         var agentCards = result.Agents.Where(a => a.Kind == "agent").ToList();
-        Assert.Equal(16, agentCards.Count);
+        Assert.Equal(22, agentCards.Count);
         foreach (var card in agentCards)
         {
             Assert.True(card.Tier is "core" or "on-demand", $"Card '{card.FileName}' invalid tier '{card.Tier}'.");

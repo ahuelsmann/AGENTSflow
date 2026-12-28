@@ -12,11 +12,14 @@ Global Antigravity rule for all workspaces governed by `AGENTSflow` (configured 
   2. `slice-builder` (`Gemini 4 Hydrogen` / `Claude Sonnet 5.6` / `GPT-6.3 Astra`) — `Builder` fast, efficient implementation in isolated worktree + tests/gates (`Builder` is NOT a "lower intelligence" label; `Gemini 4 Hydrogen` never gives final sign-off on `Class M`/`H` gates).
   3. `cross-family-reviewer` (`GPT-6.2 Sol` / `Claude Opus 5.6` / `Gemini 4 Neon`) — independent read-only review by foreign model families before every `Class M`/`H` commit.
   4. `system-auditor` (`Gemini 4 Neon` / `Claude Opus 5.6` / `GPT-6.2 Sol`) — cold-eye, zero-diff live runtime, cross-slice invariant, UI/UX, and governance/board-drift auditor.
-- **4 On-Demand Gate Specialists** (invoked ONLY for release, design, OSS, security, legal, or doc gates — NOT daily feature churn):
+- **7 On-Demand Gate Specialists** (invoked ONLY for release, design, OSS, security, legal, doc, or game-design/rendering gates — NOT daily feature churn):
   5. `security-auditor` (`GPT-6.2 Sol` / `Claude Opus 5.6`)
   6. `legal-and-licensing` (`Claude Opus 5.6` / `Gemini 4 Neon`)
   7. `head-of-ui-ux` (`Gemini 4 Neon` / `Claude Opus 5.6`)
   8. `technical-writer` (`Claude Opus 5.6` / `Gemini 4 Neon`)
+  9. `game-art-director` (`Gemini 4 Neon` / `Claude Opus 5.6`)
+  10. `game-mechanics-designer` (`Claude Opus 5.6` / `Gemini 4 Neon`)
+  11. `graphics-performance-engineer` (`GPT-6.2 Sol` / `Claude Opus 5.6`)
 - **Canonical Roles** *(replacing legacy `P1`–`P4` aliases; read `P1`–`P4` on legacy telemetry, write ONLY canonical role names)*: `Architect` *(architecture, security, concurrency, invariants)*, `Systems` *(build-graph, protocols, specs, migrations, technical integration)*, `Creative` *(UI/UX, Accessibility gate, 3D/visuals, critical user/player perspective, holistic audit)*, `Builder` *(fast, efficient slice implementation, tests & routine)*.
 
 ## 2. Mandatory Cross-Family Review & Iterative Tri-Family Rounds
