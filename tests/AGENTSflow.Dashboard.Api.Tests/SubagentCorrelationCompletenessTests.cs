@@ -619,6 +619,94 @@ public sealed class SubagentCorrelationCompletenessTests
         Assert.Equal(1, Assert.Single(codex.ActiveSubAgentsByModel!).Value);
     }
 
+    [Fact]
+    public void AntigravityMonitorProvider_UnscopedScratchSubagentWithMobaiSwarmBusBoilerplate_ReturnsNullWorkspace()
+    {
+        var transcript = string.Join('\n', [
+            "{\"step_index\":0,\"type\":\"GENERIC\",\"content\":\"<mcp_servers>\\n# mobai-swarm-bus\\nLazy:\\nbus_status\\n</mcp_servers>\\n<user_rules>Default family: MOBAflow, MONEYflow, AGENTSflow, Civitas. Legacy DB: C:\\\\Users\\\\andre\\\\AppData\\\\Local\\\\MOBAdev\\\\swarm-bus-v2.db (workspace_id=\\\"mobaflow\\\").</user_rules>\"}",
+            "{\"step_index\":1,\"type\":\"CORTEX_STEP_TYPE_USER_INPUT\",\"content\":\"<mcp_servers>\\n# mobai-swarm-bus\\n</mcp_servers>\\nCommand Working Directory: C:\\\\Users\\\\andre\\\\.gemini\\\\antigravity\\\\brain\\\\abc12345\\\\scratch\\nRun a quick Python benchmark for GPU memory via mobai-swarm-bus (MOBAdev host).\"}",
+            "{\"model\":\"gemini-4-hydrogen-xhigh\"}"
+        ]);
+
+        var (workspaceId, issueNumber) = AntigravityMonitorProvider.ParseSubagentIssueContext(
+            "Scratch GPU Benchmark",
+            transcript);
+
+        Assert.Null(workspaceId);
+        Assert.Null(issueNumber);
+    }
+
+    [Fact]
+    public void AntigravityMonitorProvider_ScratchSubagentWorkingOnCivitasColabTrellis_AttributesToCivitas()
+    {
+        var transcript = string.Join('\n', [
+            "{\"step_index\":0,\"type\":\"GENERIC\",\"content\":\"<mcp_servers>\\n# mobai-swarm-bus\\n</mcp_servers>\\n<user_rules>MOBAflow · MONEYflow · AGENTSflow · Civitas · Nucleora (MOBAdev).</user_rules>\"}",
+            "{\"step_index\":1,\"type\":\"CORTEX_STEP_TYPE_USER_INPUT\",\"content\":\"<mcp_servers>\\n# mobai-swarm-bus\\n</mcp_servers>\\nCommand Working Directory: C:\\\\Users\\\\andre\\\\.gemini\\\\antigravity\\\\brain\\\\trellis01\\\\scratch\\nRun the Colab Pro TRELLIS 3D asset generation pipeline for Civitas buildings and export GLB previews.\"}",
+            "{\"model\":\"gemini-4-hydrogen-xhigh\"}"
+        ]);
+
+        var (workspaceId, issueNumber) = AntigravityMonitorProvider.ParseSubagentIssueContext(
+            "Colab Pro TRELLIS Job",
+            transcript);
+
+        Assert.Equal("civitas", workspaceId);
+        Assert.Null(issueNumber);
+    }
+
+    [Fact]
+    public async Task AntigravityMonitorProvider_EndToEnd_DoesNotMisattributeScratchSubagentsToMobaFlow()
+    {
+        using var fx = new TempDashboardFixture();
+        var now = new DateTimeOffset(2026, 12, 27, 20, 0, 0, TimeSpan.Zero);
+        var activeIso = now.AddMinutes(-1).ToString("O");
+
+        TempDashboardFixture.CreateSqliteDb(Path.Combine(fx.AntigravityHomePath, "conversation_summaries.db"), $"""
+            DROP TABLE IF EXISTS conversation_summaries;
+            CREATE TABLE conversation_summaries (
+                conversation_id TEXT PRIMARY KEY,
+                title TEXT,
+                status TEXT,
+                last_modified_time TEXT,
+                source TEXT,
+                not_fully_idle INTEGER,
+                killed INTEGER,
+                parent_conversation_id TEXT
+            );
+            INSERT INTO conversation_summaries VALUES ('nova-root', 'Nova', 'CASCADE_RUN_STATUS_IDLE', '{activeIso}', '', 1, 0, '');
+            INSERT INTO conversation_summaries VALUES ('sub-scratch-unscoped', 'Colab Pro Diagnostics', 'CASCADE_RUN_STATUS_RUNNING', '{activeIso}', '', 1, 0, 'nova-root');
+            INSERT INTO conversation_summaries VALUES ('sub-scratch-civitas', 'Colab TRELLIS Asset Job', 'CASCADE_RUN_STATUS_RUNNING', '{activeIso}', '', 1, 0, 'nova-root');
+            """);
+
+        await WriteTranscriptAsync(fx.AntigravityHomePath, "nova-root", "{\"model\":\"gemini-4-neon\"}\n");
+        await WriteTranscriptAsync(
+            fx.AntigravityHomePath,
+            "sub-scratch-unscoped",
+            string.Join('\n', [
+                "{\"step_index\":0,\"type\":\"GENERIC\",\"content\":\"<mcp_servers>\\n# mobai-swarm-bus\\n</mcp_servers>\\nSwarm context: MOBAflow #101, MOBAdev host.\"}",
+                "{\"step_index\":1,\"type\":\"CORTEX_STEP_TYPE_USER_INPUT\",\"content\":\"Check Colab runtime in scratch directory. MCP: mobai-swarm-bus. Family: MOBAflow, MONEYflow, AGENTSflow, Civitas.\"}",
+                "{\"model\":\"gemini-4-hydrogen-xhigh\"}"
+            ]) + "\n");
+        await WriteTranscriptAsync(
+            fx.AntigravityHomePath,
+            "sub-scratch-civitas",
+            string.Join('\n', [
+                "{\"step_index\":0,\"type\":\"GENERIC\",\"content\":\"<mcp_servers>\\n# mobai-swarm-bus\\n</mcp_servers>\\n<user_rules>MOBAflow · MOBAdev rules</user_rules>\"}",
+                "{\"step_index\":1,\"type\":\"CORTEX_STEP_TYPE_USER_INPUT\",\"content\":\"Generate Civitas medieval mill GLB via Colab Pro TRELLIS in scratch.\"}",
+                "{\"model\":\"gemini-4-hydrogen-xhigh\"}"
+            ]) + "\n");
+
+        var heads = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
+            .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
+
+        var unscoped = Assert.Single(heads[0].ActiveSubAgents!, s => s.ConversationId == "sub-scratch-unscoped");
+        Assert.Null(unscoped.WorkspaceId);
+        Assert.Null(unscoped.IssueNumber);
+
+        var civitas = Assert.Single(heads[0].ActiveSubAgents!, s => s.ConversationId == "sub-scratch-civitas");
+        Assert.Equal("civitas", civitas.WorkspaceId);
+        Assert.Null(civitas.IssueNumber);
+    }
+
     private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => utcNow;
