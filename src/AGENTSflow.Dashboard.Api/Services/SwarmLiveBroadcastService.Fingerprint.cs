@@ -53,6 +53,10 @@ public sealed partial class SwarmLiveBroadcastService
             ? $"{bf.Status}:{bf.BuildCommitShort ?? string.Empty}:{bf.MainCommitShort ?? string.Empty}:{bf.CommitsBehind?.ToString(CultureInfo.InvariantCulture) ?? string.Empty}"
             : string.Empty;
 
+        var codexWakeHealthKey = snapshot.SwarmBus?.CodexWakeHealth is { } wakeHealth
+            ? $"{wakeHealth.Status}:{wakeHealth.Reason}:{wakeHealth.UnhealthyWorkspaceCount}:[{string.Join(",", wakeHealth.Workspaces.Select(static w => $"{w.WorkspaceId}={w.Status}/{w.Reason}/{w.RouteSource}/{w.LastWakeAttemptAtUtc?.UtcTicks ?? 0}/{w.LastDispatchFailureCode ?? string.Empty}"))}]"
+            : string.Empty;
+
         return string.Join('|',
             snapshot.OverallStatus,
             snapshot.WarningCount,
@@ -70,6 +74,7 @@ public sealed partial class SwarmLiveBroadcastService
             snapshot.SwarmBus?.ActiveLockCount ?? 0,
             snapshot.SwarmBus?.RecentMessages.FirstOrDefault()?.Id ?? 0,
             snapshot.SwarmBus?.Sessions?.Count ?? 0,
+            codexWakeHealthKey,
             snapshot.KanbanSync?.LastSyncAtUtc.UtcTicks ?? 0,
             snapshot.KanbanSync?.WarningCount ?? 0,
             buildFreshnessKey,

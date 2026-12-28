@@ -175,6 +175,39 @@ export interface TriFamilyCoverageInfo {
   riskClass: 'H' | 'M' | 'L' | string;
 }
 
+export type CodexWakeHealthStatus = 'healthy' | 'unhealthy' | 'unknown' | string;
+
+export type CodexWakeHealthReason =
+  | 'healthy'
+  | 'missing_or_expired_route'
+  | 'dispatch_failed'
+  | 'unknown'
+  | string;
+
+export type CodexWakeRouteSource = 'workspace_session' | 'fallback_env' | 'none' | string;
+
+export interface CodexWakeWorkspaceHealthInfo {
+  workspaceId: string;
+  status: CodexWakeHealthStatus;
+  reason: CodexWakeHealthReason;
+  routeSource: CodexWakeRouteSource;
+  hasStandingCodexSession: boolean;
+  hasResolvableRoute: boolean;
+  routeExpired: boolean;
+  sessionUpdatedAtUtc?: string | null;
+  lastWakeAttemptAtUtc?: string | null;
+  lastWakeOk?: boolean | null;
+  lastDispatchFailureCode?: string | null;
+  guidance?: string | null;
+}
+
+export interface CodexWakeHealthInfo {
+  status: CodexWakeHealthStatus;
+  reason: CodexWakeHealthReason;
+  unhealthyWorkspaceCount: number;
+  workspaces: CodexWakeWorkspaceHealthInfo[];
+}
+
 export interface SwarmBusResponse {
   generatedAtUtc: string;
   unreadCount: number;
@@ -187,6 +220,7 @@ export interface SwarmBusResponse {
   queuedIdeas?: SwarmBusIdeaInfo[] | null;
   subTasks?: ProjectSubTaskInfo[] | null;
   unreadCountByWorkspace?: Record<string, number> | null;
+  codexWakeHealth?: CodexWakeHealthInfo | null;
 }
 
 export interface VirtualMasterSeatInfo {

@@ -1,5 +1,6 @@
 using System.Globalization;
 using AGENTSflow.SwarmBus.Core.Contracts;
+using AGENTSflow.SwarmBus.Core.Wake;
 using Microsoft.Data.Sqlite;
 
 namespace AGENTSflow.SwarmBus.Core.ReadModel;
@@ -89,6 +90,7 @@ public sealed partial class SqliteSwarmBusReadModel(TimeProvider? timeProvider =
             var queuedIdeas = ReadQueuedIdeas(connection, now, notices);
             var subTasks = ReadSubTasks(connection, now, notices);
             var projects = AttachSubTasks(rawProjects, subTasks);
+            var codexWakeHealth = ReadCodexWakeHealth(connection, sessions, projects, now, notices);
 
             var source = notices.Count > 0
                 ? new SwarmBusSourceHealthSnapshot("degraded", now, string.Join(" | ", notices))
@@ -105,7 +107,8 @@ public sealed partial class SqliteSwarmBusReadModel(TimeProvider? timeProvider =
                 Projects: projects,
                 QueuedIdeas: queuedIdeas,
                 SubTasks: subTasks,
-                UnreadCountByWorkspace: unreadCountByWorkspace));
+                UnreadCountByWorkspace: unreadCountByWorkspace,
+                CodexWakeHealth: codexWakeHealth));
         }
         catch (SqliteException ex) when (IsBusyOrLocked(ex))
         {
@@ -368,6 +371,47 @@ public sealed partial class SqliteSwarmBusReadModel(TimeProvider? timeProvider =
         {
             notices.Add($"agent_sessions read degraded: {ex.Message}");
             return [];
+        }
+    }
+
+    private static CodexWakeHealthSummary ReadCodexWakeHealth(
+        SqliteConnection connection,
+        IReadOnlyList<SwarmBusSessionSnapshot> sessions,
+        IReadOnlyList<SwarmBusProjectSnapshot> projects,
+        DateTimeOffset now,
+        List<string> notices)
+    {
+        try
+        {
+            var sessionCandidates = sessions
+                .Select(static s => new CodexWakeSessionCandidate(
+                    s.WorkspaceId,
+                    s.Agent,
+                    s.SessionId,
+                    s.Tool,
+                    s.UpdatedAtUtc))
+                .ToList();
+
+            var lastWakeAttempts = CodexWakeSqliteReader.ReadLastWakeAttemptsByWorkspace(
+                connection,
+                allWorkspaces: true,
+                workspaceId: null,
+                now);
+
+            var workspaceIds = sessionCandidates.Select(static s => s.WorkspaceId)
+                .Concat(projects.Select(static p => p.WorkspaceId))
+                .Concat(lastWakeAttempts.Keys);
+
+            return CodexWakeRouteResolver.EvaluateSummary(
+                workspaceIds,
+                sessionCandidates,
+                lastWakeAttempts,
+                now);
+        }
+        catch (SqliteException ex)
+        {
+            notices.Add($"codex_wake_health read degraded: {ex.Message}");
+            return CodexWakeHealthSummary.CreateUnknown();
         }
     }
 }

@@ -14,6 +14,10 @@ import { RecentShippedTimelineCard } from './components/RecentShippedTimelineCar
 import { StatusHeader, type WarningTarget } from './components/StatusHeader';
 import { normalizeWorkspaceScope } from './components/shared/projectScope';
 import { SwarmBusCard } from './components/SwarmBusCard';
+import {
+  formatCodexWakeBadgeLabel,
+  resolveScopedCodexWakeHealth
+} from './components/CodexWakeHealthBanner';
 import { preferredScrollBehavior, useDashboardSnapshot } from './hooks/useDashboardSnapshot';
 import { describeLiveConnectionState } from './hooks/snapshotFreshnessHelpers';
 import { mobaDarkTheme, mobaLightTheme } from './theme/mobaFluentTheme';
@@ -286,6 +290,40 @@ export function App() {
               <MessageBarBody>{apiError}</MessageBarBody>
             </MessageBar>
           )}
+
+          {snapshot &&
+            activeTab !== 'communication' &&
+            (() => {
+              const scopedWake = resolveScopedCodexWakeHealth(
+                snapshot.swarmBus?.codexWakeHealth,
+                selectedWorkspace
+              );
+              if (scopedWake.unhealthyWorkspaces.length === 0) {
+                return null;
+              }
+              return (
+                <MessageBar
+                  intent="error"
+                  role="alert"
+                  data-testid="codex-wake-global-alert"
+                  data-wake-reason={scopedWake.reason}
+                >
+                  <MessageBarBody>
+                    <strong>{formatCodexWakeBadgeLabel(scopedWake.status, scopedWake.reason)}</strong>
+                    {' — '}
+                    <span>{scopedWake.reason}</span>
+                    {' · '}
+                    <Link
+                      as="button"
+                      type="button"
+                      onClick={() => setActiveTab('communication')}
+                    >
+                      Inspect in Communication
+                    </Link>
+                  </MessageBarBody>
+                </MessageBar>
+              );
+            })()}
 
           {loading && !snapshot && activeTab !== 'agentsflow-docs' && <LoadingSkeleton styles={styles} />}
 
