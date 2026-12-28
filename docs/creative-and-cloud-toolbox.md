@@ -9,7 +9,24 @@ Canonical registry of creative, media, cloud-compute, and multi-model tools avai
 | Tool / CLI | Category | Primary Capabilities | License / Cost Status |
 | --- | --- | --- | --- |
 | **Google Antigravity** | Agent Platform & IDE | Multi-agent orchestration, native subagents, workflows, skills, and MCP integrations | Included in existing subscription |
-| **Nano Banana** (`image-generator`) | 2D Concept & UI Art | Concept art, Art Bible moodboards, 3D reference views, UI icons, and track/layout graphics | Included in existing subscription |
+| **Nano Banana** (`image-generator`) | 2D Concept & Ideation *(Internal Only)* | Internal moodboards, concept sketches, and UI ideation (**never** used as acceptance proof — visual gates require real in-engine renders or live app captures) | Included in existing subscription |
+| **Blender** (`blender --background --python`) | 3D Authoring, Rigging & Animation | Editable `.blend` source authoring, procedural & manual modeling, PBR shading, rigging, animation, and 3-tier LOD `.glb` export via Python CLI | **GPL (`0 €`)** |
+| **Material Maker** | Procedural PBR Materials | Godot-based node-graph PBR material authoring (albedo, normal, roughness, metallic) with CLI batch export (open-source Substance Designer alternative) | **MIT (`0 €`)** |
+| **`gltfpack` (`meshoptimizer`)** | 3D Mesh & glTF Optimization | Automated CLI `.glb` compression, vertex-cache optimization, and LOD simplification for build & asset-lint pipelines | **MIT (`0 €`)** |
+| **MeshLab** (`pymeshlab`) | 3D Mesh Analysis & Repair | Automated topology/normal inspection, polygon decimation, and mesh cleanup via GUI or Python CLI | **GPL (`0 €`)** |
+| **ArmorPaint** | 3D PBR Texture Painting | Direct PBR texture painting on 3D meshes (open-source Substance Painter alternative) | **Open Source (`0 €` self-build)** |
+| **RenderDoc** | Graphics & Frame Debugging | Industry-standard Vulkan/DirectX single-frame capture and draw-call, shader, texture, and overdraw inspection | **MIT (`0 €`)** |
+| **Tracy Profiler** | CPU / GPU Performance Profiling | Real-time nanosecond-resolution CPU/GPU frame-time profiling for engines and native/.NET workloads | **BSD (`0 €`)** |
+| **Inkscape** (`inkscape` CLI) | 2D Vector Graphics & UI Icons | Crisp SVG authoring and headless CLI rasterization to PNG for UI icons, emblems, diagrams, and crisp HUD assets | **GPL (`0 €`)** |
+| **Krita** | 2D Digital Painting & Animation | Hand-painted 2D textures, seamless tiles, and frame-by-frame 2D animation | **GPL (`0 €`)** |
+| **FFmpeg** (`ffmpeg` / `ffprobe` CLI) | Video Encoding & Visual Diff | Deterministic MP4/WebM encoding, clip compression, audio/video muxing, and automated SSIM/PSNR video quality checks | **LGPL / GPL (`0 €`)** |
+| **Synfig Studio / OpenToonz** | 2D Rigging & Vector Animation | 2D bone/vector rigging and cut-out / traditional animation workflows | **GPL / BSD (`0 €`)** |
+| **Audacity** | Audio Editing & Mastering | Audio trimming, normalization, noise reduction, and SFX/voice post-processing | **GPL (`0 €`)** |
+| **LMMS / Surge XT** | Music Production & Synthesis | Open-source DAW and wavetable synthesizer for soundtracks and ambient audio | **GPL (`0 €`)** |
+| **jsfxr / Bfxr** | Procedural Sound Effects | Fast procedural UI clicks, alerts, and retro/stylized game sound effects | **Open Source (`0 €`)** |
+| **Playwright** | Web / Dashboard UI Verification | Deterministic headless browser automation, E2E UI tests, live screenshots, and video captures across Light/Dark themes | **Apache 2.0 (`0 €`)** |
+| **Graphviz / D2 / Mermaid CLI** | Architecture & Code Diagrams | Automated, Git-versionable architecture, sequence, and data-flow diagram generation directly from code | **Open Source (`0 €`)** |
+| **Bruno** | Local API Testing | Offline, Git-friendly API collection runner and inspector (open-source Postman alternative without cloud lock-in) | **MIT (`0 €`)** |
 | **Google Colab Pro + `colab` CLI** | Remote GPU / Cloud Compute | Remote GPU/CPU/TPU sessions via `colab` CLI for 3D generation, batch LOD baking, and heavy Python jobs | Included in existing Colab Pro subscription (never auto-upgrade or buy extra compute units without approval) |
 | **Microsoft TRELLIS** | Image-to-3D Mesh Pipeline | Generates `.glb` 3D meshes and textures from Nano Banana / reference images on Colab GPU | **MIT (`0 €`)** |
 | **PolyHaven / Quaternius** | PBR & 3D Asset Libraries | Verified `0 €` CC0 1.0 PBR texture sets (albedo, roughness, normal, metallic), HDRIs, and modular `.glb` kits | **CC0 1.0 (`0 €`)** |
@@ -46,6 +63,10 @@ Agents should proactively recommend (or invoke within repo scope) the matching t
 | `Nucleora` prepares a package release, public API change, or OSS/license check | Invoke **`technical-writer`**, **`legal-and-licensing`**, and **`security-auditor`** alongside NuGet packaging and Clean Architecture gates. |
 | A heavy binary asset pack, rendered preview bundle, or cross-device export shouldn't live in Git | Stage and share via **Google Drive plugin (`gdrive` CLI)** and keep only curated, license-verified runtime assets in the repo. |
 | A cross-project architectural question benefits from an independent outside perspective | Post a sanitized summary on **`AGENTSflow #89`** for **Miko** (advisory only; never secrets or authorization). |
+| A 3D pilot or game project needs editable source meshes, procedural PBR materials, or smaller `.glb` bundles | Author editable `.blend` sources in **Blender** (`--background --python`), generate tileable PBR sets in **Material Maker**, and optimize/compress `.glb` LODs via **`gltfpack` (`meshoptimizer`)** or inspect topology with **MeshLab**. |
+| A graphics workload hits draw-call spikes, shader glitches, or unexpected frame-time regressions | Capture a single Vulkan/DirectX frame in **RenderDoc** for draw-call/shader/overdraw inspection and profile CPU/GPU hotspots in **Tracy Profiler**. |
+| A project needs crisp vector UI icons, 2D animations, or compact 1080p visual-evidence clips | Generate/export SVGs via **Inkscape** CLI (or paint/animate in **Krita** / **Synfig Studio** / **OpenToonz**) and encode/diff visual-gate clips (MP4/WebM, SSIM/PSNR) with **FFmpeg**. |
+| A web/desktop/backend project needs deterministic UI verification, API regression checks, or code diagrams | Run E2E captures via **Playwright**, offline Git-tracked API collections via **Bruno**, and automated architecture diagrams via **Graphviz / D2 / Mermaid CLI**. |
 
 ## Related Governance
 
