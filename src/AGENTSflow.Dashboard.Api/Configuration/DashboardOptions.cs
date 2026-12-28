@@ -21,6 +21,7 @@ public sealed partial class DashboardOptions
     public string GeminiConfigPath { get; set; } = string.Empty;
     public string GitHubRepository { get; set; } = string.Empty;
     public string[] MonitoredRepositories { get; set; } = [];
+    public string[] PausedWorkspaces { get; set; } = [];
     public int GitHubProjectNumber { get; set; }
     public string GitHubProjectOwner { get; set; } = string.Empty;
     public int LocalCacheTtlSeconds { get; set; } = 8;
@@ -122,6 +123,7 @@ public sealed partial class DashboardOptions
         GeminiConfigPath = source.GeminiConfigPath;
         GitHubRepository = source.GitHubRepository;
         MonitoredRepositories = [.. source.MonitoredRepositories];
+        PausedWorkspaces = [.. source.PausedWorkspaces];
         GitHubProjectNumber = source.GitHubProjectNumber;
         GitHubProjectOwner = source.GitHubProjectOwner;
         LocalCacheTtlSeconds = source.LocalCacheTtlSeconds;
@@ -193,6 +195,7 @@ public sealed partial class DashboardOptions
             GeminiConfigPath = GeminiConfigPath,
             GitHubRepository = ChooseStringOverride(GitHubRepository, fromSwarm.GitHubRepository, defaults.GitHubRepository, HasExplicitOverride(explicitOverrideKeys, nameof(GitHubRepository)), overridesKnown),
             MonitoredRepositories = MonitoredRepositories.Length > 0 ? [.. MonitoredRepositories] : [.. fromSwarm.MonitoredRepositories],
+            PausedWorkspaces = [.. PausedWorkspaces],
             GitHubProjectNumber = ChooseIntOverride(GitHubProjectNumber, fromSwarm.GitHubProjectNumber, defaults.GitHubProjectNumber, HasExplicitOverride(explicitOverrideKeys, nameof(GitHubProjectNumber)), overridesKnown),
             GitHubProjectOwner = ChooseStringOverride(GitHubProjectOwner, fromSwarm.GitHubProjectOwner, defaults.GitHubProjectOwner, HasExplicitOverride(explicitOverrideKeys, nameof(GitHubProjectOwner)), overridesKnown),
             LocalCacheTtlSeconds = ChooseIntOverride(LocalCacheTtlSeconds, fromSwarm.LocalCacheTtlSeconds, defaults.LocalCacheTtlSeconds, HasExplicitOverride(explicitOverrideKeys, nameof(LocalCacheTtlSeconds)), overridesKnown),

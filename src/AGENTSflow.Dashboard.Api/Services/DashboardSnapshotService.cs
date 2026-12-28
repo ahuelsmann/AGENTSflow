@@ -180,6 +180,7 @@ public sealed partial class DashboardSnapshotService : IDisposable
             bundle.MultiWorkspace,
             defaultWorkspaceId);
 
+        var pausedWorkspaces = TeamPersonaAndSpecialistResolver.LoadPausedWorkspaces(_configuration, options.PausedWorkspaces);
         var (overallStatus, warningCount) = ComputeOverallStatus(bundle.Monitors, bundle.Governance, driftPipeline, driftHygiene);
         var teamPersonas = TeamPersonaAndSpecialistResolver.LoadTeamPersonas(_configuration);
         var onDemandSpecialists = TeamPersonaAndSpecialistResolver.BuildOnDemandSpecialists(bundle.Governance, bundle.Monitors);
@@ -200,7 +201,8 @@ public sealed partial class DashboardSnapshotService : IDisposable
             KanbanSync: ReadKanbanSyncStatus(paths),
             BuildFreshness: bundle.BuildFreshness,
             TeamPersonas: teamPersonas,
-            OnDemandSpecialists: onDemandSpecialists);
+            OnDemandSpecialists: onDemandSpecialists,
+            PausedWorkspaces: pausedWorkspaces);
 
         var (currentOptions, currentPaths) = CaptureOptionsAndPaths();
         var currentStamp = ResolvedPathsOptionsStamp.Capture(currentOptions);
@@ -316,11 +318,13 @@ public sealed partial class DashboardSnapshotService : IDisposable
         return new SourceHealth("ok", now);
     }
 
-    private static (string OverallStatus, int WarningCount) ComputeOverallStatus(
+    internal static (string OverallStatus, int WarningCount) ComputeOverallStatus(
         MonitorsResponse monitors,
         GovernanceResponse governance,
         PipelineResponse pipeline,
-        HygieneResponse hygiene)
+        HygieneResponse hygiene,
+        IReadOnlyList<string>? pausedWorkspaces = null,
+        bool excludePausedKanbanDrift = false)
     {
         var warnings = 0;
 
@@ -331,7 +335,7 @@ public sealed partial class DashboardSnapshotService : IDisposable
         warnings += governance.DriftCount + governance.MissingCount;
         warnings += hygiene.StaleWorktreeCount;
         warnings += hygiene.StaleLocalBranchCount + hygiene.StaleRemoteBranchCount;
-        warnings += hygiene.KanbanDriftCount;
+        warnings += CountEffectiveKanbanDrift(hygiene, pausedWorkspaces, excludePausedKanbanDrift);
 
         var anyDegraded = new[]
         {
@@ -347,6 +351,26 @@ public sealed partial class DashboardSnapshotService : IDisposable
         }
 
         return warnings > 0 ? ("warnings", warnings) : ("healthy", 0);
+    }
+
+    private static int CountEffectiveKanbanDrift(
+        HygieneResponse hygiene,
+        IReadOnlyList<string>? pausedWorkspaces,
+        bool excludePausedKanbanDrift)
+    {
+        if (!excludePausedKanbanDrift ||
+            pausedWorkspaces is not { Count: > 0 } ||
+            hygiene.KanbanDrift is not { Count: > 0 })
+        {
+            return hygiene.KanbanDriftCount;
+        }
+
+        var pausedSet = new HashSet<string>(
+            pausedWorkspaces.Select(CanonicalizeWorkspaceId),
+            StringComparer.OrdinalIgnoreCase);
+
+        return hygiene.KanbanDrift.Count(f =>
+            !pausedSet.Contains(CanonicalizeWorkspaceId(f.WorkspaceId)));
     }
 
     private static string? ReadLatestChangelogVersion(string agentsFlowRepoPath)

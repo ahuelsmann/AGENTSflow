@@ -409,6 +409,7 @@ export interface DashboardSnapshot {
   buildFreshness?: BuildFreshnessInfo | null;
   teamPersonas?: TeamPersonaInfo[] | null;
   onDemandSpecialists?: OnDemandSpecialistStatus[] | null;
+  pausedWorkspaces?: string[] | null;
 }
 
 export interface EvidenceTelemetryInfo {

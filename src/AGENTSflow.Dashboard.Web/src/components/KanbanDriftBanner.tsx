@@ -8,17 +8,32 @@ import { normalizeWorkspaceScope } from './shared/projectScope';
 
 export function KanbanDriftBanner({
   findings,
-  workspaceFilter = 'all'
+  workspaceFilter = 'all',
+  pausedWorkspaces
 }: {
   findings?: readonly KanbanDriftFinding[] | null;
   workspaceFilter?: WorkspaceScope;
+  pausedWorkspaces?: readonly string[] | null;
 }) {
+  const pausedSet = useMemo(
+    () =>
+      new Set(
+        (pausedWorkspaces ?? [])
+          .map((w) => normalizeWorkspaceScope(w))
+          .filter((w): w is WorkspaceScope => Boolean(w && w !== 'all'))
+      ),
+    [pausedWorkspaces]
+  );
+
   const visible = useMemo(() => {
     const items = findings ?? [];
-    return workspaceFilter === 'all'
-      ? items
-      : items.filter((item) => (normalizeWorkspaceScope(item.workspaceId) ?? 'default') === workspaceFilter);
-  }, [findings, workspaceFilter]);
+    if (workspaceFilter === 'all') {
+      return pausedSet.size === 0
+        ? items
+        : items.filter((item) => !pausedSet.has(normalizeWorkspaceScope(item.workspaceId) ?? 'default'));
+    }
+    return items.filter((item) => (normalizeWorkspaceScope(item.workspaceId) ?? 'default') === workspaceFilter);
+  }, [findings, workspaceFilter, pausedSet]);
 
   const boardLinks = useMemo(() => {
     const byUrl = new Map<string, string>();

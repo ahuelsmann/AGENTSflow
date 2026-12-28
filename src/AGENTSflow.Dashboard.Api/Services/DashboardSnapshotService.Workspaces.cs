@@ -191,7 +191,15 @@ public sealed partial class DashboardSnapshotService
             baseSnapshot.MultiWorkspace,
             defaultWorkspaceId);
 
-        var (overallStatus, warningCount) = ComputeOverallStatus(baseSnapshot.Monitors, baseSnapshot.Governance, driftPipeline, driftHygiene);
+        var pausedWorkspaces = baseSnapshot.PausedWorkspaces;
+        var isAllWorkspaces = string.Equals(selected, AllWorkspaces, StringComparison.OrdinalIgnoreCase);
+        var (overallStatus, warningCount) = ComputeOverallStatus(
+            baseSnapshot.Monitors,
+            baseSnapshot.Governance,
+            driftPipeline,
+            driftHygiene,
+            pausedWorkspaces,
+            excludePausedKanbanDrift: isAllWorkspaces);
         return baseSnapshot with
         {
             Pipeline = driftPipeline,
@@ -200,7 +208,8 @@ public sealed partial class DashboardSnapshotService
             OverallStatus = overallStatus,
             WarningCount = warningCount,
             SelectedWorkspaceId = selected,
-            AvailableWorkspaces = BuildWorkspaceOptions(targets)
+            AvailableWorkspaces = BuildWorkspaceOptions(targets),
+            PausedWorkspaces = pausedWorkspaces
         };
     }
 

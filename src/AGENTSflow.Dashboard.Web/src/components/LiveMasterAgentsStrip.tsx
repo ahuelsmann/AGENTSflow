@@ -32,6 +32,55 @@ const useStyles = makeStyles({
       gridTemplateColumns: 'minmax(0, 1fr)'
     }
   },
+  mastersGridThree: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+    gap: '8px',
+    '@media (max-width: 1099px)': {
+      gridTemplateColumns: 'repeat(2, minmax(0, 1fr))'
+    },
+    '@media (max-width: 639px)': {
+      gridTemplateColumns: 'minmax(0, 1fr)'
+    }
+  },
+  mastersGridTwo: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+    gap: '8px',
+    '@media (max-width: 639px)': {
+      gridTemplateColumns: 'minmax(0, 1fr)'
+    }
+  },
+  mastersGridOne: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr)',
+    gap: '8px'
+  },
+  reserveNoticeList: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '4px',
+    marginTop: '6px'
+  },
+  reserveNoticeRow: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '8px',
+    flexWrap: 'wrap',
+    padding: '4px 10px',
+    borderRadius: tokens.borderRadiusMedium,
+    backgroundColor: tokens.colorNeutralBackground2,
+    border: `1px dashed ${tokens.colorNeutralStroke2}`,
+    color: tokens.colorNeutralForeground2
+  },
+  reserveNoticeIdentity: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
+    flexWrap: 'wrap',
+    minWidth: 0
+  },
   masterTile: {
     display: 'flex',
     flexDirection: 'column',
@@ -161,6 +210,88 @@ function MasterStatePill({
   );
 }
 
+export function isCollapsibleUnavailableReserveSeat(monitor: MonitorInfo): boolean {
+  if (monitor.state !== 'unavailable') {
+    return false;
+  }
+  const detailedCount = monitor.activeSubAgents?.length ?? 0;
+  const activeCount = monitor.activeSubAgentCount ?? 0;
+  return detailedCount === 0 && activeCount === 0;
+}
+
+export function partitionMasterSeats(monitors: readonly MonitorInfo[]): {
+  primaryMasters: MonitorInfo[];
+  collapsedReserveMasters: MonitorInfo[];
+} {
+  const primaryMasters: MonitorInfo[] = [];
+  const collapsedReserveMasters: MonitorInfo[] = [];
+  for (const monitor of monitors) {
+    if (isCollapsibleUnavailableReserveSeat(monitor)) {
+      collapsedReserveMasters.push(monitor);
+    } else {
+      primaryMasters.push(monitor);
+    }
+  }
+  if (primaryMasters.length === 0) {
+    return { primaryMasters: [...monitors], collapsedReserveMasters: [] };
+  }
+  return { primaryMasters, collapsedReserveMasters };
+}
+
+export function UnavailableReserveSeatsBar({
+  seats,
+  teamPersonas,
+  isDark
+}: {
+  seats: readonly MonitorInfo[];
+  teamPersonas?: readonly TeamPersonaInfo[] | null;
+  isDark: boolean;
+}) {
+  const styles = useStyles();
+  if (seats.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className={styles.reserveNoticeList} data-testid="collapsed-reserve-seats">
+      {seats.map((monitor) => {
+        const persona = findMasterPersona(monitor, teamPersonas);
+        return (
+          <div
+            key={monitor.id}
+            className={styles.reserveNoticeRow}
+            data-testid={`collapsed-reserve-seat-${monitor.id}`}
+          >
+            <div className={styles.reserveNoticeIdentity}>
+              <Text size={200} weight="semibold" style={{ color: tokens.colorNeutralForeground2 }}>
+                Reserve:
+              </Text>
+              {persona && (
+                <Text size={200} weight="semibold" style={{ color: tokens.colorNeutralForeground1 }}>
+                  {persona.displayName}
+                </Text>
+              )}
+              <Text size={200} weight="semibold" style={{ color: tokens.colorNeutralForeground1 }}>
+                {monitor.displayName}
+              </Text>
+              <ProfileBadge profile={monitor.profile} isDark={isDark} />
+              <MasterStatePill
+                state={monitor.state}
+                rateLimitResetLabel={monitor.rateLimitResetLabel}
+              />
+            </div>
+            {monitor.source.notice && (
+              <Text size={200} style={{ color: tokens.colorNeutralForeground3 }}>
+                {monitor.source.notice}
+              </Text>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export function LiveMasterAgentsStrip({
   masters,
   teamPersonas,
@@ -174,11 +305,20 @@ export function LiveMasterAgentsStrip({
 }) {
   const styles = useStyles();
   const advisoryPersonas = getAdvisoryPersonas(teamPersonas);
+  const { primaryMasters, collapsedReserveMasters } = partitionMasterSeats(masters);
+  const gridClassName =
+    primaryMasters.length === 1
+      ? styles.mastersGridOne
+      : primaryMasters.length === 2
+        ? styles.mastersGridTwo
+        : primaryMasters.length === 3
+          ? styles.mastersGridThree
+          : styles.mastersGrid;
 
   return (
     <div>
-      <div className={styles.mastersGrid} role="list" aria-label="Master Agents">
-        {masters.map((monitor) => {
+      <div className={gridClassName} role="list" aria-label="Master Agents">
+        {primaryMasters.map((monitor) => {
           const persona = findMasterPersona(monitor, teamPersonas);
           const profileTone = resolveProfileTone(monitor.profile);
         const identityTone = profileTone !== 'neutral' ? profileTone : resolveToolTone(monitor.tool);
@@ -327,6 +467,12 @@ export function LiveMasterAgentsStrip({
         );
       })}
       </div>
+
+      <UnavailableReserveSeatsBar
+        seats={collapsedReserveMasters}
+        teamPersonas={teamPersonas}
+        isDark={isDark}
+      />
 
       <ExternalAdvisoryStrip personas={advisoryPersonas} isDark={isDark} />
     </div>

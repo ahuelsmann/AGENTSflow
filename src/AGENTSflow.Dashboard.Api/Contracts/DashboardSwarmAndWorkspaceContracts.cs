@@ -268,8 +268,10 @@ public sealed record DashboardSnapshot(
     KanbanSyncStatusInfo? KanbanSync = null,
     BuildFreshnessInfo? BuildFreshness = null,
     IReadOnlyList<TeamPersonaConfig>? TeamPersonas = null,
-    IReadOnlyList<OnDemandSpecialistStatus>? OnDemandSpecialists = null)
+    IReadOnlyList<OnDemandSpecialistStatus>? OnDemandSpecialists = null,
+    IReadOnlyList<string>? PausedWorkspaces = null)
 {
     public IReadOnlyList<TeamPersonaConfig> TeamPersonas { get; init; } = TeamPersonas ?? [];
     public IReadOnlyList<OnDemandSpecialistStatus> OnDemandSpecialists { get; init; } = OnDemandSpecialists ?? [];
+    public IReadOnlyList<string> PausedWorkspaces { get; init; } = PausedWorkspaces ?? [];
 }

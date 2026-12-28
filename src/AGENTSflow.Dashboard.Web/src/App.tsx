@@ -371,6 +371,7 @@ export function App() {
                   isDark={isDark}
                   scope={scope}
                   availableWorkspaces={snapshot.availableWorkspaces}
+                  pausedWorkspaces={snapshot.pausedWorkspaces}
                 />
                 <RecentShippedTimelineCard
                   multiWorkspace={snapshot.multiWorkspace}

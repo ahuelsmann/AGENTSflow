@@ -207,6 +207,79 @@ public sealed class TeamPersonaAndSpecialistsTests
         Assert.Empty(snapshot.TeamPersonas);
         Assert.NotNull(snapshot.OnDemandSpecialists);
         Assert.Empty(snapshot.OnDemandSpecialists);
+        Assert.NotNull(snapshot.PausedWorkspaces);
+        Assert.Empty(snapshot.PausedWorkspaces);
+    }
+
+    [Fact]
+    public void LoadPausedWorkspaces_DefaultsEmptyAndNormalizesArrayAndDelimitedConfig()
+    {
+        var emptyConfig = new ConfigurationBuilder().Build();
+        Assert.Empty(TeamPersonaAndSpecialistResolver.LoadPausedWorkspaces(emptyConfig));
+
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Dashboard:PausedWorkspaces:0"] = " Alpha-Repo ",
+                ["Dashboard:PausedWorkspaces:1"] = "beta-repo, alpha-repo",
+                ["Dashboard:PausedWorkspaces:2"] = "all",
+                ["Dashboard:PausedWorkspaces:3"] = "   "
+            })
+            .Build();
+
+        var paused = TeamPersonaAndSpecialistResolver.LoadPausedWorkspaces(config, ["gamma-repo"]);
+
+        Assert.Equal(["alpha-repo", "beta-repo", "gamma-repo"], paused);
+    }
+
+    [Fact]
+    public void ComputeOverallStatus_ExcludesPausedWorkspaceKanbanDriftInAllProjectsAndIncludesWhenSelected()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var source = new SourceHealth("ok", now);
+        var monitors = new MonitorsResponse(now, [], source);
+        var governance = new GovernanceResponse(now, [], [], [], [], [], 0, 0, 0, source);
+        var pipeline = new PipelineResponse(now, "all", [], [], [], true, null, null, source);
+        var findings = new KanbanDriftFinding[]
+        {
+            new("alpha", 12, "feat/issue-12-paused", "feat-issue-12", "Ready", "Paused project drift", "https://github.com/users/example/projects/1", "Alpha"),
+            new("beta", 34, "feat/issue-34-active", "feat-issue-34", null, "Active project drift", "https://github.com/users/example/projects/2", "Beta")
+        };
+        var hygiene = new HygieneResponse(now, [], [], 0, source, KanbanDrift: findings, KanbanDriftCount: findings.Length);
+
+        var (allStatus, allWarnings) = DashboardSnapshotService.ComputeOverallStatus(
+            monitors,
+            governance,
+            pipeline,
+            hygiene,
+            pausedWorkspaces: ["alpha"],
+            excludePausedKanbanDrift: true);
+
+        Assert.Equal("warnings", allStatus);
+        Assert.Equal(1, allWarnings);
+
+        var (selectedStatus, selectedWarnings) = DashboardSnapshotService.ComputeOverallStatus(
+            monitors,
+            governance,
+            pipeline,
+            hygiene,
+            pausedWorkspaces: ["alpha"],
+            excludePausedKanbanDrift: false);
+
+        Assert.Equal("warnings", selectedStatus);
+        Assert.Equal(2, selectedWarnings);
+
+        var onlyPausedHygiene = new HygieneResponse(now, [], [], 0, source, KanbanDrift: [findings[0]], KanbanDriftCount: 1);
+        var (onlyPausedAllStatus, onlyPausedAllWarnings) = DashboardSnapshotService.ComputeOverallStatus(
+            monitors,
+            governance,
+            pipeline,
+            onlyPausedHygiene,
+            pausedWorkspaces: ["alpha"],
+            excludePausedKanbanDrift: true);
+
+        Assert.Equal("healthy", onlyPausedAllStatus);
+        Assert.Equal(0, onlyPausedAllWarnings);
     }
 
     private static string FindRepoRoot()

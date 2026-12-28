@@ -19,6 +19,7 @@ import type {
 } from '../types/dashboard';
 import { ExternalAdvisoryStrip } from './ExternalAdvisoryStrip';
 import { GlossaryTooltip } from './GlossaryTooltip';
+import { UnavailableReserveSeatsBar, partitionMasterSeats } from './LiveMasterAgentsStrip';
 import { MonitorGridSlot } from './MonitorTileCard';
 import { IconGlyphBox, RoleBadge } from './RoleAndModelIcons';
 import { findMasterPersona, getAdvisoryPersonas } from './teamPersonaHelpers';
@@ -144,12 +145,29 @@ export function MonitorCards({
   const [movingSlotIndex, setMovingSlotIndex] = useState<number | null>(null);
   const gripButtonRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
-  const { slots, slotIds } = resolveMonitorGridSlots(monitors, savedSlotIds);
-  const defaultSlotIds = resolveMonitorGridSlots(monitors, null).slotIds;
-  const isCustomLayout = !slotsEqual(slotIds, defaultSlotIds);
-  const isTwoByTwo = slotIds.length <= 4;
+  const { primaryMasters, collapsedReserveMasters } = partitionMasterSeats(monitors);
+  const hasCollapsedReserve = collapsedReserveMasters.length > 0;
+  const { slots: resolvedSlots, slotIds: resolvedSlotIds } = resolveMonitorGridSlots(
+    hasCollapsedReserve ? primaryMasters : monitors,
+    savedSlotIds
+  );
+  const slots =
+    hasCollapsedReserve && primaryMasters.length <= 3
+      ? primaryMasters
+      : resolvedSlots;
+  const slotIds =
+    hasCollapsedReserve && primaryMasters.length <= 3
+      ? primaryMasters.map((m) => m.id)
+      : resolvedSlotIds;
+  const defaultSlotIds = resolveMonitorGridSlots(
+    hasCollapsedReserve ? primaryMasters : monitors,
+    null
+  ).slotIds;
+  const isCustomLayout =
+    !(hasCollapsedReserve && primaryMasters.length <= 3) && !slotsEqual(slotIds, defaultSlotIds);
+  const isTwoByTwo = !(hasCollapsedReserve && primaryMasters.length <= 3) && slotIds.length <= 4;
   const gridColumns: 2 | 3 = isTwoByTwo ? 2 : 3;
-  const gridLabel = isTwoByTwo ? '2×2' : '2×3';
+  const gridLabel = hasCollapsedReserve && primaryMasters.length <= 3 ? '3-col' : isTwoByTwo ? '2×2' : '2×3';
 
   const triadDef = governance?.roles.find((r) => r.role.toLowerCase().includes('triad'));
   const advisoryPersonas = getAdvisoryPersonas(teamPersonas);
@@ -328,6 +346,12 @@ export function MonitorCards({
           />
         ))}
       </div>
+
+      <UnavailableReserveSeatsBar
+        seats={collapsedReserveMasters}
+        teamPersonas={teamPersonas}
+        isDark={isDark}
+      />
 
       <ExternalAdvisoryStrip personas={advisoryPersonas} isDark={isDark} />
     </section>

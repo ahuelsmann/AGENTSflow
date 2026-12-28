@@ -1,17 +1,19 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using AGENTSflow.Dashboard.Api.Contracts;
+using AGENTSflow.SwarmBus.Core.Contracts;
 using Microsoft.Extensions.Configuration;
 
 namespace AGENTSflow.Dashboard.Api.Services;
 
 /// <summary>
-/// Resolves optional <c>Dashboard:Personas</c> configuration entries (strictly sanitized) and
-/// correlates parsed <c>[on-demand]</c> governance specialists against live active subagents.
+/// Resolves optional <c>Dashboard:Personas</c> and <c>Dashboard:PausedWorkspaces</c> configuration entries
+/// (strictly sanitized) and correlates parsed <c>[on-demand]</c> governance specialists against live active subagents.
 /// </summary>
 public static partial class TeamPersonaAndSpecialistResolver
 {
     public const string PersonasSectionPath = "Dashboard:Personas";
+    public const string PausedWorkspacesSectionPath = "Dashboard:PausedWorkspaces";
 
     private const int MaxDisplayNameLength = 80;
     private const int MaxSubtitleLength = 120;
@@ -68,6 +70,68 @@ public static partial class TeamPersonaAndSpecialistResolver
                 ReadOnly: readOnly,
                 ChannelLabel: channelLabel,
                 ChannelUrl: channelUrl));
+        }
+
+        return results;
+    }
+
+    /// <summary>
+    /// Reads optional <c>Dashboard:PausedWorkspaces</c> entries from <paramref name="configuration"/>
+    /// (supporting JSON arrays or comma/semicolon-separated environment values) and optional
+    /// <paramref name="optionsPausedWorkspaces"/>, returning deduplicated canonical lowercase workspace IDs.
+    /// Defaults to an empty list when unconfigured.
+    /// </summary>
+    public static IReadOnlyList<string> LoadPausedWorkspaces(
+        IConfiguration? configuration,
+        IReadOnlyList<string>? optionsPausedWorkspaces = null)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var results = new List<string>();
+
+        void AddTokens(string? raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return;
+            }
+
+            foreach (var part in raw.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var cleaned = SanitizeSingleLine(part, MaxDisplayNameLength);
+                if (string.IsNullOrWhiteSpace(cleaned))
+                {
+                    continue;
+                }
+
+                var canonical = WorkspaceIdAliases.Normalize(cleaned).Trim().ToLowerInvariant();
+                if (!string.IsNullOrWhiteSpace(canonical) &&
+                    !string.Equals(canonical, "all", StringComparison.OrdinalIgnoreCase) &&
+                    seen.Add(canonical))
+                {
+                    results.Add(canonical);
+                }
+            }
+        }
+
+        if (configuration is not null)
+        {
+            var section = configuration.GetSection(PausedWorkspacesSectionPath);
+            if (section.Exists())
+            {
+                AddTokens(section.Value);
+                foreach (var child in section.GetChildren())
+                {
+                    AddTokens(child.Value);
+                }
+            }
+        }
+
+        if (optionsPausedWorkspaces is { Count: > 0 })
+        {
+            foreach (var entry in optionsPausedWorkspaces)
+            {
+                AddTokens(entry);
+            }
         }
 
         return results;

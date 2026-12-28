@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import {
-  Button,
   Card,
   Link,
   MessageBar,
@@ -14,7 +13,6 @@ import {
   BranchRequest20Regular,
   CheckmarkCircle16Regular,
   Clock16Regular,
-  Open16Regular,
   WifiOff20Regular
 } from '@fluentui/react-icons';
 import { formatAbsoluteEn, formatRelativeTimeEn } from '../api/dashboardClient';
@@ -28,6 +26,7 @@ import type {
   WorkspaceScope
 } from '../types/dashboard';
 import { KanbanDriftBanner } from './KanbanDriftBanner';
+import { LiveActiveIssuesFilterBar } from './LiveActiveIssuesFilterBar';
 import { LiveActiveIssueRow } from './LiveActiveIssueRow';
 import { LiveStoppedRuns } from './LiveStoppedRuns';
 import { isSafeHttpUrl } from './PipelineBadgesAndPills';
@@ -70,19 +69,6 @@ const useLocalStyles = makeStyles({
     fontSize: tokens.fontSizeBase400,
     fontWeight: tokens.fontWeightSemibold,
     color: tokens.colorNeutralForeground1
-  },
-  controlsRow: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: '8px'
-  },
-  filterPills: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: '4px'
   },
   list: {
     listStyle: 'none',
@@ -127,7 +113,8 @@ export function LiveActiveIssuesCard({
   nowMs,
   isDark,
   scope,
-  availableWorkspaces
+  availableWorkspaces,
+  pausedWorkspaces
 }: {
   pipeline: PipelineResponse;
   monitors?: readonly MonitorInfo[];
@@ -136,11 +123,22 @@ export function LiveActiveIssuesCard({
   isDark: boolean;
   scope?: ProjectScopeInfo;
   availableWorkspaces?: readonly WorkspaceOptionInfo[] | null;
+  pausedWorkspaces?: readonly string[] | null;
 }) {
   const styles = useLocalStyles();
   const pipelineStyles = usePipelineStyles();
   const [viewMode, setViewMode] = useState<IssuesViewMode>('active');
   const [projectFilter, setProjectFilter] = useState<WorkspaceScope>('all');
+
+  const pausedSet = useMemo(
+    () =>
+      new Set(
+        (pausedWorkspaces ?? [])
+          .map((w) => normalizeWorkspaceScope(w))
+          .filter((w): w is WorkspaceScope => Boolean(w && w !== 'all'))
+      ),
+    [pausedWorkspaces]
+  );
 
   const allIssues = useMemo(() => pipeline.activeIssues ?? [], [pipeline.activeIssues]);
   const activeIssues = useMemo(
@@ -306,90 +304,25 @@ export function LiveActiveIssuesCard({
           </div>
         </div>
 
-        <div className={styles.controlsRow}>
-          {!scope || scope.id === 'all' ? (
-            <div
-              className={styles.filterPills}
-              role="group"
-              aria-label="Filter active issues by project"
-            >
-              {projectFilterOptions.map((opt) => {
-                const count =
-                  opt.id === 'all'
-                    ? effectiveViewMode === 'prs'
-                      ? pullRequests.length
-                      : currentIssuePool.length
-                    : effectiveViewMode === 'prs'
-                      ? pullRequests.filter(
-                          (pr) => (normalizeWorkspaceScope(pr.workspaceId) ?? 'default') === opt.id
-                        ).length
-                      : currentIssuePool.filter((i) => resolveIssueWorkspace(i) === opt.id).length;
-                const isSelected = effectiveProjectFilter === opt.id;
-                return (
-                  <Button
-                    key={opt.id}
-                    size="small"
-                    appearance={isSelected ? 'primary' : 'subtle'}
-                    aria-pressed={isSelected}
-                    onClick={() => setProjectFilter(opt.id)}
-                  >
-                    <span className="tabular">
-                      {opt.label} ({count})
-                    </span>
-                  </Button>
-                );
-              })}
-            </div>
-          ) : (
-            <ContextChip mono size="small">
-              Repository: {pipeline.repository}
-            </ContextChip>
-          )}
+        <LiveActiveIssuesFilterBar
+          scope={scope}
+          projectFilterOptions={projectFilterOptions}
+          effectiveProjectFilter={effectiveProjectFilter}
+          effectiveViewMode={effectiveViewMode}
+          pullRequests={pullRequests}
+          currentIssuePool={currentIssuePool}
+          pausedSet={pausedSet}
+          pipeline={pipeline}
+          projectBoards={projectBoards}
+          boardLinksClassName={pipelineStyles.boardLinks}
+          onSelectProjectFilter={setProjectFilter}
+        />
 
-          {projectBoards.length > 0 ? (
-            <div className={pipelineStyles.boardLinks}>
-              {projectBoards.map((board) => (
-                <Link
-                  key={board.workspaceId}
-                  href={board.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 4,
-                    fontSize: tokens.fontSizeBase200,
-                    fontWeight: tokens.fontWeightSemibold
-                  }}
-                >
-                  {projectBoards.length === 1 ? 'Project Board' : `${board.displayName} Kanban`}
-                  <Open16Regular style={{ width: 12, height: 12 }} aria-hidden="true" />
-                </Link>
-              ))}
-            </div>
-          ) : (
-            pipeline.projectBoardUrl &&
-            isSafeHttpUrl(pipeline.projectBoardUrl) && (
-              <Link
-                href={pipeline.projectBoardUrl}
-                target="_blank"
-                rel="noreferrer"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 4,
-                  fontSize: tokens.fontSizeBase200,
-                  fontWeight: tokens.fontWeightSemibold
-                }}
-              >
-                Open GitHub Kanban
-                <Open16Regular style={{ width: 12, height: 12 }} aria-hidden="true" />
-              </Link>
-            )
-          )}
-        </div>
-
-        <KanbanDriftBanner findings={pipeline.kanbanDrift} workspaceFilter={effectiveProjectFilter} />
+        <KanbanDriftBanner
+          findings={pipeline.kanbanDrift}
+          workspaceFilter={effectiveProjectFilter}
+          pausedWorkspaces={pausedWorkspaces}
+        />
 
         {pipeline.source.status === 'degraded' && (
           <MessageBar intent="warning">

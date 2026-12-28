@@ -345,9 +345,14 @@ describe('AGENTSflow — Decluttered 3-Zone Live Tab, Monitors & Grid Layout', (
     render(<App />);
     const activitySection = await screen.findByRole('region', { name: 'Live Agent Activity' });
     expect(within(activitySection).getByText('3/4 Masters Ready')).toBeInTheDocument();
+    const mastersList = within(activitySection).getByRole('list', { name: 'Master Agents' });
+    expect(within(mastersList).getAllByRole('listitem')).toHaveLength(3);
     expect(within(activitySection).getAllByText('Standby')).toHaveLength(3);
-    expect(within(activitySection).getByText('Unavailable')).toBeInTheDocument();
-    expect(within(activitySection).getByText(reason)).toBeInTheDocument();
+    const collapsedReserve = within(activitySection).getByTestId(
+      'collapsed-reserve-seat-antigravity-opus-head'
+    );
+    expect(within(collapsedReserve).getByText('Unavailable')).toBeInTheDocument();
+    expect(within(collapsedReserve).getByText(reason)).toBeInTheDocument();
 
     await user.click(screen.getByRole('tab', { name: /Architecture/i }));
     expect(await screen.findAllByText('Unavailable')).not.toHaveLength(0);

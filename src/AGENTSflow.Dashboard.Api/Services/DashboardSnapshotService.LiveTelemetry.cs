@@ -339,7 +339,17 @@ public sealed partial class DashboardSnapshotService
             cachedReviewFindings,
             selectedWorkspaceIds);
 
-        var (overallStatus, warningCount) = ComputeOverallStatus(monitors, cachedGovernance, correlatedPipeline, effectiveHygiene);
+        var pausedWorkspaces = TeamPersonaAndSpecialistResolver.LoadPausedWorkspaces(_configuration, options.PausedWorkspaces);
+        var isAllWorkspaces = string.Equals(selected, AllWorkspaces, StringComparison.OrdinalIgnoreCase);
+        var (overallStatus, warningCount) = ComputeOverallStatus(
+            monitors,
+            cachedGovernance,
+            correlatedPipeline,
+            effectiveHygiene,
+            pausedWorkspaces,
+            excludePausedKanbanDrift: isAllWorkspaces);
+        var teamPersonas = TeamPersonaAndSpecialistResolver.LoadTeamPersonas(_configuration);
+        var onDemandSpecialists = TeamPersonaAndSpecialistResolver.BuildOnDemandSpecialists(cachedGovernance, monitors);
 
         var snapshot = new DashboardSnapshot(
             GeneratedAtUtc: refreshedAt,
@@ -357,7 +367,10 @@ public sealed partial class DashboardSnapshotService
             SelectedWorkspaceId: selected ?? "mobaflow",
             AvailableWorkspaces: availableWorkspaces,
             KanbanSync: ReadKanbanSyncStatus(paths),
-            BuildFreshness: GetOrRefreshBuildFreshnessNonBlocking(paths, forceRefresh: false, refreshedAt));
+            BuildFreshness: GetOrRefreshBuildFreshnessNonBlocking(paths, forceRefresh: false, refreshedAt),
+            TeamPersonas: teamPersonas,
+            OnDemandSpecialists: onDemandSpecialists,
+            PausedWorkspaces: pausedWorkspaces);
 
         if (selected is null)
         {
