@@ -282,6 +282,112 @@ public sealed class TeamPersonaAndSpecialistsTests
         Assert.Equal(0, onlyPausedAllWarnings);
     }
 
+    [Fact]
+    public void LoadTeamPersonas_SupportsSpecialistKindAndSanitizesAccentColorAllowlist()
+    {
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Dashboard:Personas:0:SeatKey"] = "security-auditor",
+                ["Dashboard:Personas:0:DisplayName"] = "Security Lead",
+                ["Dashboard:Personas:0:Kind"] = "specialist",
+                ["Dashboard:Personas:0:AccentColor"] = " Crimson ",
+
+                ["Dashboard:Personas:1:SeatKey"] = "game-art-director",
+                ["Dashboard:Personas:1:DisplayName"] = "Visual Director",
+                ["Dashboard:Personas:1:Kind"] = "SPECIALIST",
+                ["Dashboard:Personas:1:AccentColor"] = "violet",
+
+                ["Dashboard:Personas:2:SeatKey"] = "legal-and-licensing",
+                ["Dashboard:Personas:2:DisplayName"] = "Compliance Counsel",
+                ["Dashboard:Personas:2:Kind"] = "specialist",
+                ["Dashboard:Personas:2:AccentColor"] = "#ff00ff",
+
+                ["Dashboard:Personas:3:SeatKey"] = "advisory-primary",
+                ["Dashboard:Personas:3:DisplayName"] = "External Counsel",
+                ["Dashboard:Personas:3:Kind"] = "advisory",
+                ["Dashboard:Personas:3:AccentColor"] = "EMERALD",
+
+                ["Dashboard:Personas:4:SeatKey"] = "advisory-invalid",
+                ["Dashboard:Personas:4:DisplayName"] = "Second Advisor",
+                ["Dashboard:Personas:4:Kind"] = "advisory",
+                ["Dashboard:Personas:4:AccentColor"] = "magenta"
+            })
+            .Build();
+
+        var personas = TeamPersonaAndSpecialistResolver.LoadTeamPersonas(config);
+
+        Assert.Equal(5, personas.Count);
+
+        var sec = Assert.Single(personas, p => p.SeatKey == "security-auditor");
+        Assert.Equal("specialist", sec.Kind);
+        Assert.False(sec.ReadOnly);
+        Assert.Equal("crimson", sec.AccentColor);
+
+        var art = Assert.Single(personas, p => p.SeatKey == "game-art-director");
+        Assert.Equal("specialist", art.Kind);
+        Assert.Equal("violet", art.AccentColor);
+
+        var legal = Assert.Single(personas, p => p.SeatKey == "legal-and-licensing");
+        Assert.Equal("specialist", legal.Kind);
+        Assert.Null(legal.AccentColor);
+
+        var advPrimary = Assert.Single(personas, p => p.SeatKey == "advisory-primary");
+        Assert.Equal("advisory", advPrimary.Kind);
+        Assert.True(advPrimary.ReadOnly);
+        Assert.Equal("emerald", advPrimary.AccentColor);
+
+        var advInvalid = Assert.Single(personas, p => p.SeatKey == "advisory-invalid");
+        Assert.Null(advInvalid.AccentColor);
+    }
+
+    [Fact]
+    public void BuildOnDemandSpecialists_MapsSpecialistPersonasCaseInsensitivelyAndLeavesUnconfiguredNull()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var source = new SourceHealth("ok", now);
+        var governance = new GovernanceResponse(
+            GeneratedAtUtc: now,
+            Profiles: [],
+            Roles:
+            [
+                new RoleDefinitionInfo("Security & Supply Chain (security-auditor)", "Systems", "Security gate", Tier: "on-demand"),
+                new RoleDefinitionInfo("Game Art Director (game-art-director)", "Creative", "Visual gate", Tier: "on-demand"),
+                new RoleDefinitionInfo("Editorial & Technical Documentation (technical-writer)", "Creative", "Docs gate", Tier: "on-demand")
+            ],
+            RiskClasses: [],
+            Agents: [],
+            Skills: [],
+            SyncedCount: 0,
+            DriftCount: 0,
+            MissingCount: 0,
+            Source: source);
+
+        var personas = new TeamPersonaConfig[]
+        {
+            new("SECURITY-AUDITOR", "Security Lead", Kind: "specialist", AccentColor: "crimson"),
+            new("game-art-director", "Visual Director", Kind: "specialist", AccentColor: "amber"),
+            // Master persona with same seatKey must NOT overlay a specialist card
+            new("technical-writer", "Ignored Master", Kind: "master", AccentColor: "teal")
+        };
+
+        var specialists = TeamPersonaAndSpecialistResolver.BuildOnDemandSpecialists(governance, monitors: null, teamPersonas: personas);
+
+        Assert.Equal(3, specialists.Count);
+
+        var sec = Assert.Single(specialists, s => s.Id == "security-auditor");
+        Assert.Equal("Security Lead", sec.PersonaName);
+        Assert.Equal("crimson", sec.AccentColor);
+
+        var art = Assert.Single(specialists, s => s.Id == "game-art-director");
+        Assert.Equal("Visual Director", art.PersonaName);
+        Assert.Equal("amber", art.AccentColor);
+
+        var writer = Assert.Single(specialists, s => s.Id == "technical-writer");
+        Assert.Null(writer.PersonaName);
+        Assert.Null(writer.AccentColor);
+    }
+
     private static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

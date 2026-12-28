@@ -17,6 +17,12 @@ import {
   mobaLightTheme,
   type AccentTone
 } from '../theme/mobaFluentTheme';
+import {
+  DARK_PERSONA_ACCENTS,
+  LIGHT_PERSONA_ACCENTS,
+  PERSONA_ACCENT_KEYS,
+  getPersonaAccentTokens
+} from '../theme/personaAccents';
 
 type Rgb = [number, number, number];
 
@@ -107,6 +113,43 @@ describe('AGENTSflow 2-Axis Color System & Accessibility Gates', () => {
           if (uiContrast < 3.0) {
             failures.push(
               `${themeName}/${tone} solid on ${surface}: ${uiContrast.toFixed(2)}:1 < 3.0:1`
+            );
+          }
+        }
+      }
+    }
+
+    expect(failures).toEqual([]);
+  });
+
+  it('meets WCAG AA text (>= 4.5:1) and UI (>= 3.0:1) contrast for all persona accents across Light & Dark surfaces', () => {
+    const failures: string[] = [];
+
+    for (const isDark of [false, true]) {
+      const themeName = isDark ? 'dark' : 'light';
+      const surfaces = isDark ? THEME_SURFACES.dark : THEME_SURFACES.light;
+
+      for (const key of PERSONA_ACCENT_KEYS) {
+        const accent = getPersonaAccentTokens(key, isDark);
+        expect(Boolean(DARK_PERSONA_ACCENTS[key] && LIGHT_PERSONA_ACCENTS[key])).toBe(true);
+
+        for (const surface of surfaces) {
+          const compositedTint = parseRgbaOrHexOverSurface(accent.badgeBg, surface);
+          const fgRgb = parseHex(accent.badgeFg);
+          const borderRgb = parseHex(accent.topBorder);
+          const surfaceRgb = parseHex(surface);
+
+          const textContrast = contrastRatio(fgRgb, compositedTint);
+          if (textContrast < 4.5) {
+            failures.push(
+              `${themeName}/persona-${key} on ${surface} tint: ${textContrast.toFixed(2)}:1 < 4.5:1`
+            );
+          }
+
+          const uiContrast = contrastRatio(borderRgb, surfaceRgb);
+          if (uiContrast < 3.0) {
+            failures.push(
+              `${themeName}/persona-${key} topBorder on ${surface}: ${uiContrast.toFixed(2)}:1 < 3.0:1`
             );
           }
         }

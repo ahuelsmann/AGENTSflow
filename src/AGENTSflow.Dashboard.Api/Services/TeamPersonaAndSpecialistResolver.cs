@@ -19,6 +19,20 @@ public static partial class TeamPersonaAndSpecialistResolver
     private const int MaxSubtitleLength = 120;
     private const int MaxChannelLabelLength = 60;
 
+    private static readonly HashSet<string> AllowedAccentColors = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "crimson",
+        "indigo",
+        "violet",
+        "teal",
+        "amber",
+        "emerald",
+        "sky",
+        "cyan",
+        "orange",
+        "blue"
+    };
+
     /// <summary>
     /// Reads optional <c>Dashboard:Personas</c> entries from <paramref name="configuration"/>.
     /// Returns an empty list when unconfigured. All <c>ChannelUrl</c> values are strictly validated
@@ -48,10 +62,20 @@ public static partial class TeamPersonaAndSpecialistResolver
             }
 
             var rawKind = child["Kind"]?.Trim();
-            var kind = string.Equals(rawKind, "advisory", StringComparison.OrdinalIgnoreCase) ||
-                       (string.IsNullOrWhiteSpace(rawKind) && string.Equals(seatKey, "advisory", StringComparison.OrdinalIgnoreCase))
-                ? "advisory"
-                : "master";
+            string kind;
+            if (string.Equals(rawKind, "advisory", StringComparison.OrdinalIgnoreCase) ||
+                (string.IsNullOrWhiteSpace(rawKind) && string.Equals(seatKey, "advisory", StringComparison.OrdinalIgnoreCase)))
+            {
+                kind = "advisory";
+            }
+            else if (string.Equals(rawKind, "specialist", StringComparison.OrdinalIgnoreCase))
+            {
+                kind = "specialist";
+            }
+            else
+            {
+                kind = "master";
+            }
 
             var rawReadOnly = child["ReadOnly"];
             var readOnly = bool.TryParse(rawReadOnly, out var parsedReadOnly)
@@ -61,6 +85,7 @@ public static partial class TeamPersonaAndSpecialistResolver
             var subtitle = SanitizeSingleLine(child["Subtitle"], MaxSubtitleLength);
             var channelLabel = SanitizeSingleLine(child["ChannelLabel"], MaxChannelLabelLength);
             var channelUrl = SanitizeHttpsUrl(child["ChannelUrl"]);
+            var accentColor = SanitizeAccentColor(child["AccentColor"]);
 
             results.Add(new TeamPersonaConfig(
                 SeatKey: seatKey,
@@ -69,7 +94,8 @@ public static partial class TeamPersonaAndSpecialistResolver
                 Kind: kind,
                 ReadOnly: readOnly,
                 ChannelLabel: channelLabel,
-                ChannelUrl: channelUrl));
+                ChannelUrl: channelUrl,
+                AccentColor: accentColor));
         }
 
         return results;
@@ -140,17 +166,20 @@ public static partial class TeamPersonaAndSpecialistResolver
     /// <summary>
     /// Builds the live status list for all parsed <c>on-demand</c> specialists from
     /// <paramref name="governance"/>, correlating <see cref="OnDemandSpecialistStatus.ActiveCount"/>
-    /// against running (non-recent) subagents in <paramref name="monitors"/>.
+    /// against running (non-recent) subagents in <paramref name="monitors"/> and optionally overlaying
+    /// matching <c>specialist</c> persona names and accent colors from <paramref name="teamPersonas"/>.
     /// </summary>
     public static IReadOnlyList<OnDemandSpecialistStatus> BuildOnDemandSpecialists(
         GovernanceResponse? governance,
-        MonitorsResponse? monitors)
+        MonitorsResponse? monitors,
+        IReadOnlyList<TeamPersonaConfig>? teamPersonas = null)
     {
         if (governance?.Roles is null || governance.Roles.Count == 0)
         {
             return [];
         }
 
+        var specialistPersonas = BuildSpecialistPersonaLookup(teamPersonas);
         var activeSubAgents = CollectActiveSubAgents(monitors);
         var results = new List<OnDemandSpecialistStatus>();
         var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -171,16 +200,55 @@ public static partial class TeamPersonaAndSpecialistResolver
             var category = ClassifyCategory(id);
             var activeCount = CountMatchingActiveSubAgents(activeSubAgents, id, displayName);
             var status = activeCount > 0 ? "Active" : "Standby";
+            specialistPersonas.TryGetValue(id, out var matchedPersona);
 
             results.Add(new OnDemandSpecialistStatus(
                 Id: id,
                 DisplayName: displayName,
                 Category: category,
                 ActiveCount: activeCount,
-                Status: status));
+                Status: status,
+                PersonaName: matchedPersona?.DisplayName,
+                AccentColor: matchedPersona?.AccentColor));
         }
 
         return results;
+    }
+
+    internal static string? SanitizeAccentColor(string? rawAccentColor)
+    {
+        if (string.IsNullOrWhiteSpace(rawAccentColor))
+        {
+            return null;
+        }
+
+        var trimmed = rawAccentColor.Trim();
+        return AllowedAccentColors.Contains(trimmed)
+            ? trimmed.ToLowerInvariant()
+            : null;
+    }
+
+    private static Dictionary<string, TeamPersonaConfig> BuildSpecialistPersonaLookup(
+        IReadOnlyList<TeamPersonaConfig>? teamPersonas)
+    {
+        var lookup = new Dictionary<string, TeamPersonaConfig>(StringComparer.OrdinalIgnoreCase);
+        if (teamPersonas is null || teamPersonas.Count == 0)
+        {
+            return lookup;
+        }
+
+        foreach (var persona in teamPersonas)
+        {
+            if (!string.Equals(persona.Kind?.Trim(), "specialist", StringComparison.OrdinalIgnoreCase) ||
+                string.IsNullOrWhiteSpace(persona.SeatKey))
+            {
+                continue;
+            }
+
+            lookup.TryAdd(persona.SeatKey.Trim(), persona);
+        }
+
+        return lookup;
     }
 
     internal static string? SanitizeHttpsUrl(string? rawUrl)

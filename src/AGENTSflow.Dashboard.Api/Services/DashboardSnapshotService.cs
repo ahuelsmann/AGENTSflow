@@ -183,7 +183,7 @@ public sealed partial class DashboardSnapshotService : IDisposable
         var pausedWorkspaces = TeamPersonaAndSpecialistResolver.LoadPausedWorkspaces(_configuration, options.PausedWorkspaces);
         var (overallStatus, warningCount) = ComputeOverallStatus(bundle.Monitors, bundle.Governance, driftPipeline, driftHygiene);
         var teamPersonas = TeamPersonaAndSpecialistResolver.LoadTeamPersonas(_configuration);
-        var onDemandSpecialists = TeamPersonaAndSpecialistResolver.BuildOnDemandSpecialists(bundle.Governance, bundle.Monitors);
+        var onDemandSpecialists = TeamPersonaAndSpecialistResolver.BuildOnDemandSpecialists(bundle.Governance, bundle.Monitors, teamPersonas);
 
         var snapshot = new DashboardSnapshot(
             GeneratedAtUtc: now,

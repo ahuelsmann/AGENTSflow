@@ -1,43 +1,56 @@
 import { Badge, Link, Text, makeStyles, tokens } from '@fluentui/react-components';
 import { Eye16Regular, Open16Regular } from '@fluentui/react-icons';
-import { getToneStyles } from '../theme/mobaFluentTheme';
+import { resolvePersonaAccent } from '../theme/personaAccents';
 import type { TeamPersonaInfo } from '../types/dashboard';
 import { ContextChip } from './shared/ContextChip';
 import { isSafeHttpsUrl } from './teamPersonaHelpers';
 
 const useStyles = makeStyles({
   strip: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+    gap: '10px',
+    marginTop: '10px'
+  },
+  card: {
     display: 'flex',
     flexDirection: 'column',
-    gap: '6px',
-    marginTop: '8px',
-    padding: '8px 10px',
+    justifyContent: 'space-between',
+    gap: '8px',
+    padding: '10px 14px',
     borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: tokens.colorNeutralBackground2,
-    border: `1px solid ${tokens.colorNeutralStroke2}`
+    backgroundColor: tokens.colorNeutralBackground1,
+    border: `1px solid ${tokens.colorNeutralStroke2}`,
+    minWidth: 0
   },
-  row: {
+  headerRow: {
     display: 'flex',
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: '8px'
   },
-  identity: {
-    display: 'flex',
-    flexWrap: 'wrap',
+  personaPill: {
+    display: 'inline-flex',
     alignItems: 'center',
-    gap: '8px',
-    minWidth: 0
-  },
-  name: {
-    fontSize: tokens.fontSizeBase300,
+    padding: '1px 7px',
+    borderRadius: tokens.borderRadiusMedium,
+    fontSize: tokens.fontSizeBase200,
     fontWeight: tokens.fontWeightSemibold,
-    color: tokens.colorNeutralForeground1
+    lineHeight: '18px',
+    flexShrink: 0
   },
   subtitle: {
     fontSize: tokens.fontSizeBase200,
-    color: tokens.colorNeutralForeground2
+    color: tokens.colorNeutralForeground2,
+    lineHeight: tokens.lineHeightBase200
+  },
+  footerRow: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    gap: '8px',
+    flexWrap: 'wrap'
   },
   channelLink: {
     display: 'inline-flex',
@@ -59,22 +72,41 @@ export function ExternalAdvisoryStrip({ personas, isDark }: ExternalAdvisoryStri
     return null;
   }
 
-  const accent = getToneStyles('purple', isDark);
-
   return (
     <div
       className={styles.strip}
       role="region"
       aria-label="External Advisory"
       data-testid="external-advisory-strip"
-      style={{ borderLeft: `3px solid ${accent.solid}` }}
     >
       {personas.map((persona) => {
         const safeUrl = isSafeHttpsUrl(persona.channelUrl) ? persona.channelUrl! : null;
+        const { key: accentKey, tokens: accent } = resolvePersonaAccent(
+          persona.accentColor,
+          'Advisory',
+          isDark
+        );
+
         return (
-          <div key={`${persona.seatKey}-${persona.displayName}`} className={styles.row}>
-            <div className={styles.identity}>
-              <Text className={styles.name}>{persona.displayName}</Text>
+          <div
+            key={`${persona.seatKey}-${persona.displayName}`}
+            className={styles.card}
+            data-testid={`advisory-card-${persona.seatKey}`}
+            data-accent-color={accentKey}
+            style={{ borderTop: `3px solid ${accent.topBorder}` }}
+          >
+            <div className={styles.headerRow}>
+              <span
+                className={styles.personaPill}
+                data-testid={`advisory-persona-${persona.seatKey}`}
+                style={{
+                  backgroundColor: accent.badgeBg,
+                  border: `1px solid ${accent.badgeBorder}`,
+                  color: accent.badgeFg
+                }}
+              >
+                {persona.displayName}
+              </span>
               <Badge
                 appearance="tint"
                 color="subtle"
@@ -84,25 +116,29 @@ export function ExternalAdvisoryStrip({ personas, isDark }: ExternalAdvisoryStri
               >
                 Advisory · Read-Only
               </Badge>
-              {persona.subtitle && <Text className={styles.subtitle}>{persona.subtitle}</Text>}
             </div>
 
-            {persona.channelLabel &&
-              (safeUrl ? (
-                <Link
-                  href={safeUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={styles.channelLink}
-                >
-                  <span>{persona.channelLabel}</span>
-                  <Open16Regular style={{ width: 12, height: 12 }} aria-hidden="true" />
-                </Link>
-              ) : (
-                <ContextChip appearance="outline" size="small">
-                  {persona.channelLabel}
-                </ContextChip>
-              ))}
+            {persona.subtitle && <Text className={styles.subtitle}>{persona.subtitle}</Text>}
+
+            {persona.channelLabel && (
+              <div className={styles.footerRow}>
+                {safeUrl ? (
+                  <Link
+                    href={safeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={styles.channelLink}
+                  >
+                    <span>{persona.channelLabel}</span>
+                    <Open16Regular style={{ width: 12, height: 12 }} aria-hidden="true" />
+                  </Link>
+                ) : (
+                  <ContextChip appearance="outline" size="small">
+                    {persona.channelLabel}
+                  </ContextChip>
+                )}
+              </div>
+            )}
           </div>
         );
       })}

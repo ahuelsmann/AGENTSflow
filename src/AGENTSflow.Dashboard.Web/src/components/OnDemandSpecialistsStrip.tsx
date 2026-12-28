@@ -1,6 +1,7 @@
 import { Badge, Text, makeStyles, tokens } from '@fluentui/react-components';
 import { ShieldCheckmark16Regular } from '@fluentui/react-icons';
 import { getStatusStyles } from '../theme/mobaFluentTheme';
+import { resolvePersonaAccent } from '../theme/personaAccents';
 import type { OnDemandSpecialistStatus } from '../types/dashboard';
 import { ContextChip } from './shared/ContextChip';
 
@@ -8,8 +9,8 @@ const useStyles = makeStyles({
   container: {
     display: 'flex',
     flexDirection: 'column',
-    gap: '8px',
-    paddingTop: '8px',
+    gap: '10px',
+    paddingTop: '10px',
     borderTop: `1px solid ${tokens.colorNeutralStroke2}`
   },
   header: {
@@ -33,33 +34,59 @@ const useStyles = makeStyles({
     textTransform: 'uppercase',
     letterSpacing: '0.03em'
   },
-  chipList: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: '6px',
+  cardGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fill, minmax(245px, 1fr))',
+    gap: '10px',
     listStyle: 'none',
     margin: 0,
     padding: 0
   },
-  chip: {
+  card: {
+    display: 'flex',
+    flexDirection: 'column',
+    justifyContent: 'space-between',
+    gap: '8px',
+    padding: '10px 14px',
+    borderRadius: tokens.borderRadiusMedium,
+    backgroundColor: tokens.colorNeutralBackground1,
+    border: `1px solid ${tokens.colorNeutralStroke2}`,
+    minWidth: 0
+  },
+  cardHeader: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '8px',
+    flexWrap: 'wrap'
+  },
+  personaPill: {
     display: 'inline-flex',
     alignItems: 'center',
-    gap: '6px',
-    padding: '4px 9px',
+    padding: '1px 7px',
     borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: tokens.colorNeutralBackground2,
-    border: `1px solid ${tokens.colorNeutralStroke2}`,
     fontSize: tokens.fontSizeBase200,
-    color: tokens.colorNeutralForeground1
-  },
-  chipName: {
     fontWeight: tokens.fontWeightSemibold,
-    color: tokens.colorNeutralForeground1
+    lineHeight: '18px',
+    flexShrink: 0
   },
-  chipCategory: {
-    fontSize: tokens.fontSizeBase100,
-    color: tokens.colorNeutralForeground3
+  roleTitle: {
+    fontSize: tokens.fontSizeBase300,
+    fontWeight: tokens.fontWeightSemibold,
+    color: tokens.colorNeutralForeground1,
+    lineHeight: tokens.lineHeightBase300
+  },
+  footerRow: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '8px',
+    flexWrap: 'wrap'
+  },
+  activeBadgeContent: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '5px'
   },
   activeDot: {
     width: '6px',
@@ -112,59 +139,74 @@ export function OnDemandSpecialistsStrip({
         </div>
       </div>
 
-      <ul className={styles.chipList} aria-label="On-demand specialist roles">
+      <ul className={styles.cardGrid} aria-label="On-demand specialist roles">
         {specialists.map((specialist) => {
           const isActive =
             specialist.activeCount > 0 || specialist.status.trim().toLowerCase() === 'active';
           const effectiveCount = specialist.activeCount > 0 ? specialist.activeCount : 1;
+          const { key: accentKey, tokens: accent } = resolvePersonaAccent(
+            specialist.accentColor,
+            specialist.category,
+            isDark
+          );
 
           return (
             <li
               key={specialist.id}
-              className={styles.chip}
+              className={styles.card}
               data-specialist-id={specialist.id}
               data-specialist-status={isActive ? 'Active' : 'Standby'}
-              title={`${specialist.displayName} (${specialist.category}) — ${
-                isActive ? `Active (${effectiveCount})` : 'Standby'
-              }`}
-              style={
-                isActive
-                  ? {
-                      backgroundColor: okColors.bg,
-                      border: `1px solid ${okColors.border}`,
-                      color: okColors.fg
-                    }
-                  : undefined
-              }
+              data-accent-color={accentKey}
+              title={`${specialist.personaName ? `${specialist.personaName} · ` : ''}${
+                specialist.displayName
+              } (${specialist.category}) — ${isActive ? `Active (${effectiveCount})` : 'Standby'}`}
+              style={{ borderTop: `3px solid ${accent.topBorder}` }}
             >
-              {isActive && (
-                <span
-                  className={`${styles.activeDot} pulse-dot`}
-                  style={{ backgroundColor: okColors.solid }}
-                  aria-hidden="true"
-                />
-              )}
-              <Text
-                size={200}
-                className={styles.chipName}
-                style={isActive ? { color: okColors.fg } : undefined}
-              >
-                {specialist.displayName}
-              </Text>
-              <span
-                className={styles.chipCategory}
-                style={isActive ? { color: okColors.fg } : undefined}
-              >
-                {specialist.category}
-              </span>
-              {isActive ? (
-                <Badge appearance="tint" color="success" shape="rounded" size="small">
-                  <span className="tabular">Active · {effectiveCount}</span>
-                </Badge>
-              ) : (
-                <Badge appearance="tint" color="subtle" shape="rounded" size="small">
-                  Standby
-                </Badge>
+              <div className={styles.cardHeader}>
+                {specialist.personaName ? (
+                  <span
+                    className={styles.personaPill}
+                    data-testid={`specialist-persona-${specialist.id}`}
+                    style={{
+                      backgroundColor: accent.badgeBg,
+                      border: `1px solid ${accent.badgeBorder}`,
+                      color: accent.badgeFg
+                    }}
+                  >
+                    {specialist.personaName}
+                  </span>
+                ) : (
+                  <ContextChip appearance="outline" size="small">
+                    {specialist.category}
+                  </ContextChip>
+                )}
+
+                {isActive ? (
+                  <Badge appearance="tint" color="success" shape="rounded" size="small">
+                    <span className={styles.activeBadgeContent}>
+                      <span
+                        className={`${styles.activeDot} pulse-dot`}
+                        style={{ backgroundColor: okColors.solid }}
+                        aria-hidden="true"
+                      />
+                      <span className="tabular">Active · {effectiveCount}</span>
+                    </span>
+                  </Badge>
+                ) : (
+                  <Badge appearance="tint" color="subtle" shape="rounded" size="small">
+                    Standby
+                  </Badge>
+                )}
+              </div>
+
+              <Text className={styles.roleTitle}>{specialist.displayName}</Text>
+
+              {specialist.personaName && (
+                <div className={styles.footerRow}>
+                  <ContextChip appearance="outline" size="small">
+                    {specialist.category}
+                  </ContextChip>
+                </div>
               )}
             </li>
           );

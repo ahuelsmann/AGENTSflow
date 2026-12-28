@@ -349,7 +349,7 @@ public sealed partial class DashboardSnapshotService
             pausedWorkspaces,
             excludePausedKanbanDrift: isAllWorkspaces);
         var teamPersonas = TeamPersonaAndSpecialistResolver.LoadTeamPersonas(_configuration);
-        var onDemandSpecialists = TeamPersonaAndSpecialistResolver.BuildOnDemandSpecialists(cachedGovernance, monitors);
+        var onDemandSpecialists = TeamPersonaAndSpecialistResolver.BuildOnDemandSpecialists(cachedGovernance, monitors, teamPersonas);
 
         var snapshot = new DashboardSnapshot(
             GeneratedAtUtc: refreshedAt,

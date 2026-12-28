@@ -1,7 +1,7 @@
 namespace AGENTSflow.Dashboard.Api.Contracts;
 
 /// <summary>
-/// Optional user-configured persona overlay for a Master seat or External Advisory channel,
+/// Optional user-configured persona overlay for a Master seat, On-Demand Specialist, or External Advisory channel,
 /// bound from <c>Dashboard:Personas</c> (for example in gitignored <c>appsettings.Local.json</c>).
 /// </summary>
 public sealed record TeamPersonaConfig(
@@ -11,7 +11,8 @@ public sealed record TeamPersonaConfig(
     string Kind = "master",
     bool ReadOnly = false,
     string? ChannelLabel = null,
-    string? ChannelUrl = null);
+    string? ChannelUrl = null,
+    string? AccentColor = null);
 
 /// <summary>
 /// Live status of an On-Demand Gate Specialist parsed from <c>agents/roles/README.md</c>.
@@ -21,4 +22,6 @@ public sealed record OnDemandSpecialistStatus(
     string DisplayName,
     string Category,
     int ActiveCount,
-    string Status);
+    string Status,
+    string? PersonaName = null,
+    string? AccentColor = null);

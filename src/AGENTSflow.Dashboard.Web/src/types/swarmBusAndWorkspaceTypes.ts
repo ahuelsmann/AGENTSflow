@@ -311,10 +311,11 @@ export interface TeamPersonaInfo {
   seatKey: string;
   displayName: string;
   subtitle?: string | null;
-  kind: 'master' | 'advisory' | string;
+  kind: 'master' | 'advisory' | 'specialist' | string;
   readOnly: boolean;
   channelLabel?: string | null;
   channelUrl?: string | null;
+  accentColor?: string | null;
 }
 
 export interface OnDemandSpecialistStatus {
@@ -323,4 +324,6 @@ export interface OnDemandSpecialistStatus {
   category: 'Governance' | 'Game Design' | 'Engineering' | string;
   activeCount: number;
   status: 'Active' | 'Standby' | string;
+  personaName?: string | null;
+  accentColor?: string | null;
 }

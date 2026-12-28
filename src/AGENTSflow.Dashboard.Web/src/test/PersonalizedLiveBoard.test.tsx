@@ -2,9 +2,11 @@ import { FluentProvider } from '@fluentui/react-components';
 import { render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '../App';
+import { ExternalAdvisoryStrip } from '../components/ExternalAdvisoryStrip';
 import { MonitorCards } from '../components/MonitorCards';
 import { OnDemandSpecialistsStrip } from '../components/OnDemandSpecialistsStrip';
 import { mobaDarkTheme, mobaLightTheme } from '../theme/mobaFluentTheme';
+import { getPersonaAccentTokens } from '../theme/personaAccents';
 import type { OnDemandSpecialistStatus, TeamPersonaInfo } from '../types/dashboard';
 import {
   createSnapshotFixture,
@@ -168,5 +170,127 @@ describe('Micro-Sprint #3 — Personalized Live-Board', () => {
     );
 
     expect(container.querySelector('[data-testid="on-demand-specialists-strip"]')).toBeNull();
+  });
+
+  it('renders color-coded specialist persona cards and category fallback accents in Light and Dark themes', () => {
+    const coloredSpecialists: OnDemandSpecialistStatus[] = [
+      {
+        id: 'security-auditor',
+        displayName: 'Security & Supply Chain',
+        category: 'Governance',
+        activeCount: 1,
+        status: 'Active',
+        personaName: 'Security Lead',
+        accentColor: 'crimson'
+      },
+      {
+        id: 'game-art-director',
+        displayName: 'Game Art Director',
+        category: 'Game Design',
+        activeCount: 0,
+        status: 'Standby',
+        personaName: 'Visual Director',
+        accentColor: 'amber'
+      },
+      {
+        id: 'graphics-performance-engineer',
+        displayName: 'Graphics Performance Engineer',
+        category: 'Engineering',
+        activeCount: 0,
+        status: 'Standby'
+      }
+    ];
+
+    for (const isDark of [false, true]) {
+      const { unmount } = render(
+        <FluentProvider theme={isDark ? mobaDarkTheme : mobaLightTheme}>
+          <OnDemandSpecialistsStrip specialists={coloredSpecialists} isDark={isDark} />
+        </FluentProvider>
+      );
+
+      const strip = screen.getByTestId('on-demand-specialists-strip');
+      const items = within(strip).getAllByRole('listitem');
+      expect(items).toHaveLength(3);
+
+      const secCard = items.find((el) => el.getAttribute('data-specialist-id') === 'security-auditor')!;
+      expect(secCard).toHaveAttribute('data-accent-color', 'crimson');
+      expect(within(secCard).getByTestId('specialist-persona-security-auditor')).toHaveTextContent('Security Lead');
+      expect(within(secCard).getByText('Governance')).toBeInTheDocument();
+      expect(secCard).toHaveStyle({
+        borderTop: `3px solid ${getPersonaAccentTokens('crimson', isDark).topBorder}`
+      });
+
+      const artCard = items.find((el) => el.getAttribute('data-specialist-id') === 'game-art-director')!;
+      expect(artCard).toHaveAttribute('data-accent-color', 'amber');
+      expect(within(artCard).getByTestId('specialist-persona-game-art-director')).toHaveTextContent('Visual Director');
+
+      // Unconfigured specialist falls back to Engineering -> teal without a persona pill
+      const perfCard = items.find(
+        (el) => el.getAttribute('data-specialist-id') === 'graphics-performance-engineer'
+      )!;
+      expect(perfCard).toHaveAttribute('data-accent-color', 'teal');
+      expect(within(perfCard).queryByTestId('specialist-persona-graphics-performance-engineer')).toBeNull();
+      expect(within(perfCard).getByText('Engineering')).toBeInTheDocument();
+
+      unmount();
+    }
+  });
+
+  it('renders color-coded side-by-side Advisory cards in Light and Dark themes with safe links only', () => {
+    const advisoryPersonas: TeamPersonaInfo[] = [
+      {
+        seatKey: 'advisory-primary',
+        displayName: 'External Counsel',
+        subtitle: 'Independent Architecture Advisor',
+        kind: 'advisory',
+        readOnly: true,
+        channelLabel: 'Advisory #1',
+        channelUrl: 'https://example.invalid/advisory/1',
+        accentColor: 'emerald'
+      },
+      {
+        seatKey: 'advisory-secondary',
+        displayName: 'Domain Reviewer',
+        subtitle: 'Read-only external channel',
+        kind: 'advisory',
+        readOnly: true,
+        channelLabel: 'Unlinked Channel',
+        channelUrl: 'http://insecure.invalid/nope'
+      }
+    ];
+
+    for (const isDark of [false, true]) {
+      const { unmount } = render(
+        <FluentProvider theme={isDark ? mobaDarkTheme : mobaLightTheme}>
+          <ExternalAdvisoryStrip personas={advisoryPersonas} isDark={isDark} />
+        </FluentProvider>
+      );
+
+      const strip = screen.getByTestId('external-advisory-strip');
+      const primaryCard = within(strip).getByTestId('advisory-card-advisory-primary');
+      expect(primaryCard).toHaveAttribute('data-accent-color', 'emerald');
+      expect(primaryCard).toHaveStyle({
+        borderTop: `3px solid ${getPersonaAccentTokens('emerald', isDark).topBorder}`
+      });
+      expect(within(primaryCard).getByTestId('advisory-persona-advisory-primary')).toHaveTextContent(
+        'External Counsel'
+      );
+      expect(within(primaryCard).getByText('Advisory · Read-Only')).toBeInTheDocument();
+      expect(within(primaryCard).getByRole('link', { name: 'Advisory #1' })).toHaveAttribute(
+        'href',
+        'https://example.invalid/advisory/1'
+      );
+
+      // Default Advisory fallback accent is violet; non-https URL renders as chip, not link
+      const secondaryCard = within(strip).getByTestId('advisory-card-advisory-secondary');
+      expect(secondaryCard).toHaveAttribute('data-accent-color', 'violet');
+      expect(within(secondaryCard).getByTestId('advisory-persona-advisory-secondary')).toHaveTextContent(
+        'Domain Reviewer'
+      );
+      expect(within(secondaryCard).queryByRole('link')).toBeNull();
+      expect(within(secondaryCard).getByText('Unlinked Channel')).toBeInTheDocument();
+
+      unmount();
+    }
   });
 });
