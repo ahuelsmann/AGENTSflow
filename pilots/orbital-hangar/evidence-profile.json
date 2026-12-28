@@ -1,0 +1,110 @@
+{
+  "schemaVersion": "1.0",
+  "pilotId": "orbital-hangar-pilot",
+  "issueNumber": 112,
+  "renderProfile": {
+    "engine": "Godot 4.7.2",
+    "renderer": "Forward+ Vulkan",
+    "resolution": {
+      "width": 1920,
+      "height": 1080
+    },
+    "antiAliasing": "MSAA 2x",
+    "tonemap": "AgX",
+    "ssao": true,
+    "glow": true,
+    "volumetricFog": false,
+    "ssil": false,
+    "sdfgi": false
+  },
+  "namingConvention": {
+    "stillPattern": "pilot-hangar-{shot}.png",
+    "repeatabilitySubdir": "repeat-run2",
+    "brokenFixtureFile": "pilot-hangar-broken-wide.png",
+    "clipFile": "pilot-hangar-20s.avi",
+    "reportFile": "visual-evidence-report.json",
+    "manifestFile": "evidence-manifest.json"
+  },
+  "cameraPresets": [
+    {
+      "id": "close",
+      "nodePath": "Cameras/CameraClose",
+      "fov": 40.0,
+      "resolution": "1920x1080",
+      "purpose": "Hero maintenance tug close-up verifying LOD0 silhouette, PBR dielectric/metallic separation, and shadow grounding (identical to #111)."
+    },
+    {
+      "id": "wide",
+      "nodePath": "Cameras/CameraWide",
+      "fov": 48.0,
+      "resolution": "1920x1080",
+      "purpose": "Establishing 25x15 m hangar vista verifying composition, warm/cool lighting contrast, and 35-45% breathing room (identical to #111)."
+    },
+    {
+      "id": "elevated",
+      "nodePath": "Cameras/CameraElevated",
+      "fov": 52.0,
+      "resolution": "1920x1080",
+      "purpose": "High diagonal 3/4 overview of the 25x15 m hangar deck, equipment clearance, and negative-space breathing room."
+    },
+    {
+      "id": "portal",
+      "nodePath": "Cameras/CameraPortal",
+      "fov": 44.0,
+      "resolution": "1920x1080",
+      "purpose": "Sightline past the hero maintenance tug out through the orbital bay portal toward the planetary limb and starfield."
+    }
+  ],
+  "scriptedCameraPath": {
+    "id": "clip",
+    "nodePath": "Cameras/CameraPath",
+    "resolution": "1920x1080",
+    "fps": 30,
+    "durationSeconds": 20.0,
+    "frameCount": 600,
+    "captureFlags": [
+      "--write-movie",
+      "--fixed-fps",
+      "30",
+      "--quit-after",
+      "600"
+    ],
+    "container": "AVI (Godot built-in MovieWriter MJPEG, zero external ffmpeg dependency)",
+    "segments": [
+      {
+        "name": "wide_establishing",
+        "startFrame": 0,
+        "endFrame": 150,
+        "description": "Wide establishing sweep across the hangar bay framing the tug, gantry, and open portal."
+      },
+      {
+        "name": "hero_maintenance_tug",
+        "startFrame": 150,
+        "endFrame": 300,
+        "description": "Close orbit past the hero maintenance tug verifying LOD0 silhouette and material response."
+      },
+      {
+        "name": "gantry_and_equipment",
+        "startFrame": 300,
+        "endFrame": 450,
+        "description": "Elevated pullback over the console station, overhead gantry truss, and starboard coolant pod verifying LOD transitions."
+      },
+      {
+        "name": "orbital_portal_vista",
+        "startFrame": 450,
+        "endFrame": 599,
+        "description": "Gliding approach past the tug toward the open orbital bay portal and planetary limb."
+      }
+    ]
+  },
+  "validationThresholds": {
+    "expectedWidth": 1920,
+    "expectedHeight": 1080,
+    "minClipFrames": 600,
+    "minClipDurationSeconds": 20.0,
+    "maxRepeatabilityMae": 1.5,
+    "minBrokenFixtureMae": 8.0,
+    "minLumaMean": 8.0,
+    "minLumaStdDev": 6.0
+  }
+}

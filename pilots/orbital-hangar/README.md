@@ -15,17 +15,21 @@ Standalone Phase 1 reference pilot verifying a reproducible, editable-source **B
 ```text
 pilots/orbital-hangar/
 ├── asset-manifest.json                 # Machine-readable manifest (extents, tris, PBR, LODs, sizes)
+├── baseline-evidence-summary.json      # Tracked compact baseline telemetry, hashes & validator proof
+├── evidence-profile.json               # Render profile, 4 fixed cameras, 20s clip path & thresholds
 ├── README.md                           # Reproducible authoring & verification guide
 ├── blender/
 │   ├── author_hangar_assets.py         # Reproducible Blender 5.3.1 headless authoring & LOD exporter
 │   └── sources/                        # 8 editable .blend source files (LOD0 full detail)
+├── scripts/
+│   └── run_visual_evidence.py          # Automated capture, repeatability & broken-fixture validator
 └── godot/
     ├── project.godot                   # Standalone Godot 4.7.2 Forward+ Vulkan project
     ├── assets/                         # 24 exported .glb files (8 assets × LOD0 / LOD1 / LOD2)
     ├── scenes/
-    │   └── HangarPilot.tscn            # 25×15 m hangar assembly, lighting, and fixed cameras
+    │   └── HangarPilot.tscn            # 25×15 m hangar assembly, lighting, fixed & path cameras
     ├── scripts/
-    │   └── CapturePilot.gd             # Deterministic 1920×1080 capture & telemetry harness
+    │   └── CapturePilot.gd             # Deterministic 1920×1080 capture, clip & telemetry harness
     └── shaders/
         └── orbital_sky.gdshader        # Procedural orbital planetary limb & pinpoint starfield sky
 ```
@@ -81,6 +85,29 @@ $proj  = "pilots/orbital-hangar/godot"
 # 3. Render 1920x1080 wide hangar establishing vista + telemetry
 & $godot --path $proj -- --shot=wide --out="pilot-hangar-wide.png"
 ```
+
+### 3. Automated Repeatable Visual Evidence & Technical Validator (`#112`)
+
+Run the end-to-end capture and validation harness (pure Python 3 stdlib with optional Pillow acceleration; zero external `ffmpeg` dependency via Godot's built-in `--write-movie`):
+
+```powershell
+# Full capture + Run 2 repeatability + broken-fixture negative test + manifest generation
+python pilots/orbital-hangar/scripts/run_visual_evidence.py `
+  --out-dir pilots/orbital-hangar/evidence-out `
+  --summary-out pilots/orbital-hangar/baseline-evidence-summary.json
+
+# Re-validate existing captures without re-launching Godot
+python pilots/orbital-hangar/scripts/run_visual_evidence.py `
+  --out-dir pilots/orbital-hangar/evidence-out `
+  --validate-only
+```
+
+Generated outputs in `pilots/orbital-hangar/evidence-out/` (git-ignored):
+- **4 Fixed 1920×1080 PNG Presets:** `pilot-hangar-close.png`, `pilot-hangar-wide.png`, `pilot-hangar-elevated.png`, `pilot-hangar-portal.png`
+- **20-Second 1080p Scripted Camera Clip:** `pilot-hangar-20s.avi` (30 FPS × 20.0s = 600 frames sweeping wide establishing → hero maintenance tug → gantry/equipment → orbital portal vista)
+- **Repeatability Run 2:** `repeat-run2/pilot-hangar-{close,wide}.png` verified for exact dimensions and pixel MAE `<= 1.5` (observed `0.0` MAE)
+- **Broken-Fixture Negative Test:** `pilot-hangar-broken-wide.png` (`--fixture=broken` hides the hero tug and key lights; validator confirms detection with MAE `> 8.0` and luminance drop)
+- **Machine-Readable Reports:** `visual-evidence-report.json` and schema-compliant `evidence-manifest.json` (`docs/schemas/evidence-manifest.schema.json`)
 
 ---
 

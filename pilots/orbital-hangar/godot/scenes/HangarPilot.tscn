@@ -181,3 +181,21 @@ current = true
 fov = 48.0
 near = 0.1
 far = 200.0
+
+[node name="CameraElevated" type="Camera3D" parent="Cameras"]
+transform = Transform3D(0.59484, 0.27879, -0.75395, 0, 0.93793, 0.34682, 0.80384, -0.2063, 0.55792, -9.5, 5.8, 6.2)
+fov = 52.0
+near = 0.1
+far = 200.0
+
+[node name="CameraPortal" type="Camera3D" parent="Cameras"]
+transform = Transform3D(0.96488, 0.00199, -0.26268, 0, 0.99996, 0.00758, 0.26269, -0.00731, 0.96485, -4.8, 2.35, 5.1)
+fov = 44.0
+near = 0.1
+far = 200.0
+
+[node name="CameraPath" type="Camera3D" parent="Cameras"]
+transform = Transform3D(0.766044, -0.116093, 0.632234, 0, 0.983571, 0.180519, -0.642788, -0.138285, 0.753459, 8.6, 3.65, 6.2)
+fov = 48.0
+near = 0.1
+far = 200.0
