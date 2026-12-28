@@ -356,6 +356,8 @@ export function App() {
                 scope={scope}
                 availableWorkspaces={snapshot.availableWorkspaces}
                 onOpenMatrixSync={handleOpenMatrixSync}
+                isDark={isDark}
+                refreshSignal={docsRefreshToken}
               />
             )}
 

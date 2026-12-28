@@ -13,6 +13,7 @@ import {
   Warning16Regular
 } from '@fluentui/react-icons';
 import type { GovernanceResponse, HygieneResponse, WorkspaceOptionInfo } from '../types/dashboard';
+import { EvidenceAndGatesCard } from './EvidenceAndGatesCard';
 import { GlossaryTooltip } from './GlossaryTooltip';
 import { HygieneRepoCards } from './HygieneRepoCards';
 import type { ProjectScopeInfo } from './shared/projectScope';
@@ -121,6 +122,8 @@ interface HygieneAndSyncPanelProps {
   onOpenMatrixSync: (onlyDrift: boolean) => void;
   scope?: ProjectScopeInfo;
   availableWorkspaces?: readonly WorkspaceOptionInfo[] | null;
+  isDark?: boolean;
+  refreshSignal?: number;
 }
 
 const TOOL_DISPLAY_ORDER = ['ChatGPT Codex', 'Claude Code', 'Antigravity'];
@@ -140,7 +143,9 @@ export function HygieneAndSyncPanel({
   hygiene,
   onOpenMatrixSync,
   scope,
-  availableWorkspaces
+  availableWorkspaces,
+  isDark = false,
+  refreshSignal = 0
 }: HygieneAndSyncPanelProps) {
   const styles = useStyles();
   const driftTotal = governance.driftCount + governance.missingCount;
@@ -272,6 +277,12 @@ export function HygieneAndSyncPanel({
         scope={scope}
         availableWorkspaces={availableWorkspaces}
         styles={styles}
+      />
+
+      <EvidenceAndGatesCard
+        workspace={scope?.id}
+        isDark={isDark}
+        refreshSignal={refreshSignal}
       />
     </div>
   );
