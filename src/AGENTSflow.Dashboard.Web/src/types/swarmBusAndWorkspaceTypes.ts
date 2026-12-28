@@ -102,6 +102,7 @@ export interface SwarmBusSessionInfo {
   workspaceId: string;
   agent: string;
   sessionId?: string | null;
+  hasSessionId?: boolean;
   tool?: string | null;
   model?: string | null;
   state: string;

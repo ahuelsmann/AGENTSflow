@@ -1,4 +1,5 @@
 using System.Net;
+using AGENTSflow.Dashboard.Api.Contracts;
 using Microsoft.Extensions.Primitives;
 
 namespace AGENTSflow.Dashboard.Api.Security;
@@ -34,6 +35,7 @@ public sealed partial class LanAccessPolicy
 {
     public const string AllowLanEnvVar = "AGENTSFLOW_DASHBOARD_ALLOW_LAN";
     public const string AllowLanOptionKey = "Dashboard:AllowLan";
+    public const string LanRedactedMessageBody = "[Redacted on LAN — view on loopback]";
 
     private static readonly PathString SwarmHubPrefix = new("/hubs/swarm");
     private static readonly PathString SwarmNegotiatePath = new("/hubs/swarm/negotiate");
@@ -48,6 +50,7 @@ public sealed partial class LanAccessPolicy
         new("/api/review-findings"),
         new("/api/pipeline"),
         new("/api/monitors"),
+        new("/api/evidence"),
     ];
 
     public static readonly IReadOnlySet<string> DefaultLoopbackOrigins =
@@ -65,6 +68,57 @@ public sealed partial class LanAccessPolicy
     }
 
     public bool AllowLan { get; }
+
+    /// <summary>
+    /// Allows forced cache refreshes only for loopback clients.
+    /// </summary>
+    public static bool CanForceRefresh(ClientAddressScope clientScope, bool? requestedRefresh) =>
+        (requestedRefresh ?? false) && clientScope == ClientAddressScope.Loopback;
+
+    /// <summary>
+    /// Redacts private SwarmBus message bodies and any raw session IDs when serving a snapshot to
+    /// non-loopback clients (fail-closed for <see cref="ClientAddressScope.PrivateLan"/> and
+    /// <see cref="ClientAddressScope.Denied"/>).
+    /// </summary>
+    public static DashboardSnapshot RedactSnapshotForScope(DashboardSnapshot snapshot, ClientAddressScope clientScope)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        if (clientScope == ClientAddressScope.Loopback)
+        {
+            return snapshot;
+        }
+
+        var redactedSwarmBus = snapshot.SwarmBus is { } swarmBus
+            ? swarmBus with
+            {
+                RecentMessages = swarmBus.RecentMessages
+                    .Select(static m => m with { Body = LanRedactedMessageBody })
+                    .ToList(),
+                Sessions = swarmBus.Sessions?
+                    .Select(static s => s with
+                    {
+                        SessionId = null,
+                        HasSessionId = s.HasSessionId || !string.IsNullOrWhiteSpace(s.SessionId)
+                    })
+                    .ToList()
+            }
+            : null;
+
+        var redactedMultiWorkspace = snapshot.MultiWorkspace is { } multiWorkspace
+            ? multiWorkspace with
+            {
+                CrossProjectMessages = multiWorkspace.CrossProjectMessages
+                    .Select(static m => m with { Body = LanRedactedMessageBody })
+                    .ToList()
+            }
+            : null;
+
+        return snapshot with
+        {
+            SwarmBus = redactedSwarmBus,
+            MultiWorkspace = redactedMultiWorkspace
+        };
+    }
 
     /// <summary>
     /// Evaluates whether an incoming HTTP request is permitted under the current LAN policy.

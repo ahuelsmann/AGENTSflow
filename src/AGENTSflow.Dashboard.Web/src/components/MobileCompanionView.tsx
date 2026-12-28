@@ -40,7 +40,9 @@ import {
   normalizeWorkspaceScope
 } from './shared/projectScope';
 
-export const MOBILE_VIEWPORT_MEDIA_QUERY = '(max-width: 767px)';
+import { MOBILE_VIEWPORT_MEDIA_QUERY } from './shared/viewport';
+
+export { MOBILE_VIEWPORT_MEDIA_QUERY };
 
 interface MobileCompanionViewProps {
   snapshot: DashboardSnapshot | null;

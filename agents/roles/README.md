@@ -1,6 +1,6 @@
-# Smart 4+4 Multi-Model Role Matrix
+# Multi-Model Role Matrix (`4 Core + 7 On-Demand`)
 
-`AGENTSflow` replaces legacy single-model corporate role sprawl with **11 multi-model roles** (`4 Daily Core + 7 On-Demand Gate Specialists`, including 3 permanent Game-Design specialists).
+`AGENTSflow` replaces legacy single-model corporate role sprawl with **11 multi-model roles** (`4 Daily Core + 7 On-Demand Gate Specialists`, including 3 permanent Game-Design specialists — evolved from the original `Smart 4+4` baseline).
 
 > **Core Multi-Model Invariant ("Affinity, Not Lock-In"):** No role is locked to a single AI family. Any of the **3 families** (`Anthropic`, `OpenAI`, `Google`) may staff any of the **4 canonical roles** (`Architect`, `Systems`, `Creative`, `Builder` — `12` valid combinations; legacy `P1`–`P4` read-only), guided by family affinities and quota headroom, subject to **Hard Invariant #1** (*the model family that wrote ANY part of the change NEVER gives its final verdict*; fallbacks never bypass this; `Unknown` is never independent) and **Hard Invariant #2** (*minimum tier floor per role*; `Gemini 4 Hydrogen` / routine `Builder`-tier models never sign off `Class M`/`H` gates).
 
@@ -34,7 +34,7 @@ See the [delivery workflow](../../docs/delivery-workflow.md#2-iterative-tri-fami
 
 | Role | Tier | Eligible Models | Profiles | Responsibility |
 | --- | --- | --- | --- | --- |
-| Swarm Orchestrator (`orchestrator`) | Core | Gemini 4 Neon, Claude Opus 5.6, GPT-6.2 Sol | `Creative / Architect / Systems` | Coordinates swarm delegation, isolated worktrees, `Code WIP <= 3` Kanban sync, design notes, quota failover, and maintainer communication (`#N (short title)`). |
+| Swarm Orchestrator (`orchestrator`) | Core | Gemini 4 Neon, Claude Opus 5.6, GPT-6.2 Sol | `Creative / Architect / Systems` | Coordinates swarm delegation, isolated worktrees, Kanban sync (`WIP <= 2` Micro-Sprint focus target, `WIP <= 3` board hygiene alarm), design notes, quota failover, and maintainer communication (`#N (short title)`). |
 | Slice Builder (`slice-builder`) | Core | Gemini 4 Hydrogen, Claude Sonnet 5.6, GPT-6.3 Astra | `Builder` | Fast, efficient TDD implementation in isolated Git worktrees, layer-boundary compliance, 5-point pre-flight edge-case gate, and local Release/test/lint/secret gates. |
 | Cross-Family Reviewer (`cross-family-reviewer`) | Core | GPT-6.2 Sol, Claude Opus 5.6, Gemini 4 Neon | `Systems / Architect / Creative` | Independent read-only review by foreign model families that wrote no part of the change before every `Class M`/`H` commit covering architecture, QA oracles, safety invariants, and rollback readiness. |
 | System & Product Auditor (`system-auditor`) | Core | Gemini 4 Neon, Claude Opus 5.6, GPT-6.2 Sol | `Creative / Architect / Systems` | Cold-eye, zero-diff 4-axis holistic audit across live runtime, cross-slice invariants, UI/UX walkthrough, and governance/Kanban drift (`last_audit_sha`). |

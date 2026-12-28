@@ -320,7 +320,22 @@ describe('HygieneAndSyncPanel multi-project presentation', () => {
     };
   }
 
-  it('shows All Projects headings and per-row project badges', () => {
+  const emptyEvidenceResponse = {
+    generatedAtUtc: nowIso,
+    totalCount: 0,
+    passedCount: 0,
+    failedCount: 0,
+    pendingCount: 0,
+    manifests: [],
+    source: { status: 'ok', updatedAtUtc: nowIso, fromCache: false }
+  };
+
+  it('shows All Projects headings and per-row project badges', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: true, json: async () => emptyEvidenceResponse })
+    );
+
     renderThemed(
       <HygieneAndSyncPanel
         governance={governance}
@@ -330,6 +345,7 @@ describe('HygieneAndSyncPanel multi-project presentation', () => {
       />
     );
 
+    await screen.findByText(/No verification evidence manifests found/i);
     expect(screen.getByRole('heading', { name: 'Git Worktrees · All Projects' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Branch Hygiene · All Projects' })).toBeInTheDocument();
     const worktrees = screen.getByLabelText('Git Worktrees All Projects');
@@ -339,7 +355,12 @@ describe('HygieneAndSyncPanel multi-project presentation', () => {
     expect(within(branches).getByText('AGENTSflow')).toBeInTheDocument();
   });
 
-  it('uses the scope label for single-project headings and empty-branch copy', () => {
+  it('uses the scope label for single-project headings and empty-branch copy', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: true, json: async () => emptyEvidenceResponse })
+    );
+
     const { rerender } = renderThemed(
       <HygieneAndSyncPanel
         governance={governance}
@@ -348,6 +369,7 @@ describe('HygieneAndSyncPanel multi-project presentation', () => {
         scope={{ id: 'moneyflow', label: 'MONEYflow' }}
       />
     );
+    await screen.findByText(/No verification evidence manifests found/i);
     expect(screen.getByRole('heading', { name: 'Git Worktrees · MONEYflow' })).toBeInTheDocument();
     expect(screen.getByText('Only main branches present in MONEYflow.')).toBeInTheDocument();
 
@@ -361,6 +383,7 @@ describe('HygieneAndSyncPanel multi-project presentation', () => {
         />
       </FluentProvider>
     );
+    await screen.findByText(/No verification evidence manifests found/i);
     expect(
       screen.getByText('Only main branches present across MOBAflow, MONEYflow, AGENTSflow, Civitas, and Nucleora.')
     ).toBeInTheDocument();
@@ -495,6 +518,20 @@ describe('Scope switching and SignalR push preservation (B-01 / B-02)', () => {
       'fetch',
       vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
         const url = typeof input === 'string' ? input : input.toString();
+        if (url.startsWith('/api/evidence')) {
+          return {
+            ok: true,
+            json: async () => ({
+              generatedAtUtc: nowIso,
+              totalCount: 0,
+              passedCount: 0,
+              failedCount: 0,
+              pendingCount: 0,
+              manifests: [],
+              source: okSource
+            })
+          };
+        }
         if (url.includes('workspace=moneyflow')) {
           return { ok: true, json: async () => moneySnap };
         }
@@ -524,6 +561,7 @@ describe('Scope switching and SignalR push preservation (B-01 / B-02)', () => {
     await user.click(screen.getByRole('tab', { name: /^Hygiene/i }));
     expect(await screen.findByRole('heading', { name: 'Git Worktrees · MONEYflow' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Branch Hygiene · MONEYflow' })).toBeInTheDocument();
+    await screen.findByText(/No verification evidence manifests found/i);
 
     resetAppTestEnvironment();
   });

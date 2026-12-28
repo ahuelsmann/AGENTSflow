@@ -55,8 +55,20 @@ public class SwarmBusProvider(ISwarmBusReadModel? readModel = null)
             Source: new SourceHealth(snapshot.Source.Status, snapshot.Source.UpdatedAtUtc, snapshot.Source.Notice),
             Sessions: snapshot.Sessions
                 .Select(s => new SwarmBusSessionInfo(
-                    s.WorkspaceId, s.Agent, s.SessionId, s.Tool, s.Model, s.State, s.EffectiveState,
-                    s.Activity, s.IssueNumber, s.Branch, s.RegisteredAtUtc, s.UpdatedAtUtc, s.ActivityExpiresUtc))
+                    s.WorkspaceId,
+                    s.Agent,
+                    SessionId: null,
+                    s.Tool,
+                    s.Model,
+                    s.State,
+                    s.EffectiveState,
+                    s.Activity,
+                    s.IssueNumber,
+                    s.Branch,
+                    s.RegisteredAtUtc,
+                    s.UpdatedAtUtc,
+                    s.ActivityExpiresUtc,
+                    HasSessionId: !string.IsNullOrWhiteSpace(s.SessionId)))
                 .ToList(),
             Projects: snapshot.Projects
                 .Select(p => new SwarmBusProjectStateInfo(

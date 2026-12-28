@@ -51,7 +51,8 @@ public sealed record SwarmBusSessionInfo(
     string? Branch,
     DateTimeOffset RegisteredAtUtc,
     DateTimeOffset UpdatedAtUtc,
-    DateTimeOffset? ActivityExpiresUtc);
+    DateTimeOffset? ActivityExpiresUtc,
+    bool HasSessionId = false);
 
 public sealed record SwarmBusProjectStateInfo(
     string WorkspaceId,

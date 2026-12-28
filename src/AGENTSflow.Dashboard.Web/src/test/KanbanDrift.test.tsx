@@ -1,12 +1,17 @@
 import { FluentProvider } from '@fluentui/react-components';
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HygieneAndSyncPanel } from '../components/HygieneAndSyncPanel';
 import { LiveActiveIssuesCard } from '../components/LiveActiveIssuesCard';
 import { ProjectWorkspaceRow } from '../components/ProjectWorkspaceRow';
 import { mobaDarkTheme, mobaLightTheme } from '../theme/mobaFluentTheme';
 import type { KanbanDriftFinding, WorkspaceProjectPodInfo } from '../types/dashboard';
-import { createSnapshotFixture } from './fixtures/appTestFixtures';
+import { createSnapshotFixture, stubDashboardFetch } from './fixtures/appTestFixtures';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 const SAMPLE_DRIFT: KanbanDriftFinding[] = [
   {
@@ -110,8 +115,9 @@ describe('Kanban Drift UI (#103)', () => {
     expect(link).toHaveAttribute('href', 'https://github.com/users/example/projects/2');
   });
 
-  it('renders detailed Kanban-Drift findings in HygieneAndSyncPanel and In Sync when empty', () => {
+  it('renders detailed Kanban-Drift findings in HygieneAndSyncPanel and In Sync when empty', async () => {
     const snap = createSnapshotFixture();
+    stubDashboardFetch(snap);
     const hygieneWithDrift = {
       ...snap.hygiene,
       kanbanDrift: SAMPLE_DRIFT,
@@ -128,6 +134,7 @@ describe('Kanban Drift UI (#103)', () => {
       </FluentProvider>
     );
 
+    await screen.findByText(/No verification evidence manifests found/i);
     const card = screen.getByTestId('hygiene-kanban-drift-card');
     expect(card).toHaveTextContent('2 Drift');
     expect(screen.getByTestId('kanban-drift-row-103')).toHaveTextContent('feat/issue-103-kanban-drift');

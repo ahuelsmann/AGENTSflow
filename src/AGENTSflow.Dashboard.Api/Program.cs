@@ -183,11 +183,14 @@ app.Use(async (context, next) =>
 
 app.UseCors("LocalFrontendOnly");
 
-static bool CanForceRefresh(HttpContext httpContext, bool? requestedRefresh) =>
-    (requestedRefresh ?? false) &&
+static ClientAddressScope GetClientScope(HttpContext httpContext) =>
     httpContext.Items.TryGetValue(ClientScopeItemKey, out var scopeObj) &&
-    scopeObj is ClientAddressScope scope &&
-    scope == ClientAddressScope.Loopback;
+    scopeObj is ClientAddressScope scope
+        ? scope
+        : ClientAddressScope.Denied;
+
+static bool CanForceRefresh(HttpContext httpContext, bool? requestedRefresh) =>
+    LanAccessPolicy.CanForceRefresh(GetClientScope(httpContext), requestedRefresh);
 var resolvedPaths = app.Services.GetRequiredService<IResolvedPathsProvider>().GetResolvedPaths();
 if (!string.IsNullOrWhiteSpace(resolvedPaths.StaticWebRootPath) &&
     Directory.Exists(resolvedPaths.StaticWebRootPath))
@@ -231,7 +234,8 @@ api.MapGet("/snapshot", async (HttpContext httpContext, DashboardSnapshotService
 {
     try
     {
-        return Results.Ok(await service.GetSnapshotAsync(CanForceRefresh(httpContext, refresh), workspace, ct));
+        var snapshot = await service.GetSnapshotAsync(CanForceRefresh(httpContext, refresh), workspace, ct);
+        return Results.Ok(LanAccessPolicy.RedactSnapshotForScope(snapshot, GetClientScope(httpContext)));
     }
     catch (ArgumentException ex) when (ex.ParamName == nameof(workspace))
     {
@@ -250,8 +254,8 @@ api.MapGet("/snapshot", async (HttpContext httpContext, DashboardSnapshotService
 api.MapGet("/monitors", async (HttpContext httpContext, DashboardSnapshotService service, bool? refresh, CancellationToken ct) =>
     Results.Ok(await service.GetMonitorsAsync(CanForceRefresh(httpContext, refresh), ct)));
 
-api.MapGet("/governance", async (DashboardSnapshotService service, bool? refresh, CancellationToken ct) =>
-    Results.Ok(await service.GetGovernanceAsync(refresh ?? false, ct)));
+api.MapGet("/governance", async (HttpContext httpContext, DashboardSnapshotService service, bool? refresh, CancellationToken ct) =>
+    Results.Ok(await service.GetGovernanceAsync(CanForceRefresh(httpContext, refresh), ct)));
 
 api.MapGet("/governance/diff", async (
     DashboardSnapshotService service,
@@ -323,11 +327,11 @@ api.MapGet("/pipeline", async (HttpContext httpContext, DashboardSnapshotService
     }
 });
 
-api.MapGet("/hygiene", async (DashboardSnapshotService service, bool? refresh, string? workspace, HttpResponse response, CancellationToken ct) =>
+api.MapGet("/hygiene", async (HttpContext httpContext, DashboardSnapshotService service, bool? refresh, string? workspace, HttpResponse response, CancellationToken ct) =>
 {
     try
     {
-        return Results.Ok(await service.GetHygieneAsync(refresh ?? false, workspace, ct));
+        return Results.Ok(await service.GetHygieneAsync(CanForceRefresh(httpContext, refresh), workspace, ct));
     }
     catch (ArgumentException ex) when (ex.ParamName == nameof(workspace))
     {
@@ -363,11 +367,11 @@ api.MapGet("/review-findings", async (HttpContext httpContext, DashboardSnapshot
     }
 });
 
-api.MapGet("/bus", async (DashboardSnapshotService service, bool? refresh, HttpResponse response, CancellationToken ct) =>
+api.MapGet("/bus", async (HttpContext httpContext, DashboardSnapshotService service, bool? refresh, HttpResponse response, CancellationToken ct) =>
 {
     try
     {
-        return Results.Ok(await service.GetSwarmBusAsync(refresh ?? false, ct));
+        return Results.Ok(await service.GetSwarmBusAsync(CanForceRefresh(httpContext, refresh), ct));
     }
     catch (SwarmBusContentionException ex)
     {

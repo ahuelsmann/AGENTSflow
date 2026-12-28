@@ -31,6 +31,7 @@ describe('AGENTSflow — Governance, Hygiene, Architecture & Configuration Docs'
       expect(screen.getByRole('tab', { name: /^Hygiene/i })).toHaveAttribute('aria-selected', 'true');
 
       await user.click(screen.getByRole('tab', { name: /^Rules/i }));
+      await screen.findByRole('heading', { level: 2, name: 'Git & Delivery Strategy' });
 
       const matrixHeadings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
       expect(matrixHeadings[0]).toBe('Git & Delivery Strategy');

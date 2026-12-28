@@ -310,6 +310,20 @@ public sealed class SwarmBusProviderTests
             Assert.DoesNotContain("thread-dashboard-secret-c", serializedHealth, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("Private message body should not leak", serializedHealth, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("Sensitive stderr output", serializedHealth, StringComparison.OrdinalIgnoreCase);
+
+            // Slice 2A: SwarmBusSessionInfo must never expose raw Codex/Antigravity thread UUIDs
+            Assert.NotNull(dashboardBus.Sessions);
+            var sessionsByWs = dashboardBus.Sessions!.ToDictionary(s => s.WorkspaceId, StringComparer.Ordinal);
+            Assert.Null(sessionsByWs["workspace-a"].SessionId);
+            Assert.False(sessionsByWs["workspace-a"].HasSessionId);
+            Assert.Null(sessionsByWs["workspace-b"].SessionId);
+            Assert.True(sessionsByWs["workspace-b"].HasSessionId);
+            Assert.Null(sessionsByWs["workspace-c"].SessionId);
+            Assert.True(sessionsByWs["workspace-c"].HasSessionId);
+
+            var serializedSessions = JsonSerializer.Serialize(dashboardBus.Sessions);
+            Assert.DoesNotContain("thread-dashboard-secret-b", serializedSessions, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("thread-dashboard-secret-c", serializedSessions, StringComparison.OrdinalIgnoreCase);
         }
         finally
         {
