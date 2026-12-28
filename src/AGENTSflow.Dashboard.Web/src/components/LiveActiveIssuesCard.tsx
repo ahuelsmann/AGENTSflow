@@ -27,6 +27,7 @@ import type {
   WorkspaceOptionInfo,
   WorkspaceScope
 } from '../types/dashboard';
+import { KanbanDriftBanner } from './KanbanDriftBanner';
 import { LiveActiveIssueRow } from './LiveActiveIssueRow';
 import { LiveStoppedRuns } from './LiveStoppedRuns';
 import { isSafeHttpUrl } from './PipelineBadgesAndPills';
@@ -387,6 +388,8 @@ export function LiveActiveIssuesCard({
             )
           )}
         </div>
+
+        <KanbanDriftBanner findings={pipeline.kanbanDrift} workspaceFilter={effectiveProjectFilter} />
 
         {pipeline.source.status === 'degraded' && (
           <MessageBar intent="warning">

@@ -170,7 +170,13 @@ public sealed partial class DashboardSnapshotService : IDisposable
             bundle.ReviewFindings,
             string.IsNullOrWhiteSpace(defaultWorkspaceId) ? null : [defaultWorkspaceId]);
 
-        var (overallStatus, warningCount) = ComputeOverallStatus(bundle.Monitors, bundle.Governance, correlatedPipeline, bundle.Hygiene);
+        var (driftPipeline, driftHygiene, driftMultiWorkspace) = KanbanDriftDetector.Attach(
+            correlatedPipeline,
+            bundle.Hygiene,
+            bundle.MultiWorkspace,
+            defaultWorkspaceId);
+
+        var (overallStatus, warningCount) = ComputeOverallStatus(bundle.Monitors, bundle.Governance, driftPipeline, driftHygiene);
 
         var snapshot = new DashboardSnapshot(
             GeneratedAtUtc: now,
@@ -180,11 +186,11 @@ public sealed partial class DashboardSnapshotService : IDisposable
             WarningCount: warningCount,
             Monitors: bundle.Monitors,
             Governance: bundle.Governance,
-            Pipeline: correlatedPipeline,
-            Hygiene: bundle.Hygiene,
+            Pipeline: driftPipeline,
+            Hygiene: driftHygiene,
             ChangelogVersion: bundle.ChangelogVersion,
             SwarmBus: bundle.SwarmBus,
-            MultiWorkspace: bundle.MultiWorkspace,
+            MultiWorkspace: driftMultiWorkspace,
             KanbanSync: ReadKanbanSyncStatus(paths),
             BuildFreshness: bundle.BuildFreshness);
 
@@ -317,6 +323,7 @@ public sealed partial class DashboardSnapshotService : IDisposable
         warnings += governance.DriftCount + governance.MissingCount;
         warnings += hygiene.StaleWorktreeCount;
         warnings += hygiene.StaleLocalBranchCount + hygiene.StaleRemoteBranchCount;
+        warnings += hygiene.KanbanDriftCount;
 
         var anyDegraded = new[]
         {

@@ -163,7 +163,9 @@ public sealed record WorkspaceProjectPodInfo(
     string? LastAuditSha = null,
     DateTimeOffset? LastAuditAtUtc = null,
     int? CommitsSinceLastAudit = null,
-    bool AuditDue = false);
+    bool AuditDue = false,
+    IReadOnlyList<KanbanDriftFinding>? KanbanDrift = null,
+    int KanbanDriftCount = 0);
 
 public sealed record ShippedCommitInfo(
     string WorkspaceId,

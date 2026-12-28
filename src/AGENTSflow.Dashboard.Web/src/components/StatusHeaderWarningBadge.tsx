@@ -47,6 +47,10 @@ function buildBreakdownTooltip(
       `${warningBreakdown.extraSessions} ${warningBreakdown.extraSessions === 1 ? 'Extra Session' : 'Extra Sessions'}`
     );
   }
+  if ((warningBreakdown.kanbanDrift ?? 0) > 0) {
+    const kd = warningBreakdown.kanbanDrift ?? 0;
+    parts.push(`${kd} Kanban Drift`);
+  }
   if (warningBreakdown.quotaPauses > 0) {
     parts.push(
       `${warningBreakdown.quotaPauses} ${warningBreakdown.quotaPauses === 1 ? 'Quota Pause' : 'Quota Pauses'}`
@@ -86,7 +90,8 @@ export function StatusHeaderWarningBadge({
   const hygieneOnlyCount =
     warningBreakdown.staleWorktrees +
     warningBreakdown.staleBranches +
-    warningBreakdown.extraSessions;
+    warningBreakdown.extraSessions +
+    (warningBreakdown.kanbanDrift ?? 0);
   const driftCount = warningBreakdown.rulesDrift;
   const quotaPauses = warningBreakdown.quotaPauses;
 

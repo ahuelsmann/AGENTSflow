@@ -185,11 +185,18 @@ public sealed partial class DashboardSnapshotService
             reviewFindings,
             selectedWorkspaceIds);
 
-        var (overallStatus, warningCount) = ComputeOverallStatus(baseSnapshot.Monitors, baseSnapshot.Governance, correlatedPipeline, hygiene);
+        var (driftPipeline, driftHygiene, driftMultiWorkspace) = KanbanDriftDetector.Attach(
+            correlatedPipeline,
+            hygiene,
+            baseSnapshot.MultiWorkspace,
+            defaultWorkspaceId);
+
+        var (overallStatus, warningCount) = ComputeOverallStatus(baseSnapshot.Monitors, baseSnapshot.Governance, driftPipeline, driftHygiene);
         return baseSnapshot with
         {
-            Pipeline = correlatedPipeline,
-            Hygiene = hygiene,
+            Pipeline = driftPipeline,
+            Hygiene = driftHygiene,
+            MultiWorkspace = driftMultiWorkspace,
             OverallStatus = overallStatus,
             WarningCount = warningCount,
             SelectedWorkspaceId = selected,
