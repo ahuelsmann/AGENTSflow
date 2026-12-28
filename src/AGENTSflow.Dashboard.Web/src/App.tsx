@@ -422,6 +422,7 @@ export function App() {
                   hygiene={snapshot.hygiene}
                   scope={scope}
                   availableWorkspaces={snapshot.availableWorkspaces}
+                  pausedWorkspaces={snapshot.pausedWorkspaces}
                   onOpenMatrixSync={handleOpenMatrixSync}
                   isDark={isDark}
                   refreshSignal={docsRefreshToken}

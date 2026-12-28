@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import {
   Badge,
   Card,
@@ -12,11 +13,11 @@ import {
   TaskListSquareLtr16Regular,
   Warning16Regular
 } from '@fluentui/react-icons';
-import type { HygieneResponse } from '../types/dashboard';
+import type { HygieneResponse, WorkspaceScope } from '../types/dashboard';
 import { isSafeHttpUrl } from './PipelineBadgesAndPills';
 import type { HygieneCardStyles } from './HygieneRepoCards';
 import { ContextChip } from './shared/ContextChip';
-import type { ProjectScopeInfo } from './shared/projectScope';
+import { normalizeWorkspaceScope, type ProjectScopeInfo } from './shared/projectScope';
 
 const useLocalStyles = makeStyles({
   driftRow: {
@@ -49,13 +50,43 @@ const useLocalStyles = makeStyles({
 interface HygieneKanbanDriftCardProps {
   hygiene: HygieneResponse;
   scope?: ProjectScopeInfo;
+  pausedWorkspaces?: readonly string[] | null;
   styles: HygieneCardStyles;
 }
 
-export function HygieneKanbanDriftCard({ hygiene, scope, styles }: HygieneKanbanDriftCardProps) {
+export function HygieneKanbanDriftCard({
+  hygiene,
+  scope,
+  pausedWorkspaces,
+  styles
+}: HygieneKanbanDriftCardProps) {
   const localStyles = useLocalStyles();
-  const findings = hygiene.kanbanDrift ?? [];
-  const driftCount = hygiene.kanbanDriftCount ?? findings.length;
+  const isAllScope = !scope || scope.id === 'all';
+  const pausedSet = useMemo(
+    () =>
+      new Set(
+        (pausedWorkspaces ?? [])
+          .map((w) => normalizeWorkspaceScope(w))
+          .filter((w): w is WorkspaceScope => Boolean(w && w !== 'all'))
+      ),
+    [pausedWorkspaces]
+  );
+
+  const rawFindings = useMemo(() => hygiene.kanbanDrift ?? [], [hygiene.kanbanDrift]);
+  const findings = useMemo(
+    () =>
+      isAllScope && pausedSet.size > 0
+        ? rawFindings.filter(
+            (item) => !pausedSet.has(normalizeWorkspaceScope(item.workspaceId) ?? 'default')
+          )
+        : rawFindings,
+    [isAllScope, pausedSet, rawFindings]
+  );
+  const hiddenPausedCount = rawFindings.length - findings.length;
+  const driftCount =
+    isAllScope && pausedSet.size > 0 && hygiene.kanbanDrift
+      ? findings.length
+      : hygiene.kanbanDriftCount ?? findings.length;
   const scopeText = scope?.label ?? 'All Projects';
 
   return (
@@ -92,9 +123,17 @@ export function HygieneKanbanDriftCard({ hygiene, scope, styles }: HygieneKanban
       {findings.length === 0 ? (
         <Text size={200} style={{ color: tokens.colorNeutralForeground2 }}>
           All active local issue worktrees are synced with GitHub Kanban.
+          {hiddenPausedCount > 0
+            ? ` (${hiddenPausedCount} paused workspace ${hiddenPausedCount === 1 ? 'entry' : 'entries'} hidden)`
+            : ''}
         </Text>
       ) : (
         <div className={styles.list}>
+          {hiddenPausedCount > 0 && (
+            <Text size={100} style={{ color: tokens.colorNeutralForeground3 }}>
+              {hiddenPausedCount} paused workspace {hiddenPausedCount === 1 ? 'entry' : 'entries'} hidden in All Projects.
+            </Text>
+          )}
           {findings.map((finding) => (
             <div
               key={`${finding.workspaceId}-${finding.issueNumber}-${finding.branchName}`}

@@ -123,6 +123,7 @@ interface HygieneAndSyncPanelProps {
   onOpenMatrixSync: (onlyDrift: boolean) => void;
   scope?: ProjectScopeInfo;
   availableWorkspaces?: readonly WorkspaceOptionInfo[] | null;
+  pausedWorkspaces?: readonly string[] | null;
   isDark?: boolean;
   refreshSignal?: number;
 }
@@ -145,6 +146,7 @@ export function HygieneAndSyncPanel({
   onOpenMatrixSync,
   scope,
   availableWorkspaces,
+  pausedWorkspaces,
   isDark = false,
   refreshSignal = 0
 }: HygieneAndSyncPanelProps) {
@@ -276,6 +278,7 @@ export function HygieneAndSyncPanel({
       <HygieneKanbanDriftCard
         hygiene={hygiene}
         scope={scope}
+        pausedWorkspaces={pausedWorkspaces}
         styles={styles}
       />
 
