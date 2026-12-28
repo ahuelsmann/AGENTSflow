@@ -15,21 +15,25 @@ Standalone Phase 1 reference pilot verifying a reproducible, editable-source **B
 ```text
 pilots/orbital-hangar/
 ├── asset-manifest.json                 # Machine-readable manifest (extents, tris, PBR, LODs, sizes)
-├── baseline-evidence-summary.json      # Tracked compact baseline telemetry, hashes & validator proof
+├── baseline-evidence-summary.json      # Tracked compact visual baseline telemetry, hashes & validator proof (#112)
+├── baseline-performance-summary.json   # Tracked compact performance baseline & proposed thresholds (#113)
 ├── evidence-profile.json               # Render profile, 4 fixed cameras, 20s clip path & thresholds
+├── pilot-review-bundle.json            # Commit-linked review bundle joining Slice A/B/C evidence (#113)
 ├── README.md                           # Reproducible authoring & verification guide
 ├── blender/
 │   ├── author_hangar_assets.py         # Reproducible Blender 5.3.1 headless authoring & LOD exporter
 │   └── sources/                        # 8 editable .blend source files (LOD0 full detail)
 ├── scripts/
-│   └── run_visual_evidence.py          # Automated capture, repeatability & broken-fixture validator
+│   ├── run_visual_evidence.py          # Automated capture, repeatability & broken-fixture validator (#112)
+│   ├── run_performance_baseline.py     # Reproducible graphics performance baseline & degraded detector (#113)
+│   └── link_pilot_evidence.py          # Commit-linked review bundle & #114 evidence manifest generator (#113)
 └── godot/
     ├── project.godot                   # Standalone Godot 4.7.2 Forward+ Vulkan project
     ├── assets/                         # 24 exported .glb files (8 assets × LOD0 / LOD1 / LOD2)
     ├── scenes/
     │   └── HangarPilot.tscn            # 25×15 m hangar assembly, lighting, fixed & path cameras
     ├── scripts/
-    │   └── CapturePilot.gd             # Deterministic 1920×1080 capture, clip & telemetry harness
+    │   └── CapturePilot.gd             # Deterministic 1920×1080 capture, clip, benchmark & telemetry harness
     └── shaders/
         └── orbital_sky.gdshader        # Procedural orbital planetary limb & pinpoint starfield sky
 ```
@@ -108,6 +112,34 @@ Generated outputs in `pilots/orbital-hangar/evidence-out/` (git-ignored):
 - **Repeatability Run 2:** `repeat-run2/pilot-hangar-{close,wide}.png` verified for exact dimensions and pixel MAE `<= 1.5` (observed `0.0` MAE)
 - **Broken-Fixture Negative Test:** `pilot-hangar-broken-wide.png` (`--fixture=broken` hides the hero tug and key lights; validator confirms detection with MAE `> 8.0` and luminance drop)
 - **Machine-Readable Reports:** `visual-evidence-report.json` and schema-compliant `evidence-manifest.json` (`docs/schemas/evidence-manifest.schema.json`)
+
+### 4. Reproducible Graphics Performance Baseline & Review Bundle Linkage (`#113`)
+
+Measure real-time graphics performance across the deterministic `CameraPath` sweep (`1920×1080`, Forward+ Vulkan, V-Sync disabled, zero `--write-movie` encoding overhead) and link all Slice A/B/C evidence into one commit-bound review bundle:
+
+```powershell
+# 1. Run 6-stage performance protocol (1x warmup + 3x reps + 1x control + 1x degraded)
+python pilots/orbital-hangar/scripts/run_performance_baseline.py `
+  --out-dir pilots/orbital-hangar/perf-out `
+  --summary-out pilots/orbital-hangar/baseline-performance-summary.json
+
+# 2. Link asset, visual, and performance evidence into pilot-review-bundle.json + #114 evidence-manifest
+python pilots/orbital-hangar/scripts/link_pilot_evidence.py `
+  --bundle-out pilots/orbital-hangar/pilot-review-bundle.json `
+  --manifest-out pilots/orbital-hangar/perf-out/evidence-manifest-113.json
+```
+
+**Measurement Protocol & Guardrails:**
+- **Environment Capture:** Automatically records OS, CPU, GPU adapter & driver version, Godot version & renderer, Windows power plan, and AC/battery status.
+- **Warm-up + 3× Repetitions + Control + Degraded:**
+  1. `warmup`: 1 full run (`20` warm-up + `120` timed frames) discarded from statistics to prime Vulkan shader/pipeline caches.
+  2. `rep_1`, `rep_2`, `rep_3`: 3 consecutive repetitions on the exact same scene revision, `CameraPath`, and `1920×1080` render profile.
+  3. `control`: 1 control run verified to fall within measured tolerance of `rep_1..rep_3` (`controlWithinTolerance = true`).
+  4. `degraded`: 1 intentionally degraded run (`--fixture=degraded`, spawning 120 extra LOD0 shadow-casting copies + 6 shadow-casting OmniLights) verified to trigger `DEGRADED_FRAME_TIME_REGRESSION` and `DEGRADED_DRAW_CALL_REGRESSION`.
+- **Disturbed Sample Rejection:** Automatically sets `disturbedRun = true` and fails the baseline if any run exits non-zero or drops frames, inter-run median CV exceeds `15%`, abnormal P95 spikes occur (`p95 > 2.5 * median` and `p95 - median > 20 ms`), or the host is running on battery without `--allow-battery`.
+- **Unavailable Counter Transparency:** Hardware counters not exposed by Godot's CLI runtime (such as isolated Vulkan GPU-queue hardware timestamps and per-frame PSO compilation counts) are explicitly listed under `unavailableCounters` and are never fabricated; total frame time (`median_ms`, `p95_ms`, `p99_ms`) and CPU process time (`cpu_process_median_ms`, `cpu_process_p95_ms`) are reported instead.
+- **Proposed Numeric Thresholds (`PROPOSED_BASELINE_ONLY`):** Derived directly from measured variation (`mean + 4*stddev` with `>=25%/30%` headroom floor across the 4 clean baseline runs) before enabling any hard regression gate: `maxMedianMs = 18.99 ms`, `maxP95Ms = 51.09 ms`, `maxVramMb = 347.4 MB`, `maxDrawCalls = 362`.
+- **Commit-Linked Review Bundle (`pilot-review-bundle.json`):** Binds `asset-manifest.json`, `baseline-evidence-summary.json`, and `baseline-performance-summary.json` by SHA-256 digest and commit SHA, declares single authoring ownership (`antigravity-gemini`), records `creative: PASS` / `systems: PENDING`, and points directly to the existing AGENTSflow `#105/#106` SwarmBus cross-family handoff with zero duplicate status machines.
 
 ---
 
