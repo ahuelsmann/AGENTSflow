@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Data.Sqlite;
 using AGENTSflow.SwarmBus.Core.Contracts;
+using AGENTSflow.SwarmBus.Core.Wake;
 
 namespace AGENTSflow.SwarmBus.Core.Store;
 
@@ -236,6 +237,16 @@ public sealed partial class SwarmBusStore
         var now = _timeProvider.GetUtcNow();
         PruneExpiredLocksInTx(connection, now);
 
+        var sessions = ReadAgentSessionsInTx(connection, allWorkspaces, normalizedWorkspace, now);
+        var projects = ReadProjectStatesInTx(connection, allWorkspaces, normalizedWorkspace, now);
+        var codexWakeHealth = EvaluateCodexWakeHealthInTx(
+            connection,
+            allWorkspaces,
+            normalizedWorkspace,
+            sessions,
+            projects,
+            now);
+
         return new SwarmBusStatusSnapshot(
             GeneratedAtUtc: now,
             WorkspaceId: normalizedWorkspace,
@@ -243,10 +254,47 @@ public sealed partial class SwarmBusStore
             UnreadByRecipient: ReadUnreadByRecipient(connection, allWorkspaces, normalizedWorkspace),
             ActiveLocks: allWorkspaces ? ReadAllLocks(connection) : ReadLocksInWorkspace(connection, normalizedWorkspace),
             RecentMessages: ReadRecentMessages(connection, allWorkspaces, normalizedWorkspace, clampedLimit),
-            Sessions: ReadAgentSessionsInTx(connection, allWorkspaces, normalizedWorkspace, now),
-            Projects: ReadProjectStatesInTx(connection, allWorkspaces, normalizedWorkspace, now),
+            Sessions: sessions,
+            Projects: projects,
             QueuedIdeaCount: CountQueuedIdeasInTx(connection, allWorkspaces, normalizedWorkspace),
-            SchemaVersion: ReadSchemaVersionInTx(connection));
+            SchemaVersion: ReadSchemaVersionInTx(connection),
+            CodexWakeHealth: codexWakeHealth);
+    }
+
+    private static CodexWakeHealthSummary EvaluateCodexWakeHealthInTx(
+        SqliteConnection connection,
+        bool allWorkspaces,
+        string normalizedWorkspace,
+        IReadOnlyList<AgentSessionRecord> sessions,
+        IReadOnlyList<ProjectStateRecord> projects,
+        DateTimeOffset now)
+    {
+        var sessionCandidates = sessions
+            .Select(static s => new CodexWakeSessionCandidate(
+                s.WorkspaceId,
+                s.Agent,
+                s.SessionId,
+                s.Tool,
+                s.UpdatedAtUtc))
+            .ToList();
+
+        var lastWakeAttempts = CodexWakeSqliteReader.ReadLastWakeAttemptsByWorkspace(
+            connection,
+            allWorkspaces,
+            allWorkspaces ? null : normalizedWorkspace,
+            now);
+
+        IEnumerable<string> workspaceIds = allWorkspaces
+            ? sessionCandidates.Select(static s => s.WorkspaceId)
+                .Concat(projects.Select(static p => p.WorkspaceId))
+                .Concat(lastWakeAttempts.Keys)
+            : [normalizedWorkspace];
+
+        return CodexWakeRouteResolver.EvaluateSummary(
+            workspaceIds,
+            sessionCandidates,
+            lastWakeAttempts,
+            now);
     }
 
     private static List<RecipientUnreadCount> ReadUnreadByRecipient(SqliteConnection connection, bool allWorkspaces, string workspaceId)

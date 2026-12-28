@@ -2,6 +2,7 @@ using System.Globalization;
 using AGENTSflow.Scheduler.Core.Contracts;
 using AGENTSflow.SwarmBus.Core.Contracts;
 using AGENTSflow.SwarmBus.Core.Locking;
+using AGENTSflow.SwarmBus.Core.Wake;
 using Microsoft.Data.Sqlite;
 
 namespace AGENTSflow.Scheduler.Core.Runners;
@@ -220,6 +221,7 @@ public static class SwarmBusReadOnlyInspector
         var activeLocks = ReadActiveLocksReadOnly(connection, now, allWorkspaces, normalizedWorkspace);
         var recentMessages = ReadRecentMessagesReadOnly(connection, allWorkspaces, normalizedWorkspace, clampedLimit);
         var queuedIdeas = ReadQueuedIdeaCountReadOnly(connection, allWorkspaces, normalizedWorkspace);
+        var codexWakeHealth = CodexWakeSqliteReader.ReadCodexWakeHealthSummary(connection, allWorkspaces, normalizedWorkspace, now);
 
         var snapshot = new SwarmBusStatusSnapshot(
             GeneratedAtUtc: now,
@@ -229,7 +231,8 @@ public static class SwarmBusReadOnlyInspector
             ActiveLocks: activeLocks,
             RecentMessages: recentMessages,
             QueuedIdeaCount: queuedIdeas,
-            SchemaVersion: diagnostics.UserVersion);
+            SchemaVersion: diagnostics.UserVersion,
+            CodexWakeHealth: codexWakeHealth);
 
         return (diagnostics, snapshot);
     }

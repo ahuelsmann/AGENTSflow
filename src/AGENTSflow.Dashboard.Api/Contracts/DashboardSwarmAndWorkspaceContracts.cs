@@ -110,6 +110,33 @@ public sealed record TriFamilyCoverageInfo(
     bool Gemini,
     string RiskClass);
 
+/// <summary>
+/// Workspace-scoped read-only Codex wake reachability status for Dashboard display.
+/// Strictly redacted: never exposes raw thread IDs, credentials, or message bodies.
+/// </summary>
+public sealed record CodexWakeWorkspaceHealthInfo(
+    string WorkspaceId,
+    string Status,
+    string Reason,
+    string RouteSource,
+    bool HasStandingCodexSession,
+    bool HasResolvableRoute,
+    bool RouteExpired,
+    DateTimeOffset? SessionUpdatedAtUtc = null,
+    DateTimeOffset? LastWakeAttemptAtUtc = null,
+    bool? LastWakeOk = null,
+    string? LastDispatchFailureCode = null,
+    string? Guidance = null);
+
+/// <summary>
+/// Aggregated Codex wake reachability summary for Dashboard display.
+/// </summary>
+public sealed record CodexWakeHealthInfo(
+    string Status,
+    string Reason,
+    int UnhealthyWorkspaceCount,
+    IReadOnlyList<CodexWakeWorkspaceHealthInfo> Workspaces);
+
 public sealed record SwarmBusResponse(
     DateTimeOffset GeneratedAtUtc,
     int UnreadCount,
@@ -121,7 +148,8 @@ public sealed record SwarmBusResponse(
     IReadOnlyList<SwarmBusProjectStateInfo>? Projects = null,
     IReadOnlyList<SwarmBusIdeaInfo>? QueuedIdeas = null,
     IReadOnlyList<ProjectSubTaskInfo>? SubTasks = null,
-    IReadOnlyDictionary<string, int>? UnreadCountByWorkspace = null);
+    IReadOnlyDictionary<string, int>? UnreadCountByWorkspace = null,
+    CodexWakeHealthInfo? CodexWakeHealth = null);
 
 public sealed record VirtualMasterSeatInfo(
     string SeatId,

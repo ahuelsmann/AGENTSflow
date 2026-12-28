@@ -1,5 +1,9 @@
+using System.Text.Json;
 using AGENTSflow.Dashboard.Api.Configuration;
 using AGENTSflow.Dashboard.Api.Providers;
+using AGENTSflow.SwarmBus.Core.Contracts;
+using AGENTSflow.SwarmBus.Core.Store;
+using AGENTSflow.SwarmBus.Core.Wake;
 using Xunit;
 
 namespace AGENTSflow.Dashboard.Api.Tests;
@@ -216,5 +220,101 @@ public sealed class SwarmBusProviderTests
         Assert.Equal("ok", result.Source.Status);
         Assert.Equal("moneyflow", Assert.Single(result.RecentMessages).WorkspaceId);
         Assert.Equal("agentsflow", Assert.Single(result.ActiveLocks).WorkspaceId);
+    }
+
+    [Fact]
+    public async Task SurfacesSameCodexWakeHealthReasonsAsBusStatusWithoutLeakingThreadIdsOrContent()
+    {
+        var previousThreadEnv = Environment.GetEnvironmentVariable(CodexWakeDispatcher.CodexThreadIdEnvVar);
+        var previousLegacyEnv = Environment.GetEnvironmentVariable("MOBADEV_CODEX_THREAD_ID");
+        Environment.SetEnvironmentVariable(CodexWakeDispatcher.CodexThreadIdEnvVar, null);
+        Environment.SetEnvironmentVariable("MOBADEV_CODEX_THREAD_ID", null);
+        try
+        {
+            using var fx = new TempDashboardFixture();
+            var dbPath = Path.Combine(fx.RootPath, "AGENTSflow", "swarm-bus-wake-health.db");
+            var store = new SwarmBusStore(dbPath, new SwarmBusStoreOptions
+            {
+                WakeDispatcher = (ctx, _) => Task.FromResult(new SwarmWakeResult(
+                    Attempted: true,
+                    Ok: false,
+                    Target: ctx.Recipient,
+                    ThreadId: ctx.CodexThreadId,
+                    Reason: "cli_exit_nonzero",
+                    Error: "Sensitive stderr output should never leak"))
+            });
+
+            // Workspace A: standing Codex session missing thread ID -> missing_or_expired_route
+            await store.UpsertSessionAsync(new AgentSessionUpsertRequest(
+                WorkspaceId: "workspace-a",
+                Agent: "codex",
+                SessionId: null,
+                Tool: "codex-cli",
+                State: "idle"));
+
+            // Workspace B: fresh Codex session + failed wake dispatch -> dispatch_failed
+            await store.UpsertSessionAsync(new AgentSessionUpsertRequest(
+                WorkspaceId: "workspace-b",
+                Agent: "codex",
+                SessionId: "thread-dashboard-secret-b",
+                Tool: "codex-cli",
+                State: "building"));
+            await store.SendMessageAsync(new SwarmSendRequest(
+                From: "claude-opus",
+                To: "codex",
+                Topic: "handoff",
+                Body: "Private message body should not leak into wake health",
+                Wake: true,
+                WorkspaceId: "workspace-b"));
+
+            // Workspace C: fresh Codex session -> healthy
+            await store.UpsertSessionAsync(new AgentSessionUpsertRequest(
+                WorkspaceId: "workspace-c",
+                Agent: "codex",
+                SessionId: "thread-dashboard-secret-c",
+                Tool: "codex-cli",
+                State: "idle"));
+
+            var busStatusA = await store.GetStatusAsync(workspaceId: "workspace-a");
+            var busStatusB = await store.GetStatusAsync(workspaceId: "workspace-b");
+            var busStatusC = await store.GetStatusAsync(workspaceId: "workspace-c");
+
+            var paths = new ResolvedDashboardPaths(
+                fx.AgentsFlowPath,
+                fx.MobaFlowPath,
+                fx.ClaudeHomePath,
+                fx.CodexHomePath,
+                fx.AntigravityHomePath,
+                fx.GeminiConfigPath,
+                string.Empty,
+                dbPath);
+
+            var provider = new SwarmBusProvider();
+            var dashboardBus = await provider.GetSwarmBusAsync(paths, CancellationToken.None);
+
+            Assert.NotNull(dashboardBus.CodexWakeHealth);
+            Assert.Equal(CodexWakeHealthStatus.Unhealthy, dashboardBus.CodexWakeHealth!.Status);
+            Assert.Equal(2, dashboardBus.CodexWakeHealth.UnhealthyWorkspaceCount);
+
+            var byWs = dashboardBus.CodexWakeHealth.Workspaces.ToDictionary(w => w.WorkspaceId, StringComparer.Ordinal);
+            Assert.Equal(busStatusA.CodexWakeHealth!.Reason, byWs["workspace-a"].Reason);
+            Assert.Equal(CodexWakeHealthReason.MissingOrExpiredRoute, byWs["workspace-a"].Reason);
+            Assert.Equal(busStatusB.CodexWakeHealth!.Reason, byWs["workspace-b"].Reason);
+            Assert.Equal(CodexWakeHealthReason.DispatchFailed, byWs["workspace-b"].Reason);
+            Assert.Equal("cli_exit_nonzero", byWs["workspace-b"].LastDispatchFailureCode);
+            Assert.Equal(busStatusC.CodexWakeHealth!.Reason, byWs["workspace-c"].Reason);
+            Assert.Equal(CodexWakeHealthReason.Healthy, byWs["workspace-c"].Reason);
+
+            var serializedHealth = JsonSerializer.Serialize(dashboardBus.CodexWakeHealth);
+            Assert.DoesNotContain("thread-dashboard-secret-b", serializedHealth, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("thread-dashboard-secret-c", serializedHealth, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("Private message body should not leak", serializedHealth, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("Sensitive stderr output", serializedHealth, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(CodexWakeDispatcher.CodexThreadIdEnvVar, previousThreadEnv);
+            Environment.SetEnvironmentVariable("MOBADEV_CODEX_THREAD_ID", previousLegacyEnv);
+        }
     }
 }

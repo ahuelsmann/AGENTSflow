@@ -418,21 +418,6 @@ public sealed partial class CodexWakeDispatcher
             "codex.exe");
     }
 
-    private string? ResolveThreadId(string? overrideThreadId)
-    {
-        if (!string.IsNullOrWhiteSpace(overrideThreadId))
-        {
-            return overrideThreadId.Trim();
-        }
-
-        var env = AgentsFlowEnvironment.GetVariable(CodexThreadIdEnvVar);
-        if (!string.IsNullOrWhiteSpace(env))
-        {
-            return env.Trim();
-        }
-
-        return string.IsNullOrWhiteSpace(_options.DefaultThreadId)
-            ? null
-            : _options.DefaultThreadId.Trim();
-    }
+    private string? ResolveThreadId(string? overrideThreadId) =>
+        CodexWakeRouteResolver.ResolveEffectiveThreadId(overrideThreadId, _options.DefaultThreadId);
 }

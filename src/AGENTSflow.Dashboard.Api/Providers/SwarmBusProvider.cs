@@ -81,5 +81,26 @@ public class SwarmBusProvider(ISwarmBusReadModel? readModel = null)
                     t.Id, t.WorkspaceId, t.IssueNumber, t.Title, t.ExecutionMode, t.Status,
                     t.AssignedFamily, t.AssignedModel, t.Role, t.OwnerAgent, t.RiskClass, t.UpdatedAtUtc))
                 .ToList(),
-            UnreadCountByWorkspace: snapshot.UnreadCountByWorkspace);
+            UnreadCountByWorkspace: snapshot.UnreadCountByWorkspace,
+            CodexWakeHealth: snapshot.CodexWakeHealth is { } wakeHealth
+                ? new CodexWakeHealthInfo(
+                    Status: wakeHealth.Status,
+                    Reason: wakeHealth.Reason,
+                    UnhealthyWorkspaceCount: wakeHealth.UnhealthyWorkspaceCount,
+                    Workspaces: wakeHealth.Workspaces
+                        .Select(static w => new CodexWakeWorkspaceHealthInfo(
+                            WorkspaceId: w.WorkspaceId,
+                            Status: w.Status,
+                            Reason: w.Reason,
+                            RouteSource: w.RouteSource,
+                            HasStandingCodexSession: w.HasStandingCodexSession,
+                            HasResolvableRoute: w.HasResolvableRoute,
+                            RouteExpired: w.RouteExpired,
+                            SessionUpdatedAtUtc: w.SessionUpdatedAtUtc,
+                            LastWakeAttemptAtUtc: w.LastWakeAttemptAtUtc,
+                            LastWakeOk: w.LastWakeOk,
+                            LastDispatchFailureCode: w.LastDispatchFailureCode,
+                            Guidance: w.Guidance))
+                        .ToList())
+                : null);
 }
