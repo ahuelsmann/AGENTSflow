@@ -1,0 +1,201 @@
+[gd_scene load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://scripts/CapturePilot.gd" id="1_script"]
+[ext_resource type="Shader" path="res://shaders/orbital_sky.gdshader" id="2_sky_shader"]
+[ext_resource type="PackedScene" path="res://assets/hero_maintenance_tug_lod0.glb" id="3_hero"]
+[ext_resource type="PackedScene" path="res://assets/struct_hangar_bay_lod0.glb" id="4_hangar"]
+[ext_resource type="PackedScene" path="res://assets/struct_gantry_truss_lod0.glb" id="5_gantry"]
+[ext_resource type="PackedScene" path="res://assets/struct_deck_plate_lod0.glb" id="6_deck"]
+[ext_resource type="PackedScene" path="res://assets/equip_tool_rack_lod0.glb" id="7_rack"]
+[ext_resource type="PackedScene" path="res://assets/equip_coolant_pod_lod0.glb" id="8_coolant"]
+[ext_resource type="PackedScene" path="res://assets/equip_console_station_lod0.glb" id="9_console"]
+[ext_resource type="PackedScene" path="res://assets/equip_safety_bollard_lod0.glb" id="10_bollard"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_orbital_sky"]
+shader = ExtResource("2_sky_shader")
+
+[sub_resource type="Sky" id="Sky_orbital"]
+sky_material = SubResource("ShaderMaterial_orbital_sky")
+
+[sub_resource type="Environment" id="Environment_hangar"]
+background_mode = 2
+sky = SubResource("Sky_orbital")
+ambient_light_source = 3
+ambient_light_color = Color(0.42, 0.52, 0.68, 1)
+ambient_light_sky_contribution = 0.55
+ambient_light_energy = 0.65
+tonemap_mode = 4
+tonemap_exposure = 1.05
+ssao_enabled = true
+ssao_radius = 0.85
+ssao_intensity = 1.25
+glow_enabled = true
+glow_intensity = 0.35
+glow_strength = 0.75
+glow_bloom = 0.08
+glow_hdr_threshold = 1.15
+
+[node name="HangarPilot" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_hangar")
+
+[node name="Lighting" type="Node3D" parent="."]
+
+[node name="OrbitalSunKey" type="DirectionalLight3D" parent="Lighting"]
+transform = Transform3D(0.866025, 0.25, -0.433013, 0, 0.866025, 0.5, 0.5, -0.433013, 0.75, 0, 8, -8)
+light_color = Color(1, 0.94, 0.85, 1)
+light_energy = 1.35
+shadow_enabled = true
+shadow_bias = 0.04
+shadow_normal_bias = 1.2
+shadow_blur = 1.6
+
+[node name="OverheadWorkLightCenter" type="OmniLight3D" parent="Lighting"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.8, 7.0, 2.2)
+light_color = Color(1, 0.88, 0.72, 1)
+light_energy = 6.4
+shadow_enabled = true
+shadow_blur = 1.8
+omni_range = 18.0
+omni_attenuation = 1.3
+
+[node name="OverheadWorkLightPort" type="OmniLight3D" parent="Lighting"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.2, 7.1, 1.4)
+light_color = Color(1, 0.86, 0.68, 1)
+light_energy = 3.2
+omni_range = 15.0
+omni_attenuation = 1.45
+
+[node name="OverheadWorkLightStarboard" type="OmniLight3D" parent="Lighting"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.2, 7.1, 1.4)
+light_color = Color(1, 0.86, 0.68, 1)
+light_energy = 3.2
+omni_range = 15.0
+omni_attenuation = 1.45
+
+[node name="PortalCosmicFill" type="OmniLight3D" parent="Lighting"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.4, -7.6)
+light_color = Color(0.48, 0.7, 1, 1)
+light_energy = 3.8
+omni_range = 21.0
+omni_attenuation = 1.15
+
+[node name="Structure" type="Node3D" parent="."]
+
+[node name="HangarBay" parent="Structure" instance=ExtResource("4_hangar")]
+
+[node name="GantryTruss" parent="Structure" instance=ExtResource("5_gantry")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.26, -1.8)
+
+[node name="DeckGrid" type="Node3D" parent="Structure"]
+
+[node name="Deck_0_0" parent="Structure/DeckGrid" instance=ExtResource("6_deck")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, -0.12, -5)
+
+[node name="Deck_1_0" parent="Structure/DeckGrid" instance=ExtResource("6_deck")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, -0.12, -5)
+
+[node name="Deck_2_0" parent="Structure/DeckGrid" instance=ExtResource("6_deck")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.12, -5)
+
+[node name="Deck_3_0" parent="Structure/DeckGrid" instance=ExtResource("6_deck")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, -0.12, -5)
+
+[node name="Deck_4_0" parent="Structure/DeckGrid" instance=ExtResource("6_deck")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, -0.12, -5)
+
+[node name="Deck_0_1" parent="Structure/DeckGrid" instance=ExtResource("6_deck")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, -0.12, 0)
+
+[node name="Deck_1_1" parent="Structure/DeckGrid" instance=ExtResource("6_deck")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, -0.12, 0)
+
+[node name="Deck_2_1" parent="Structure/DeckGrid" instance=ExtResource("6_deck")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.12, 0)
+
+[node name="Deck_3_1" parent="Structure/DeckGrid" instance=ExtResource("6_deck")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, -0.12, 0)
+
+[node name="Deck_4_1" parent="Structure/DeckGrid" instance=ExtResource("6_deck")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, -0.12, 0)
+
+[node name="Deck_0_2" parent="Structure/DeckGrid" instance=ExtResource("6_deck")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, -0.12, 5)
+
+[node name="Deck_1_2" parent="Structure/DeckGrid" instance=ExtResource("6_deck")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, -0.12, 5)
+
+[node name="Deck_2_2" parent="Structure/DeckGrid" instance=ExtResource("6_deck")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.12, 5)
+
+[node name="Deck_3_2" parent="Structure/DeckGrid" instance=ExtResource("6_deck")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, -0.12, 5)
+
+[node name="Deck_4_2" parent="Structure/DeckGrid" instance=ExtResource("6_deck")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, -0.12, 5)
+
+[node name="Hero" type="Node3D" parent="."]
+
+[node name="MaintenanceTug" parent="Hero" instance=ExtResource("3_hero")]
+transform = Transform3D(-0.5, 0, -0.866025, 0, 1, 0, 0.866025, 0, -0.5, -1.2, 0, -0.2)
+
+[node name="Equipment" type="Node3D" parent="."]
+
+[node name="ConsoleStationPort" parent="Equipment" instance=ExtResource("9_console")]
+transform = Transform3D(-0.707107, 0, -0.707107, 0, 1, 0, 0.707107, 0, -0.707107, -7.8, 0, 1.8)
+
+[node name="ToolRackPort" parent="Equipment" instance=ExtResource("7_rack")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -10.5, 0, -2.0)
+
+[node name="CoolantPodStarboard" parent="Equipment" instance=ExtResource("8_coolant")]
+transform = Transform3D(0.766044, 0, -0.642788, 0, 1, 0, 0.642788, 0, 0.766044, 6.6, 0, -1.4)
+
+[node name="ToolRackStarboard" parent="Equipment" instance=ExtResource("7_rack")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 10.5, 0, -2.0)
+
+[node name="Bollard_L1" parent="Equipment" instance=ExtResource("10_bollard")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.4, 0, -5.8)
+
+[node name="Bollard_L2" parent="Equipment" instance=ExtResource("10_bollard")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.8, 0, -5.8)
+
+[node name="Bollard_R1" parent="Equipment" instance=ExtResource("10_bollard")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.8, 0, -5.8)
+
+[node name="Bollard_R2" parent="Equipment" instance=ExtResource("10_bollard")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.4, 0, -5.8)
+
+[node name="Cameras" type="Node3D" parent="."]
+
+[node name="CameraClose" type="Camera3D" parent="Cameras"]
+transform = Transform3D(0.848048, -0.077274, 0.524249, 0, 0.989272, 0.146083, -0.529919, -0.123886, 0.83895, 2.75, 2.15, 4.85)
+fov = 40.0
+near = 0.1
+far = 200.0
+
+[node name="CameraWide" type="Camera3D" parent="Cameras"]
+transform = Transform3D(0.766044, -0.116093, 0.632234, 0, 0.983571, 0.180519, -0.642788, -0.138285, 0.753459, 8.6, 3.65, 6.2)
+current = true
+fov = 48.0
+near = 0.1
+far = 200.0
+
+[node name="CameraElevated" type="Camera3D" parent="Cameras"]
+transform = Transform3D(0.59484, 0.27879, -0.75395, 0, 0.93793, 0.34682, 0.80384, -0.2063, 0.55792, -9.5, 5.8, 6.2)
+fov = 52.0
+near = 0.1
+far = 200.0
+
+[node name="CameraPortal" type="Camera3D" parent="Cameras"]
+transform = Transform3D(0.96488, 0.00199, -0.26268, 0, 0.99996, 0.00758, 0.26269, -0.00731, 0.96485, -4.8, 2.35, 5.1)
+fov = 44.0
+near = 0.1
+far = 200.0
+
+[node name="CameraPath" type="Camera3D" parent="Cameras"]
+transform = Transform3D(0.766044, -0.116093, 0.632234, 0, 0.983571, 0.180519, -0.642788, -0.138285, 0.753459, 8.6, 3.65, 6.2)
+fov = 48.0
+near = 0.1
+far = 200.0

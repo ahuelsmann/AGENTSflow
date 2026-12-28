@@ -241,6 +241,16 @@ public sealed record WorkspaceOptionInfo(
     string? ProjectBoardUrl,
     int CodeWipLimit);
 
+public sealed record KanbanDriftFinding(
+    string WorkspaceId,
+    int IssueNumber,
+    string BranchName,
+    string WorktreeName,
+    string? CurrentKanbanStatus,
+    string Reason,
+    string? BoardUrl,
+    string? ProjectDisplayName = null);
+
 public sealed record PipelineResponse(
     DateTimeOffset GeneratedAtUtc,
     string Repository,
@@ -255,7 +265,9 @@ public sealed record PipelineResponse(
     SourceHealth? WorkflowRunsSource = null,
     IReadOnlyList<WorkspaceBoardLink>? ProjectBoards = null,
     MultiModelCatchSummary? ReviewFindingsSummary = null,
-    IReadOnlyList<IssueReviewFindingsSummary>? ReviewedIssues = null);
+    IReadOnlyList<IssueReviewFindingsSummary>? ReviewedIssues = null,
+    IReadOnlyList<KanbanDriftFinding>? KanbanDrift = null,
+    int KanbanDriftCount = 0);
 
 /// <summary>
 /// Cross-family review finding attributed to a frontier AI model family for a specific repository issue.
@@ -361,4 +373,6 @@ public sealed record HygieneResponse(
     IReadOnlyList<BranchHygieneInfo>? Branches = null,
     int StaleLocalBranchCount = 0,
     int StaleRemoteBranchCount = 0,
-    DateTimeOffset? RepoHygieneGeneratedAtUtc = null);
+    DateTimeOffset? RepoHygieneGeneratedAtUtc = null,
+    IReadOnlyList<KanbanDriftFinding>? KanbanDrift = null,
+    int KanbanDriftCount = 0);

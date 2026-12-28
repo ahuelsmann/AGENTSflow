@@ -100,7 +100,12 @@ public sealed partial class AntigravityMonitorProvider
         }
 
         var suppressedByActiveFallback = context.HostState.HostFallbackRunning && !isAffirmativeGemini;
-        var isRunning = (!isFallbackClaude && !suppressedByActiveFallback && IsHostConversationRunning(argonSelected))
+        var argonHostActive = IsHostConversationRunning(argonSelected) ||
+                              IsFreshRootHeartbeat(argonSelected, context.Now) ||
+                              (!argonSelected.Killed &&
+                               argonSelected.NotFullyIdle &&
+                               IsWithinRecentWindow(argonSelected.LastModifiedRaw, context.Now, context.BusyIdleThreshold));
+        var isRunning = (!isFallbackClaude && !suppressedByActiveFallback && argonHostActive)
             || subAgentBusy;
         var activityForState = subAgentBusy ? context.Now : lastActivityUtc;
         return BuildResolvedMonitorInfo(

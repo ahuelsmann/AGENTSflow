@@ -585,6 +585,21 @@ export function stubDashboardFetch(snapshot = createSnapshotFixture()) {
         return { ok: true, json: async () => doc };
       }
 
+      if (url.startsWith('/api/evidence')) {
+        return {
+          ok: true,
+          json: async () => ({
+            generatedAtUtc: nowIso,
+            totalCount: 0,
+            passedCount: 0,
+            failedCount: 0,
+            pendingCount: 0,
+            manifests: [],
+            source: { status: 'ok', updatedAtUtc: nowIso, fromCache: false, notice: 'No .agentsflow/evidence manifests found.' }
+          })
+        };
+      }
+
       if (url.startsWith('/api/docs')) {
         return {
           ok: true,

@@ -240,7 +240,8 @@ describe('Extracted web modularization helpers (#71 Slice 10)', () => {
       staleWorktrees: 1,
       staleBranches: 3,
       extraSessions: 1,
-      quotaPauses: 1
+      quotaPauses: 1,
+      kanbanDrift: 0
     });
 
     const multiExtraSnap = {

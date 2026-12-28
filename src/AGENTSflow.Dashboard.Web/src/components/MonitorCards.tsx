@@ -10,10 +10,19 @@ import {
   Warning16Regular
 } from '@fluentui/react-icons';
 import { getIdentityStyles } from '../theme/mobaFluentTheme';
-import type { ActiveAgentsSummary, GovernanceResponse, MonitorInfo, PullRequestInfo } from '../types/dashboard';
+import type {
+  ActiveAgentsSummary,
+  GovernanceResponse,
+  MonitorInfo,
+  PullRequestInfo,
+  TeamPersonaInfo
+} from '../types/dashboard';
+import { ExternalAdvisoryStrip } from './ExternalAdvisoryStrip';
 import { GlossaryTooltip } from './GlossaryTooltip';
+import { UnavailableReserveSeatsBar, partitionMasterSeats } from './LiveMasterAgentsStrip';
 import { MonitorGridSlot } from './MonitorTileCard';
 import { IconGlyphBox, RoleBadge } from './RoleAndModelIcons';
+import { findMasterPersona, getAdvisoryPersonas } from './teamPersonaHelpers';
 import {
   clearMonitorGridCookie,
   readMonitorGridCookie,
@@ -110,6 +119,7 @@ export function formatQuotaPauseSuffix(monitors: MonitorInfo[]): string {
 interface MonitorCardsProps {
   monitors: MonitorInfo[];
   monitorsSummary?: ActiveAgentsSummary | null;
+  teamPersonas?: readonly TeamPersonaInfo[] | null;
   nowMs: number;
   isDark: boolean;
   governance?: GovernanceResponse;
@@ -120,6 +130,7 @@ interface MonitorCardsProps {
 export function MonitorCards({
   monitors,
   monitorsSummary,
+  teamPersonas,
   nowMs,
   isDark,
   governance,
@@ -134,14 +145,32 @@ export function MonitorCards({
   const [movingSlotIndex, setMovingSlotIndex] = useState<number | null>(null);
   const gripButtonRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
-  const { slots, slotIds } = resolveMonitorGridSlots(monitors, savedSlotIds);
-  const defaultSlotIds = resolveMonitorGridSlots(monitors, null).slotIds;
-  const isCustomLayout = !slotsEqual(slotIds, defaultSlotIds);
-  const isTwoByTwo = slotIds.length <= 4;
+  const { primaryMasters, collapsedReserveMasters } = partitionMasterSeats(monitors);
+  const hasCollapsedReserve = collapsedReserveMasters.length > 0;
+  const { slots: resolvedSlots, slotIds: resolvedSlotIds } = resolveMonitorGridSlots(
+    hasCollapsedReserve ? primaryMasters : monitors,
+    savedSlotIds
+  );
+  const slots =
+    hasCollapsedReserve && primaryMasters.length <= 3
+      ? primaryMasters
+      : resolvedSlots;
+  const slotIds =
+    hasCollapsedReserve && primaryMasters.length <= 3
+      ? primaryMasters.map((m) => m.id)
+      : resolvedSlotIds;
+  const defaultSlotIds = resolveMonitorGridSlots(
+    hasCollapsedReserve ? primaryMasters : monitors,
+    null
+  ).slotIds;
+  const isCustomLayout =
+    !(hasCollapsedReserve && primaryMasters.length <= 3) && !slotsEqual(slotIds, defaultSlotIds);
+  const isTwoByTwo = !(hasCollapsedReserve && primaryMasters.length <= 3) && slotIds.length <= 4;
   const gridColumns: 2 | 3 = isTwoByTwo ? 2 : 3;
-  const gridLabel = isTwoByTwo ? '2×2' : '2×3';
+  const gridLabel = hasCollapsedReserve && primaryMasters.length <= 3 ? '3-col' : isTwoByTwo ? '2×2' : '2×3';
 
   const triadDef = governance?.roles.find((r) => r.role.toLowerCase().includes('triad'));
+  const advisoryPersonas = getAdvisoryPersonas(teamPersonas);
   const totalSeats = monitors.length > 0 ? monitors.length : 4;
   const readyCount = monitors.filter((m) => m.state === 'busy' || m.state === 'idle' || m.state === 'standby').length;
   const rateLimitedCount = monitors.filter((m) => m.state === 'rate_limited').length;
@@ -280,6 +309,7 @@ export function MonitorCards({
           <MonitorGridSlot
             key={`slot-${slotIndex}`}
             monitor={monitor}
+            persona={monitor ? findMasterPersona(monitor, teamPersonas) : null}
             slotIndex={slotIndex}
             columns={gridColumns}
             isDark={isDark}
@@ -316,6 +346,14 @@ export function MonitorCards({
           />
         ))}
       </div>
+
+      <UnavailableReserveSeatsBar
+        seats={collapsedReserveMasters}
+        teamPersonas={teamPersonas}
+        isDark={isDark}
+      />
+
+      <ExternalAdvisoryStrip personas={advisoryPersonas} isDark={isDark} />
     </section>
   );
 }

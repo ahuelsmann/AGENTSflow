@@ -191,11 +191,12 @@ public sealed class AntigravitySubagentLineageTests
         using var fx = new TempDashboardFixture();
         var now = new DateTimeOffset(2026, 12, 6, 14, 0, 0, TimeSpan.Zero);
         var recentIso = now.AddMinutes(-1).ToString("O");
+        var idleRootIso = now.AddMinutes(-5).ToString("O");
         var eightDaysAgoIso = now.AddDays(-8).ToString("O");
 
         // Selected + unselected Carbon root, plus selected + unselected Opus root, with conflicting Carbon transcript tag
         CreateSummariesDb(fx.AntigravityHomePath, $"""
-            INSERT INTO conversation_summaries VALUES ('argon-selected', 'AGENTSflow Antigravity Gemini', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 0, 0, '');
+            INSERT INTO conversation_summaries VALUES ('argon-selected', 'AGENTSflow Antigravity Gemini', 'CASCADE_RUN_STATUS_IDLE', '{idleRootIso}', '', 0, 0, '');
             INSERT INTO conversation_summaries VALUES ('argon-legacy', 'MOBAi Antigravity Gemini', 'CASCADE_RUN_STATUS_IDLE', '{eightDaysAgoIso}', '', 0, 0, '');
             INSERT INTO conversation_summaries VALUES ('opus-selected', 'AGENTSflow Antigravity Opus', 'CASCADE_RUN_STATUS_IDLE', '{recentIso}', '', 0, 0, '');
             INSERT INTO conversation_summaries VALUES ('opus-legacy', 'MOBAi Antigravity Opus', 'CASCADE_RUN_STATUS_IDLE', '{eightDaysAgoIso}', '', 0, 0, '');
@@ -752,6 +753,48 @@ public sealed class AntigravitySubagentLineageTests
         Assert.Equal("runner-child", matched.ConversationId);
         Assert.Equal("nucleora", matched.WorkspaceId);
         Assert.Equal(18, matched.IssueNumber);
+    }
+
+    [Fact]
+    public async Task RootConversation_StaysActiveWithinHeartbeatWindowAndReturnsToStandbyAfterExpiry()
+    {
+        using var fx = new TempDashboardFixture();
+        var now = new DateTimeOffset(2026, 12, 28, 22, 0, 0, TimeSpan.Zero);
+
+        // 1. 45s after last turn (between tool calls) -> stays busy ("Active")
+        CreateSummariesDb(fx.AntigravityHomePath, $"""
+            INSERT INTO conversation_summaries VALUES ('nova-root', 'Nova', 'CASCADE_RUN_STATUS_IDLE', '{now.AddSeconds(-45):O}', '', 0, 0, '');
+            """);
+        await WriteModelTranscriptAsync(fx.AntigravityHomePath, "nova-root", "gemini-4-neon");
+
+        var freshHeads = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
+            .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
+        Assert.Equal("busy", freshHeads[0].State);
+        Assert.Equal("unavailable", freshHeads[1].State);
+
+        // 2. 115s after last turn -> still within 120s active heartbeat window
+        CreateSummariesDb(fx.AntigravityHomePath, $"""
+            INSERT INTO conversation_summaries VALUES ('nova-root', 'Nova', 'CASCADE_RUN_STATUS_IDLE', '{now.AddSeconds(-115):O}', '', 0, 0, '');
+            """);
+        var edgeHeads = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
+            .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
+        Assert.Equal("busy", edgeHeads[0].State);
+
+        // 3. 125s after last turn (past 120s window, not_fully_idle = 0) -> returns cleanly to standby
+        CreateSummariesDb(fx.AntigravityHomePath, $"""
+            INSERT INTO conversation_summaries VALUES ('nova-root', 'Nova', 'CASCADE_RUN_STATUS_IDLE', '{now.AddSeconds(-125):O}', '', 0, 0, '');
+            """);
+        var standbyHeads = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
+            .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
+        Assert.Equal("standby", standbyHeads[0].State);
+
+        // 4. Killed root even 10s ago is never marked busy
+        CreateSummariesDb(fx.AntigravityHomePath, $"""
+            INSERT INTO conversation_summaries VALUES ('nova-root', 'Nova', 'CASCADE_RUN_STATUS_IDLE', '{now.AddSeconds(-10):O}', '', 0, 1, '');
+            """);
+        var killedHeads = await new AntigravityMonitorProvider(new FixedTimeProvider(now))
+            .GetMonitorsAsync(CreatePaths(fx), CancellationToken.None);
+        Assert.Equal("idle", killedHeads[0].State);
     }
 
     private static void CreateSummariesDb(string antigravityHomePath, string insertSql)

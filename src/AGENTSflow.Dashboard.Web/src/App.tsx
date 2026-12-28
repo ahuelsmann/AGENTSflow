@@ -1,24 +1,42 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   Button, FluentProvider, Link, MessageBar, MessageBarBody, Skeleton, SkeletonItem, Text, makeStyles, tokens
 } from '@fluentui/react-components';
 import { ArrowUp16Regular, Phone16Regular } from '@fluentui/react-icons';
-import { ArchitectureDiagramsView } from './components/ArchitectureDiagramsView';
-import { ConfigDocsView } from './components/ConfigDocsView';
-import { GovernanceMatrixView } from './components/GovernanceMatrixView';
-import { HygieneAndSyncPanel } from './components/HygieneAndSyncPanel';
 import { LiveActiveIssuesCard } from './components/LiveActiveIssuesCard';
 import { LiveAgentActivitySection } from './components/LiveAgentActivitySection';
-import { MOBILE_VIEWPORT_MEDIA_QUERY, MobileCompanionView } from './components/MobileCompanionView';
 import { RecentShippedTimelineCard } from './components/RecentShippedTimelineCard';
 import { StatusHeader, type WarningTarget } from './components/StatusHeader';
 import { filterStuckHandoffsByScope } from './components/StuckHandoffWatchdogPill';
 import { normalizeWorkspaceScope } from './components/shared/projectScope';
-import { SwarmBusCard } from './components/SwarmBusCard';
+import { MOBILE_VIEWPORT_MEDIA_QUERY } from './components/shared/viewport';
+import {
+  formatCodexWakeBadgeLabel,
+  resolveScopedCodexWakeHealth
+} from './components/CodexWakeHealthBanner';
 import { preferredScrollBehavior, useDashboardSnapshot } from './hooks/useDashboardSnapshot';
 import { describeLiveConnectionState } from './hooks/snapshotFreshnessHelpers';
 import { mobaDarkTheme, mobaLightTheme } from './theme/mobaFluentTheme';
 import type { ConfigDocsScope, DashboardTab } from './types/dashboard';
+
+const ArchitectureDiagramsView = lazy(() =>
+  import('./components/ArchitectureDiagramsView').then((m) => ({ default: m.ArchitectureDiagramsView }))
+);
+const ConfigDocsView = lazy(() =>
+  import('./components/ConfigDocsView').then((m) => ({ default: m.ConfigDocsView }))
+);
+const GovernanceMatrixView = lazy(() =>
+  import('./components/GovernanceMatrixView').then((m) => ({ default: m.GovernanceMatrixView }))
+);
+const HygieneAndSyncPanel = lazy(() =>
+  import('./components/HygieneAndSyncPanel').then((m) => ({ default: m.HygieneAndSyncPanel }))
+);
+const SwarmBusCard = lazy(() =>
+  import('./components/SwarmBusCard').then((m) => ({ default: m.SwarmBusCard }))
+);
+const MobileCompanionView = lazy(() =>
+  import('./components/MobileCompanionView').then((m) => ({ default: m.MobileCompanionView }))
+);
 
 const useStyles = makeStyles({
   appShell: {
@@ -195,24 +213,26 @@ export function App() {
   if (isMobileViewport && !preferDesktopView) {
     return (
       <FluentProvider theme={isDark ? mobaDarkTheme : mobaLightTheme}>
-        <MobileCompanionView
-          snapshot={snapshot}
-          loading={loading}
-          refreshing={refreshing}
-          apiError={apiError}
-          themePreference={themePreference}
-          onThemeChange={setThemePreference}
-          isDark={isDark}
-          selectedWorkspace={selectedWorkspace}
-          onWorkspaceChange={handleWorkspaceChange}
-          nowMs={nowMs}
-          liveConnectionState={liveConnectionState}
-          onRefresh={() => {
-            setDocsRefreshToken((token) => token + 1);
-            void loadSnapshot(true);
-          }}
-          onSwitchToDesktop={() => updatePreferDesktopView(true)}
-        />
+        <Suspense fallback={<TabLoadingFallback />}>
+          <MobileCompanionView
+            snapshot={snapshot}
+            loading={loading}
+            refreshing={refreshing}
+            apiError={apiError}
+            themePreference={themePreference}
+            onThemeChange={setThemePreference}
+            isDark={isDark}
+            selectedWorkspace={selectedWorkspace}
+            onWorkspaceChange={handleWorkspaceChange}
+            nowMs={nowMs}
+            liveConnectionState={liveConnectionState}
+            onRefresh={() => {
+              setDocsRefreshToken((token) => token + 1);
+              void loadSnapshot(true);
+            }}
+            onSwitchToDesktop={() => updatePreferDesktopView(true)}
+          />
+        </Suspense>
       </FluentProvider>
     );
   }
@@ -293,6 +313,40 @@ export function App() {
             </MessageBar>
           )}
 
+          {snapshot &&
+            activeTab !== 'communication' &&
+            (() => {
+              const scopedWake = resolveScopedCodexWakeHealth(
+                snapshot.swarmBus?.codexWakeHealth,
+                selectedWorkspace
+              );
+              if (scopedWake.unhealthyWorkspaces.length === 0) {
+                return null;
+              }
+              return (
+                <MessageBar
+                  intent="error"
+                  role="alert"
+                  data-testid="codex-wake-global-alert"
+                  data-wake-reason={scopedWake.reason}
+                >
+                  <MessageBarBody>
+                    <strong>{formatCodexWakeBadgeLabel(scopedWake.status, scopedWake.reason)}</strong>
+                    {' — '}
+                    <span>{scopedWake.reason}</span>
+                    {' · '}
+                    <Link
+                      as="button"
+                      type="button"
+                      onClick={() => setActiveTab('communication')}
+                    >
+                      Inspect in Communication
+                    </Link>
+                  </MessageBarBody>
+                </MessageBar>
+              );
+            })()}
+
           {loading && !snapshot && activeTab !== 'agentsflow-docs' && <LoadingSkeleton styles={styles} />}
 
           <div
@@ -308,6 +362,8 @@ export function App() {
                   activeIssues={snapshot.pipeline.activeIssues}
                   worktrees={snapshot.hygiene.worktrees}
                   multiWorkspace={snapshot.multiWorkspace}
+                  teamPersonas={snapshot.teamPersonas}
+                  onDemandSpecialists={snapshot.onDemandSpecialists}
                   selectedWorkspace={selectedWorkspace}
                   snapshotWorkspaceId={snapshot.selectedWorkspaceId}
                   nowMs={nowMs}
@@ -321,6 +377,7 @@ export function App() {
                   isDark={isDark}
                   scope={scope}
                   availableWorkspaces={snapshot.availableWorkspaces}
+                  pausedWorkspaces={snapshot.pausedWorkspaces}
                 />
                 <RecentShippedTimelineCard
                   multiWorkspace={snapshot.multiWorkspace}
@@ -346,59 +403,80 @@ export function App() {
             )}
 
             {snapshot && activeTab === 'communication' && (
-              <SwarmBusCard
-                swarmBus={snapshot.swarmBus}
-                nowMs={nowMs}
-                liveConnectionState={liveConnectionState}
-                selectedWorkspace={selectedWorkspace}
-                selectedWorkspaceLabel={scope?.label}
-                isDark={isDark}
-              />
+              <Suspense fallback={<TabLoadingFallback />}>
+                <SwarmBusCard
+                  swarmBus={snapshot.swarmBus}
+                  nowMs={nowMs}
+                  liveConnectionState={liveConnectionState}
+                  selectedWorkspace={selectedWorkspace}
+                  selectedWorkspaceLabel={scope?.label}
+                  isDark={isDark}
+                />
+              </Suspense>
             )}
 
             {snapshot && activeTab === 'hygiene' && (
-              <HygieneAndSyncPanel
-                governance={snapshot.governance}
-                hygiene={snapshot.hygiene}
-                scope={scope}
-                availableWorkspaces={snapshot.availableWorkspaces}
-                onOpenMatrixSync={handleOpenMatrixSync}
-              />
+              <Suspense fallback={<TabLoadingFallback />}>
+                <HygieneAndSyncPanel
+                  governance={snapshot.governance}
+                  hygiene={snapshot.hygiene}
+                  scope={scope}
+                  availableWorkspaces={snapshot.availableWorkspaces}
+                  onOpenMatrixSync={handleOpenMatrixSync}
+                  isDark={isDark}
+                  refreshSignal={docsRefreshToken}
+                />
+              </Suspense>
             )}
 
             {snapshot && activeTab === 'architecture' && (
-              <ArchitectureDiagramsView
-                snapshot={snapshot}
-                isDark={isDark}
-                onOpenLive={() => setActiveTab('live')}
-                onOpenMatrix={() => handleOpenMatrixSync(false)}
-              />
+              <Suspense fallback={<TabLoadingFallback />}>
+                <ArchitectureDiagramsView
+                  snapshot={snapshot}
+                  isDark={isDark}
+                  onOpenLive={() => setActiveTab('live')}
+                  onOpenMatrix={() => handleOpenMatrixSync(false)}
+                />
+              </Suspense>
             )}
 
             {snapshot && activeTab === 'matrix' && (
-              <GovernanceMatrixView
-                governance={snapshot.governance}
-                onlyDrift={onlyDrift}
-                onOnlyDriftChange={setOnlyDrift}
-                isDark={isDark}
-                onOpenDoc={handleOpenDoc}
-              />
+              <Suspense fallback={<TabLoadingFallback />}>
+                <GovernanceMatrixView
+                  governance={snapshot.governance}
+                  onlyDrift={onlyDrift}
+                  onOnlyDriftChange={setOnlyDrift}
+                  isDark={isDark}
+                  onOpenDoc={handleOpenDoc}
+                />
+              </Suspense>
             )}
 
             {activeTab === 'agentsflow-docs' && (
-              <ConfigDocsView
-                key="agentsflow"
-                scope="agentsflow"
-                isDark={isDark}
-                refreshSignal={docsRefreshToken}
-                requestedPath={requestedDoc?.scope === 'agentsflow' ? requestedDoc.path : null}
-                onConsumeRequestedPath={() => setRequestedDoc(null)}
-              />
+              <Suspense fallback={<TabLoadingFallback />}>
+                <ConfigDocsView
+                  key="agentsflow"
+                  scope="agentsflow"
+                  isDark={isDark}
+                  refreshSignal={docsRefreshToken}
+                  requestedPath={requestedDoc?.scope === 'agentsflow' ? requestedDoc.path : null}
+                  onConsumeRequestedPath={() => setRequestedDoc(null)}
+                />
+              </Suspense>
             )}
           </div>
         </main>
       </div>
     </FluentProvider>
+  );
+}
+
+function TabLoadingFallback() {
+  return (
+    <Skeleton aria-label="Loading view" style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 8 }}>
+      <SkeletonItem style={{ height: 44, borderRadius: tokens.borderRadiusMedium }} />
+      <SkeletonItem style={{ height: 220, borderRadius: tokens.borderRadiusMedium }} />
+    </Skeleton>
   );
 }
 

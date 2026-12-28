@@ -1,3 +1,5 @@
+using AGENTSflow.SwarmBus.Core.Contracts;
+
 namespace AGENTSflow.SwarmBus.Core.ReadModel;
 
 /// <summary>
@@ -131,7 +133,8 @@ public sealed record SwarmBusReadSnapshot(
     IReadOnlyList<SwarmBusProjectSnapshot> Projects,
     IReadOnlyList<SwarmBusIdeaSnapshot> QueuedIdeas,
     IReadOnlyList<SwarmBusSubTaskSnapshot> SubTasks,
-    IReadOnlyDictionary<string, int>? UnreadCountByWorkspace = null)
+    IReadOnlyDictionary<string, int>? UnreadCountByWorkspace = null,
+    CodexWakeHealthSummary? CodexWakeHealth = null)
 {
     public static SwarmBusReadSnapshot CreateUninitialized(DateTimeOffset now) =>
         new(
@@ -144,7 +147,8 @@ public sealed record SwarmBusReadSnapshot(
             Sessions: [],
             Projects: [],
             QueuedIdeas: [],
-            SubTasks: []);
+            SubTasks: [],
+            CodexWakeHealth: CodexWakeHealthSummary.CreateUnknown());
 
     public static SwarmBusReadSnapshot CreateDegraded(DateTimeOffset now, string notice) =>
         new(
@@ -157,5 +161,6 @@ public sealed record SwarmBusReadSnapshot(
             Sessions: [],
             Projects: [],
             QueuedIdeas: [],
-            SubTasks: []);
+            SubTasks: [],
+            CodexWakeHealth: CodexWakeHealthSummary.CreateUnknown());
 }

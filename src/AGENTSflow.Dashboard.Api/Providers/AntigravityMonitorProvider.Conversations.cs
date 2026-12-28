@@ -157,7 +157,8 @@ public sealed partial class AntigravityMonitorProvider
                     row.Title,
                     row.Status,
                     row.LastModifiedRaw,
-                    row.Killed));
+                    row.Killed,
+                    row.NotFullyIdle));
             }
 
             return;
@@ -202,7 +203,8 @@ public sealed partial class AntigravityMonitorProvider
                     row.Title,
                     row.Status,
                     row.LastModifiedRaw,
-                    row.Killed));
+                    row.Killed,
+                    row.NotFullyIdle));
             }
         }
 
@@ -430,7 +432,8 @@ public sealed partial class AntigravityMonitorProvider
         string Title,
         string Status,
         string LastModifiedRaw,
-        bool Killed = false);
+        bool Killed = false,
+        bool NotFullyIdle = false);
 
     private sealed record RawConversationRow(
         string Id,

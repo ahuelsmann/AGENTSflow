@@ -2,6 +2,11 @@ import { useState, type Ref } from 'react';
 import { Badge, Card, makeStyles, tokens } from '@fluentui/react-components';
 import { Chat16Regular } from '@fluentui/react-icons';
 import type { SwarmBusResponse, WorkspaceScope } from '../types/dashboard';
+import {
+  CodexWakeHealthBadge,
+  CodexWakeHealthBanner,
+  resolveScopedCodexWakeHealth
+} from './CodexWakeHealthBanner';
 import { SwarmBusFilterBar, type StatusFilter } from './SwarmBusFilterBar';
 import { SwarmBusLocksSection } from './SwarmBusLocksSection';
 import { SwarmBusMessageList } from './SwarmBusMessageList';
@@ -85,6 +90,7 @@ export function SwarmBusCard({
   const matchesScope = (wsId?: string | null) =>
     !isScoped || (normalizeWorkspaceScope(wsId) ?? 'default') === activeScope;
 
+  const scopedWakeHealth = resolveScopedCodexWakeHealth(swarmBus.codexWakeHealth, selectedWorkspace);
   const scopedSessions = (swarmBus.sessions ?? []).filter((s) => matchesScope(s.workspaceId));
   const scopedIdeas = (swarmBus.queuedIdeas ?? []).filter((i) => matchesScope(i.workspaceId));
   const scopedLocks = swarmBus.activeLocks.filter((l) => matchesScope(l.workspaceId));
@@ -146,6 +152,7 @@ export function SwarmBusCard({
             </Badge>
           </div>
           <div className={styles.badges}>
+            {swarmBus.codexWakeHealth ? <CodexWakeHealthBadge scoped={scopedWakeHealth} /> : null}
             <Badge
               appearance="tint"
               color={unreadTotal > 0 ? 'warning' : 'success'}
@@ -163,6 +170,8 @@ export function SwarmBusCard({
             </Badge>
           </div>
         </div>
+
+        <CodexWakeHealthBanner scoped={scopedWakeHealth} nowMs={nowMs} />
 
         <SwarmBusLocksSection
           sessions={scopedSessions}

@@ -6,7 +6,7 @@ Operational automation scripts live in `scripts/` inside the `AGENTSflow` reposi
 
 ## 1. Lossless Git Worktree & Branch Hygiene (`scripts/Invoke-RepoHygiene.ps1`)
 
-Safely removes only **clean, SHA-verified integrated** Git worktrees and local branches across `MOBAflow` (`C:\Repo\ahuelsmann\MOBAflow`) and `AGENTSflow` (`C:\Repo\ahuelsmann\AGENTSflow`).
+Safely removes only **clean, SHA-verified integrated** Git worktrees and local branches across `<TARGET_REPO>` (e.g., `<TARGET_REPO>` such as `MOBAflow`) and `<AGENTSFLOW_ROOT>`.
 
 ### Safety Guarantees
 - **Hard Dirty Guard:** Runs `git -C <worktree> status --porcelain` on every non-`main` worktree. Worktrees with any uncommitted edits or untracked files (such as prototype sandboxes) are recorded under `PreservedDirty` and are **never** removed.
@@ -24,13 +24,13 @@ Safely removes only **clean, SHA-verified integrated** Git worktrees and local b
 
 ```powershell
 # Preview safely without modifying anything
-pwsh -NoProfile -File C:\Repo\ahuelsmann\AGENTSflow\scripts\Invoke-RepoHygiene.ps1 -DryRun
+pwsh -NoProfile -File <AGENTSFLOW_ROOT>\scripts\Invoke-RepoHygiene.ps1 -DryRun
 
 # Execute lossless cleanup
-pwsh -NoProfile -File C:\Repo\ahuelsmann\AGENTSflow\scripts\Invoke-RepoHygiene.ps1
+pwsh -NoProfile -File <AGENTSFLOW_ROOT>\scripts\Invoke-RepoHygiene.ps1
 
 # Emit machine-readable JSON
-pwsh -NoProfile -File C:\Repo\ahuelsmann\AGENTSflow\scripts\Invoke-RepoHygiene.ps1 -Json
+pwsh -NoProfile -File <AGENTSFLOW_ROOT>\scripts\Invoke-RepoHygiene.ps1 -Json
 ```
 
 ---
@@ -55,19 +55,19 @@ Checks live readiness and board synchronization via `gh` CLI and the read-only l
 
 ```powershell
 # Run once with Kanban self-healing, queue sync, and deduplicated event dispatch
-pwsh -NoProfile -File C:\Repo\ahuelsmann\AGENTSflow\scripts\Invoke-SwarmWatchdog.ps1 -AutoHealBoard -DispatchEvents -SyncQueue
+pwsh -NoProfile -File <AGENTSFLOW_ROOT>\scripts\Invoke-SwarmWatchdog.ps1 -AutoHealBoard -DispatchEvents -SyncQueue
 
 # Dry-run queue sync without running repo hygiene or event dispatch
-pwsh -NoProfile -File C:\Repo\ahuelsmann\AGENTSflow\scripts\Invoke-SwarmWatchdog.ps1 -SkipHygiene -SyncQueue -Json
+pwsh -NoProfile -File <AGENTSFLOW_ROOT>\scripts\Invoke-SwarmWatchdog.ps1 -SkipHygiene -SyncQueue -Json
 
 # Reset 24h event deduplication state
-pwsh -NoProfile -File C:\Repo\ahuelsmann\AGENTSflow\scripts\Invoke-SwarmWatchdog.ps1 -SkipHygiene -DispatchEvents -ResetEventState
+pwsh -NoProfile -File <AGENTSFLOW_ROOT>\scripts\Invoke-SwarmWatchdog.ps1 -SkipHygiene -DispatchEvents -ResetEventState
 
 # Optional: register a local Windows Scheduled Task (runs every 10 min, hidden, -AutoHealBoard -DispatchEvents -SyncQueue, zero LLM tokens)
-pwsh -NoProfile -File C:\Repo\ahuelsmann\AGENTSflow\scripts\Invoke-SwarmWatchdog.ps1 -RegisterScheduledTask -IntervalMinutes 10
+pwsh -NoProfile -File <AGENTSFLOW_ROOT>\scripts\Invoke-SwarmWatchdog.ps1 -RegisterScheduledTask -IntervalMinutes 10
 
 # Optional: remove the Scheduled Task
-pwsh -NoProfile -File C:\Repo\ahuelsmann\AGENTSflow\scripts\Invoke-SwarmWatchdog.ps1 -UnregisterScheduledTask
+pwsh -NoProfile -File <AGENTSFLOW_ROOT>\scripts\Invoke-SwarmWatchdog.ps1 -UnregisterScheduledTask
 ```
 
 ---
@@ -78,20 +78,20 @@ Keeps the read-only local Dashboard (`http://127.0.0.1:5179`, or optional `-Lan`
 
 ```powershell
 # Launch detached & windowless (loopback-only default, idempotent, 0 LLM tokens)
-pwsh -NoProfile -File C:\Repo\ahuelsmann\AGENTSflow\dashboard\Start-Dashboard.ps1 -Background
+pwsh -NoProfile -File <AGENTSFLOW_ROOT>\dashboard\Start-Dashboard.ps1 -Background
 
 # Launch detached & windowless for read-only Home-Wi-Fi smartphone access (RFC-1918 allowlist)
-pwsh -NoProfile -File C:\Repo\ahuelsmann\AGENTSflow\dashboard\Start-Dashboard.ps1 -Lan -Background
+pwsh -NoProfile -File <AGENTSFLOW_ROOT>\dashboard\Start-Dashboard.ps1 -Lan -Background
 
 # Register per-user Windows logon task (AGENTSflow-Dashboard-AutoStart; add -Lan for Home-Wi-Fi read-only autostart)
-pwsh -NoProfile -File C:\Repo\ahuelsmann\AGENTSflow\dashboard\Start-Dashboard.ps1 -RegisterAutoStart
-pwsh -NoProfile -File C:\Repo\ahuelsmann\AGENTSflow\dashboard\Start-Dashboard.ps1 -RegisterAutoStart -Lan
+pwsh -NoProfile -File <AGENTSFLOW_ROOT>\dashboard\Start-Dashboard.ps1 -RegisterAutoStart
+pwsh -NoProfile -File <AGENTSFLOW_ROOT>\dashboard\Start-Dashboard.ps1 -RegisterAutoStart -Lan
 
 # Optional: one-time Windows Firewall rule (elevated PowerShell) if a Home-Wi-Fi phone cannot reach port 5179
 New-NetFirewallRule -DisplayName "AGENTSflow Dashboard LAN (5179)" -Direction Inbound -Protocol TCP -LocalPort 5179 -Profile Private -Action Allow
 
 # Remove Windows logon task
-pwsh -NoProfile -File C:\Repo\ahuelsmann\AGENTSflow\dashboard\Start-Dashboard.ps1 -UnregisterAutoStart
+pwsh -NoProfile -File <AGENTSFLOW_ROOT>\dashboard\Start-Dashboard.ps1 -UnregisterAutoStart
 ```
 
 ---
@@ -105,9 +105,9 @@ Invokes `claude.exe --print --no-session-persistence` for bounded, one-shot `Arc
 
 ```powershell
 # Run an independent read-only Architect review inside an isolated PR worktree
-pwsh -NoProfile -File C:\Repo\ahuelsmann\AGENTSflow\scripts\Invoke-ClaudeEphemeralWorker.ps1 `
+pwsh -NoProfile -File <AGENTSFLOW_ROOT>\scripts\Invoke-ClaudeEphemeralWorker.ps1 `
   -Mode Review -Model claude-opus-5-6 `
-  -WorkingDirectory C:\Repo\ahuelsmann\MOBAflow\artifacts\worktrees\issue-510-helptopics-s1 `
+  -WorkingDirectory <TARGET_REPO>\artifacts\worktrees\issue-510-helptopics-s1 `
   -TargetLabel "PR#540-Architect-Review" -Json -Prompt "Perform Architect review..."
 ```
 
@@ -119,5 +119,5 @@ The `.NET` SwarmBus v2.2 (`AGENTSflow.SwarmBus.Mcp`, MCP server name `mobai-swar
 
 - **Retired Node v1 bus:** `bus/mobai-swarm-bus.mjs` and its tests were removed in RF-01 Slice 5 ([#71](https://github.com/ahuelsmann/AGENTSflow/issues/71)). No client writes the legacy `swarm-bus.db`; its rows reach `swarm-bus-v2.db` only through the explicit read-only `.NET` import.
 - **MCP Tools (`mobai-swarm-bus`):** `bus_send`, `bus_inbox`, `bus_ack`, `bus_locks`, `bus_start_work`, `bus_status`, `bus_sessions`, `bus_project_sync`, `bus_ideas`, `bus_review_claim`, `bus_queue` and `bus_wait`, all scoped by an explicit `workspace_id`.
-- **Claude Code Hook (`bus/claude-swarm-bus-hook.mjs`):** Configured on `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse` and `Stop` in `~/.claude/settings.json` (on Windows Git Bash, use a quoted forward-slash command such as `node --no-warnings "C:/Repo/ahuelsmann/AGENTSflow/bus/claude-swarm-bus-hook.mjs"` so bash never strips unquoted backslashes); opens the bus strictly read-only, excludes the reader's own `all` broadcasts and `claude-opus*` locks, and injects unread `claude-opus`/`all` messages plus active foreign path locks for the inferred workspace (emitting 0 output when nothing is pending, or a single `[Swarm Bus] inbox unavailable: <reason>` stderr diagnostic on error without blocking the turn). Explicit `AGENTSFLOW_SWARM_BUS_HOOK_DB`, `AGENTSFLOW_SWARM_BUS_V2_DB` and `AGENTSFLOW_SWARM_BUS_DB` overrides (and their deprecated `MOBADEV_*` names) win; otherwise the hook resolves only `swarm-bus-v2.db` under `%LOCALAPPDATA%\AGENTSflow` (or an existing `%LOCALAPPDATA%\MOBAdev` folder) and stays silent until that file exists. It never falls back to the legacy `swarm-bus.db`. Workspace inference recognizes `mobaflow`, `civitas`, the `agentsflow` and `moneyflow` alias groups as path segments (including nested `artifacts\worktrees\<slug>` checkouts) and otherwise uses the leaf folder of a git checkout.
+- **Claude Code Hook (`bus/claude-swarm-bus-hook.mjs`):** Configured on `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse` and `Stop` in `~/.claude/settings.json` (on Windows Git Bash, use a quoted forward-slash command such as `node --no-warnings "<AGENTSFLOW_ROOT>/bus/claude-swarm-bus-hook.mjs"` so bash never strips unquoted backslashes); opens the bus strictly read-only, excludes the reader's own `all` broadcasts and `claude-opus*` locks, and injects unread `claude-opus`/`all` messages plus active foreign path locks for the inferred workspace (emitting 0 output when nothing is pending, or a single `[Swarm Bus] inbox unavailable: <reason>` stderr diagnostic on error without blocking the turn). Explicit `AGENTSFLOW_SWARM_BUS_HOOK_DB`, `AGENTSFLOW_SWARM_BUS_V2_DB` and `AGENTSFLOW_SWARM_BUS_DB` overrides (and their deprecated `MOBADEV_*` names) win; otherwise the hook resolves only `swarm-bus-v2.db` under `%LOCALAPPDATA%\AGENTSflow` (or an existing `%LOCALAPPDATA%\MOBAdev` folder) and stays silent until that file exists. It never falls back to the legacy `swarm-bus.db`. Workspace inference recognizes `mobaflow`, `civitas`, the `agentsflow` and `moneyflow` alias groups as path segments (including nested `artifacts\worktrees\<slug>` checkouts) and otherwise uses the leaf folder of a git checkout.
 - **Dashboard Live Feed (`Communication` Tab):** Exposed read-only at `GET /api/bus` and rendered in the dedicated **Communication** tab (`SwarmBusCard.tsx`, with status filters and unread header counter) on `http://127.0.0.1:5179`.

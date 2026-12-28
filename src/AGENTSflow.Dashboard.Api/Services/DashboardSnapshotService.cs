@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using AGENTSflow.Dashboard.Api.Configuration;
@@ -32,6 +33,7 @@ public sealed partial class DashboardSnapshotService : IDisposable
     private readonly string? _verifiedMainTipsPath;
     private readonly bool _allowDefaultAppDataVerifiedTips;
     private readonly IOptionsMonitor<RoutineSchedulerOptions>? _schedulerOptionsMonitor;
+    private readonly IConfiguration? _configuration;
     private readonly ILogger<DashboardSnapshotService>? _logger;
     private readonly IDisposable? _optionsChangeSubscription;
     private long _optionsChangeEpoch;
@@ -54,7 +56,8 @@ public sealed partial class DashboardSnapshotService : IDisposable
         ILogger<DashboardSnapshotService>? logger = null,
         Providers.ICommandRunner? commandRunner = null,
         Func<string?>? buildCommitResolver = null,
-        string? verifiedMainTipsPath = null)
+        string? verifiedMainTipsPath = null,
+        IConfiguration? configuration = null)
     {
         _optionsMonitor = optionsMonitor;
         _pathsProvider = pathsProvider ?? new OptionsMonitorResolvedPathsProvider(optionsMonitor);
@@ -77,6 +80,7 @@ public sealed partial class DashboardSnapshotService : IDisposable
         _timeProvider = timeProvider ?? TimeProvider.System;
         _reviewFindingsProvider = reviewFindingsProvider ?? new Providers.ReviewFindingsProvider(resolvedRunner, _timeProvider);
         _schedulerOptionsMonitor = schedulerOptionsMonitor;
+        _configuration = configuration;
         _logger = logger;
         _optionsChangeSubscription = _optionsMonitor.OnChange((_, _) => Interlocked.Increment(ref _optionsChangeEpoch));
     }
@@ -170,7 +174,16 @@ public sealed partial class DashboardSnapshotService : IDisposable
             bundle.ReviewFindings,
             string.IsNullOrWhiteSpace(defaultWorkspaceId) ? null : [defaultWorkspaceId]);
 
-        var (overallStatus, warningCount) = ComputeOverallStatus(bundle.Monitors, bundle.Governance, correlatedPipeline, bundle.Hygiene);
+        var (driftPipeline, driftHygiene, driftMultiWorkspace) = KanbanDriftDetector.Attach(
+            correlatedPipeline,
+            bundle.Hygiene,
+            bundle.MultiWorkspace,
+            defaultWorkspaceId);
+
+        var pausedWorkspaces = TeamPersonaAndSpecialistResolver.LoadPausedWorkspaces(_configuration, options.PausedWorkspaces);
+        var (overallStatus, warningCount) = ComputeOverallStatus(bundle.Monitors, bundle.Governance, driftPipeline, driftHygiene);
+        var teamPersonas = TeamPersonaAndSpecialistResolver.LoadTeamPersonas(_configuration);
+        var onDemandSpecialists = TeamPersonaAndSpecialistResolver.BuildOnDemandSpecialists(bundle.Governance, bundle.Monitors);
 
         var snapshot = new DashboardSnapshot(
             GeneratedAtUtc: now,
@@ -180,13 +193,16 @@ public sealed partial class DashboardSnapshotService : IDisposable
             WarningCount: warningCount,
             Monitors: bundle.Monitors,
             Governance: bundle.Governance,
-            Pipeline: correlatedPipeline,
-            Hygiene: bundle.Hygiene,
+            Pipeline: driftPipeline,
+            Hygiene: driftHygiene,
             ChangelogVersion: bundle.ChangelogVersion,
             SwarmBus: bundle.SwarmBus,
-            MultiWorkspace: bundle.MultiWorkspace,
+            MultiWorkspace: driftMultiWorkspace,
             KanbanSync: ReadKanbanSyncStatus(paths),
-            BuildFreshness: bundle.BuildFreshness);
+            BuildFreshness: bundle.BuildFreshness,
+            TeamPersonas: teamPersonas,
+            OnDemandSpecialists: onDemandSpecialists,
+            PausedWorkspaces: pausedWorkspaces);
 
         var (currentOptions, currentPaths) = CaptureOptionsAndPaths();
         var currentStamp = ResolvedPathsOptionsStamp.Capture(currentOptions);
@@ -302,11 +318,13 @@ public sealed partial class DashboardSnapshotService : IDisposable
         return new SourceHealth("ok", now);
     }
 
-    private static (string OverallStatus, int WarningCount) ComputeOverallStatus(
+    internal static (string OverallStatus, int WarningCount) ComputeOverallStatus(
         MonitorsResponse monitors,
         GovernanceResponse governance,
         PipelineResponse pipeline,
-        HygieneResponse hygiene)
+        HygieneResponse hygiene,
+        IReadOnlyList<string>? pausedWorkspaces = null,
+        bool excludePausedKanbanDrift = false)
     {
         var warnings = 0;
 
@@ -317,6 +335,7 @@ public sealed partial class DashboardSnapshotService : IDisposable
         warnings += governance.DriftCount + governance.MissingCount;
         warnings += hygiene.StaleWorktreeCount;
         warnings += hygiene.StaleLocalBranchCount + hygiene.StaleRemoteBranchCount;
+        warnings += CountEffectiveKanbanDrift(hygiene, pausedWorkspaces, excludePausedKanbanDrift);
 
         var anyDegraded = new[]
         {
@@ -332,6 +351,26 @@ public sealed partial class DashboardSnapshotService : IDisposable
         }
 
         return warnings > 0 ? ("warnings", warnings) : ("healthy", 0);
+    }
+
+    private static int CountEffectiveKanbanDrift(
+        HygieneResponse hygiene,
+        IReadOnlyList<string>? pausedWorkspaces,
+        bool excludePausedKanbanDrift)
+    {
+        if (!excludePausedKanbanDrift ||
+            pausedWorkspaces is not { Count: > 0 } ||
+            hygiene.KanbanDrift is not { Count: > 0 })
+        {
+            return hygiene.KanbanDriftCount;
+        }
+
+        var pausedSet = new HashSet<string>(
+            pausedWorkspaces.Select(CanonicalizeWorkspaceId),
+            StringComparer.OrdinalIgnoreCase);
+
+        return hygiene.KanbanDrift.Count(f =>
+            !pausedSet.Contains(CanonicalizeWorkspaceId(f.WorkspaceId)));
     }
 
     private static string? ReadLatestChangelogVersion(string agentsFlowRepoPath)

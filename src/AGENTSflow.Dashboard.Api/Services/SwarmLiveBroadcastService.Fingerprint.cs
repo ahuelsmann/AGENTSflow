@@ -45,12 +45,20 @@ public sealed partial class SwarmLiveBroadcastService
 
         var reviewKey = BuildReviewFindingsFingerprint(snapshot.Pipeline);
 
+        var kanbanDriftKey = snapshot.Hygiene.KanbanDrift is { Count: > 0 } driftItems
+            ? string.Join(",", driftItems.Select(static d => $"{d.WorkspaceId}#{d.IssueNumber}:{d.BranchName}:{d.CurrentKanbanStatus ?? "missing"}"))
+            : string.Empty;
+
         var buildFreshnessKey = snapshot.BuildFreshness is { } bf
             ? $"{bf.Status}:{bf.BuildCommitShort ?? string.Empty}:{bf.MainCommitShort ?? string.Empty}:{bf.CommitsBehind?.ToString(CultureInfo.InvariantCulture) ?? string.Empty}"
             : string.Empty;
 
         var stuckHandoffKey = snapshot.SwarmBus?.StuckHandoffs is { Count: > 0 } stuckHandoffs
             ? string.Join(",", stuckHandoffs.Select(static s => $"{s.MessageId}:{s.AgeMinutes}"))
+            : string.Empty;
+
+        var codexWakeHealthKey = snapshot.SwarmBus?.CodexWakeHealth is { } wakeHealth
+            ? $"{wakeHealth.Status}:{wakeHealth.Reason}:{wakeHealth.UnhealthyWorkspaceCount}:[{string.Join(",", wakeHealth.Workspaces.Select(static w => $"{w.WorkspaceId}={w.Status}/{w.Reason}/{w.RouteSource}/{w.LastWakeAttemptAtUtc?.UtcTicks ?? 0}/{w.LastDispatchFailureCode ?? string.Empty}"))}]"
             : string.Empty;
 
         return string.Join('|',
@@ -63,6 +71,7 @@ public sealed partial class SwarmLiveBroadcastService
             issueStateKey,
             issueSubAgentKey,
             reviewKey,
+            kanbanDriftKey,
             workflowKey,
             monitorKey,
             snapshot.SwarmBus?.UnreadCount ?? 0,
@@ -70,6 +79,7 @@ public sealed partial class SwarmLiveBroadcastService
             snapshot.SwarmBus?.RecentMessages.FirstOrDefault()?.Id ?? 0,
             stuckHandoffKey,
             snapshot.SwarmBus?.Sessions?.Count ?? 0,
+            codexWakeHealthKey,
             snapshot.KanbanSync?.LastSyncAtUtc.UtcTicks ?? 0,
             snapshot.KanbanSync?.WarningCount ?? 0,
             buildFreshnessKey,

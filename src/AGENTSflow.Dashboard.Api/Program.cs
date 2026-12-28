@@ -12,6 +12,9 @@ using AGENTSflow.SwarmBus.Core.ReadModel;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Optional local-only overrides (gitignored appsettings.Local.json) for personal team personas and local settings.
+builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
+
 // Bind documented AGENTSFLOW_DASHBOARD__* environment overrides (dashboard/DESIGN.md) and the deprecated
 // MOBADEV_DASHBOARD__* names; AGENTSFLOW_* is added last so it wins over the legacy prefix. Command-line
 // arguments are re-added afterwards to keep their highest precedence (AGENTSflow #69).
@@ -80,29 +83,15 @@ builder.Services.ConfigureHttpJsonOptions(json =>
 
 builder.Services.AddCors(cors =>
 {
+    string[] localOrigins =
+    [
+        "http://127.0.0.1:5173", "http://localhost:5173",
+        "http://127.0.0.1:5179", "http://localhost:5179"
+    ];
     cors.AddPolicy("LocalFrontendOnly", policy =>
-    {
-        policy
-            .WithOrigins(
-                "http://127.0.0.1:5173",
-                "http://localhost:5173",
-                "http://127.0.0.1:5179",
-                "http://localhost:5179")
-            .WithMethods(HttpMethods.Get)
-            .AllowAnyHeader();
-    });
-
+        policy.WithOrigins(localOrigins).WithMethods(HttpMethods.Get).AllowAnyHeader());
     cors.AddPolicy("LocalSignalROnly", policy =>
-    {
-        policy
-            .WithOrigins(
-                "http://127.0.0.1:5173",
-                "http://localhost:5173",
-                "http://127.0.0.1:5179",
-                "http://localhost:5179")
-            .AllowAnyHeader()
-            .AllowAnyMethod();
-    });
+        policy.WithOrigins(localOrigins).AllowAnyHeader().AllowAnyMethod());
 });
 
 builder.Services.AddSignalR().AddJsonProtocol(json =>
@@ -124,6 +113,7 @@ builder.Services.AddSingleton<ISwarmBusReadModel, SqliteSwarmBusReadModel>();
 builder.Services.AddSingleton<SwarmBusProvider>();
 builder.Services.AddSingleton<MultiWorkspaceProvider>();
 builder.Services.AddSingleton<ReviewFindingsProvider>();
+builder.Services.AddSingleton<EvidenceProvider>();
 builder.Services.AddSingleton<DashboardSnapshotService>();
 builder.Services.AddFlowDeckServices();
 builder.Services.AddSingleton<KanbanSyncEventTrigger>();
@@ -182,11 +172,14 @@ app.Use(async (context, next) =>
 
 app.UseCors("LocalFrontendOnly");
 
-static bool CanForceRefresh(HttpContext httpContext, bool? requestedRefresh) =>
-    (requestedRefresh ?? false) &&
+static ClientAddressScope GetClientScope(HttpContext httpContext) =>
     httpContext.Items.TryGetValue(ClientScopeItemKey, out var scopeObj) &&
-    scopeObj is ClientAddressScope scope &&
-    scope == ClientAddressScope.Loopback;
+    scopeObj is ClientAddressScope scope
+        ? scope
+        : ClientAddressScope.Denied;
+
+static bool CanForceRefresh(HttpContext httpContext, bool? requestedRefresh) =>
+    LanAccessPolicy.CanForceRefresh(GetClientScope(httpContext), requestedRefresh);
 var resolvedPaths = app.Services.GetRequiredService<IResolvedPathsProvider>().GetResolvedPaths();
 if (!string.IsNullOrWhiteSpace(resolvedPaths.StaticWebRootPath) &&
     Directory.Exists(resolvedPaths.StaticWebRootPath))
@@ -230,7 +223,8 @@ api.MapGet("/snapshot", async (HttpContext httpContext, DashboardSnapshotService
 {
     try
     {
-        return Results.Ok(await service.GetSnapshotAsync(CanForceRefresh(httpContext, refresh), workspace, ct));
+        var snapshot = await service.GetSnapshotAsync(CanForceRefresh(httpContext, refresh), workspace, ct);
+        return Results.Ok(LanAccessPolicy.RedactSnapshotForScope(snapshot, GetClientScope(httpContext)));
     }
     catch (ArgumentException ex) when (ex.ParamName == nameof(workspace))
     {
@@ -249,8 +243,8 @@ api.MapGet("/snapshot", async (HttpContext httpContext, DashboardSnapshotService
 api.MapGet("/monitors", async (HttpContext httpContext, DashboardSnapshotService service, bool? refresh, CancellationToken ct) =>
     Results.Ok(await service.GetMonitorsAsync(CanForceRefresh(httpContext, refresh), ct)));
 
-api.MapGet("/governance", async (DashboardSnapshotService service, bool? refresh, CancellationToken ct) =>
-    Results.Ok(await service.GetGovernanceAsync(refresh ?? false, ct)));
+api.MapGet("/governance", async (HttpContext httpContext, DashboardSnapshotService service, bool? refresh, CancellationToken ct) =>
+    Results.Ok(await service.GetGovernanceAsync(CanForceRefresh(httpContext, refresh), ct)));
 
 api.MapGet("/governance/diff", async (
     DashboardSnapshotService service,
@@ -322,11 +316,11 @@ api.MapGet("/pipeline", async (HttpContext httpContext, DashboardSnapshotService
     }
 });
 
-api.MapGet("/hygiene", async (DashboardSnapshotService service, bool? refresh, string? workspace, HttpResponse response, CancellationToken ct) =>
+api.MapGet("/hygiene", async (HttpContext httpContext, DashboardSnapshotService service, bool? refresh, string? workspace, HttpResponse response, CancellationToken ct) =>
 {
     try
     {
-        return Results.Ok(await service.GetHygieneAsync(refresh ?? false, workspace, ct));
+        return Results.Ok(await service.GetHygieneAsync(CanForceRefresh(httpContext, refresh), workspace, ct));
     }
     catch (ArgumentException ex) when (ex.ParamName == nameof(workspace))
     {
@@ -362,11 +356,11 @@ api.MapGet("/review-findings", async (HttpContext httpContext, DashboardSnapshot
     }
 });
 
-api.MapGet("/bus", async (DashboardSnapshotService service, bool? refresh, HttpResponse response, CancellationToken ct) =>
+api.MapGet("/bus", async (HttpContext httpContext, DashboardSnapshotService service, bool? refresh, HttpResponse response, CancellationToken ct) =>
 {
     try
     {
-        return Results.Ok(await service.GetSwarmBusAsync(refresh ?? false, ct));
+        return Results.Ok(await service.GetSwarmBusAsync(CanForceRefresh(httpContext, refresh), ct));
     }
     catch (SwarmBusContentionException ex)
     {
@@ -375,6 +369,18 @@ api.MapGet("/bus", async (DashboardSnapshotService service, bool? refresh, HttpR
             title: "Swarm bus refresh superseded by concurrent workspace change",
             detail: ex.Message,
             statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+});
+
+api.MapGet("/evidence", async (EvidenceProvider provider, string? workspace, string? domain, CancellationToken ct) =>
+{
+    try
+    {
+        return Results.Ok(await provider.GetEvidenceAsync(workspace, domain, ct));
+    }
+    catch (ArgumentException ex) when (ex.ParamName == nameof(workspace))
+    {
+        return Results.BadRequest(new { error = ex.Message });
     }
 });
 

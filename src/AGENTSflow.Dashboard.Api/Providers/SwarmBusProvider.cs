@@ -69,8 +69,20 @@ public class SwarmBusProvider(
             Source: new SourceHealth(snapshot.Source.Status, snapshot.Source.UpdatedAtUtc, snapshot.Source.Notice),
             Sessions: snapshot.Sessions
                 .Select(s => new SwarmBusSessionInfo(
-                    s.WorkspaceId, s.Agent, s.SessionId, s.Tool, s.Model, s.State, s.EffectiveState,
-                    s.Activity, s.IssueNumber, s.Branch, s.RegisteredAtUtc, s.UpdatedAtUtc, s.ActivityExpiresUtc))
+                    s.WorkspaceId,
+                    s.Agent,
+                    SessionId: null,
+                    s.Tool,
+                    s.Model,
+                    s.State,
+                    s.EffectiveState,
+                    s.Activity,
+                    s.IssueNumber,
+                    s.Branch,
+                    s.RegisteredAtUtc,
+                    s.UpdatedAtUtc,
+                    s.ActivityExpiresUtc,
+                    HasSessionId: !string.IsNullOrWhiteSpace(s.SessionId)))
                 .ToList(),
             Projects: snapshot.Projects
                 .Select(p => new SwarmBusProjectStateInfo(
@@ -96,6 +108,27 @@ public class SwarmBusProvider(
                     t.AssignedFamily, t.AssignedModel, t.Role, t.OwnerAgent, t.RiskClass, t.UpdatedAtUtc))
                 .ToList(),
             UnreadCountByWorkspace: snapshot.UnreadCountByWorkspace,
-            StuckHandoffs: stuckHandoffs);
+            StuckHandoffs: stuckHandoffs,
+            CodexWakeHealth: snapshot.CodexWakeHealth is { } wakeHealth
+                ? new CodexWakeHealthInfo(
+                    Status: wakeHealth.Status,
+                    Reason: wakeHealth.Reason,
+                    UnhealthyWorkspaceCount: wakeHealth.UnhealthyWorkspaceCount,
+                    Workspaces: wakeHealth.Workspaces
+                        .Select(static w => new CodexWakeWorkspaceHealthInfo(
+                            WorkspaceId: w.WorkspaceId,
+                            Status: w.Status,
+                            Reason: w.Reason,
+                            RouteSource: w.RouteSource,
+                            HasStandingCodexSession: w.HasStandingCodexSession,
+                            HasResolvableRoute: w.HasResolvableRoute,
+                            RouteExpired: w.RouteExpired,
+                            SessionUpdatedAtUtc: w.SessionUpdatedAtUtc,
+                            LastWakeAttemptAtUtc: w.LastWakeAttemptAtUtc,
+                            LastWakeOk: w.LastWakeOk,
+                            LastDispatchFailureCode: w.LastDispatchFailureCode,
+                            Guidance: w.Guidance))
+                        .ToList())
+                : null);
     }
 }

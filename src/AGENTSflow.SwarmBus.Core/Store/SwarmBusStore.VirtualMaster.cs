@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using AGENTSflow.SwarmBus.Core.Contracts;
+using AGENTSflow.SwarmBus.Core.Wake;
 
 namespace AGENTSflow.SwarmBus.Core.Store;
 
@@ -160,7 +161,6 @@ public sealed partial class SwarmBusStore
         DateTimeOffset now)
     {
         var isBroadcast = string.Equals(recipient, AllRecipient, StringComparison.OrdinalIgnoreCase);
-        var minUpdatedAtUtc = now.AddHours(-SwarmBusConstants.DefaultSessionRegistrationMaxAgeHours);
 
         using var cmd = connection.CreateCommand();
         cmd.CommandText = """
@@ -185,7 +185,7 @@ public sealed partial class SwarmBusStore
 
         var sessionId = GetNullableString(reader, 0);
         var updatedAtUtc = GetNullableUtc(reader, 1);
-        if (string.IsNullOrWhiteSpace(sessionId) || !updatedAtUtc.HasValue || updatedAtUtc.Value <= minUpdatedAtUtc)
+        if (string.IsNullOrWhiteSpace(sessionId) || !CodexWakeRouteResolver.IsSessionFresh(updatedAtUtc, now))
         {
             return null;
         }

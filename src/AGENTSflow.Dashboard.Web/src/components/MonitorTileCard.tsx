@@ -6,7 +6,7 @@ import {
 } from '@fluentui/react-icons';
 import { formatAbsoluteEn, formatAutomationStatusEn, formatRelativeTimeEn } from '../api/dashboardClient';
 import { getToneStyles } from '../theme/mobaFluentTheme';
-import type { MonitorInfo } from '../types/dashboard';
+import type { MonitorInfo, TeamPersonaInfo } from '../types/dashboard';
 import { GlossaryTooltip } from './GlossaryTooltip';
 import {
   ProfileBadge, RoleBadge, resolveModelVisual, resolveProfileTone, resolveToolTone
@@ -56,6 +56,10 @@ const useStyles = makeStyles({
   titleGroup: { display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' },
   moveButton: { minWidth: '24px', width: '24px', height: '24px', padding: '0', color: tokens.colorNeutralForeground3 },
   title: { margin: 0, fontSize: tokens.fontSizeBase400, fontWeight: tokens.fontWeightSemibold, color: tokens.colorNeutralForeground1 },
+  personaSubtitle: {
+    fontSize: tokens.fontSizeBase200,
+    color: tokens.colorNeutralForeground2
+  },
   roleRow: { display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' },
   subAgentsRow: { display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', paddingTop: '2px' },
   subAgentsLabel: {
@@ -113,6 +117,7 @@ function MonitorStateBadge({ monitorId, state }: Readonly<{ monitorId?: string; 
 
 export interface MonitorGridSlotProps {
   monitor: MonitorInfo | null;
+  persona?: TeamPersonaInfo | null;
   slotIndex: number;
   columns?: 2 | 3;
   isDark: boolean;
@@ -132,7 +137,7 @@ export interface MonitorGridSlotProps {
 
 export function MonitorGridSlot(props: MonitorGridSlotProps) {
   const {
-    monitor, slotIndex, columns = 3, isDark, nowMs, draggedSlotIndex, dragOverSlotIndex, movingSlotIndex,
+    monitor, persona, slotIndex, columns = 3, isDark, nowMs, draggedSlotIndex, dragOverSlotIndex, movingSlotIndex,
     onDragOverSlot, onDragLeaveSlot, onDropOnSlot, onStartDrag, onEndDrag, onSelectSlot, onToggleMove, moveButtonRef
   } = props;
   const styles = useStyles();
@@ -183,6 +188,26 @@ export function MonitorGridSlot(props: MonitorGridSlotProps) {
                   onToggleMove(slotIndex);
                 }}
               />
+              {persona && (
+                <span
+                  data-testid={`persona-name-${persona.seatKey}`}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    padding: '1px 7px',
+                    borderRadius: tokens.borderRadiusMedium,
+                    fontSize: tokens.fontSizeBase200,
+                    fontWeight: tokens.fontWeightSemibold,
+                    lineHeight: '18px',
+                    backgroundColor: identityStyles.bg,
+                    border: `1px solid ${identityStyles.border}`,
+                    color: identityStyles.fg,
+                    flexShrink: 0
+                  }}
+                >
+                  {persona.displayName}
+                </span>
+              )}
               <h2 className={styles.title}>{item.displayName}</h2>
               <GlossaryTooltip term={item.profile}>
                 <ProfileBadge profile={item.profile} isDark={isDark} />
@@ -205,6 +230,12 @@ export function MonitorGridSlot(props: MonitorGridSlotProps) {
               <MonitorStateBadge monitorId={item.id} state={item.state} />
             </div>
           </div>
+
+          {persona?.subtitle && (
+            <Text className={styles.personaSubtitle} data-testid={`persona-subtitle-${persona.seatKey}`}>
+              {persona.subtitle}
+            </Text>
+          )}
 
           <div className={styles.roleRow}>
             <RoleBadge role={item.role} isDark={isDark} compact identityTone={identityTone} />

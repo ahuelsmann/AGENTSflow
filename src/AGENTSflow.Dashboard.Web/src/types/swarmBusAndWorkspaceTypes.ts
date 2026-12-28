@@ -38,6 +38,17 @@ export interface BranchHygieneInfo {
   projectDisplayName?: string | null;
 }
 
+export interface KanbanDriftFinding {
+  workspaceId: string;
+  issueNumber: number;
+  branchName: string;
+  worktreeName: string;
+  currentKanbanStatus?: string | null;
+  reason: string;
+  boardUrl?: string | null;
+  projectDisplayName?: string | null;
+}
+
 export interface HygieneResponse {
   generatedAtUtc: string;
   repoHygieneGeneratedAtUtc?: string | null;
@@ -48,6 +59,8 @@ export interface HygieneResponse {
   branches?: BranchHygieneInfo[];
   staleLocalBranchCount?: number;
   staleRemoteBranchCount?: number;
+  kanbanDrift?: KanbanDriftFinding[] | null;
+  kanbanDriftCount?: number;
 }
 
 export interface WarningBreakdown {
@@ -56,6 +69,7 @@ export interface WarningBreakdown {
   staleBranches: number;
   extraSessions: number;
   quotaPauses: number;
+  kanbanDrift?: number;
 }
 
 export interface SwarmBusMessageInfo {
@@ -89,6 +103,7 @@ export interface SwarmBusSessionInfo {
   workspaceId: string;
   agent: string;
   sessionId?: string | null;
+  hasSessionId?: boolean;
   tool?: string | null;
   model?: string | null;
   state: string;
@@ -174,6 +189,39 @@ export interface StuckHandoffAlert {
   deduplicationKey: string;
 }
 
+export type CodexWakeHealthStatus = 'healthy' | 'unhealthy' | 'unknown' | string;
+
+export type CodexWakeHealthReason =
+  | 'healthy'
+  | 'missing_or_expired_route'
+  | 'dispatch_failed'
+  | 'unknown'
+  | string;
+
+export type CodexWakeRouteSource = 'workspace_session' | 'fallback_env' | 'none' | string;
+
+export interface CodexWakeWorkspaceHealthInfo {
+  workspaceId: string;
+  status: CodexWakeHealthStatus;
+  reason: CodexWakeHealthReason;
+  routeSource: CodexWakeRouteSource;
+  hasStandingCodexSession: boolean;
+  hasResolvableRoute: boolean;
+  routeExpired: boolean;
+  sessionUpdatedAtUtc?: string | null;
+  lastWakeAttemptAtUtc?: string | null;
+  lastWakeOk?: boolean | null;
+  lastDispatchFailureCode?: string | null;
+  guidance?: string | null;
+}
+
+export interface CodexWakeHealthInfo {
+  status: CodexWakeHealthStatus;
+  reason: CodexWakeHealthReason;
+  unhealthyWorkspaceCount: number;
+  workspaces: CodexWakeWorkspaceHealthInfo[];
+}
+
 export interface SwarmBusResponse {
   generatedAtUtc: string;
   unreadCount: number;
@@ -187,6 +235,7 @@ export interface SwarmBusResponse {
   subTasks?: ProjectSubTaskInfo[] | null;
   unreadCountByWorkspace?: Record<string, number> | null;
   stuckHandoffs?: StuckHandoffAlert[] | null;
+  codexWakeHealth?: CodexWakeHealthInfo | null;
 }
 
 export interface VirtualMasterSeatInfo {
@@ -232,6 +281,8 @@ export interface WorkspaceProjectPodInfo {
   lastAuditAtUtc?: string | null;
   commitsSinceLastAudit?: number | null;
   auditDue?: boolean;
+  kanbanDrift?: KanbanDriftFinding[] | null;
+  kanbanDriftCount?: number;
 }
 
 export interface ShippedCommitInfo {
@@ -254,4 +305,22 @@ export interface MultiWorkspaceSummary {
   activeWorkspaces24h: number;
   crossProjectMessages: SwarmBusMessageInfo[];
   source: SourceHealth;
+}
+
+export interface TeamPersonaInfo {
+  seatKey: string;
+  displayName: string;
+  subtitle?: string | null;
+  kind: 'master' | 'advisory' | string;
+  readOnly: boolean;
+  channelLabel?: string | null;
+  channelUrl?: string | null;
+}
+
+export interface OnDemandSpecialistStatus {
+  id: string;
+  displayName: string;
+  category: 'Governance' | 'Game Design' | 'Engineering' | string;
+  activeCount: number;
+  status: 'Active' | 'Standby' | string;
 }

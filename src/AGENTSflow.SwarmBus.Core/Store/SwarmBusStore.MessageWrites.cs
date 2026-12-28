@@ -281,7 +281,13 @@ public sealed partial class SwarmBusStore
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            await CompleteWakeAttemptAsync(context.MessageId, ok: false, expectedLeaseIso, CancellationToken.None).ConfigureAwait(false);
+            await CompleteWakeAttemptAsync(
+                context.MessageId,
+                ok: false,
+                expectedLeaseIso,
+                CancellationToken.None,
+                attempted: true,
+                reason: "dispatch_error").ConfigureAwait(false);
             throw;
         }
         catch (Exception ex) when (ex is OperationCanceledException or TimeoutException)
@@ -296,10 +302,22 @@ public sealed partial class SwarmBusStore
         }
         catch (Exception ex)
         {
-            wakeRes = new SwarmWakeResult(Attempted: true, Ok: false, Target: context.Recipient, ThreadId: context.CodexThreadId, Error: ex.Message);
+            wakeRes = new SwarmWakeResult(
+                Attempted: true,
+                Ok: false,
+                Target: context.Recipient,
+                ThreadId: context.CodexThreadId,
+                Reason: "dispatch_error",
+                Error: ex.Message);
         }
 
-        var fenceApplied = await CompleteWakeAttemptAsync(context.MessageId, wakeRes.Ok, expectedLeaseIso, cancellationToken).ConfigureAwait(false);
+        var fenceApplied = await CompleteWakeAttemptAsync(
+            context.MessageId,
+            wakeRes.Ok,
+            expectedLeaseIso,
+            cancellationToken,
+            attempted: wakeRes.Attempted,
+            reason: wakeRes.Reason).ConfigureAwait(false);
         if (!fenceApplied)
         {
             wakeRes = new SwarmWakeResult(

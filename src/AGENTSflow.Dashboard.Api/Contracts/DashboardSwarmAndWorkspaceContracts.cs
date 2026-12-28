@@ -54,7 +54,8 @@ public sealed record SwarmBusSessionInfo(
     string? Branch,
     DateTimeOffset RegisteredAtUtc,
     DateTimeOffset UpdatedAtUtc,
-    DateTimeOffset? ActivityExpiresUtc);
+    DateTimeOffset? ActivityExpiresUtc,
+    bool HasSessionId = false);
 
 public sealed record SwarmBusProjectStateInfo(
     string WorkspaceId,
@@ -113,6 +114,33 @@ public sealed record TriFamilyCoverageInfo(
     bool Gemini,
     string RiskClass);
 
+/// <summary>
+/// Workspace-scoped read-only Codex wake reachability status for Dashboard display.
+/// Strictly redacted: never exposes raw thread IDs, credentials, or message bodies.
+/// </summary>
+public sealed record CodexWakeWorkspaceHealthInfo(
+    string WorkspaceId,
+    string Status,
+    string Reason,
+    string RouteSource,
+    bool HasStandingCodexSession,
+    bool HasResolvableRoute,
+    bool RouteExpired,
+    DateTimeOffset? SessionUpdatedAtUtc = null,
+    DateTimeOffset? LastWakeAttemptAtUtc = null,
+    bool? LastWakeOk = null,
+    string? LastDispatchFailureCode = null,
+    string? Guidance = null);
+
+/// <summary>
+/// Aggregated Codex wake reachability summary for Dashboard display.
+/// </summary>
+public sealed record CodexWakeHealthInfo(
+    string Status,
+    string Reason,
+    int UnhealthyWorkspaceCount,
+    IReadOnlyList<CodexWakeWorkspaceHealthInfo> Workspaces);
+
 public sealed record SwarmBusResponse(
     DateTimeOffset GeneratedAtUtc,
     int UnreadCount,
@@ -125,7 +153,8 @@ public sealed record SwarmBusResponse(
     IReadOnlyList<SwarmBusIdeaInfo>? QueuedIdeas = null,
     IReadOnlyList<ProjectSubTaskInfo>? SubTasks = null,
     IReadOnlyDictionary<string, int>? UnreadCountByWorkspace = null,
-    IReadOnlyList<StuckHandoffAlert>? StuckHandoffs = null);
+    IReadOnlyList<StuckHandoffAlert>? StuckHandoffs = null,
+    CodexWakeHealthInfo? CodexWakeHealth = null);
 
 public sealed record VirtualMasterSeatInfo(
     string SeatId,
@@ -167,7 +196,9 @@ public sealed record WorkspaceProjectPodInfo(
     string? LastAuditSha = null,
     DateTimeOffset? LastAuditAtUtc = null,
     int? CommitsSinceLastAudit = null,
-    bool AuditDue = false);
+    bool AuditDue = false,
+    IReadOnlyList<KanbanDriftFinding>? KanbanDrift = null,
+    int KanbanDriftCount = 0);
 
 public sealed record ShippedCommitInfo(
     string WorkspaceId,
@@ -239,4 +270,12 @@ public sealed record DashboardSnapshot(
     string SelectedWorkspaceId = "mobaflow",
     IReadOnlyList<WorkspaceOptionInfo>? AvailableWorkspaces = null,
     KanbanSyncStatusInfo? KanbanSync = null,
-    BuildFreshnessInfo? BuildFreshness = null);
+    BuildFreshnessInfo? BuildFreshness = null,
+    IReadOnlyList<TeamPersonaConfig>? TeamPersonas = null,
+    IReadOnlyList<OnDemandSpecialistStatus>? OnDemandSpecialists = null,
+    IReadOnlyList<string>? PausedWorkspaces = null)
+{
+    public IReadOnlyList<TeamPersonaConfig> TeamPersonas { get; init; } = TeamPersonas ?? [];
+    public IReadOnlyList<OnDemandSpecialistStatus> OnDemandSpecialists { get; init; } = OnDemandSpecialists ?? [];
+    public IReadOnlyList<string> PausedWorkspaces { get; init; } = PausedWorkspaces ?? [];
+}

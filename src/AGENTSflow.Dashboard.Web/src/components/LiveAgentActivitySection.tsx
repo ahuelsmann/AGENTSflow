@@ -11,10 +11,13 @@ import type {
   ActiveIssueInfo,
   MonitorsResponse,
   MultiWorkspaceSummary,
+  OnDemandSpecialistStatus,
+  TeamPersonaInfo,
   WorktreeInfo,
   WorkspaceScope
 } from '../types/dashboard';
 import { LiveMasterAgentsStrip } from './LiveMasterAgentsStrip';
+import { OnDemandSpecialistsStrip } from './OnDemandSpecialistsStrip';
 import { ModelBadge } from './RoleAndModelIcons';
 import { resolveLiveSubAgentEntries, sortMasterMonitors } from './liveAgentActivityHelpers';
 import { ContextChip } from './shared/ContextChip';
@@ -112,6 +115,8 @@ interface LiveAgentActivitySectionProps {
   activeIssues?: readonly ActiveIssueInfo[] | null;
   worktrees?: readonly WorktreeInfo[] | null;
   multiWorkspace?: MultiWorkspaceSummary | null;
+  teamPersonas?: readonly TeamPersonaInfo[] | null;
+  onDemandSpecialists?: readonly OnDemandSpecialistStatus[] | null;
   selectedWorkspace?: WorkspaceScope;
   snapshotWorkspaceId?: string | null;
   nowMs: number;
@@ -123,6 +128,8 @@ export function LiveAgentActivitySection({
   activeIssues,
   worktrees,
   multiWorkspace,
+  teamPersonas,
+  onDemandSpecialists,
   selectedWorkspace = 'all',
   snapshotWorkspaceId,
   nowMs,
@@ -310,7 +317,13 @@ export function LiveAgentActivitySection({
           </ul>
         )}
 
-        <LiveMasterAgentsStrip masters={orderedMasters} nowMs={nowMs} isDark={isDark} />
+        <LiveMasterAgentsStrip
+          masters={orderedMasters}
+          teamPersonas={teamPersonas}
+          nowMs={nowMs}
+          isDark={isDark}
+        />
+        <OnDemandSpecialistsStrip specialists={onDemandSpecialists} isDark={isDark} />
       </Card>
     </section>
   );

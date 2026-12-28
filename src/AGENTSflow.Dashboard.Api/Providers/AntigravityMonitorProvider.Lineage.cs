@@ -10,6 +10,7 @@ public sealed partial class AntigravityMonitorProvider
     private const int MaxParentWalkHops = 8;
     private static readonly TimeSpan SubAgentRecentWindow = TimeSpan.FromMinutes(DashboardOptions.DefaultBusyIdleAfterMinutes);
     private static readonly TimeSpan StaleIdleRootSessionMaxAge = TimeSpan.FromHours(12);
+    internal static readonly TimeSpan RootSessionActiveHeartbeatWindow = TimeSpan.FromSeconds(120);
 
     internal static bool IsConversationActive(
         string status,
@@ -148,7 +149,8 @@ public sealed partial class AntigravityMonitorProvider
                     string.IsNullOrWhiteSpace(row.Title) ? NovaHeadTitle : row.Title,
                     row.Status,
                     row.LastModifiedRaw,
-                    row.Killed));
+                    row.Killed,
+                    row.NotFullyIdle));
             }
         }
     }
@@ -338,6 +340,25 @@ public sealed partial class AntigravityMonitorProvider
     {
         return !conversation.Killed &&
                string.Equals(conversation.Status, "CASCADE_RUN_STATUS_RUNNING", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsFreshRootHeartbeat(
+        AntigravityConversationRecord conversation,
+        DateTimeOffset now)
+    {
+        if (conversation.Killed)
+        {
+            return false;
+        }
+
+        var lastModifiedUtc = ParseLastActivityUtc(conversation.LastModifiedRaw);
+        if (!lastModifiedUtc.HasValue)
+        {
+            return false;
+        }
+
+        var age = now - lastModifiedUtc.Value;
+        return age >= TimeSpan.FromMinutes(-1) && age <= RootSessionActiveHeartbeatWindow;
     }
 
     private static bool IsFreshRunningHost(

@@ -1,0 +1,39 @@
+{
+  "$schema": "../../docs/schemas/evidence-manifest.schema.json",
+  "schemaVersion": "1.0",
+  "commitSha": "76fad78",
+  "issueNumber": 113,
+  "workspaceId": "agentsflow",
+  "domain": "gamedev",
+  "rubricScores": {
+    "silhouetteAndScale": 5,
+    "negativeSpaceAndComposition": 4,
+    "lightingAndContrast": 5,
+    "materialReadability": 4,
+    "inEnginePerformance": 5
+  },
+  "telemetry": {
+    "medianMs": 15.19,
+    "p95Ms": 22.4,
+    "memoryMb": 302.1,
+    "drawCalls": 314,
+    "hardwareProfile": "iGPU Forward+ 1080p (Orbital Hangar Pilot #113)",
+    "runsCount": 3,
+    "disturbedRun": false
+  },
+  "artifacts": [
+    {
+      "kind": "benchmark_report",
+      "path": "pilots/orbital-hangar/README.md",
+      "label": "Reproducible Godot 4.7.2 Forward+ graphics performance baseline and review bundle (#113)"
+    },
+    {
+      "kind": "in_engine_render",
+      "path": "pilots/orbital-hangar/godot/scripts/capture_evidence.gd",
+      "label": "In-engine Godot Forward+ visual evidence capture harness (#112/#113)"
+    }
+  ],
+  "verdict": "PASS",
+  "reviewerFamily": "Anthropic / OpenAI / Google",
+  "createdAtUtc": "2026-12-28T18:00:00Z"
+}

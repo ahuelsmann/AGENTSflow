@@ -2,9 +2,12 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using AGENTSflow.Dashboard.Api.Contracts;
 using AGENTSflow.Dashboard.Api.FlowDeck;
 using AGENTSflow.Dashboard.Api.Providers;
 using AGENTSflow.Dashboard.Api.Security;
+using AGENTSflow.SwarmBus.Core.Contracts;
+using AGENTSflow.SwarmBus.Core.Store;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -19,6 +22,10 @@ namespace AGENTSflow.Dashboard.Api.Tests;
 
 public sealed class LanAccessPolicyTests
 {
+    private static readonly JsonSerializerOptions CaseInsensitiveJsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+    };
     [Theory]
     [InlineData("127.0.0.1", ClientAddressScope.Loopback)]
     [InlineData("::1", ClientAddressScope.Loopback)]
@@ -103,12 +110,14 @@ public sealed class LanAccessPolicyTests
         var sameOrigin = new StringValues("http://192.168.0.73:5179");
 
         Assert.True(policy.Evaluate(lanClient, lanHost, "http", HttpMethods.Get, "/api/snapshot", StringValues.Empty, StringValues.Empty).IsAllowed);
+        Assert.True(policy.Evaluate(lanClient, lanHost, "http", HttpMethods.Get, "/api/evidence", StringValues.Empty, StringValues.Empty).IsAllowed);
         Assert.True(policy.Evaluate(lanClient, lanHost, "http", HttpMethods.Head, "/", StringValues.Empty, StringValues.Empty).IsAllowed);
         Assert.True(policy.Evaluate(lanClient, lanHost, "http", HttpMethods.Options, "/api/snapshot", StringValues.Empty, StringValues.Empty).IsAllowed);
         Assert.True(policy.Evaluate(lanClient, lanHost, "http", HttpMethods.Post, "/hubs/swarm/negotiate", sameOrigin, new StringValues("same-origin")).IsAllowed);
         Assert.True(policy.Evaluate(lanClient, lanHost, "http", HttpMethods.Post, "/hubs/swarm", sameOrigin, new StringValues("same-origin"), hasSignalRConnectionId: true).IsAllowed);
 
         // Mutating verbs & non-allowlisted / FlowDeck routes must fail closed
+        Assert.False(policy.Evaluate(lanClient, lanHost, "http", HttpMethods.Post, "/api/evidence", sameOrigin, StringValues.Empty).IsAllowed);
         Assert.False(policy.Evaluate(lanClient, lanHost, "http", HttpMethods.Post, "/hubs/swarm", sameOrigin, StringValues.Empty, hasSignalRConnectionId: false).IsAllowed);
         Assert.False(policy.Evaluate(lanClient, lanHost, "http", HttpMethods.Post, "/api/snapshot", sameOrigin, StringValues.Empty).IsAllowed);
         Assert.False(policy.Evaluate(lanClient, lanHost, "http", HttpMethods.Put, "/api/snapshot", sameOrigin, StringValues.Empty).IsAllowed);
@@ -334,11 +343,93 @@ public sealed class LanAccessPolicyTests
         Assert.True(File.Exists(Path.Combine(webRoot, "public", "icon-512.png")));
     }
 
+    [Theory]
+    [InlineData(ClientAddressScope.Loopback, true, true)]
+    [InlineData(ClientAddressScope.Loopback, false, false)]
+    [InlineData(ClientAddressScope.Loopback, null, false)]
+    [InlineData(ClientAddressScope.PrivateLan, true, false)]
+    [InlineData(ClientAddressScope.PrivateLan, false, false)]
+    [InlineData(ClientAddressScope.Denied, true, false)]
+    public void CanForceRefresh_BlocksNonLoopbackClients(ClientAddressScope scope, bool? requested, bool expected)
+    {
+        Assert.Equal(expected, LanAccessPolicy.CanForceRefresh(scope, requested));
+    }
+
+    [Fact]
+    public async Task Integration_AllowLanOn_RedactsSnapshotMessageBodiesAndSessionIds_AndAllowsEvidence()
+    {
+        using var fx = new TempDashboardFixture();
+        await File.WriteAllTextAsync(Path.Combine(fx.AgentsFlowPath, "manifest.md"), "# AGENTSflow\n");
+
+        const string secretThreadUuid = "11111111-2222-3333-4444-555555555555";
+        const string privateMessageBody = "Confidential SwarmBus handoff body for loopback only";
+        var dbPath = Path.Combine(fx.RootPath, "AGENTSflow", "swarm-bus-lan-redaction.db");
+        var store = new SwarmBusStore(dbPath);
+        await store.UpsertSessionAsync(new AgentSessionUpsertRequest(
+            WorkspaceId: "agentsflow",
+            Agent: "codex",
+            SessionId: secretThreadUuid,
+            Tool: "codex-cli",
+            State: "reviewing",
+            Activity: "Running security review"));
+        await store.SendMessageAsync(new SwarmSendRequest(
+            From: "claude-opus",
+            To: "codex",
+            Topic: "review",
+            Body: privateMessageBody,
+            WorkspaceId: "agentsflow"));
+
+        var remoteIpSlot = new RemoteIpSlot();
+        await using var factory = CreateFactory(fx, allowLan: true, remoteIpSlot, swarmBusDbPath: dbPath);
+        using var client = factory.CreateClient();
+
+        // PrivateLan request: /api/evidence allowed, /api/snapshot redacts message bodies & session UUIDs
+        remoteIpSlot.Value = IPAddress.Parse("192.168.1.50");
+
+        using var evidenceReq = new HttpRequestMessage(HttpMethod.Get, "/api/evidence");
+        evidenceReq.Headers.Host = "192.168.0.73:5179";
+        using var evidenceRes = await client.SendAsync(evidenceReq);
+        Assert.Equal(HttpStatusCode.OK, evidenceRes.StatusCode);
+
+        using var lanSnapReq = new HttpRequestMessage(HttpMethod.Get, "/api/snapshot");
+        lanSnapReq.Headers.Host = "192.168.0.73:5179";
+        using var lanSnapRes = await client.SendAsync(lanSnapReq);
+        Assert.Equal(HttpStatusCode.OK, lanSnapRes.StatusCode);
+        var lanRawJson = await lanSnapRes.Content.ReadAsStringAsync();
+        Assert.DoesNotContain(secretThreadUuid, lanRawJson, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(privateMessageBody, lanRawJson, StringComparison.Ordinal);
+
+        var lanSnapshot = JsonSerializer.Deserialize<DashboardSnapshot>(
+            lanRawJson,
+            CaseInsensitiveJsonOptions);
+        Assert.NotNull(lanSnapshot?.SwarmBus);
+        Assert.All(lanSnapshot!.SwarmBus!.RecentMessages, m =>
+            Assert.Equal(LanAccessPolicy.LanRedactedMessageBody, m.Body));
+        Assert.All(lanSnapshot.SwarmBus.Sessions!, s => Assert.Null(s.SessionId));
+        Assert.Contains(lanSnapshot.SwarmBus.Sessions!, s => s.Agent == "codex" && s.HasSessionId);
+        if (lanSnapshot.MultiWorkspace is { CrossProjectMessages.Count: > 0 })
+        {
+            Assert.All(lanSnapshot.MultiWorkspace.CrossProjectMessages, m =>
+                Assert.Equal(LanAccessPolicy.LanRedactedMessageBody, m.Body));
+        }
+
+        // Loopback request: message body visible on loopback, but raw session UUID still redacted
+        remoteIpSlot.Value = IPAddress.Loopback;
+        using var loopbackSnapReq = new HttpRequestMessage(HttpMethod.Get, "/api/snapshot");
+        loopbackSnapReq.Headers.Host = "127.0.0.1:5179";
+        using var loopbackSnapRes = await client.SendAsync(loopbackSnapReq);
+        Assert.Equal(HttpStatusCode.OK, loopbackSnapRes.StatusCode);
+        var loopbackRawJson = await loopbackSnapRes.Content.ReadAsStringAsync();
+        Assert.DoesNotContain(secretThreadUuid, loopbackRawJson, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(privateMessageBody, loopbackRawJson, StringComparison.Ordinal);
+    }
+
     private static WebApplicationFactory<Program> CreateFactory(
         TempDashboardFixture fx,
         bool allowLan,
         RemoteIpSlot remoteIpSlot,
-        string? staticWebRoot = null)
+        string? staticWebRoot = null,
+        string? swarmBusDbPath = null)
     {
         var runner = new PipelineAndWorktreeProviderTests.FakeCommandRunner((fileName, args) =>
         {
@@ -371,6 +462,7 @@ public sealed class LanAccessPolicyTests
                     ["Dashboard:AntigravityHomePath"] = fx.AntigravityHomePath,
                     ["Dashboard:GeminiConfigPath"] = fx.GeminiConfigPath,
                     ["Dashboard:StaticWebRootPath"] = staticWebRoot ?? string.Empty,
+                    ["Dashboard:SwarmBusDbPath"] = swarmBusDbPath ?? string.Empty,
                 });
             });
             builder.ConfigureServices(services =>

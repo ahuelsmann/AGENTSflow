@@ -1,8 +1,11 @@
 import type {
   HygieneResponse,
+  KanbanDriftFinding,
   MultiWorkspaceSummary,
+  OnDemandSpecialistStatus,
   SourceHealth,
-  SwarmBusResponse
+  SwarmBusResponse,
+  TeamPersonaInfo
 } from './swarmBusAndWorkspaceTypes';
 
 export * from './swarmBusAndWorkspaceTypes';
@@ -344,6 +347,8 @@ export interface PipelineResponse {
   projectBoards?: WorkspaceBoardLink[] | null;
   reviewFindingsSummary?: MultiModelCatchSummary | null;
   reviewedIssues?: IssueReviewFindingsSummary[] | null;
+  kanbanDrift?: KanbanDriftFinding[] | null;
+  kanbanDriftCount?: number;
 }
 
 export interface KanbanSyncWarningInfo {
@@ -402,6 +407,74 @@ export interface DashboardSnapshot {
   availableWorkspaces?: WorkspaceOptionInfo[] | null;
   kanbanSync?: KanbanSyncStatusInfo | null;
   buildFreshness?: BuildFreshnessInfo | null;
+  teamPersonas?: TeamPersonaInfo[] | null;
+  onDemandSpecialists?: OnDemandSpecialistStatus[] | null;
+  pausedWorkspaces?: string[] | null;
+}
+
+export interface EvidenceTelemetryInfo {
+  p95Ms: number;
+  medianMs: number;
+  memoryMb: number;
+  drawCalls?: number | null;
+  hardwareProfile: string;
+  runsCount: number;
+  disturbedRun: boolean;
+}
+
+export interface EvidenceArtifactInfo {
+  kind: string;
+  path: string;
+  label: string;
+}
+
+export type EvidenceVerdict = 'PASS' | 'FAIL' | 'PENDING' | string;
+export type EvidenceDomain = 'desktop' | 'fintech' | 'backend' | 'gamedev' | 'general' | string;
+
+export interface VerificationEvidenceManifestInfo {
+  schemaVersion: string;
+  commitSha: string;
+  issueNumber?: number | null;
+  workspaceId: string;
+  domain: EvidenceDomain;
+  rubricScores: Record<string, number>;
+  telemetry?: EvidenceTelemetryInfo | null;
+  artifacts: EvidenceArtifactInfo[];
+  verdict: EvidenceVerdict;
+  reviewerFamily: string;
+  createdAtUtc: string;
+  minScore?: number;
+  passesRubric?: boolean;
+}
+
+export interface EvidenceValidationDiagnosticInfo {
+  code: string;
+  severity: 'error' | 'warning' | string;
+  field: string;
+  message: string;
+}
+
+export interface EvidenceValidationResultInfo {
+  isValid: boolean;
+  effectiveVerdict: EvidenceVerdict;
+  diagnostics: EvidenceValidationDiagnosticInfo[];
+}
+
+export interface EvidenceManifestEntryInfo {
+  fileName: string;
+  workspaceId: string;
+  manifest: VerificationEvidenceManifestInfo | null;
+  validation: EvidenceValidationResultInfo;
+}
+
+export interface EvidenceResponse {
+  generatedAtUtc: string;
+  totalCount: number;
+  passedCount: number;
+  failedCount: number;
+  pendingCount: number;
+  manifests: EvidenceManifestEntryInfo[];
+  source: SourceHealth;
 }
 
 export type ThemePreference = 'system' | 'light' | 'dark';

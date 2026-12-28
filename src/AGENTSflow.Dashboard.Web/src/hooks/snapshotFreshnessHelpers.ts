@@ -39,8 +39,23 @@ export function mergeSwarmBusIfFresher(
 
 export function computeWarningBreakdown(snapshot: DashboardSnapshot | null): WarningBreakdown {
   if (!snapshot) {
-    return { rulesDrift: 0, staleWorktrees: 0, staleBranches: 0, extraSessions: 0, quotaPauses: 0 };
+    return { rulesDrift: 0, staleWorktrees: 0, staleBranches: 0, extraSessions: 0, quotaPauses: 0, kanbanDrift: 0 };
   }
+  const pausedSet = new Set(
+    (snapshot.pausedWorkspaces ?? [])
+      .map((w) => normalizeWorkspaceScope(w))
+      .filter((w): w is WorkspaceScope => Boolean(w && w !== 'all'))
+  );
+  const isAllScope =
+    !snapshot.selectedWorkspaceId ||
+    (normalizeWorkspaceScope(snapshot.selectedWorkspaceId) ?? 'all') === 'all';
+  const kanbanDrift =
+    snapshot.hygiene.kanbanDrift && isAllScope && pausedSet.size > 0
+      ? snapshot.hygiene.kanbanDrift.filter(
+          (f) => !pausedSet.has(normalizeWorkspaceScope(f.workspaceId) ?? 'default')
+        ).length
+      : snapshot.hygiene.kanbanDriftCount ?? snapshot.hygiene.kanbanDrift?.length ?? 0;
+
   return {
     rulesDrift: snapshot.governance.driftCount + snapshot.governance.missingCount,
     staleWorktrees: snapshot.hygiene.staleWorktreeCount,
@@ -50,7 +65,8 @@ export function computeWarningBreakdown(snapshot: DashboardSnapshot | null): War
     extraSessions: snapshot.hygiene.sessions
       .filter((s) => s.status === 'warning')
       .reduce((sum, s) => sum + Math.max(1, s.actualCount - s.targetCount), 0),
-    quotaPauses: snapshot.monitors.monitors.filter((m) => m.state === 'rate_limited').length
+    quotaPauses: snapshot.monitors.monitors.filter((m) => m.state === 'rate_limited').length,
+    kanbanDrift
   };
 }
 
@@ -60,7 +76,7 @@ export function computeOverallStatusFromSnapshot(snapshot: DashboardSnapshot): {
 } {
   const b = computeWarningBreakdown(snapshot);
   const warningCount =
-    b.rulesDrift + b.staleWorktrees + b.staleBranches + b.extraSessions + b.quotaPauses;
+    b.rulesDrift + b.staleWorktrees + b.staleBranches + b.extraSessions + b.quotaPauses + (b.kanbanDrift ?? 0);
   const anyDegraded = [
     snapshot.monitors.source.status,
     snapshot.governance.source.status,
@@ -215,6 +231,7 @@ export function mergeIfFresher(
         keepFresherMeta
       ),
       multiWorkspace: keepFresherMeta ? prev.multiWorkspace : incoming.multiWorkspace,
+      pausedWorkspaces: keepFresherMeta ? prev.pausedWorkspaces : incoming.pausedWorkspaces,
       monitors: keepFresherMonitors ? prev.monitors : incoming.monitors,
       governance: keepFresherGovernance ? prev.governance : incoming.governance,
       pipeline: keepFresherPipeline ? prev.pipeline : incoming.pipeline,

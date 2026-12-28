@@ -1,0 +1,564 @@
+{
+  "pilot": "orbital-maintenance-hangar",
+  "schema_version": "1.0.0",
+  "authoring_tool": "Blender 5.3.1",
+  "target_engine": "Godot 4.7.2 Forward+ Vulkan",
+  "coordinate_convention": "1 unit = 1 m, +Y up (glTF 2.0), grounded min.Y = 0.0",
+  "pbr_policy": "All dielectric materials strictly enforce metallic == 0.0; metallic == 0.85 reserved exclusively for bare brushed metals.",
+  "license": "MIT",
+  "totals": {
+    "asset_count": 8,
+    "blend_bytes": 950499,
+    "glb_bytes": 1707600,
+    "combined_bytes": 2658099,
+    "combined_mb": 2.535
+  },
+  "assets": [
+    {
+      "id": "hero_maintenance_tug",
+      "blend_source": "blender/sources/hero_maintenance_tug.blend",
+      "blend_size_bytes": 172330,
+      "extents_m": {
+        "width_x": 3.329,
+        "height_y": 2.54,
+        "depth_z": 5.693,
+        "min_y": 0.0
+      },
+      "orientation": "+Y up, grounded min.Y = 0.0, 1 unit = 1 m",
+      "license": "MIT",
+      "materials": [
+        {
+          "name": "Mat_RubberTrim",
+          "metallic": 0.0,
+          "roughness": 0.85,
+          "role": "dielectric_rubber"
+        },
+        {
+          "name": "Mat_GunmetalSteel",
+          "metallic": 0.85,
+          "roughness": 0.34,
+          "role": "metal_structural_steel"
+        },
+        {
+          "name": "Mat_ChromePiston",
+          "metallic": 0.85,
+          "roughness": 0.16,
+          "role": "metal_polished_actuator"
+        },
+        {
+          "name": "Mat_HullSlate",
+          "metallic": 0.0,
+          "roughness": 0.5,
+          "role": "dielectric_composite_hull"
+        },
+        {
+          "name": "Mat_CeramicWhite",
+          "metallic": 0.0,
+          "roughness": 0.42,
+          "role": "dielectric_painted_ceramic"
+        },
+        {
+          "name": "Mat_SafetyAmber",
+          "metallic": 0.0,
+          "roughness": 0.38,
+          "role": "dielectric_safety_paint"
+        },
+        {
+          "name": "Mat_BrushedTitanium",
+          "metallic": 0.85,
+          "roughness": 0.3,
+          "role": "metal_brushed_titanium"
+        },
+        {
+          "name": "Mat_LightWarm",
+          "metallic": 0.0,
+          "roughness": 0.24,
+          "role": "dielectric_emissive_luminaire"
+        },
+        {
+          "name": "Mat_CanopyGlass",
+          "metallic": 0.0,
+          "roughness": 0.08,
+          "role": "dielectric_glazing"
+        },
+        {
+          "name": "Mat_ScreenCyan",
+          "metallic": 0.0,
+          "roughness": 0.18,
+          "role": "dielectric_emissive_display"
+        },
+        {
+          "name": "Mat_BeaconAmber",
+          "metallic": 0.0,
+          "roughness": 0.18,
+          "role": "dielectric_emissive_beacon"
+        },
+        {
+          "name": "Mat_ThrusterAlloy",
+          "metallic": 0.85,
+          "roughness": 0.32,
+          "role": "metal_heat_tinted_alloy"
+        }
+      ],
+      "lods": {
+        "LOD0": {
+          "glb": "godot/assets/hero_maintenance_tug_lod0.glb",
+          "triangles": 6444,
+          "size_bytes": 249752
+        },
+        "LOD1": {
+          "glb": "godot/assets/hero_maintenance_tug_lod1.glb",
+          "triangles": 3222,
+          "size_bytes": 165248
+        },
+        "LOD2": {
+          "glb": "godot/assets/hero_maintenance_tug_lod2.glb",
+          "triangles": 1416,
+          "size_bytes": 89712
+        }
+      },
+      "category": "hero"
+    },
+    {
+      "id": "struct_hangar_bay",
+      "blend_source": "blender/sources/struct_hangar_bay.blend",
+      "blend_size_bytes": 138582,
+      "extents_m": {
+        "width_x": 25.6,
+        "height_y": 8.94,
+        "depth_z": 15.825,
+        "min_y": 0.0
+      },
+      "orientation": "+Y up, grounded min.Y = 0.0, 1 unit = 1 m",
+      "license": "MIT",
+      "materials": [
+        {
+          "name": "Mat_WallPanelDark",
+          "metallic": 0.0,
+          "roughness": 0.62,
+          "role": "dielectric_wall_cladding"
+        },
+        {
+          "name": "Mat_SafetyAmber",
+          "metallic": 0.0,
+          "roughness": 0.38,
+          "role": "dielectric_safety_paint"
+        },
+        {
+          "name": "Mat_WallPanelLight",
+          "metallic": 0.0,
+          "roughness": 0.58,
+          "role": "dielectric_wall_cladding"
+        },
+        {
+          "name": "Mat_GunmetalSteel",
+          "metallic": 0.85,
+          "roughness": 0.34,
+          "role": "metal_structural_steel"
+        },
+        {
+          "name": "Mat_HullSlate",
+          "metallic": 0.0,
+          "roughness": 0.5,
+          "role": "dielectric_composite_hull"
+        },
+        {
+          "name": "Mat_LightWarm",
+          "metallic": 0.0,
+          "roughness": 0.24,
+          "role": "dielectric_emissive_luminaire"
+        }
+      ],
+      "lods": {
+        "LOD0": {
+          "glb": "godot/assets/struct_hangar_bay_lod0.glb",
+          "triangles": 4160,
+          "size_bytes": 194824
+        },
+        "LOD1": {
+          "glb": "godot/assets/struct_hangar_bay_lod1.glb",
+          "triangles": 2162,
+          "size_bytes": 155780
+        },
+        "LOD2": {
+          "glb": "godot/assets/struct_hangar_bay_lod2.glb",
+          "triangles": 1080,
+          "size_bytes": 89468
+        }
+      },
+      "category": "structural"
+    },
+    {
+      "id": "struct_gantry_truss",
+      "blend_source": "blender/sources/struct_gantry_truss.blend",
+      "blend_size_bytes": 125488,
+      "extents_m": {
+        "width_x": 23.76,
+        "height_y": 1.35,
+        "depth_z": 2.05,
+        "min_y": 0.0
+      },
+      "orientation": "+Y up, grounded min.Y = 0.0, 1 unit = 1 m",
+      "license": "MIT",
+      "materials": [
+        {
+          "name": "Mat_GunmetalSteel",
+          "metallic": 0.85,
+          "roughness": 0.34,
+          "role": "metal_structural_steel"
+        },
+        {
+          "name": "Mat_SafetyAmber",
+          "metallic": 0.0,
+          "roughness": 0.38,
+          "role": "dielectric_safety_paint"
+        },
+        {
+          "name": "Mat_BrushedTitanium",
+          "metallic": 0.85,
+          "roughness": 0.3,
+          "role": "metal_brushed_titanium"
+        }
+      ],
+      "lods": {
+        "LOD0": {
+          "glb": "godot/assets/struct_gantry_truss_lod0.glb",
+          "triangles": 3156,
+          "size_bytes": 156080
+        },
+        "LOD1": {
+          "glb": "godot/assets/struct_gantry_truss_lod1.glb",
+          "triangles": 1578,
+          "size_bytes": 114568
+        },
+        "LOD2": {
+          "glb": "godot/assets/struct_gantry_truss_lod2.glb",
+          "triangles": 756,
+          "size_bytes": 60572
+        }
+      },
+      "category": "structural"
+    },
+    {
+      "id": "struct_deck_plate",
+      "blend_source": "blender/sources/struct_deck_plate.blend",
+      "blend_size_bytes": 98803,
+      "extents_m": {
+        "width_x": 4.96,
+        "height_y": 0.122,
+        "depth_z": 4.96,
+        "min_y": 0.0
+      },
+      "orientation": "+Y up, grounded min.Y = 0.0, 1 unit = 1 m",
+      "license": "MIT",
+      "materials": [
+        {
+          "name": "Mat_DeckConcrete",
+          "metallic": 0.0,
+          "roughness": 0.74,
+          "role": "dielectric_deck_coating"
+        },
+        {
+          "name": "Mat_GunmetalSteel",
+          "metallic": 0.85,
+          "roughness": 0.34,
+          "role": "metal_structural_steel"
+        },
+        {
+          "name": "Mat_DeckLaneYellow",
+          "metallic": 0.0,
+          "roughness": 0.55,
+          "role": "dielectric_deck_marking"
+        },
+        {
+          "name": "Mat_BrushedTitanium",
+          "metallic": 0.85,
+          "roughness": 0.3,
+          "role": "metal_brushed_titanium"
+        }
+      ],
+      "lods": {
+        "LOD0": {
+          "glb": "godot/assets/struct_deck_plate_lod0.glb",
+          "triangles": 660,
+          "size_bytes": 31252
+        },
+        "LOD1": {
+          "glb": "godot/assets/struct_deck_plate_lod1.glb",
+          "triangles": 362,
+          "size_bytes": 28584
+        },
+        "LOD2": {
+          "glb": "godot/assets/struct_deck_plate_lod2.glb",
+          "triangles": 184,
+          "size_bytes": 15860
+        }
+      },
+      "category": "structural"
+    },
+    {
+      "id": "equip_tool_rack",
+      "blend_source": "blender/sources/equip_tool_rack.blend",
+      "blend_size_bytes": 109124,
+      "extents_m": {
+        "width_x": 2.18,
+        "height_y": 1.85,
+        "depth_z": 0.78,
+        "min_y": 0.0
+      },
+      "orientation": "+Y up, grounded min.Y = 0.0, 1 unit = 1 m",
+      "license": "MIT",
+      "materials": [
+        {
+          "name": "Mat_RubberTrim",
+          "metallic": 0.0,
+          "roughness": 0.85,
+          "role": "dielectric_rubber"
+        },
+        {
+          "name": "Mat_GunmetalSteel",
+          "metallic": 0.85,
+          "roughness": 0.34,
+          "role": "metal_structural_steel"
+        },
+        {
+          "name": "Mat_SafetyAmber",
+          "metallic": 0.0,
+          "roughness": 0.38,
+          "role": "dielectric_safety_paint"
+        },
+        {
+          "name": "Mat_BrushedTitanium",
+          "metallic": 0.85,
+          "roughness": 0.3,
+          "role": "metal_brushed_titanium"
+        },
+        {
+          "name": "Mat_HullSlate",
+          "metallic": 0.0,
+          "roughness": 0.5,
+          "role": "dielectric_composite_hull"
+        },
+        {
+          "name": "Mat_WallPanelDark",
+          "metallic": 0.0,
+          "roughness": 0.62,
+          "role": "dielectric_wall_cladding"
+        },
+        {
+          "name": "Mat_CeramicWhite",
+          "metallic": 0.0,
+          "roughness": 0.42,
+          "role": "dielectric_painted_ceramic"
+        }
+      ],
+      "lods": {
+        "LOD0": {
+          "glb": "godot/assets/equip_tool_rack_lod0.glb",
+          "triangles": 1288,
+          "size_bytes": 56776
+        },
+        "LOD1": {
+          "glb": "godot/assets/equip_tool_rack_lod1.glb",
+          "triangles": 644,
+          "size_bytes": 40796
+        },
+        "LOD2": {
+          "glb": "godot/assets/equip_tool_rack_lod2.glb",
+          "triangles": 322,
+          "size_bytes": 26388
+        }
+      },
+      "category": "equipment"
+    },
+    {
+      "id": "equip_coolant_pod",
+      "blend_source": "blender/sources/equip_coolant_pod.blend",
+      "blend_size_bytes": 110755,
+      "extents_m": {
+        "width_x": 1.62,
+        "height_y": 1.513,
+        "depth_z": 1.15,
+        "min_y": 0.0
+      },
+      "orientation": "+Y up, grounded min.Y = 0.0, 1 unit = 1 m",
+      "license": "MIT",
+      "materials": [
+        {
+          "name": "Mat_GunmetalSteel",
+          "metallic": 0.85,
+          "roughness": 0.34,
+          "role": "metal_structural_steel"
+        },
+        {
+          "name": "Mat_HullSlate",
+          "metallic": 0.0,
+          "roughness": 0.5,
+          "role": "dielectric_composite_hull"
+        },
+        {
+          "name": "Mat_BrushedTitanium",
+          "metallic": 0.85,
+          "roughness": 0.3,
+          "role": "metal_brushed_titanium"
+        },
+        {
+          "name": "Mat_CeramicWhite",
+          "metallic": 0.0,
+          "roughness": 0.42,
+          "role": "dielectric_painted_ceramic"
+        },
+        {
+          "name": "Mat_ScreenCyan",
+          "metallic": 0.0,
+          "roughness": 0.18,
+          "role": "dielectric_emissive_display"
+        },
+        {
+          "name": "Mat_SafetyAmber",
+          "metallic": 0.0,
+          "roughness": 0.38,
+          "role": "dielectric_safety_paint"
+        }
+      ],
+      "lods": {
+        "LOD0": {
+          "glb": "godot/assets/equip_coolant_pod_lod0.glb",
+          "triangles": 1516,
+          "size_bytes": 61252
+        },
+        "LOD1": {
+          "glb": "godot/assets/equip_coolant_pod_lod1.glb",
+          "triangles": 758,
+          "size_bytes": 41832
+        },
+        "LOD2": {
+          "glb": "godot/assets/equip_coolant_pod_lod2.glb",
+          "triangles": 362,
+          "size_bytes": 22344
+        }
+      },
+      "category": "equipment"
+    },
+    {
+      "id": "equip_console_station",
+      "blend_source": "blender/sources/equip_console_station.blend",
+      "blend_size_bytes": 99498,
+      "extents_m": {
+        "width_x": 1.78,
+        "height_y": 1.65,
+        "depth_z": 0.88,
+        "min_y": 0.0
+      },
+      "orientation": "+Y up, grounded min.Y = 0.0, 1 unit = 1 m",
+      "license": "MIT",
+      "materials": [
+        {
+          "name": "Mat_GunmetalSteel",
+          "metallic": 0.85,
+          "roughness": 0.34,
+          "role": "metal_structural_steel"
+        },
+        {
+          "name": "Mat_HullSlate",
+          "metallic": 0.0,
+          "roughness": 0.5,
+          "role": "dielectric_composite_hull"
+        },
+        {
+          "name": "Mat_CeramicWhite",
+          "metallic": 0.0,
+          "roughness": 0.42,
+          "role": "dielectric_painted_ceramic"
+        },
+        {
+          "name": "Mat_ScreenCyan",
+          "metallic": 0.0,
+          "roughness": 0.18,
+          "role": "dielectric_emissive_display"
+        },
+        {
+          "name": "Mat_SafetyAmber",
+          "metallic": 0.0,
+          "roughness": 0.38,
+          "role": "dielectric_safety_paint"
+        }
+      ],
+      "lods": {
+        "LOD0": {
+          "glb": "godot/assets/equip_console_station_lod0.glb",
+          "triangles": 540,
+          "size_bytes": 28476
+        },
+        "LOD1": {
+          "glb": "godot/assets/equip_console_station_lod1.glb",
+          "triangles": 270,
+          "size_bytes": 24716
+        },
+        "LOD2": {
+          "glb": "godot/assets/equip_console_station_lod2.glb",
+          "triangles": 134,
+          "size_bytes": 14928
+        }
+      },
+      "category": "equipment"
+    },
+    {
+      "id": "equip_safety_bollard",
+      "blend_source": "blender/sources/equip_safety_bollard.blend",
+      "blend_size_bytes": 95919,
+      "extents_m": {
+        "width_x": 0.454,
+        "height_y": 1.03,
+        "depth_z": 0.454,
+        "min_y": 0.0
+      },
+      "orientation": "+Y up, grounded min.Y = 0.0, 1 unit = 1 m",
+      "license": "MIT",
+      "materials": [
+        {
+          "name": "Mat_GunmetalSteel",
+          "metallic": 0.85,
+          "roughness": 0.34,
+          "role": "metal_structural_steel"
+        },
+        {
+          "name": "Mat_SafetyAmber",
+          "metallic": 0.0,
+          "roughness": 0.38,
+          "role": "dielectric_safety_paint"
+        },
+        {
+          "name": "Mat_RubberTrim",
+          "metallic": 0.0,
+          "roughness": 0.85,
+          "role": "dielectric_rubber"
+        },
+        {
+          "name": "Mat_BeaconAmber",
+          "metallic": 0.0,
+          "roughness": 0.18,
+          "role": "dielectric_emissive_beacon"
+        }
+      ],
+      "lods": {
+        "LOD0": {
+          "glb": "godot/assets/equip_safety_bollard_lod0.glb",
+          "triangles": 352,
+          "size_bytes": 14932
+        },
+        "LOD1": {
+          "glb": "godot/assets/equip_safety_bollard_lod1.glb",
+          "triangles": 192,
+          "size_bytes": 13428
+        },
+        "LOD2": {
+          "glb": "godot/assets/equip_safety_bollard_lod2.glb",
+          "triangles": 104,
+          "size_bytes": 10032
+        }
+      },
+      "category": "equipment"
+    }
+  ]
+}
