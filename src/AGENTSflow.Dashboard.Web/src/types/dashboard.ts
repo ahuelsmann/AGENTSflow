@@ -2,8 +2,10 @@ import type {
   HygieneResponse,
   KanbanDriftFinding,
   MultiWorkspaceSummary,
+  OnDemandSpecialistStatus,
   SourceHealth,
-  SwarmBusResponse
+  SwarmBusResponse,
+  TeamPersonaInfo
 } from './swarmBusAndWorkspaceTypes';
 
 export * from './swarmBusAndWorkspaceTypes';
@@ -405,6 +407,8 @@ export interface DashboardSnapshot {
   availableWorkspaces?: WorkspaceOptionInfo[] | null;
   kanbanSync?: KanbanSyncStatusInfo | null;
   buildFreshness?: BuildFreshnessInfo | null;
+  teamPersonas?: TeamPersonaInfo[] | null;
+  onDemandSpecialists?: OnDemandSpecialistStatus[] | null;
 }
 
 export interface EvidenceTelemetryInfo {

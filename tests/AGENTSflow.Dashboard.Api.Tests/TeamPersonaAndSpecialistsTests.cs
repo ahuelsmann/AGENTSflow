@@ -1,0 +1,227 @@
+using AGENTSflow.Dashboard.Api.Configuration;
+using AGENTSflow.Dashboard.Api.Contracts;
+using AGENTSflow.Dashboard.Api.Providers;
+using AGENTSflow.Dashboard.Api.Services;
+using Microsoft.Extensions.Configuration;
+using Xunit;
+
+namespace AGENTSflow.Dashboard.Api.Tests;
+
+public sealed class TeamPersonaAndSpecialistsTests
+{
+    [Fact]
+    public void LoadTeamPersonas_WhenUnconfigured_ReturnsEmptyList()
+    {
+        var emptyConfig = new ConfigurationBuilder().Build();
+
+        Assert.Empty(TeamPersonaAndSpecialistResolver.LoadTeamPersonas(null));
+        Assert.Empty(TeamPersonaAndSpecialistResolver.LoadTeamPersonas(emptyConfig));
+    }
+
+    [Fact]
+    public void LoadTeamPersonas_BindsMasterAndAdvisoryPersonas_AndEnforcesHttpsOnlyChannelUrls()
+    {
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Dashboard:Personas:0:SeatKey"] = "Codex",
+                ["Dashboard:Personas:0:DisplayName"] = "Systems Lead",
+                ["Dashboard:Personas:0:Subtitle"] = "Systems · Technical Director",
+                ["Dashboard:Personas:0:Kind"] = "master",
+
+                ["Dashboard:Personas:1:SeatKey"] = "advisory",
+                ["Dashboard:Personas:1:DisplayName"] = "External Counsel",
+                ["Dashboard:Personas:1:Subtitle"] = "Independent Advisor",
+                ["Dashboard:Personas:1:Kind"] = "advisory",
+                ["Dashboard:Personas:1:ChannelLabel"] = "Channel #42",
+                ["Dashboard:Personas:1:ChannelUrl"] = "https://example.invalid/advisory/42",
+
+                ["Dashboard:Personas:2:SeatKey"] = "claude",
+                ["Dashboard:Personas:2:DisplayName"] = "Core Architect",
+                ["Dashboard:Personas:2:Kind"] = "master",
+                ["Dashboard:Personas:2:ChannelUrl"] = "javascript:alert(1)",
+
+                ["Dashboard:Personas:3:SeatKey"] = "gemini",
+                ["Dashboard:Personas:3:DisplayName"] = "Creative Lead",
+                ["Dashboard:Personas:3:Kind"] = "master",
+                ["Dashboard:Personas:3:ChannelUrl"] = "file:///C:/secrets/token.txt",
+
+                ["Dashboard:Personas:4:SeatKey"] = "custom-http",
+                ["Dashboard:Personas:4:DisplayName"] = "Insecure Link Seat",
+                ["Dashboard:Personas:4:Kind"] = "advisory",
+                ["Dashboard:Personas:4:ChannelUrl"] = "http://example.invalid/not-https",
+
+                ["Dashboard:Personas:5:SeatKey"] = "custom-userinfo",
+                ["Dashboard:Personas:5:DisplayName"] = "Credential Link Seat",
+                ["Dashboard:Personas:5:Kind"] = "advisory",
+                ["Dashboard:Personas:5:ChannelUrl"] = "https://user:secret@example.invalid/path",
+
+                // Missing DisplayName should be ignored
+                ["Dashboard:Personas:6:SeatKey"] = "empty-name",
+                ["Dashboard:Personas:6:DisplayName"] = "   ",
+            })
+            .Build();
+
+        var personas = TeamPersonaAndSpecialistResolver.LoadTeamPersonas(config);
+
+        Assert.Equal(6, personas.Count);
+
+        var codex = Assert.Single(personas, p => p.SeatKey == "codex");
+        Assert.Equal("Systems Lead", codex.DisplayName);
+        Assert.Equal("Systems · Technical Director", codex.Subtitle);
+        Assert.Equal("master", codex.Kind);
+        Assert.False(codex.ReadOnly);
+        Assert.Null(codex.ChannelUrl);
+
+        var advisory = Assert.Single(personas, p => p.SeatKey == "advisory");
+        Assert.Equal("External Counsel", advisory.DisplayName);
+        Assert.Equal("advisory", advisory.Kind);
+        Assert.True(advisory.ReadOnly);
+        Assert.Equal("Channel #42", advisory.ChannelLabel);
+        Assert.Equal("https://example.invalid/advisory/42", advisory.ChannelUrl);
+
+        Assert.Null(Assert.Single(personas, p => p.SeatKey == "claude").ChannelUrl);
+        Assert.Null(Assert.Single(personas, p => p.SeatKey == "gemini").ChannelUrl);
+        Assert.Null(Assert.Single(personas, p => p.SeatKey == "custom-http").ChannelUrl);
+        Assert.Null(Assert.Single(personas, p => p.SeatKey == "custom-userinfo").ChannelUrl);
+    }
+
+    [Fact]
+    public async Task BuildOnDemandSpecialists_FromRepoRoleMatrix_ReturnsAllSevenSpecialistsAndCorrelatesActiveSubAgents()
+    {
+        var repoRoot = FindRepoRoot();
+        var provider = new GovernanceProvider();
+        var paths = new ResolvedDashboardPaths(
+            AgentsFlowRepoPath: repoRoot,
+            MobaFlowRepoPath: string.Empty,
+            ClaudeHomePath: string.Empty,
+            CodexHomePath: string.Empty,
+            AntigravityHomePath: string.Empty,
+            GeminiConfigPath: string.Empty,
+            StaticWebRootPath: string.Empty,
+            SwarmBusDbPath: string.Empty);
+
+        var governance = await provider.GetGovernanceAsync(paths, CancellationToken.None);
+        var now = DateTimeOffset.UtcNow;
+
+        var monitors = new MonitorsResponse(
+            GeneratedAtUtc: now,
+            Monitors:
+            [
+                new MonitorInfo(
+                    Id: "antigravity-monitor",
+                    DisplayName: "Gemini 4 Neon",
+                    Role: "Creative Lead",
+                    Profile: "Creative",
+                    Tool: "Antigravity",
+                    State: "busy",
+                    Model: "Gemini 4 Neon",
+                    LastActivityUtc: now,
+                    RateLimitResetLabel: null,
+                    ActiveSessionCount: 1,
+                    AutomationStatus: null,
+                    Source: new SourceHealth("ok", now),
+                    ActiveSubAgentCount: 2,
+                    ActiveSubAgents:
+                    [
+                        new ActiveSubAgentInfo(
+                            ConversationId: "conv-art-1",
+                            ShortId: "art1",
+                            Model: "Gemini 4 Neon",
+                            Profile: "Creative",
+                            Role: "game-art-director",
+                            Status: "Active"),
+                        new ActiveSubAgentInfo(
+                            ConversationId: "conv-perf-1",
+                            ShortId: "perf1",
+                            Model: "GPT-6.2 Sol",
+                            Profile: "Systems",
+                            Role: "Graphics Performance Engineer · LOD budget check",
+                            Status: "Active"),
+                        // Recent subagents must NOT be counted as active
+                        new ActiveSubAgentInfo(
+                            ConversationId: "conv-mech-recent",
+                            ShortId: "mech1",
+                            Model: "Claude Opus 5.6",
+                            Profile: "Architect",
+                            Role: "game-mechanics-designer",
+                            Status: "Recent")
+                    ])
+            ],
+            Source: new SourceHealth("ok", now));
+
+        var specialists = TeamPersonaAndSpecialistResolver.BuildOnDemandSpecialists(governance, monitors);
+
+        Assert.Equal(7, specialists.Count);
+
+        var ids = specialists.Select(s => s.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Assert.Contains("security-auditor", ids);
+        Assert.Contains("legal-and-licensing", ids);
+        Assert.Contains("head-of-ui-ux", ids);
+        Assert.Contains("technical-writer", ids);
+        Assert.Contains("game-art-director", ids);
+        Assert.Contains("game-mechanics-designer", ids);
+        Assert.Contains("graphics-performance-engineer", ids);
+
+        var artDirector = Assert.Single(specialists, s => s.Id == "game-art-director");
+        Assert.Equal("Game Art Director", artDirector.DisplayName);
+        Assert.Equal("Game Design", artDirector.Category);
+        Assert.Equal(1, artDirector.ActiveCount);
+        Assert.Equal("Active", artDirector.Status);
+
+        var perfEngineer = Assert.Single(specialists, s => s.Id == "graphics-performance-engineer");
+        Assert.Equal("Graphics Performance Engineer", perfEngineer.DisplayName);
+        Assert.Equal("Engineering", perfEngineer.Category);
+        Assert.Equal(1, perfEngineer.ActiveCount);
+        Assert.Equal("Active", perfEngineer.Status);
+
+        var mechanicsDesigner = Assert.Single(specialists, s => s.Id == "game-mechanics-designer");
+        Assert.Equal("Game Mechanics Designer", mechanicsDesigner.DisplayName);
+        Assert.Equal("Game Design", mechanicsDesigner.Category);
+        Assert.Equal(0, mechanicsDesigner.ActiveCount);
+        Assert.Equal("Standby", mechanicsDesigner.Status);
+
+        var securityAuditor = Assert.Single(specialists, s => s.Id == "security-auditor");
+        Assert.Equal("Governance", securityAuditor.Category);
+        Assert.Equal(0, securityAuditor.ActiveCount);
+        Assert.Equal("Standby", securityAuditor.Status);
+    }
+
+    [Fact]
+    public void DashboardSnapshot_DefaultPersonaAndSpecialistCollections_AreNonNullAndEmpty()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var source = new SourceHealth("ok", now);
+        var snapshot = new DashboardSnapshot(
+            GeneratedAtUtc: now,
+            ReadOnly: true,
+            BindAddress: "http://127.0.0.1:5179",
+            OverallStatus: "healthy",
+            WarningCount: 0,
+            Monitors: new MonitorsResponse(now, [], source),
+            Governance: new GovernanceResponse(now, [], [], [], [], [], 0, 0, 0, source),
+            Pipeline: new PipelineResponse(now, "org/repo", [], [], [], false, null, null, source),
+            Hygiene: new HygieneResponse(now, [], [], 0, source));
+
+        Assert.NotNull(snapshot.TeamPersonas);
+        Assert.Empty(snapshot.TeamPersonas);
+        Assert.NotNull(snapshot.OnDemandSpecialists);
+        Assert.Empty(snapshot.OnDemandSpecialists);
+    }
+
+    private static string FindRepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "agents", "roles", "README.md")))
+            {
+                return dir.FullName;
+            }
+
+            dir = dir.Parent;
+        }
+
+        throw new InvalidOperationException("Could not locate repository root containing agents/roles/README.md.");
+    }
+}

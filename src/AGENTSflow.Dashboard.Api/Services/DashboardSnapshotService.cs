@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using AGENTSflow.Dashboard.Api.Configuration;
@@ -32,6 +33,7 @@ public sealed partial class DashboardSnapshotService : IDisposable
     private readonly string? _verifiedMainTipsPath;
     private readonly bool _allowDefaultAppDataVerifiedTips;
     private readonly IOptionsMonitor<RoutineSchedulerOptions>? _schedulerOptionsMonitor;
+    private readonly IConfiguration? _configuration;
     private readonly ILogger<DashboardSnapshotService>? _logger;
     private readonly IDisposable? _optionsChangeSubscription;
     private long _optionsChangeEpoch;
@@ -54,7 +56,8 @@ public sealed partial class DashboardSnapshotService : IDisposable
         ILogger<DashboardSnapshotService>? logger = null,
         Providers.ICommandRunner? commandRunner = null,
         Func<string?>? buildCommitResolver = null,
-        string? verifiedMainTipsPath = null)
+        string? verifiedMainTipsPath = null,
+        IConfiguration? configuration = null)
     {
         _optionsMonitor = optionsMonitor;
         _pathsProvider = pathsProvider ?? new OptionsMonitorResolvedPathsProvider(optionsMonitor);
@@ -77,6 +80,7 @@ public sealed partial class DashboardSnapshotService : IDisposable
         _timeProvider = timeProvider ?? TimeProvider.System;
         _reviewFindingsProvider = reviewFindingsProvider ?? new Providers.ReviewFindingsProvider(resolvedRunner, _timeProvider);
         _schedulerOptionsMonitor = schedulerOptionsMonitor;
+        _configuration = configuration;
         _logger = logger;
         _optionsChangeSubscription = _optionsMonitor.OnChange((_, _) => Interlocked.Increment(ref _optionsChangeEpoch));
     }
@@ -177,6 +181,8 @@ public sealed partial class DashboardSnapshotService : IDisposable
             defaultWorkspaceId);
 
         var (overallStatus, warningCount) = ComputeOverallStatus(bundle.Monitors, bundle.Governance, driftPipeline, driftHygiene);
+        var teamPersonas = TeamPersonaAndSpecialistResolver.LoadTeamPersonas(_configuration);
+        var onDemandSpecialists = TeamPersonaAndSpecialistResolver.BuildOnDemandSpecialists(bundle.Governance, bundle.Monitors);
 
         var snapshot = new DashboardSnapshot(
             GeneratedAtUtc: now,
@@ -192,7 +198,9 @@ public sealed partial class DashboardSnapshotService : IDisposable
             SwarmBus: bundle.SwarmBus,
             MultiWorkspace: driftMultiWorkspace,
             KanbanSync: ReadKanbanSyncStatus(paths),
-            BuildFreshness: bundle.BuildFreshness);
+            BuildFreshness: bundle.BuildFreshness,
+            TeamPersonas: teamPersonas,
+            OnDemandSpecialists: onDemandSpecialists);
 
         var (currentOptions, currentPaths) = CaptureOptionsAndPaths();
         var currentStamp = ResolvedPathsOptionsStamp.Capture(currentOptions);

@@ -12,6 +12,9 @@ using AGENTSflow.SwarmBus.Core.ReadModel;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Optional local-only overrides (gitignored appsettings.Local.json) for personal team personas and local settings.
+builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
+
 // Bind documented AGENTSFLOW_DASHBOARD__* environment overrides (dashboard/DESIGN.md) and the deprecated
 // MOBADEV_DASHBOARD__* names; AGENTSFLOW_* is added last so it wins over the legacy prefix. Command-line
 // arguments are re-added afterwards to keep their highest precedence (AGENTSflow #69).
@@ -80,29 +83,15 @@ builder.Services.ConfigureHttpJsonOptions(json =>
 
 builder.Services.AddCors(cors =>
 {
+    string[] localOrigins =
+    [
+        "http://127.0.0.1:5173", "http://localhost:5173",
+        "http://127.0.0.1:5179", "http://localhost:5179"
+    ];
     cors.AddPolicy("LocalFrontendOnly", policy =>
-    {
-        policy
-            .WithOrigins(
-                "http://127.0.0.1:5173",
-                "http://localhost:5173",
-                "http://127.0.0.1:5179",
-                "http://localhost:5179")
-            .WithMethods(HttpMethods.Get)
-            .AllowAnyHeader();
-    });
-
+        policy.WithOrigins(localOrigins).WithMethods(HttpMethods.Get).AllowAnyHeader());
     cors.AddPolicy("LocalSignalROnly", policy =>
-    {
-        policy
-            .WithOrigins(
-                "http://127.0.0.1:5173",
-                "http://localhost:5173",
-                "http://127.0.0.1:5179",
-                "http://localhost:5179")
-            .AllowAnyHeader()
-            .AllowAnyMethod();
-    });
+        policy.WithOrigins(localOrigins).AllowAnyHeader().AllowAnyMethod());
 });
 
 builder.Services.AddSignalR().AddJsonProtocol(json =>

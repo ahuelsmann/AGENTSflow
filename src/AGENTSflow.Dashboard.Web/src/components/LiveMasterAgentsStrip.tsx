@@ -7,14 +7,16 @@ import {
 } from '@fluentui/react-icons';
 import { formatAbsoluteEn, formatRelativeTimeEn } from '../api/dashboardClient';
 import { getToneStyles } from '../theme/mobaFluentTheme';
-import type { MonitorInfo } from '../types/dashboard';
+import type { MonitorInfo, TeamPersonaInfo } from '../types/dashboard';
 import { normalizeSubAgentModel } from './ActiveAgentsStrip';
+import { ExternalAdvisoryStrip } from './ExternalAdvisoryStrip';
 import {
   ProfileBadge,
   resolveModelVisual,
   resolveProfileTone,
   resolveToolTone
 } from './RoleAndModelIcons';
+import { findMasterPersona, getAdvisoryPersonas } from './teamPersonaHelpers';
 import { ContextChip } from './shared/ContextChip';
 import { StatusBadge } from './shared/StatusBadge';
 
@@ -58,6 +60,13 @@ const useStyles = makeStyles({
     fontSize: tokens.fontSizeBase300,
     fontWeight: tokens.fontWeightSemibold,
     color: tokens.colorNeutralForeground1,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap'
+  },
+  personaSubtitle: {
+    fontSize: tokens.fontSizeBase100,
+    color: tokens.colorNeutralForeground2,
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap'
@@ -154,19 +163,24 @@ function MasterStatePill({
 
 export function LiveMasterAgentsStrip({
   masters,
+  teamPersonas,
   nowMs,
   isDark
 }: {
   masters: readonly MonitorInfo[];
+  teamPersonas?: readonly TeamPersonaInfo[] | null;
   nowMs: number;
   isDark: boolean;
 }) {
   const styles = useStyles();
+  const advisoryPersonas = getAdvisoryPersonas(teamPersonas);
 
   return (
-    <div className={styles.mastersGrid} role="list" aria-label="Master Agents">
-      {masters.map((monitor) => {
-        const profileTone = resolveProfileTone(monitor.profile);
+    <div>
+      <div className={styles.mastersGrid} role="list" aria-label="Master Agents">
+        {masters.map((monitor) => {
+          const persona = findMasterPersona(monitor, teamPersonas);
+          const profileTone = resolveProfileTone(monitor.profile);
         const identityTone = profileTone !== 'neutral' ? profileTone : resolveToolTone(monitor.tool);
         const identityStyles = getToneStyles(identityTone, isDark);
         const detailedSubs = monitor.activeSubAgents ?? [];
@@ -209,6 +223,26 @@ export function LiveMasterAgentsStrip({
           >
             <div className={styles.masterTop}>
               <div className={styles.masterIdentity}>
+                {persona && (
+                  <span
+                    data-testid={`live-persona-name-${persona.seatKey}`}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      padding: '1px 7px',
+                      borderRadius: tokens.borderRadiusMedium,
+                      fontSize: tokens.fontSizeBase200,
+                      fontWeight: tokens.fontWeightSemibold,
+                      lineHeight: '18px',
+                      backgroundColor: identityStyles.bg,
+                      border: `1px solid ${identityStyles.border}`,
+                      color: identityStyles.fg,
+                      flexShrink: 0
+                    }}
+                  >
+                    {persona.displayName}
+                  </span>
+                )}
                 <h3 className={styles.masterName} title={monitor.displayName}>
                   {monitor.displayName}
                 </h3>
@@ -219,6 +253,16 @@ export function LiveMasterAgentsStrip({
                 rateLimitResetLabel={monitor.rateLimitResetLabel}
               />
             </div>
+
+            {persona?.subtitle && (
+              <Text
+                className={styles.personaSubtitle}
+                title={persona.subtitle}
+                data-testid={`live-persona-subtitle-${persona.seatKey}`}
+              >
+                {persona.subtitle}
+              </Text>
+            )}
 
             {monitor.state === 'unavailable' && monitor.source.notice && (
               <Text size={200}>{monitor.source.notice}</Text>
@@ -282,6 +326,9 @@ export function LiveMasterAgentsStrip({
           </div>
         );
       })}
+      </div>
+
+      <ExternalAdvisoryStrip personas={advisoryPersonas} isDark={isDark} />
     </div>
   );
 }

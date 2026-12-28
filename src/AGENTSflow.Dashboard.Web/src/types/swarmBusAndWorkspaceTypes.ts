@@ -292,3 +292,21 @@ export interface MultiWorkspaceSummary {
   crossProjectMessages: SwarmBusMessageInfo[];
   source: SourceHealth;
 }
+
+export interface TeamPersonaInfo {
+  seatKey: string;
+  displayName: string;
+  subtitle?: string | null;
+  kind: 'master' | 'advisory' | string;
+  readOnly: boolean;
+  channelLabel?: string | null;
+  channelUrl?: string | null;
+}
+
+export interface OnDemandSpecialistStatus {
+  id: string;
+  displayName: string;
+  category: 'Governance' | 'Game Design' | 'Engineering' | string;
+  activeCount: number;
+  status: 'Active' | 'Standby' | string;
+}

@@ -10,10 +10,18 @@ import {
   Warning16Regular
 } from '@fluentui/react-icons';
 import { getIdentityStyles } from '../theme/mobaFluentTheme';
-import type { ActiveAgentsSummary, GovernanceResponse, MonitorInfo, PullRequestInfo } from '../types/dashboard';
+import type {
+  ActiveAgentsSummary,
+  GovernanceResponse,
+  MonitorInfo,
+  PullRequestInfo,
+  TeamPersonaInfo
+} from '../types/dashboard';
+import { ExternalAdvisoryStrip } from './ExternalAdvisoryStrip';
 import { GlossaryTooltip } from './GlossaryTooltip';
 import { MonitorGridSlot } from './MonitorTileCard';
 import { IconGlyphBox, RoleBadge } from './RoleAndModelIcons';
+import { findMasterPersona, getAdvisoryPersonas } from './teamPersonaHelpers';
 import {
   clearMonitorGridCookie,
   readMonitorGridCookie,
@@ -110,6 +118,7 @@ export function formatQuotaPauseSuffix(monitors: MonitorInfo[]): string {
 interface MonitorCardsProps {
   monitors: MonitorInfo[];
   monitorsSummary?: ActiveAgentsSummary | null;
+  teamPersonas?: readonly TeamPersonaInfo[] | null;
   nowMs: number;
   isDark: boolean;
   governance?: GovernanceResponse;
@@ -120,6 +129,7 @@ interface MonitorCardsProps {
 export function MonitorCards({
   monitors,
   monitorsSummary,
+  teamPersonas,
   nowMs,
   isDark,
   governance,
@@ -142,6 +152,7 @@ export function MonitorCards({
   const gridLabel = isTwoByTwo ? '2×2' : '2×3';
 
   const triadDef = governance?.roles.find((r) => r.role.toLowerCase().includes('triad'));
+  const advisoryPersonas = getAdvisoryPersonas(teamPersonas);
   const totalSeats = monitors.length > 0 ? monitors.length : 4;
   const readyCount = monitors.filter((m) => m.state === 'busy' || m.state === 'idle' || m.state === 'standby').length;
   const rateLimitedCount = monitors.filter((m) => m.state === 'rate_limited').length;
@@ -280,6 +291,7 @@ export function MonitorCards({
           <MonitorGridSlot
             key={`slot-${slotIndex}`}
             monitor={monitor}
+            persona={monitor ? findMasterPersona(monitor, teamPersonas) : null}
             slotIndex={slotIndex}
             columns={gridColumns}
             isDark={isDark}
@@ -316,6 +328,8 @@ export function MonitorCards({
           />
         ))}
       </div>
+
+      <ExternalAdvisoryStrip personas={advisoryPersonas} isDark={isDark} />
     </section>
   );
 }

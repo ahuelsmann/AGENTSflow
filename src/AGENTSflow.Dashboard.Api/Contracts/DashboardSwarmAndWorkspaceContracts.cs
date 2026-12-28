@@ -266,4 +266,10 @@ public sealed record DashboardSnapshot(
     string SelectedWorkspaceId = "mobaflow",
     IReadOnlyList<WorkspaceOptionInfo>? AvailableWorkspaces = null,
     KanbanSyncStatusInfo? KanbanSync = null,
-    BuildFreshnessInfo? BuildFreshness = null);
+    BuildFreshnessInfo? BuildFreshness = null,
+    IReadOnlyList<TeamPersonaConfig>? TeamPersonas = null,
+    IReadOnlyList<OnDemandSpecialistStatus>? OnDemandSpecialists = null)
+{
+    public IReadOnlyList<TeamPersonaConfig> TeamPersonas { get; init; } = TeamPersonas ?? [];
+    public IReadOnlyList<OnDemandSpecialistStatus> OnDemandSpecialists { get; init; } = OnDemandSpecialists ?? [];
+}

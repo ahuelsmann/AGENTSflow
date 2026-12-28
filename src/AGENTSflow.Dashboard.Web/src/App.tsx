@@ -356,6 +356,8 @@ export function App() {
                   activeIssues={snapshot.pipeline.activeIssues}
                   worktrees={snapshot.hygiene.worktrees}
                   multiWorkspace={snapshot.multiWorkspace}
+                  teamPersonas={snapshot.teamPersonas}
+                  onDemandSpecialists={snapshot.onDemandSpecialists}
                   selectedWorkspace={selectedWorkspace}
                   snapshotWorkspaceId={snapshot.selectedWorkspaceId}
                   nowMs={nowMs}
