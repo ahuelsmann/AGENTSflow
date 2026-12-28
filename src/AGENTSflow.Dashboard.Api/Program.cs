@@ -124,6 +124,7 @@ builder.Services.AddSingleton<ISwarmBusReadModel, SqliteSwarmBusReadModel>();
 builder.Services.AddSingleton<SwarmBusProvider>();
 builder.Services.AddSingleton<MultiWorkspaceProvider>();
 builder.Services.AddSingleton<ReviewFindingsProvider>();
+builder.Services.AddSingleton<EvidenceProvider>();
 builder.Services.AddSingleton<DashboardSnapshotService>();
 builder.Services.AddFlowDeckServices();
 builder.Services.AddSingleton<KanbanSyncEventTrigger>();
@@ -375,6 +376,18 @@ api.MapGet("/bus", async (DashboardSnapshotService service, bool? refresh, HttpR
             title: "Swarm bus refresh superseded by concurrent workspace change",
             detail: ex.Message,
             statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+});
+
+api.MapGet("/evidence", async (EvidenceProvider provider, string? workspace, string? domain, CancellationToken ct) =>
+{
+    try
+    {
+        return Results.Ok(await provider.GetEvidenceAsync(workspace, domain, ct));
+    }
+    catch (ArgumentException ex) when (ex.ParamName == nameof(workspace))
+    {
+        return Results.BadRequest(new { error = ex.Message });
     }
 });
 

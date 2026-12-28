@@ -3,6 +3,7 @@ import type {
   ConfigDocsCatalogResponse,
   ConfigDocsScope,
   DashboardSnapshot,
+  EvidenceResponse,
   RuleDiffResponse
 } from '../types/dashboard';
 
@@ -99,6 +100,35 @@ export async function fetchConfigDocContent(
   }
 
   return (await response.json()) as ConfigDocContentResponse;
+}
+
+export async function fetchEvidence(
+  workspace?: string | null,
+  domain?: string | null,
+  signal?: AbortSignal
+): Promise<EvidenceResponse> {
+  const params = new URLSearchParams();
+  if (workspace && workspace !== 'all') {
+    params.set('workspace', workspace);
+  }
+  if (domain && domain !== 'all') {
+    params.set('domain', domain);
+  }
+  const query = params.toString();
+  const endpoint = query ? `/api/evidence?${query}` : '/api/evidence';
+  const response = await fetch(endpoint, {
+    method: 'GET',
+    headers: {
+      Accept: 'application/json'
+    },
+    signal
+  });
+
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status} loading ${endpoint}`);
+  }
+
+  return (await response.json()) as EvidenceResponse;
 }
 
 export function formatAutomationStatusEn(raw: string | null | undefined): string | null {

@@ -1,0 +1,176 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentsflow.dev/schemas/evidence-manifest.schema.json",
+  "title": "AGENTSflow Universal Verification Evidence Manifest",
+  "description": "Commit-linked, domain-agnostic verification evidence and performance telemetry contract for AGENTSflow acceptance gates across desktop, fintech, backend, gamedev, and general engineering domains.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "commitSha",
+    "workspaceId",
+    "domain",
+    "rubricScores",
+    "telemetry",
+    "artifacts",
+    "verdict",
+    "reviewerFamily",
+    "createdAtUtc"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional JSON Schema reference."
+    },
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0",
+      "description": "Evidence manifest contract version."
+    },
+    "commitSha": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{7,40}$",
+      "description": "Git commit SHA (7 to 40 hexadecimal characters) that this verification evidence proves."
+    },
+    "issueNumber": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "description": "Optional issue number associated with the verified change."
+    },
+    "workspaceId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Canonical identifier of the workspace where verification ran."
+    },
+    "domain": {
+      "type": "string",
+      "enum": [
+        "desktop",
+        "fintech",
+        "backend",
+        "gamedev",
+        "general"
+      ],
+      "description": "Engineering domain classification for the verified slice."
+    },
+    "rubricScores": {
+      "type": "object",
+      "minProperties": 1,
+      "description": "Named rubric axes scored from 1 to 5. Passing acceptance requires every axis to score at least 4.",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 5
+      }
+    },
+    "telemetry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "p95Ms",
+        "medianMs",
+        "memoryMb",
+        "hardwareProfile",
+        "runsCount",
+        "disturbedRun"
+      ],
+      "properties": {
+        "p95Ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "95th percentile latency or frame time in milliseconds."
+        },
+        "medianMs": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Median latency or frame time in milliseconds."
+        },
+        "memoryMb": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Observed working-set or peak memory usage in megabytes."
+        },
+        "drawCalls": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Optional draw call count for graphics or rendering workloads."
+        },
+        "hardwareProfile": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Identifier describing the hardware or runner profile used for measurement."
+        },
+        "runsCount": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Number of benchmark or verification runs aggregated."
+        },
+        "disturbedRun": {
+          "type": "boolean",
+          "description": "True when external load, thermal throttling, or environment interference invalidated telemetry. Must be false for PASS."
+        }
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "description": "Concrete runtime verification artifacts proving the change. Concept art (ai_concept_art) is explicitly forbidden as acceptance proof.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "path",
+          "label"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "in_engine_render",
+              "ui_capture",
+              "replay_log",
+              "benchmark_report"
+            ],
+            "description": "Verified runtime artifact kind. Must never be ai_concept_art."
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Workspace-relative path to the captured artifact."
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Human-readable description of what the artifact demonstrates."
+          }
+        }
+      }
+    },
+    "verdict": {
+      "type": "string",
+      "enum": [
+        "PASS",
+        "FAIL",
+        "PENDING"
+      ],
+      "description": "Verification gate verdict."
+    },
+    "reviewerFamily": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Independent reviewer model family or human reviewer identifier."
+    },
+    "createdAtUtc": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC timestamp when the evidence manifest was produced."
+    }
+  }
+}
