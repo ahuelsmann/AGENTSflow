@@ -38,6 +38,17 @@ export interface BranchHygieneInfo {
   projectDisplayName?: string | null;
 }
 
+export interface KanbanDriftFinding {
+  workspaceId: string;
+  issueNumber: number;
+  branchName: string;
+  worktreeName: string;
+  currentKanbanStatus?: string | null;
+  reason: string;
+  boardUrl?: string | null;
+  projectDisplayName?: string | null;
+}
+
 export interface HygieneResponse {
   generatedAtUtc: string;
   repoHygieneGeneratedAtUtc?: string | null;
@@ -48,6 +59,8 @@ export interface HygieneResponse {
   branches?: BranchHygieneInfo[];
   staleLocalBranchCount?: number;
   staleRemoteBranchCount?: number;
+  kanbanDrift?: KanbanDriftFinding[] | null;
+  kanbanDriftCount?: number;
 }
 
 export interface WarningBreakdown {
@@ -56,6 +69,7 @@ export interface WarningBreakdown {
   staleBranches: number;
   extraSessions: number;
   quotaPauses: number;
+  kanbanDrift?: number;
 }
 
 export interface SwarmBusMessageInfo {
@@ -218,6 +232,8 @@ export interface WorkspaceProjectPodInfo {
   lastAuditAtUtc?: string | null;
   commitsSinceLastAudit?: number | null;
   auditDue?: boolean;
+  kanbanDrift?: KanbanDriftFinding[] | null;
+  kanbanDriftCount?: number;
 }
 
 export interface ShippedCommitInfo {

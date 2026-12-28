@@ -385,7 +385,8 @@ export function useDashboardSnapshot() {
   const hygieneWarningCount =
     warningBreakdown.staleWorktrees +
     warningBreakdown.staleBranches +
-    warningBreakdown.extraSessions;
+    warningBreakdown.extraSessions +
+    (warningBreakdown.kanbanDrift ?? 0);
   const isDark = resolvedTheme === 'dark';
   const snapshotScopeId = snapshot?.selectedWorkspaceId
     ? normalizeWorkspaceScope(snapshot.selectedWorkspaceId) ?? 'all'

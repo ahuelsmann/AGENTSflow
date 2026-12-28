@@ -1,5 +1,6 @@
 import type {
   HygieneResponse,
+  KanbanDriftFinding,
   MultiWorkspaceSummary,
   SourceHealth,
   SwarmBusResponse
@@ -344,6 +345,8 @@ export interface PipelineResponse {
   projectBoards?: WorkspaceBoardLink[] | null;
   reviewFindingsSummary?: MultiModelCatchSummary | null;
   reviewedIssues?: IssueReviewFindingsSummary[] | null;
+  kanbanDrift?: KanbanDriftFinding[] | null;
+  kanbanDriftCount?: number;
 }
 
 export interface KanbanSyncWarningInfo {

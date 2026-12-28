@@ -39,7 +39,7 @@ export function mergeSwarmBusIfFresher(
 
 export function computeWarningBreakdown(snapshot: DashboardSnapshot | null): WarningBreakdown {
   if (!snapshot) {
-    return { rulesDrift: 0, staleWorktrees: 0, staleBranches: 0, extraSessions: 0, quotaPauses: 0 };
+    return { rulesDrift: 0, staleWorktrees: 0, staleBranches: 0, extraSessions: 0, quotaPauses: 0, kanbanDrift: 0 };
   }
   return {
     rulesDrift: snapshot.governance.driftCount + snapshot.governance.missingCount,
@@ -50,7 +50,8 @@ export function computeWarningBreakdown(snapshot: DashboardSnapshot | null): War
     extraSessions: snapshot.hygiene.sessions
       .filter((s) => s.status === 'warning')
       .reduce((sum, s) => sum + Math.max(1, s.actualCount - s.targetCount), 0),
-    quotaPauses: snapshot.monitors.monitors.filter((m) => m.state === 'rate_limited').length
+    quotaPauses: snapshot.monitors.monitors.filter((m) => m.state === 'rate_limited').length,
+    kanbanDrift: snapshot.hygiene.kanbanDriftCount ?? snapshot.hygiene.kanbanDrift?.length ?? 0
   };
 }
 
@@ -60,7 +61,7 @@ export function computeOverallStatusFromSnapshot(snapshot: DashboardSnapshot): {
 } {
   const b = computeWarningBreakdown(snapshot);
   const warningCount =
-    b.rulesDrift + b.staleWorktrees + b.staleBranches + b.extraSessions + b.quotaPauses;
+    b.rulesDrift + b.staleWorktrees + b.staleBranches + b.extraSessions + b.quotaPauses + (b.kanbanDrift ?? 0);
   const anyDegraded = [
     snapshot.monitors.source.status,
     snapshot.governance.source.status,

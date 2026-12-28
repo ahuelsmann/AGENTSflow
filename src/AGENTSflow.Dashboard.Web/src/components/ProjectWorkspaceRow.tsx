@@ -1,6 +1,7 @@
 import {
   Button,
   Card,
+  Link,
   Popover,
   PopoverSurface,
   PopoverTrigger,
@@ -13,11 +14,13 @@ import {
 import {
   Branch16Regular,
   Lightbulb16Regular,
+  Open16Regular,
   ReOrderDotsVertical16Regular,
   Star16Filled,
   Warning16Regular
 } from '@fluentui/react-icons';
 import type { WorkspaceProjectPodInfo } from '../types/dashboard';
+import { isSafeHttpUrl } from './PipelineBadgesAndPills';
 import { CalmStatusRow, ProjectSubTasksZone, RoterFadenZone } from './ProjectWorkspaceZones';
 import { podKey } from './projectBoardLayout';
 import { GlossaryTooltip } from './GlossaryTooltip';
@@ -129,6 +132,12 @@ export function ProjectWorkspaceRow({
   const visibleIdeas = pod.queuedIdeas.slice(0, MAX_VISIBLE_IDEAS);
   const wsKey = podKey(pod);
   const hiddenWorktrees = pod.activeWorktrees.slice(MAX_VISIBLE_WORKTREES);
+  const kanbanDrift = pod.kanbanDrift ?? [];
+  const kanbanDriftCount = pod.kanbanDriftCount ?? kanbanDrift.length;
+  const kanbanDriftBoardUrl = kanbanDrift.find((d) => d.boardUrl && isSafeHttpUrl(d.boardUrl))?.boardUrl ?? null;
+  const kanbanDriftTooltip = kanbanDrift
+    .map((d) => `#${d.issueNumber} (${d.branchName}): ${d.reason}`)
+    .join(' · ');
 
   return (
     <Card
@@ -185,6 +194,36 @@ export function ProjectWorkspaceRow({
                 <StatusBadge tone="warn" size="small">
                   Git degraded
                 </StatusBadge>
+              </span>
+            </Tooltip>
+          )}
+          {kanbanDriftCount > 0 && (
+            <Tooltip
+              content={kanbanDriftTooltip || `${kanbanDriftCount} lokale Issue-Branches fehlen im Kanban`}
+              relationship="description"
+            >
+              <span className={styles.cluster} data-testid={`kanban-drift-badge-${wsKey}`}>
+                {kanbanDriftBoardUrl ? (
+                  <Link
+                    href={kanbanDriftBoardUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    style={{ textDecoration: 'none' }}
+                    aria-label={`${kanbanDriftCount} Kanban Drift in ${pod.displayName} — GitHub Kanban öffnen`}
+                  >
+                    <StatusBadge tone="warn" size="small" icon={<Warning16Regular aria-hidden="true" />}>
+                      <span className="tabular" style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                        Kanban Drift: {kanbanDriftCount}
+                        <Open16Regular style={{ width: 11, height: 11 }} aria-hidden="true" />
+                      </span>
+                    </StatusBadge>
+                  </Link>
+                ) : (
+                  <StatusBadge tone="warn" size="small" icon={<Warning16Regular aria-hidden="true" />}>
+                    <span className="tabular">Kanban Drift: {kanbanDriftCount}</span>
+                  </StatusBadge>
+                )}
               </span>
             </Tooltip>
           )}

@@ -45,6 +45,10 @@ public sealed partial class SwarmLiveBroadcastService
 
         var reviewKey = BuildReviewFindingsFingerprint(snapshot.Pipeline);
 
+        var kanbanDriftKey = snapshot.Hygiene.KanbanDrift is { Count: > 0 } driftItems
+            ? string.Join(",", driftItems.Select(static d => $"{d.WorkspaceId}#{d.IssueNumber}:{d.BranchName}:{d.CurrentKanbanStatus ?? "missing"}"))
+            : string.Empty;
+
         var buildFreshnessKey = snapshot.BuildFreshness is { } bf
             ? $"{bf.Status}:{bf.BuildCommitShort ?? string.Empty}:{bf.MainCommitShort ?? string.Empty}:{bf.CommitsBehind?.ToString(CultureInfo.InvariantCulture) ?? string.Empty}"
             : string.Empty;
@@ -59,6 +63,7 @@ public sealed partial class SwarmLiveBroadcastService
             issueStateKey,
             issueSubAgentKey,
             reviewKey,
+            kanbanDriftKey,
             workflowKey,
             monitorKey,
             snapshot.SwarmBus?.UnreadCount ?? 0,

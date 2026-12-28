@@ -14,6 +14,7 @@ import {
 } from '@fluentui/react-icons';
 import type { GovernanceResponse, HygieneResponse, WorkspaceOptionInfo } from '../types/dashboard';
 import { GlossaryTooltip } from './GlossaryTooltip';
+import { HygieneKanbanDriftCard } from './HygieneKanbanDriftCard';
 import { HygieneRepoCards } from './HygieneRepoCards';
 import type { ProjectScopeInfo } from './shared/projectScope';
 
@@ -266,6 +267,12 @@ export function HygieneAndSyncPanel({
           ))}
         </div>
       </Card>
+
+      <HygieneKanbanDriftCard
+        hygiene={hygiene}
+        scope={scope}
+        styles={styles}
+      />
 
       <HygieneRepoCards
         hygiene={hygiene}
