@@ -1,0 +1,223 @@
+{
+  "schemaVersion": "1.0",
+  "pilotId": "orbital-hangar-pilot",
+  "issueNumber": 112,
+  "createdAtUtc": "2026-12-28T15:49:30Z",
+  "hardwareProfile": "Windows-AMD64 / AMD Radeon(TM) 860M Graphics / Godot 4.7.2 Forward+ Vulkan",
+  "renderProfile": {
+    "engine": "Godot 4.7.2",
+    "renderer": "Forward+ Vulkan",
+    "resolution": {
+      "width": 1920,
+      "height": 1080
+    },
+    "antiAliasing": "MSAA 2x",
+    "tonemap": "AgX",
+    "ssao": true,
+    "glow": true,
+    "volumetricFog": false,
+    "ssil": false,
+    "sdfgi": false
+  },
+  "overallPassed": true,
+  "aggregatedTelemetry": {
+    "medianMs": 14.36,
+    "p95Ms": 38.89,
+    "memoryMb": 302.1,
+    "drawCalls": 280,
+    "runsCount": 7
+  },
+  "perShotTelemetry": {
+    "baseline_close": {
+      "shot": "close",
+      "fixture": "baseline",
+      "resolution": "1920x1080",
+      "fps": 77.9,
+      "median_ms": 12.5,
+      "p95_ms": 15.33,
+      "avg_frame_ms": 12.83,
+      "draw_calls": 184,
+      "visible_tris": 73964,
+      "vram_mb": 302.1
+    },
+    "baseline_wide": {
+      "shot": "wide",
+      "fixture": "baseline",
+      "resolution": "1920x1080",
+      "fps": 61.1,
+      "median_ms": 15.75,
+      "p95_ms": 18.37,
+      "avg_frame_ms": 16.36,
+      "draw_calls": 231,
+      "visible_tris": 96592,
+      "vram_mb": 302.1
+    },
+    "baseline_elevated": {
+      "shot": "elevated",
+      "fixture": "baseline",
+      "resolution": "1920x1080",
+      "fps": 27.9,
+      "median_ms": 37.5,
+      "p95_ms": 38.89,
+      "avg_frame_ms": 35.83,
+      "draw_calls": 280,
+      "visible_tris": 133364,
+      "vram_mb": 302.1
+    },
+    "baseline_portal": {
+      "shot": "portal",
+      "fixture": "baseline",
+      "resolution": "1920x1080",
+      "fps": 75.7,
+      "median_ms": 12.96,
+      "p95_ms": 15.97,
+      "avg_frame_ms": 13.22,
+      "draw_calls": 218,
+      "visible_tris": 95834,
+      "vram_mb": 302.1
+    },
+    "baseline_clip": {
+      "shot": "clip",
+      "fixture": "baseline",
+      "resolution": "1920x1080",
+      "fps": 19.4,
+      "median_ms": 44.23,
+      "p95_ms": 98.15,
+      "avg_frame_ms": 51.59,
+      "draw_calls": 218,
+      "visible_tris": 95834,
+      "vram_mb": 302.1
+    },
+    "repeat_close": {
+      "shot": "close",
+      "fixture": "baseline",
+      "resolution": "1920x1080",
+      "fps": 73.5,
+      "median_ms": 13.33,
+      "p95_ms": 15.89,
+      "avg_frame_ms": 13.6,
+      "draw_calls": 184,
+      "visible_tris": 73964,
+      "vram_mb": 302.1
+    },
+    "repeat_wide": {
+      "shot": "wide",
+      "fixture": "baseline",
+      "resolution": "1920x1080",
+      "fps": 31.0,
+      "median_ms": 31.94,
+      "p95_ms": 34.5,
+      "avg_frame_ms": 32.28,
+      "draw_calls": 231,
+      "visible_tris": 96592,
+      "vram_mb": 302.1
+    },
+    "broken_wide": {
+      "shot": "wide",
+      "fixture": "broken",
+      "resolution": "1920x1080",
+      "fps": 113.9,
+      "median_ms": 8.35,
+      "p95_ms": 9.09,
+      "avg_frame_ms": 8.78,
+      "draw_calls": 44,
+      "visible_tris": 21064,
+      "vram_mb": 227.2
+    }
+  },
+  "baselineStills": {
+    "close": {
+      "file": "pilot-hangar-close.png",
+      "width": 1920,
+      "height": 1080,
+      "fileSizeBytes": 680475,
+      "sha256": "1856bf3f0fbcae3123ddb2a92774c26ff08551dcd845cb598af0e3e55e3de4ca",
+      "luma": {
+        "mean": 71.785,
+        "stdDev": 45.815,
+        "min": 2.004,
+        "max": 254.856
+      },
+      "passed": true
+    },
+    "wide": {
+      "file": "pilot-hangar-wide.png",
+      "width": 1920,
+      "height": 1080,
+      "fileSizeBytes": 808377,
+      "sha256": "141f951479d35279130e03208bdc49f491d66b0df02209652850752961be067e",
+      "luma": {
+        "mean": 75.473,
+        "stdDev": 45.181,
+        "min": 2.719,
+        "max": 245.664
+      },
+      "passed": true
+    },
+    "elevated": {
+      "file": "pilot-hangar-elevated.png",
+      "width": 1920,
+      "height": 1080,
+      "fileSizeBytes": 855185,
+      "sha256": "a13b047c8bea05730112428d01336c2ab911093142f3ee1f6a6f5f4f22359b87",
+      "luma": {
+        "mean": 73.403,
+        "stdDev": 41.754,
+        "min": 2.719,
+        "max": 246.349
+      },
+      "passed": true
+    },
+    "portal": {
+      "file": "pilot-hangar-portal.png",
+      "width": 1920,
+      "height": 1080,
+      "fileSizeBytes": 635163,
+      "sha256": "fb134c23d4ad904cc6b5d261932e5c68b5b9aac3b5f3f0941f7b10ef225f6a4c",
+      "luma": {
+        "mean": 62.723,
+        "stdDev": 43.788,
+        "min": 2.004,
+        "max": 250.941
+      },
+      "passed": true
+    }
+  },
+  "clip20s": {
+    "file": "pilot-hangar-20s.avi",
+    "width": 1920,
+    "height": 1080,
+    "totalFrames": 600,
+    "fps": 30.0,
+    "durationSeconds": 20.0,
+    "fileSizeBytes": 82379582,
+    "sha256": "a00cb85d6d7bf2cce22fa62712cb1177ea92c4e64dee06f453df469081a34d6e",
+    "passed": true
+  },
+  "repeatabilityRun2": {
+    "close": {
+      "dimensionsMatch": true,
+      "mae": 0.0,
+      "maxAllowedMae": 1.5,
+      "passed": true
+    },
+    "wide": {
+      "dimensionsMatch": true,
+      "mae": 0.0,
+      "maxAllowedMae": 1.5,
+      "passed": true
+    }
+  },
+  "brokenFixtureNegativeTest": {
+    "file": "pilot-hangar-broken-wide.png",
+    "sha256": "be1b7e8db2ecd9a7ef2fda8711a8274ad4a8346dd971ceede7c4f651ed1aaa95",
+    "maeVsBaselineWide": 25.0612,
+    "minRequiredMae": 8.0,
+    "lumaDropVsBaselineWide": 26.015,
+    "regressionDetected": true,
+    "findings": [
+      "REGRESSION_DETECTED_PIXEL_MAE: Broken fixture deviated from baseline wide by MAE=25.0612 (threshold > 8.0).",
+      "REGRESSION_DETECTED_LUMINANCE_DROP: Mean luminance dropped by 26.015 (baseline=75.473, broken=49.458)."
+    ]
+  }
+}

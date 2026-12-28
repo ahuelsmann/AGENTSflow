@@ -1,0 +1,86 @@
+{
+  "schemaVersion": "1.0",
+  "pilotId": "orbital-hangar-pilot",
+  "commitSha": "f15940a9235231a3a3e19b0af16b6c9807de6797",
+  "issueNumber": 113,
+  "parentIssueNumber": 110,
+  "masterplanIssueNumber": 114,
+  "createdAtUtc": "2026-12-28T16:19:36Z",
+  "assetManifestRef": {
+    "path": "pilots/orbital-hangar/asset-manifest.json",
+    "sha256": "217d6f0b42a00ac8237eded6dbf2a609251ebdef52fa6b24ff4e24ce640d46fa",
+    "assetCount": 8,
+    "combinedMb": 2.535
+  },
+  "visualEvidenceRef": {
+    "path": "pilots/orbital-hangar/baseline-evidence-summary.json",
+    "sha256": "61ff177c7eb2e3d760aa7840372ef375ecd30f4f70d6779c3fd352eaa3d7ab71",
+    "overallPassed": true,
+    "issueNumber": 112
+  },
+  "performanceBaselineRef": {
+    "path": "pilots/orbital-hangar/baseline-performance-summary.json",
+    "sha256": "d96d9c9b90978cc1a1911705a6ab166192ae0eba6ff07d790d586c6c0af9905a",
+    "overallPassed": true,
+    "disturbedRun": false,
+    "controlWithinTolerance": true,
+    "degradedRegressionDetected": true,
+    "issueNumber": 113
+  },
+  "ownership": {
+    "owner": "antigravity-gemini",
+    "scope": "Pilot Slice A (#111), Slice B (#112), and Slice C (#113) authoring",
+    "handoffMechanism": "AGENTSflow #105/#106 SwarmBus handoff (no duplicate status machine)",
+    "nextReviewAction": "Cross-family Systems review by codex on commit f15940a9235231a3a3e19b0af16b6c9807de6797 via existing AGENTSflow #105/#106 SwarmBus handoff \u2014 no duplicate status machine"
+  },
+  "reviewerVerdicts": {
+    "creative": {
+      "family": "Gemini 4 Neon",
+      "status": "PASS",
+      "rubricScores": {
+        "composition": 5,
+        "readability": 5,
+        "styleConsistency": 5,
+        "lodTransitions": 5,
+        "breathingRoom": 5
+      }
+    },
+    "systems": {
+      "family": "GPT-6.2 Sol (codex)",
+      "status": "PENDING",
+      "nextAction": "Verify reproducible baseline tolerance & degraded detection on commit"
+    }
+  },
+  "telemetryRollup": {
+    "hardwareProfile": "Windows-AMD64 / AMD Radeon(TM) 860M Graphics (driver 32.0.32031.5009) / Godot 4.7.2 Forward+ Vulkan",
+    "medianMs": 15.189,
+    "p95Ms": 22.401,
+    "p99Ms": 25.446,
+    "cpuProcessMedianMs": 27.218,
+    "vramPeakMb": 302.1,
+    "drawCallsMax": 314,
+    "visibleTrisMax": 136952,
+    "interRunCvPercent": 1.5,
+    "proposedThresholds": {
+      "enforcementStatus": "PROPOSED_BASELINE_ONLY",
+      "derivationBasis": "Derived from mean + 4*stddev (with >=25%/30% headroom floor) across 3 measurement repetitions + 1 control run prior to enabling an enforced regression gate.",
+      "maxMedianMs": 18.99,
+      "maxP95Ms": 51.09,
+      "maxVramMb": 347.4,
+      "maxDrawCalls": 362,
+      "measuredBasis": {
+        "sampleRuns": 4,
+        "medianMeanMs": 15.189,
+        "medianStdDevMs": 0.362,
+        "p95MeanMs": 22.401,
+        "p95StdDevMs": 7.172,
+        "vramPeakMb": 302.1,
+        "drawCallsMax": 314
+      }
+    },
+    "unavailableCounters": {
+      "gpu_hardware_timestamp_ms": "Godot CLI runtime does not expose isolated Vulkan GPU-queue timestamp queries without an external profiler; total frame time (median_ms, p95_ms, p99_ms) and CPU process time (cpu_process_median_ms, cpu_process_p95_ms) are reported instead.",
+      "shader_compilation_stalls_count": "Godot Performance monitors do not expose per-frame Vulkan pipeline/shader compilation counters; warm-up run priming and P95/P99 tail frame times are tracked as proxy indicators."
+    }
+  }
+}
