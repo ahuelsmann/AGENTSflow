@@ -19,6 +19,17 @@ AGENTSflow is built on a simple conviction: **software development never works w
 3. **Small Batches & Disjoint Ownership:** Work lands in small, verified slices directly to `main` using isolated worktrees and disjoint `SwarmBus` path locks.
 4. **Evidence Before Claims:** Every `PASS`, status transition, or release claim must cite observed test, build, CI, or manual verification evidence.
 
+## Human-Agent Micro-Scrum (Tailored Agility)
+
+`AGENTSflow` practices **Human-Agent Micro-Scrum** — not textbook two-week ceremony overhead, but an empirical rhythm tailored for one human Product Owner collaborating with a multi-model agent swarm:
+
+- **Clear Roles:** The **human maintainer** is Product Owner (vision, priority, Sprint Review acceptance, and the **Andon Cord** right to halt production at any time). The **Orchestrator & AGENTSflow** protect focus (`WIP <= 2`, parking mid-sprint ideas in `bus_ideas`, closing toolchain/skill gaps). The **multi-model swarm** executes autonomously in isolated worktrees.
+- **Micro-Sprint Cadence:** One focused Sprint Goal (1–3 vertical slices over hours to one day), with **zero daily standup meetings** (replaced by async SwarmBus & Dashboard visibility).
+- **Evidence-Backed Sprint Reviews & No Half-Baked Previews:** The human only reviews completed, verified increments backed by real runtime evidence (in-engine renders/clips, live UI/contrast checks, deterministic replay or benchmark manifests — never AI concept art as proof).
+- **3-Line Mini-Retrospectives & Andon Cord:** After every Micro-Sprint or [Maintainer Production Stop](docs/quality-gates/human-production-stop-gate.md), missing tools, craft skills, or gates are upgraded directly in `AGENTSflow` before resuming.
+
+Full methodology: [Human-Agent Micro-Scrum](docs/methodology/human-agent-scrum.md).
+
 ## External Independent Advisory (`Miko`)
 
 Alongside the human maintainer and the internal Smart `4+4` swarm, `AGENTSflow` supports an optional **external independent advisory interface**:
