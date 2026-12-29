@@ -157,7 +157,6 @@ public sealed class SwarmRoleCatalogTests
     [InlineData("Gemini 4 Hydrogen")]
     [InlineData("gemini-4-hydrogen-xhigh")]
     [InlineData("Claude Sonnet 5.5")]
-    [InlineData("GPT-6.3 Astra")]
     [InlineData("Claude Haiku 4.5")]
     public void ValidateFinalReview_EnforcesMinimumTierFloorForClassMHSignOff(string builderTierModel)
     {
@@ -215,6 +214,48 @@ public sealed class SwarmRoleCatalogTests
         Assert.True(SwarmRoleCatalog.MeetsRoleTierFloor("GPT-6.3 Astra", SwarmRoleCatalog.Builder));
         Assert.True(SwarmRoleCatalog.MeetsRoleTierFloor("Claude Sonnet 5.5", SwarmRoleCatalog.Builder));
         Assert.True(SwarmRoleCatalog.MeetsRoleTierFloor("Gemini 4 Hydrogen", SwarmRoleCatalog.Builder));
+    }
+
+    [Theory]
+    [InlineData("gpt-6.3-astra")]
+    [InlineData("GPT-6.3 Astra")]
+    [InlineData("GPT-6.3-astra")]
+    public void Gpt63Astra_ResolvesAsOpenAiFrontierWithDistinctDisplayName_WhileGpt62SolRemainsDefault(string astraInput)
+    {
+        var spec = FlowDeckModelAllowlist.EnsureAllowed(astraInput);
+        Assert.Equal("gpt-6.3-astra", spec.CanonicalId);
+        Assert.Equal("GPT-6.3 Astra", spec.DisplayName);
+        Assert.Equal("openai", spec.Family);
+        Assert.Equal("Frontier", spec.Tier);
+        Assert.NotEqual("GPT-6.2 Sol", spec.DisplayName);
+
+        Assert.Equal(SwarmRoleCatalog.FamilyOpenAi, SwarmRoleCatalog.NormalizeFamily(astraInput));
+        Assert.False(SwarmRoleCatalog.IsRoutineOrRestrictedModel(astraInput));
+        Assert.True(SwarmRoleCatalog.CanModelSignOffClassMH(astraInput));
+        Assert.True(SwarmRoleCatalog.MeetsRoleTierFloor(astraInput, SwarmRoleCatalog.Systems));
+        Assert.True(SwarmRoleCatalog.MeetsRoleTierFloor(astraInput, SwarmRoleCatalog.Architect));
+        Assert.True(SwarmRoleCatalog.MeetsRoleTierFloor(astraInput, SwarmRoleCatalog.Creative));
+        Assert.True(SwarmRoleCatalog.MeetsRoleTierFloor(astraInput, SwarmRoleCatalog.Builder));
+
+        var independentReview = SwarmRoleCatalog.ValidateFinalReview(
+            ["Anthropic"],
+            reviewerFamilyOrModel: "OpenAI",
+            reviewerModel: astraInput,
+            riskClass: "M");
+        Assert.True(independentReview.Allowed);
+
+        var sameFamilyRejected = SwarmRoleCatalog.ValidateFinalReview(
+            ["GPT-6.2 Sol"],
+            reviewerFamilyOrModel: "OpenAI",
+            reviewerModel: astraInput,
+            riskClass: "M");
+        Assert.False(sameFamilyRejected.Allowed);
+
+        // GPT-6.2 Sol remains the default OpenAI Systems model.
+        var defaultCodex = FlowDeckModelAllowlist.ResolveOrDefault(null, "codex");
+        Assert.Equal("gpt-6.2-sol", defaultCodex.CanonicalId);
+        Assert.Equal("GPT-6.2 Sol", defaultCodex.DisplayName);
+        Assert.Equal("gpt-6.2-sol", FlowDeckModelAllowlist.EnsureAllowedForCodexCli(null).CanonicalId);
     }
 
     [Theory]

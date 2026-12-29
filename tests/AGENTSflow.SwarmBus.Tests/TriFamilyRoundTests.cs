@@ -234,7 +234,7 @@ public sealed class TriFamilyRoundTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => store.UpdateProjectStateAsync(
             new ProjectStateUpdateRequest("agentsflow", "antigravity-gemini", LifecyclePhase: "review", GeminiStatus: "pass", WriterFamilies: ["Anthropic"], GeminiModel: "gemini-4-hydrogen-xhigh", RiskClass: "M")));
         await Assert.ThrowsAsync<InvalidOperationException>(() => store.UpdateProjectStateAsync(
-            new ProjectStateUpdateRequest("agentsflow", "codex", LifecyclePhase: "auditing", SolStatus: "pass", SolModel: "gpt-6.3-astra")));
+            new ProjectStateUpdateRequest("agentsflow", "claude-opus", LifecyclePhase: "auditing", OpusStatus: "pass", OpusModel: "claude-sonnet-5-6")));
 
         // LastAuditSha cannot bypass writer_families during review, stamp without a new PASS,
         // or let one Frontier model confirm multiple family seats during auditing.

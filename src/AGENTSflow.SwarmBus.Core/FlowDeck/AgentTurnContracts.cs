@@ -87,7 +87,7 @@ public static class FlowDeckModelAllowlist
     private static readonly FlowDeckApprovedModelSpec[] Catalog =
     [
         new("gpt-6.2-sol", "GPT-6.2 Sol", "openai", Tier: "Frontier"),
-        new("gpt-6.3-astra", "GPT-6.3 Astra", "openai", Tier: "Builder"),
+        new("gpt-6.3-astra", "GPT-6.3 Astra", "openai", Tier: "Frontier"),
         new("claude-opus-5-6", "Opus 5.6", "claude", Tier: "Frontier"),
         new("claude-sonnet-5-6", "Sonnet 5.6", "claude", Tier: "Builder"),
         new("claude-haiku-4-5", "Claude Haiku 4.5", "claude", ExploreReadOnlyOnly: true, Tier: "Builder"),
@@ -288,7 +288,7 @@ public static class FlowDeckModelAllowlist
         map["Sonnet 5.5"] = map["claude-sonnet-5-6"];
         map["Claude Sonnet 5.5"] = map["claude-sonnet-5-6"];
         map["claude-sonnet-5-5"] = map["claude-sonnet-5-6"];
-        // Legacy GPT-6.2 Astra identifiers normalize onto canonical GPT-6.3 Astra (Builder tier) for historical telemetry safety.
+        // Legacy GPT-6.2 Astra identifiers normalize onto canonical GPT-6.3 Astra (OpenAI Frontier graphics/3D specialist) for historical telemetry safety.
         map["GPT-6.2 Astra"] = map["gpt-6.3-astra"];
         map["gpt-6.2-astra"] = map["gpt-6.3-astra"];
         return map;

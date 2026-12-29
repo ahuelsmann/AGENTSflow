@@ -16,7 +16,7 @@ public static partial class SubAgentModelCatalog
     public static readonly IReadOnlyList<(string Model, string Profile)> CanonicalModels =
     [
         ("GPT-6.2-sol", SwarmRoleCatalog.Systems),
-        ("GPT-6.3-astra", SwarmRoleCatalog.Builder),
+        ("GPT-6.3-astra", SwarmRoleCatalog.Systems),
         ("Claude Opus 5.6", SwarmRoleCatalog.Architect),
         ("Gemini 4 Neon", SwarmRoleCatalog.Creative),
         ("Gemini 4 Hydrogen", SwarmRoleCatalog.Builder),
@@ -73,7 +73,7 @@ public static partial class SubAgentModelCatalog
 
         if (TokenAstraRegex().IsMatch(lower))
         {
-            return ("GPT-6.3-astra", SwarmRoleCatalog.Builder);
+            return ("GPT-6.3-astra", SwarmRoleCatalog.Systems);
         }
 
         if (TokenGptOrCodexRegex().IsMatch(lower) ||

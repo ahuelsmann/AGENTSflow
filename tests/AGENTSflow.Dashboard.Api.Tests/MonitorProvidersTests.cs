@@ -272,11 +272,11 @@ public sealed class MonitorProvidersTests
         var summary = AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.BuildSummaryList([gpt, claude, .. antigravityHeads]);
         Assert.Contains(summary, x => x.Model == "Gemini 4 Hydrogen" && x.Profile == "Builder" && x.Count == 1);
         Assert.Contains(summary, x => x.Model == "GPT-6.2-sol" && x.Profile == "Systems" && x.Count == 0);
-        Assert.Contains(summary, x => x.Model == "GPT-6.3-astra" && x.Profile == "Builder" && x.Count == 0);
+        Assert.Contains(summary, x => x.Model == "GPT-6.3-astra" && x.Profile == "Systems" && x.Count == 0);
         Assert.Contains(summary, x => x.Model == "Claude Opus 5.6" && x.Profile == "Architect" && x.Count == 0);
         Assert.Contains(summary, x => x.Model == "Claude Haiku 4.5" && x.Profile == "Builder" && x.Count == 0);
-        Assert.Equal(("GPT-6.3-astra", "Builder"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("gpt-6.3-astra"));
-        Assert.Equal(("GPT-6.3-astra", "Builder"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("gpt-6.2-astra"));
+        Assert.Equal(("GPT-6.3-astra", "Systems"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("gpt-6.3-astra"));
+        Assert.Equal(("GPT-6.3-astra", "Systems"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("gpt-6.2-astra"));
         Assert.Equal(("Claude Haiku 4.5", "Builder"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("claude-haiku-4-5-20251001"));
         Assert.Equal(("Gemini 4 Neon", "Creative"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("Gemini 4 Neon"));
         Assert.Equal(("Gemini 4 Neon", "Creative"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("gemini-4-neon"));
@@ -288,8 +288,8 @@ public sealed class MonitorProvidersTests
         Assert.Equal(("Gemini 4 Hydrogen", "Builder"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("gemini-4-hydrogen-xhigh"));
         Assert.Equal(("GPT-OSS 120B", "Systems"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("GPT-OSS 120B (Antigravity)"));
         Assert.Equal(("GPT-6.2-sol", "Systems"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("GPT-6.2-sol (Antigravity)"));
-        Assert.Equal(("GPT-6.3-astra", "Builder"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("GPT-6.3-astra (Antigravity)"));
-        Assert.Equal(("GPT-6.3-astra", "Builder"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("GPT-6.2-astra (Antigravity)"));
+        Assert.Equal(("GPT-6.3-astra", "Systems"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("GPT-6.3-astra (Antigravity)"));
+        Assert.Equal(("GPT-6.3-astra", "Systems"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("GPT-6.2-astra (Antigravity)"));
         Assert.Equal(("Claude Sonnet 5.6", "Builder"), AGENTSflow.Dashboard.Api.Contracts.SubAgentModelCatalog.Normalize("Claude Fable 5.2"));
         Assert.Equal(8, summary.Count);
     }

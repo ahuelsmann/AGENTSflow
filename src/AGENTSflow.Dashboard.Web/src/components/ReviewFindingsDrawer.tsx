@@ -86,7 +86,7 @@ const SOL_TOKEN = /(?:^|[\s\-_/])sol(?:$|[\s\-_/0-9.])/i;
 export function formatShortModelName(model: string): string {
   const lower = model.trim().toLowerCase();
   if (lower.includes('gpt-oss') || lower.includes('120b')) return 'OSS 120B';
-  if (lower.includes('astra')) return 'Astra';
+  if (lower.includes('astra')) return 'GPT-6.3 Astra';
   if (SOL_TOKEN.test(lower)) return 'Sol';
   if (lower.includes('codex')) return 'Codex';
   if (lower.includes('opus')) return 'Opus';

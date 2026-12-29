@@ -209,7 +209,6 @@ public static partial class SwarmRoleCatalog
         var lower = rawModel.Trim().ToLowerInvariant();
         return lower.Contains("hydrogen", StringComparison.Ordinal) ||
                lower.Contains("sonnet", StringComparison.Ordinal) ||
-               lower.Contains("astra", StringComparison.Ordinal) ||
                lower.Contains("haiku", StringComparison.Ordinal) ||
                lower.Contains("fable", StringComparison.Ordinal);
     }

@@ -8,6 +8,7 @@ Versioning follows [Semantic Versioning](https://semver.org/) from `4.0.0` onwar
 ## [Unreleased]
 
 ### Added
+- **`GPT-6.3 Astra` (`gpt-6.3-astra`) Graphics & 3D Consultation Affinity (`FlowDeckModelAllowlist`, `SwarmRoleCatalog`, `SubAgentModelCatalog`, `ReviewFindingsDrawer`, `agents/`, `manifest.md`, `docs/creative-and-cloud-toolbox.md`):** Registered `GPT-6.3 Astra` (`gpt-6.3-astra`) as an approved OpenAI Frontier specialist model with distinct `"GPT-6.3 Astra"` Dashboard display and OpenAI/`Systems` styling for 3D procedural geometry, shaders, and animation consultation alongside `graphics-performance-engineer`, while keeping `GPT-6.2 Sol` as the default OpenAI `Systems` seat.
 - **Stuck-Handoff-Watchdog & Dashboard Alerts (`StuckHandoffEvaluator`, `SwarmBusProvider`, `StuckHandoffWatchdogPill`, `Refs #106`):** Added zero-AI-token detection for unacknowledged SwarmBus handoffs exceeding configurable thresholds (including manual-wake tagging for human-in-the-loop recipients), deduplicated watchdog alerts, live broadcast fingerprinting, and workspace-scoped Dashboard header pills and Communication banners.
 
 ## [4.14.0] - 2026-12-28

@@ -61,7 +61,7 @@ const useStyles = makeStyles({
  */
 const CANONICAL_SUBAGENT_MODELS: ReadonlyArray<{ model: string; profile: string }> = [
   { model: 'GPT-6.2-sol', profile: 'Systems' },
-  { model: 'GPT-6.3-astra', profile: 'Builder' },
+  { model: 'GPT-6.3-astra', profile: 'Systems' },
   { model: 'Claude Opus 5.6', profile: 'Architect' },
   { model: 'Gemini 4 Neon', profile: 'Creative' },
   { model: 'Gemini 4 Hydrogen', profile: 'Builder' },
@@ -105,7 +105,7 @@ export function normalizeSubAgentModel(
     return { model: 'GPT-OSS 120B', profile: 'Systems' };
   }
   if (lower.includes('astra')) {
-    return { model: 'GPT-6.3-astra', profile: 'Builder' };
+    return { model: 'GPT-6.3-astra', profile: 'Systems' };
   }
   if (lower.includes('gpt') || /\bsol\b/i.test(lower) || lower.includes('codex')) {
     return { model: 'GPT-6.2-sol', profile: 'Systems' };

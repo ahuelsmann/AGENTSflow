@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { PipelineCard } from '../components/PipelineCard';
 import { RecentShippedTimelineCard } from '../components/RecentShippedTimelineCard';
+import { formatShortModelName } from '../components/ReviewFindingsDrawer';
+import { resolveModelVisual } from '../components/RoleAndModelIcons';
 import { mobaLightTheme } from '../theme/mobaFluentTheme';
 import type { IssueReviewFindingsSummary } from '../types/dashboard';
 import { createSnapshotFixture } from './fixtures/appTestFixtures';
@@ -440,5 +442,66 @@ describe('AGENTSflow #85 — Cross-Family Review Findings & AI Model Attribution
       </FluentProvider>
     );
     expect(screen.getByText('OSS 120B isolated finding.')).toBeInTheDocument();
+  });
+
+  it('renders GPT-6.3 Astra distinctly from GPT-6.2 Sol with OpenAI/Systems styling', async () => {
+    const user = userEvent.setup();
+    expect(formatShortModelName('GPT-6.3 Astra')).toBe('GPT-6.3 Astra');
+    expect(formatShortModelName('gpt-6.3-astra')).toBe('GPT-6.3 Astra');
+    expect(resolveModelVisual('GPT-6.3 Astra').tone).toBe('teal');
+    expect(resolveModelVisual('gpt-6.3-astra').tone).toBe('teal');
+
+    const snap = createSnapshotFixture();
+    const astraSummary: IssueReviewFindingsSummary = {
+      ...buildSampleSummary(47),
+      modelFamilies: ['GPT-6.2 Sol', 'GPT-6.3 Astra'],
+      totalCount: 2,
+      highCount: 1,
+      mediumCount: 1,
+      lowCount: 0,
+      fixedCount: 1,
+      openCount: 1,
+      findings: [
+        buildSampleSummary(47).findings[0],
+        {
+          ...buildSampleSummary(47).findings[1],
+          id: 'rf-astra',
+          modelFamily: 'GPT-6.3 Astra',
+          role: 'Graphics Performance Engineer',
+          category: '3D / Shaders',
+          summary: 'Reduce Forward+ fragment branching in procedural hangar shader.'
+        }
+      ]
+    };
+
+    snap.pipeline.activeIssues = snap.pipeline.activeIssues!.map((issue) =>
+      issue.number === 47 ? { ...issue, reviewFindings: astraSummary } : issue
+    );
+
+    render(
+      <FluentProvider theme={mobaLightTheme}>
+        <PipelineCard
+          pipeline={snap.pipeline}
+          monitors={snap.monitors.monitors}
+          nowMs={Date.now()}
+          isDark={false}
+        />
+      </FluentProvider>
+    );
+
+    expect(screen.getByText('Sol')).toBeInTheDocument();
+    expect(screen.getByText('GPT-6.3 Astra')).toBeInTheDocument();
+
+    const toggleBtn = screen.getByRole('button', {
+      name: /Findings \(2\) for ahuelsmann\/MOBAflow #47/i
+    });
+    await user.click(toggleBtn);
+    await user.click(screen.getByRole('button', { name: /GPT-6\.3 Astra \(1\)/i }));
+    expect(
+      screen.getByText(/Reduce Forward\+ fragment branching in procedural hangar shader\./i)
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Enforce physical containment before opening JSONL/i)
+    ).not.toBeInTheDocument();
   });
 });

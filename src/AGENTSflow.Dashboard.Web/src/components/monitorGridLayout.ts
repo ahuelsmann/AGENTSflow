@@ -244,7 +244,7 @@ export function resolveCardSubAgentChips(monitor: MonitorInfo): SubAgentChipDesc
     case 'codex-monitor':
       basePool = [
         { key: 'GPT-6.2-sol', label: 'GPT-6.2 Sol', profile: 'Systems' },
-        { key: 'GPT-6.3-astra', label: 'GPT-6.3 Astra', profile: 'Builder' }
+        { key: 'GPT-6.3-astra', label: 'GPT-6.3 Astra', profile: 'Systems' }
       ];
       break;
     case 'claude-monitor':
